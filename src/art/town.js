@@ -79,14 +79,14 @@ export function buildTown(city) {
       for (let i = 0; i < 5; i++) p.face([a.clone().lerp(g, i / 9), b.clone().lerp(d, i / 9), b.clone().lerp(d, (i + 1) / 9), a.clone().lerp(g, (i + 1) / 9)], n, tile, i % 2 ? 0.86 : 1.08);
       p.face([a, g, d, b], n.clone().negate(), DARK, 1.2);
       const m = Math.max(3, Math.round(c.w / 3.4)), lift = n.clone().multiplyScalar(ROOF_DEEP), cut = Array.from({ length: m + 1 }, (_, i) => pick(0.1, i % 2 ? 0.26 : 0.5));
-      for (let i = 0; i < m; i++) { const lo = (j) => a.clone().lerp(b, j / m).lerp(g.clone().lerp(d, j / m), cut[j]), hi = (j) => g.clone().lerp(d, j / m), L = lo(i), R = lo(i + 1); deep.sheet(L.clone().add(lift), R.clone().add(lift), hi(i + 1).add(lift), hi(i).add(lift), n, SNOW, i % 2 ? 1 : 1.04, Math.ceil(a.distanceTo(g) / 0.5)); p.auto([L, R, R.clone().add(lift), L.clone().add(lift)], BANK, 0.86, true); }
+      for (let i = 0; i < m; i++) { const lo = (j) => a.clone().lerp(b, j / m).lerp(g.clone().lerp(d, j / m), cut[j]), hi = (j) => g.clone().lerp(d, j / m), L = lo(i), R = lo(i + 1); deep.sheet(L.clone().add(lift), R.clone().add(lift), hi(i + 1).add(lift), hi(i).add(lift), n, SNOW, i % 2 ? 1 : 1.04, Math.ceil(a.distanceTo(g) / 0.36)); p.auto([L, R, R.clone().add(lift), L.clone().add(lift)], BANK, 0.86, true); }
       for (const e of [-1, 1]) { // the snow's thickness at the gable, and the boards along its edge
         const E = e * s > 0 ? 1 : 0, L = E ? b.clone().lerp(d, cut[m]) : a.clone().lerp(g, cut[0]), T = E ? d : g, q = [L, L.clone().add(lift), T.clone().add(lift), T.clone()]; p.face(E ? [q[0], q[3], q[2], q[1]] : q, c.ax.clone().multiplyScalar(e), BANK, 0.93, true);
         const x = heads ? 0 : 1.5; beam(f(e * (hw + 0.06), y - drop - 0.05, s * (hd + over)), f(e * (hw + 0.06), top + x, -s * x * hd / c.roof), 0.2, TRIM);
       }
       icicles(f(-hw, y - drop, s * (hd + over)), f(hw, y - drop, s * (hd + over)), Math.round(c.w * 0.45));
     }
-    beam(f(-hw, top + ROOF_DEEP - 0.1, 0), f(hw, top + ROOF_DEEP - 0.1, 0), 0.24, SNOW);
+    beam(f(-hw, top + 0.1, 0), f(hw, top + 0.1, 0), 0.46, SNOW);
     if (heads) for (const e of [-1, 1]) beast(f(e * (hw - 0.3), top - 0.1, 0), c.ax.clone().multiplyScalar(e), heads);
   };
   // A four-sided roof, its lower part bare shingles.

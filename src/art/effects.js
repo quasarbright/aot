@@ -68,7 +68,7 @@ const PALE = [new THREE.Color(1.35, 1.7, 1.8), new THREE.Color(1.15, 1.6, 1.8)];
 export class Wounds {
   constructor(scene, puffs) {
     this.scene = scene; this.puffs = puffs; this.few = 1; this.jets = []; this.flats = [];
-    this.ice = new Pieces(scene, 140, false); this.shards = new Pieces(scene, 300, false, SPLINTER); this.water = new Pieces(scene, 420, true); this.slabs = new Slabs(scene, (p, r) => { this.snow(V(p.x, 0.3, p.z), 3, r + 0.4); for (let i = 0; i < 3 * this.few; i++) this.chip(V(p.x, 0.4, p.z), jit().multiplyScalar(9).add(V(0, 5, 0)), 0.2 + Math.random() * 0.35); });
+    this.ice = new Pieces(scene, 140, false); this.shards = new Pieces(scene, 300, false, SPLINTER); this.water = new Pieces(scene, 900, true); this.slabs = new Slabs(scene, (p, r) => { this.snow(V(p.x, 0.3, p.z), 3, r + 0.4); for (let i = 0; i < 3 * this.few; i++) this.chip(V(p.x, 0.4, p.z), jit().multiplyScalar(9).add(V(0, 5, 0)), 0.2 + Math.random() * 0.35); });
     this.pool = new THREE.MeshLambertMaterial({ color: 0x2d83ad, emissive: 0x06304a }); this.rim = new THREE.MeshLambertMaterial({ color: 0xd6eef6 }); this.flash = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xf4feff })); this.flash.visible = false; scene.add(this.flash);
   }
   chip(p, v, s, more = {}) { const thin = Math.random() < 0.72; (thin ? this.shards : this.ice).add(p, v, { size: thin ? V(s * 0.6, s * (1.6 + Math.random() * 1.6), s * 0.5) : V(s, s * (0.6 + Math.random() * 0.7), s * (0.5 + Math.random() * 0.8)), life: 1.6 + Math.random() * 1.6, color: any(ICE), spin: 14, ...more }); }
@@ -89,6 +89,8 @@ export class Wounds {
   bloom(at, n, len) { for (let i = 0; i < n * this.few; i++) { const a = V(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).normalize(), l = len * (0.5 + Math.random() * 0.7); this.shards.add(at, a.clone().multiplyScalar(9 + Math.random() * 8), { size: V(l * 0.17, l, l * 0.15), life: 2 + Math.random(), color: any([0x8fd0ea, 0xdff2fb, 0xf4faff, 0x4c9bcd]), spin: 6, grow: 0.3 + Math.random() * 0.12, aim: a }); } }
   // A quick bright sliver along the line of the cut.
   slice(at, along, len) { if (this.few < 1) return; this.flash.position.copy(at); this.flash.quaternion.setFromUnitVectors(V(1, 0, 0), along); this.flashLen = len; this.flashT = 0.13; }
+  // A steady stream of meltwater for as long as you keep calling it. rate: drops a second.
+  gush(at, way, rate, speed, dt) { for (let n = rate * this.few * dt + Math.random(); n > 1; n--) { const s = 0.08 + Math.random() * 0.13; this.water.add(at.clone().addScaledVector(way, Math.random() * speed * dt).addScaledVector(jit(), 0.16), way.clone().multiplyScalar(speed * (0.75 + Math.random() * 0.35)).addScaledVector(jit(), speed * 0.2), { size: V(s, s * 1.7, s), life: 1.7, color: any(MELT), drop: 20 }); } }
   jet(where, time) { this.jets.push({ where, time, left: time, due: 0 }); }
   // The body comes apart where it is. `parts` are its slabs, thrown away from `center`.
   shatter(parts, center, { out = 3, lift = 3, push = null, spin = 1.6 } = {}) {
