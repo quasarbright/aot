@@ -58,3 +58,4 @@ body.gym { background: #a9b9d4; color: #fff; font: 600 16px/1.3 Barlow, system-u
 
 /* A hint about dragging would sit on the game's own words. Once you're eaten there's nothing to tap for. */
 .gym.ingame #tell, .gym.over #grip { display: none; }
+@media (hover: none) { .gym #burst em { display: none; } }

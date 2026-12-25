@@ -34,7 +34,7 @@ class Orbit {
 }
 
 // --- the page --------------------------------------------------------------------------------------
-const groups = listed(SCENES).filter((g) => !(touch && g.scenes[0].play)), scenes = groups.flatMap((g) => g.scenes).filter((s) => !s.play);
+const groups = listed(SCENES), scenes = groups.flatMap((g) => g.scenes).filter((s) => !s.play);
 const SPEEDS = [0.0625, 0.125, 0.25, 0.5, 1, 2], NAMES = { 0.0625: '1/16×', 0.125: '1/8×', 0.25: '1/4×', 0.5: '1/2×', 1: '1×', 2: '2×' };
 const MARKS = { jump: 'Jump', land: 'Lands', slide: 'Slides', fire: 'Fires', attach: 'Bites', release: 'Lets go', burst: 'Burst', noburst: 'No gas', wallrun: 'On the wall', walljump: 'Jumps off', slash: 'Cuts', kill: 'Kill', eyes: 'Eyes cut', knee: 'Leg cut', evade: 'Hand cut', grabbed: 'Grabbed', escape: 'Breaks free', tug: 'Tugs', dead: 'Dead', stun: 'Stunned', bump: 'Hits the body', spawn: 'Arrives', attack: 'Attacks', miss: 'Misses' };
 let city, view, hud, stage, scene, sound = null, info = null, playing = true, speed = 1, clockTime = 0, angle = 'Default', chosen = null, side = 0, follow = null, dirty = true, last = 0, wantTick = null, ratio = Math.min(devicePixelRatio || 1, 2), slow = 0;
@@ -126,7 +126,7 @@ function refresh() {
   $('speed').textContent = NAMES[speed]; ui.slower.disabled = speed === SPEEDS[0]; ui.faster.disabled = speed === SPEEDS[SPEEDS.length - 1];
   ui.sound.replaceChildren(icon(sound ? 'loud' : 'quiet')); ui.sound.setAttribute('aria-pressed', String(!!sound)); ui.sound.dataset.tooltip = sound ? 'Turn sound off (M)' : 'Turn sound on (M)'; ui.sound.setAttribute('aria-label', 'Sound');
   const both = giants() && scene.on !== 'lineup' && scene.on !== 'hook'; ui.who.hidden = !both || inGame(); const hero = target() === 'hero'; ui.hero.setAttribute('aria-pressed', String(hero)); ui.giant.setAttribute('aria-pressed', String(!hero));
-  ui.own.hidden = !!scene.act || touch; ui.own.href = `index.html?scene=${scene.id}`;
+  ui.own.hidden = !!scene.act; ui.own.href = `index.html?scene=${scene.id}`;
 }
 function controls() {
   const bar = (...kids) => make('div', { className: 'bar' }, ...kids), views = bar(); views.id = 'views'; ui.angles = {};
@@ -172,7 +172,7 @@ function hold(el) {
 const wait = (text) => { $('wait').hidden = !text; $('wait').textContent = text; };
 async function boot() {
   // The game's own words, frost and marks, from the game's own page, so they can't drift apart from it.
-  const page = new DOMParser().parseFromString(await (await fetch('index.html')).text(), 'text/html'); $('view').after(document.adoptNode(page.getElementById('hud'))); document.querySelector('#grip kbd').textContent = keyName('slash'); document.querySelectorAll('#burst kbd').forEach((k, i) => { k.textContent = keyName(['jump', 'burstDown'][i]); });
+  const page = new DOMParser().parseFromString(await (await fetch('index.html')).text(), 'text/html'); $('view').after(document.adoptNode(page.getElementById('hud'))); document.querySelector('#grip kbd').textContent = touch ? 'Slice' : keyName('slash'); document.querySelectorAll('#burst kbd').forEach((k, i) => { k.textContent = keyName(['jump', 'burstDown'][i]); });
   city = buildCity(); try { view = new View($('view'), city); } catch (e) { console.error(e); return wait('This browser can’t draw 3D graphics (WebGL). Try another browser, or turn on hardware acceleration.'); }
   const { Hud } = await import('./hud.js'); hud = new Hud(false); view.calm = hud.effects.calm = calm; controls(); resize(); addEventListener('resize', resize);
   const find = () => scenes.find((s) => s.id === location.hash.slice(1)); open(find() || scenes[0]); addEventListener('hashchange', () => { const s = find(); if (s && s.id !== scene.id) open(s); });
