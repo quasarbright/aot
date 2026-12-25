@@ -1,7 +1,7 @@
 // Everything drawn flat over the game: crosshair and hook marks, readouts, messages and hints.
 import { V, clamp } from './math.js';
 import { SLASH, BURST } from './config.js';
-import { REACH } from './game.js';
+import { REACH, Game } from './game.js';
 import { Effects } from './effects.js';
 
 const $ = (id) => document.getElementById(id);
@@ -46,7 +46,7 @@ export class Hud {
     this.marks.forEach((m, i) => { const a = p.aim[i], idle = p.hooks[i].state === 'idle' && !p.grabbed && !game.over; let on = idle && a.ok; if (on && p.input && !p.input.split) m.style.transform = `translate(${w / 2}px,${h / 2}px)`; else on = on && this.place(m, a.point, cam, w, h); m.classList.toggle('on', !!on); m.classList.toggle('far', !a.inRange); m.classList.toggle('flesh', !!a.titan); });
     // The ring on the neck is dashed at first, solid once you're behind it and fast enough, and red while letting go would cut. Heels and eyes only show while your axes are ready.
     let near = game.over || p.grabbed || p.attacking ? null : p.nearestTitan(); if (near && near.part !== 'nape' && !p.primed) near = { ...near, part: 'nape' }; const knee = near && near.part !== 'nape';
-    const front = near && !knee && near.titan.in(p.pos).z < near.titan.local.nape.z - 0.6, spot = near && near.titan.point(near.part), show = near && !game.city.world.blocked(cam.position, spot) && this.place($('nape'), spot, cam, w, h); this.cls('nape', 'on', !!show); if (show) { this.cls('nape', 'front', !!front); this.cls('nape', 'knee', !!knee); } if (show) { const fast = !front && p.speed >= (near.part === 'nape' ? SLASH.napeSpeed : SLASH.kneeSpeed); this.cls('nape', 'fast', fast); this.cls('nape', 'now', fast && !p.attacking && cutsNow(near, p)); }
+    const front = near && !knee && (near.titan.in(p.pos).z < near.titan.local.nape.z - 0.6 || Game.faceOn(near.titan, p.vel)), spot = near && near.titan.point(near.part), show = near && !game.city.world.blocked(cam.position, spot) && this.place($('nape'), spot, cam, w, h); this.cls('nape', 'on', !!show); if (show) { this.cls('nape', 'front', !!front); this.cls('nape', 'knee', !!knee); } if (show) { const fast = !front && p.speed >= (near.part === 'nape' ? SLASH.napeSpeed : SLASH.kneeSpeed); this.cls('nape', 'fast', fast); this.cls('nape', 'now', fast && !p.attacking && cutsNow(near, p)); }
     this.finder(alive, p, cam, w, h, game); this.cls('grip', 'on', !!p.grabbed);
     if (p.gas && p.hooked) { this.reeled += dt; if (this.hint === 2 && this.reeled > 0.6) this.nextHint(); }
     if (this.hint === 0 && p.pos.y < 49) this.nextHint();
