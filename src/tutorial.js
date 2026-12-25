@@ -49,7 +49,7 @@ export const STEPS = [
       if (g.player.grounded) t.count = 0;
       t.count += events.filter((e) => e.type === 'attach').length; if (t.count >= SWINGS) { t.count = SWINGS; t.done(); }
     } },
-  { id: 'stop', line: ['On a hook, hold', k('stop'), 'to stop the pull and swing'],
+  { id: 'stop', line: ['On a hook, hold', k('stop'), 'to stop reeling and swing'],
     start(t) { t.coast = 0; },
     tick(t, g, input) { const p = g.player; if (p.hooked && !p.grounded && !p.perched && t.stopped(input) && (t.coast += t.dt) > COAST) t.done(); } },
   burst('d', 'right'),

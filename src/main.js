@@ -31,7 +31,7 @@ const show = (name) => { screen = name; document.body.dataset.screen = name; if 
 const fail = (msg, reload = false) => { $('failText').textContent = msg; $('reload').hidden = !reload; show('fail'); };
 
 function boot() {
-  const touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; if (touch) return fail('This game needs a keyboard and mouse. Open it on a computer.');
+  const touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; if (touch) return fail('This game needs a keyboard and mouse.\nOpen it on a computer.');
   city = buildCity(); game = new Game(city);
   try { view = new View(canvas, city); } catch (e) { console.error(e); return fail('This browser can’t draw 3D graphics (WebGL). Try another browser, or turn on hardware acceleration.'); }
   chase = new ChaseCamera(city.world); front = new MenuScene(city); end = new EndScene(city); input = new Input(canvas); sound = new Sound(store.get('volume', 70) / 100); hud = new Hud(!scene); input.drag = params.has('drag');
@@ -98,7 +98,7 @@ function pause() { if (screen !== 'play') return; pausedAt = performance.now(); 
 function keepBest() { const best = store.get('best2', 0); if (!lesson && game.score > best) store.set('best2', game.score); return best; }
 function finish() {
   input.clear(); sound.hush(); title($('overTitle'), 'A Giant|Ate You'); const near = game.titans.reduce((a, t) => (!a || t.pos.distanceTo(game.player.pos) < a.pos.distanceTo(game.player.pos) ? t : a), null); end.enter(view, near ? near.id % 3 : 2); overAt = performance.now();
-  $('overTip').textContent = { bitten: 'It bites when you fly close to its mouth.', eaten: `Tap ${keyName('slash')} fast to break free. It gets harder each time.` }[game.over.by || game.over.how];
+  $('overTip').textContent = { bitten: 'It bites when you fly close to its mouth.', eaten: `Tap ${keyName('slash')} fast to break free, or cut the hand before it grabs you.` }[game.over.by || game.over.how];
   for (const [id, v] of [['endScore', game.score.toLocaleString('en-US')], ['endKills', game.kills], ['endStreak', game.bestStreak], ['endTime', clock(game.over.time)]]) $(id).textContent = v;
   const best = bestBefore; keepBest(); const fresh = game.score > best; $('endBest').textContent = best.toLocaleString('en-US'); $('newBest').hidden = !fresh; $('bestRow').hidden = fresh || !best; show('over'); if (document.pointerLockElement) document.exitPointerLock();
 }
@@ -125,7 +125,7 @@ function frame(raw, now = Infinity) {
     });
     if (screen === 'play') { const [x, y] = input.ahead(); chase.peek(x * k, y * k); }
     const a = steps.part; chase.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.update(game, chase, a, dt); hud.update(game, view, dt); sound.update(p, !!game.over);
-    if (lesson && lesson.finished) taught(); else if (game.over && screen === 'play' && game.time - game.over.time > 1) finish();
+    if (lesson && lesson.finished) taught(); else if (game.over && screen === 'play' && game.time - game.over.time > 1.3) finish();
   } else if (screen === 'over') end.frame(view, dt, calm());
   else if (screen === 'menu') front.frame(view, dt, calm());
 }

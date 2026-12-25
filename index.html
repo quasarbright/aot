@@ -20,7 +20,7 @@
 
 <div id="hud" aria-hidden="true">
   <canvas id="streaks"></canvas><div id="pop"></div><div id="frost"></div>
-  <div id="grip"><div><p>Tap <kbd></kbd> fast to break free</p><b></b></div></div>
+  <div id="grip"><div><p>Tap <kbd></kbd> fast to break free</p><i><b></b></i></div></div>
   <div class="tally top-left"><span>Time</span><b id="time">00:00</b><span>Giants</span><b id="titans">0</b><span>Nearest</span><b id="nearest">-</b></div>
   <div class="tally top-right"><span>Score</span><b id="score">0</b><span>Kills</span><b id="kills">0</b><span>Streak</span><b id="streak">0</b><i class="thin" id="streakLine"><i id="streakBar"></i></i></div>
   <div id="burst"><span>Gas</span><svg viewBox="-6 -6 352 36"><path class="rim" d="M0 12L17 0H302L340 9L314 24H11Z"/><path class="well" d="M0 12L17 0H302L340 9L314 24H11Z"/></svg><i><i id="burstFill"></i><svg class="thirds" viewBox="0 0 340 24"><path d="M115 0L108 24M228 0L221 24"/></svg></i><em><kbd>E</kbd> up <kbd>Q</kbd> down</em></div>
@@ -38,11 +38,11 @@
 </div>
 
 <main id="menus">
-  <section class="screen for-loading"><img class="logo" src="logo.svg" alt="Ymirfall"><p>Loading</p></section>
+  <section class="screen for-loading"><img class="logo" src="logo.svg" alt="Ymirfall"><p>Loading<i class="going"></i></p></section>
   <section class="screen for-fail"><h1><img class="logo" src="logo.svg" alt="Ymirfall"></h1><p id="failText"></p><button class="item go" id="reload" hidden>Reload</button></section>
   <section class="screen for-menu">
     <h1><img class="logo" src="logo.svg" alt="Ymirfall"></h1>
-    <p class="goal">Cut the back of a giant’s neck to kill it.<br>Giants never stop coming. Score all you can before one gets you.</p>
+    <p class="goal">Cut the back of a giant’s neck to kill it.<br>Giants never stop coming.<br>Score all you can before one gets you.<span id="menuBest" hidden></span></p>
     <div class="items"><button class="item go" id="play">Play</button><button class="item" id="tutorial">Tutorial</button><button class="item" data-open="controls">Controls</button><button class="item" data-open="settings">Settings</button></div>
   </section>
   <section class="screen for-pause">
@@ -58,7 +58,7 @@
     <div class="items"><button class="item go" id="again">Play Again</button><button class="item" id="menu2">Main Menu</button></div>
   </section>
   <section class="screen for-taught"><h2 data-carve="84">You’re Ready</h2><p id="taughtText"></p><div class="items"><button class="item go" id="taughtPlay">Play</button><button class="item" id="taughtMenu">Main Menu</button></div></section>
-  <section class="screen in-controls"><div class="panel wide"><h2 data-carve="38">Controls</h2><p class="said" role="status"></p><div class="keys"></div><div class="bursts"></div><button class="plain" id="resetKeys">Reset to Defaults</button></div><button class="item back">Back</button></section>
+  <section class="screen in-controls"><div class="panel wide"><div class="head"><h2 data-carve="38">Controls</h2><p class="said" role="status"></p><button class="plain" id="resetKeys">Reset to Defaults</button></div><div class="keys"></div><div class="bursts"></div></div><button class="item back">Back</button></section>
   <section class="screen in-settings"><div class="panel"><h2 data-carve="38">Settings</h2><div class="settings"></div></div><button class="item back">Back</button></section>
   <mike-footer overlay></mike-footer>
 </main>
