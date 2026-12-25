@@ -40,7 +40,7 @@ test('No hook on the giant for 5 seconds pays 400, no hook on anything pays 1,00
   assert.equal(more({ hook: 0 }), 400); assert.equal(more({ hook: -1, on: -4.9 }), 0); assert.equal(more({ hook: -1, on: -5.1 }), 400); assert.equal(more({}), 1400); assert.equal(more({ hook: -4.9 }), 400); assert.equal(more({ foot: -4.9 }), 0); assert.equal(more({ hook: 0, foot: -4.9 }), 0); assert.equal(more({ foot: -5.1 }), 1400);
   assert.ok(Math.abs(kill({ down: true }).points * 2 - kill({}).points) <= 20); assert.deepEqual([kill({}).rank, kill({ hook: 0 }).rank], [plain.rank, plain.rank]);
   const slow = (free) => gradeKill({ speed: 32, off: 0.8, free }); assert.ok(!slow({}).great && !slow({ giant: true }).great && slow({ giant: true, none: true }).great);
-  assert.deepEqual(bonusLines(kill({}).bonuses).map(([n]) => n), ['No hook', 'Speed', 'No hook on giant', 'Accuracy']);
+  assert.deepEqual(bonusLines(kill({}).bonuses).map(([n]) => n), ['No hook', 'No hook on giant', 'Speed', 'Accuracy']);
 });
 test('Running on a wall or hanging from one counts as in the air, a roof, the street and a slide do not', () => {
   const g = fresh(V(0, 40, 60)), p = g.player, at = (o) => { g.time = 50; g.footAt = 0; Object.assign(p, { grounded: false, wall: 0, wallRun: null, perched: false, sliding: false, grabbed: null }, o); g.noteHooks(); return g.footAt === 50; };

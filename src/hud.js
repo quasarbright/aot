@@ -29,9 +29,9 @@ const BY_THUMB = {
 };
 export { clock };
 
-// Each bonus worth naming, biggest first.
+// Each bonus worth naming, the no-hook ones first.
 const BONUS = { none: 'No hook', giant: 'No hook on giant', speed: 'Speed', accuracy: 'Accuracy' };
-export const bonusLines = (b = {}) => Object.entries(b).map(([k, v]) => [BONUS[k], Math.round(v / 10) * 10]).filter(([, v]) => v >= SCORE.show).sort((a, c) => c[1] - a[1]);
+export const bonusLines = (b = {}) => Object.entries(b).map(([k, v]) => [BONUS[k], Math.round(v / 10) * 10]).filter(([, v]) => v >= SCORE.show);
 // Hanging still on a giant with its neck out of reach.
 export function stuckOn(p) { const h = p.hooks.find((k) => k.state === 'attached' && k.titan && !k.titan.dead); return !!h && !p.grounded && !p.grabbed && p.speed < 3 && h.titan.point('nape', p.pos).distanceTo(p.pos) > REACH.nape + 0.5 && h.titan.capsules().some((c) => closestOnSegment(p.pos, c.a, c.b).distanceTo(p.pos) < c.r + 3); }
 export class Hud {
