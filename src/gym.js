@@ -102,7 +102,7 @@ const faster = (by) => { speed = SPEEDS[clamp(SPEEDS.indexOf(speed) + by, 0, SPE
 const pick = (name) => { if (name === 'Default' && scene.view === 'game') { chosen = null; name = 'Game'; } angle = name; chosen = name === 'Default' || scene.view === 'game' ? null : name; aim(); centerPicture(); refresh(); };
 function setSound() { if (!sound) { sound = new Sound(0.7); sound.start(); if (!playing) sound.pause(); } else { sound.hush(); sound.pause(); sound = null; } refresh(); }
 function refresh() {
-  for (const [name, b] of Object.entries(ui.angles)) b.setAttribute('aria-pressed', String(name === angle));
+  for (const [name, b] of Object.entries(ui.angles)) b.setAttribute('aria-pressed', String(name === angle)); ui.angles.Default.disabled = scene.view === 'game'; ui.angles.Default.dataset.tooltip = scene.view === 'game' ? 'This scene is about what you see while playing' : 'This scene’s own angle (0)';
   ui.play.replaceChildren(icon(playing ? 'pause' : 'play', !playing)); ui.play.setAttribute('aria-label', playing ? 'Pause' : 'Play'); ui.play.dataset.tooltip = playing ? 'Pause (Space)' : 'Play (Space)';
   $('speed').textContent = NAMES[speed]; ui.slower.disabled = speed === SPEEDS[0]; ui.faster.disabled = speed === SPEEDS[SPEEDS.length - 1]; ui.slower.dataset.tooltip = ui.slower.disabled ? 'As slow as it goes' : 'Half the speed (−)'; ui.faster.dataset.tooltip = ui.faster.disabled ? 'As fast as it goes' : 'Twice the speed (+)';
   ui.sound.replaceChildren(icon(sound ? 'loud' : 'quiet')); ui.sound.setAttribute('aria-pressed', String(!!sound)); ui.sound.dataset.tooltip = sound ? 'Turn sound off (M)' : 'Turn sound on (M)'; ui.sound.setAttribute('aria-label', 'Sound');
@@ -114,6 +114,8 @@ function controls() {
   for (const [name, tip] of [['Default', 'This scene’s own angle (0)'], ['Game', 'What you see while playing (G)'], ['Front', 'From the front (1)'], ['Behind', 'From behind (2)'], ['Left', 'From its left (3)'], ['Right', 'From its right (4)'], ['Above', 'From above (5)']]) views.append(ui.angles[name] = button(name, tip, () => pick(name), name));
   ui.hero = button('Follow the hero', 'Keep the hero in the middle', () => { follow = 'hero'; aim(); refresh(); }, 'Hero'); ui.giant = button('Follow the giant', 'Keep the giant in the middle', () => { follow = scene.on === 'hero' ? 'giant' : scene.on; aim(); refresh(); }, 'Giant'); ui.who = bar(ui.hero, ui.giant); ui.who.id = 'who';
   ui.own = make('a', { className: 'link bar', id: 'own' }, 'Play It Yourself', icon('out')); ui.own.dataset.tooltip = 'Play this scene in the real game'; $('angles').append(views, ui.who, ui.own);
+  // On a phone held sideways the angles stay away until asked for.
+  ui.look = button('Angle', '', () => document.body.classList.toggle('angling'), 'Angle'); ui.look.id = 'look'; $('angles').before(ui.look); views.addEventListener('click', () => document.body.classList.remove('angling'));
   ui.play = button('Play', '', () => pause()); ui.play.id = 'go'; ui.slower = button('Slower', 'Half the speed (−)', () => faster(-1), icon('slower')); ui.faster = button('Faster', 'Twice the speed (+)', () => faster(1), icon('faster')); ui.sound = button('Sound', '', setSound);
   const near = bar(button('Previous scene', 'Previous scene (↑)', () => go(-1), icon('prev', true)), button('Next scene', 'Next scene (↓)', () => go(1), icon('next', true))); near.id = 'near'; $('title').before(near);
   $('run').append(bar(button('Back one step', 'Back one step (←)', () => nudge(-1), icon('back')), ui.play, button('Forward one step', 'Forward one step (→)', () => nudge(1), icon('on'))), bar(ui.slower, make('output', { id: 'speed' }), ui.faster), bar(ui.sound));
@@ -164,13 +166,15 @@ function hold(el) {
   }, { passive: false });
 }
 
+// Back from playing a scene: the list is open where you left it.
+function returned(row) { row.closest('details').open = true; document.body.classList.add('listing'); row.scrollIntoView({ block: 'center' }); row.focus({ preventScroll: true }); }
 const wait = (text) => { $('wait').hidden = !text; $('wait').textContent = text; };
 async function boot() {
   // The game's own words, frost and marks, from the game's own page, so they can't drift apart from it.
   const page = new DOMParser().parseFromString(await (await fetch('index.html')).text(), 'text/html'); $('view').after(document.adoptNode(page.getElementById('hud'))); document.querySelector('#grip kbd').textContent = touch ? 'Slice' : keyName('slash'); document.querySelectorAll('#burst kbd').forEach((k, i) => { k.textContent = keyName(['jump', 'burstDown'][i]); });
   city = buildCity(); try { view = new View($('view'), city); } catch (e) { console.error(e); return wait('This browser can’t draw 3D graphics (WebGL). Try another browser, or turn on hardware acceleration.'); }
   const { Hud } = await import('./hud.js'); hud = new Hud(false); view.calm = hud.effects.calm = calm; controls(); resize(); addEventListener('resize', resize);
-  const find = () => scenes.find((s) => s.id === location.hash.slice(1)); open(find() || scenes.find((s) => s.id === 'kill')); addEventListener('hashchange', () => { const s = find(); if (s && s.id !== scene.id) open(s); });
+  const back = document.querySelector(`#groups a[href$="scene=${CSS.escape(location.hash.slice(1))}"]`), find = () => scenes.find((s) => s.id === location.hash.slice(1)); open(find() || scenes.find((s) => s.id === 'kill')); if (back) returned(back); addEventListener('hashchange', () => { const s = find(); if (s && s.id !== scene.id) open(s); });
   $('view').addEventListener('webglcontextlost', (e) => { e.preventDefault(); playing = false; wait('The 3D view stopped working. Reload the page to carry on.'); });
   window.gym = { events: () => info.log.filter((e) => MARKS[e.type] && e.tick > 5).map((e) => e.tick * TICK), get stage() { return stage; }, get scene() { return scene; }, view, orbit, seek: (t) => seek(Math.round(t * 50)), open: (id) => open(scenes.find((s) => s.id === id)), pick, pause, draw: () => { draw(0, 1); dirty = false; }, scenes }; // for checks
   wait(''); requestAnimationFrame(loop);
