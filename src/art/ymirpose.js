@@ -23,7 +23,7 @@ export function solveYmir(p) {
   const torso = (v) => turnY(turnZ(turnX(v, -p.pitch), p.roll), p.twist).add(j.pelvis);
   j.waist = turnY(turnX(V(0, B.waist, 0), -p.pitch * 0.5), p.twist * 0.4).add(j.pelvis); j.chest = torso(V(0, B.spine, -0.2));
   const head = (v) => turnY(turnZ(turnX(v, -p.pitch * 0.45 - p.headPitch), p.roll * 0.5 + p.headRoll), p.twist + p.headYaw).add(j.neck);
-  j.neck = torso(V(0, B.spine + B.neck, -0.7)); j.headTop = head(V(0, B.head, -0.9)); j.eyes = head(V(0, 2.3, -2.7)); j.face = head(V(0, 2, -3.2)); j.mouth = head(V(0, 0.75, -2.7));
+  j.neck = torso(V(0, B.spine + B.neck, -0.7)); j.headTop = head(V(0, B.head, -0.9)); j.eyes = head(V(0, 2.5, -3.0)); j.face = head(V(0, 2.2, -3.6)); j.mouth = head(V(0, 0.75, -3.0));
   j.nape = torso(V(0, B.spine + 1.3, 1.6));
   for (const [s, k] of SIDES) {
     const sh = j['shoulder' + s] = torso(V(k * B.shoulder, B.spine - B.shoulderDrop, 0)), c = p['cover' + s];

@@ -1,7 +1,7 @@
 // Everything drawn flat over the game: crosshair and hook marks, readouts, messages and hints.
 import { V, clamp } from './math.js';
 import { BURST } from './config.js';
-import { cutsNow, Game } from './game.js';
+import { cutsNow } from './game.js';
 import { Effects } from './effects.js';
 import { overCross } from './marks.js';
 import { SLIPS, BUTTONS } from './tutorial.js';
@@ -12,9 +12,9 @@ const clock = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Ma
 const K = (id) => `<kbd>${keyName(id).replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</kbd>`;
 const HINTS = [
   { id: 'run', text: () => `Hold ${K('forward')} to run off the wall` },
-  { id: 'hook', text: () => `When a green mark shows, hold ${K('hookL')} or ${K('hookR')} to shoot a hook there` },
+  { id: 'hook', text: () => `When a green mark shows, hold ${K('hook')} to shoot your hook there` },
   { id: 'stop', text: () => `While hooked, hold ${K('stop')} to stop reeling and swing` },
-  { id: 'slash', text: () => `Come in from behind, holding ${K('slash')}. Let go of ${K('slash')} when the ring on its neck turns red` },
+  { id: 'slash', text: () => `Reel in, holding ${K('slash')} as you go. Let go of the hook close to the neck, then let go of ${K('slash')} when the ring turns red` },
 ];
 // The same, by thumb.
 const thumbs = () => document.body.classList.contains('touch');
@@ -22,14 +22,13 @@ const BY_THUMB = {
   run: 'Hold the up arrow to run off the wall',
   hook: 'Drag to look around. When a green mark shows, tap to shoot a hook there',
   stop: 'Tap somewhere new to swing on, or tap Slice to let go',
-  both: 'Tap twice to shoot both hooks',
   burst: 'Tap Jump in the air to burst up',
-  slash: 'Come in from behind. Hold Slice, then let go when the ring on its neck turns red',
+  slash: 'Fly at its neck. Hold Slice, then let go when the ring turns red',
 };
 export { clock };
 
 export class Hud {
-  constructor(remember = true) { this.effects = new Effects(); $('shout').onanimationend = () => { if (!$('shout').classList.contains('held')) $('shout').className = ''; }; this.remember = remember; this.quiet = !remember; this.last = {}; this.hint = 0; this.reeled = 0; try { this.hint = +localStorage.getItem('aot.hint') || 0; } catch { /* private mode */ } try { this.both = +localStorage.getItem('aot.both') || 0; } catch { /* private mode */ } try { this.freed = !!localStorage.getItem('aot.freed'); } catch { /* private mode */ } if (this.quiet) this.hint = HINTS.length; try { $('burst').classList.toggle('known', !!localStorage.getItem('aot.burst')); } catch { /* private mode */ } this.marks = [$('markL'), $('markR')]; this.v = V(); onKeys(() => { this.last.hint = this.shown = null; }); new MutationObserver(() => { if (this.byThumb !== thumbs()) { this.byThumb = thumbs(); this.last.hint = this.shown = null; } }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
+  constructor(remember = true) { this.effects = new Effects(); $('shout').onanimationend = () => { if (!$('shout').classList.contains('held')) $('shout').className = ''; }; this.remember = remember; this.quiet = !remember; this.last = {}; this.hint = 0; this.reeled = 0; try { this.hint = +localStorage.getItem('aot.hint') || 0; } catch { /* private mode */ } try { this.freed = !!localStorage.getItem('aot.freed'); } catch { /* private mode */ } if (this.quiet) this.hint = HINTS.length; try { $('burst').classList.toggle('known', !!localStorage.getItem('aot.burst')); } catch { /* private mode */ } this.marks = [$('mark')]; this.v = V(); onKeys(() => { this.last.hint = this.shown = null; }); new MutationObserver(() => { if (this.byThumb !== thumbs()) { this.byThumb = thumbs(); this.last.hint = this.shown = null; } }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
   text(id, v) { if (this.last[id] !== v) { this.last[id] = v; $(id).textContent = v; } }
   cls(id, name, on) { const k = id + name; if (this.last[k] !== on) { this.last[k] = on; $(id).classList.toggle(name, on); } }
   reset() { this.effects.reset(); $('shout').className = ''; $('note').className = ''; $('tip').className = ''; this.reeled = 0; }
@@ -40,9 +39,9 @@ export class Hud {
   flash(id) { const e = $(id); e.classList.remove('flash'); void e.getBoundingClientRect(); e.classList.add('flash'); }
   react(e, game) {
     const cut = { knee: 'It can’t walk', eyes: 'It can’t see you', evade: 'It can’t use that hand' }[e.type]; if (cut || e.type === 'kill') { $('shout').className = ''; if (cut) this.effects.hit(e.type, 'cut', cut); else this.effects.hit(e.rank, e.rank, `+${e.points.toLocaleString('en-US')}`, e.streak, e.great); } else if (e.type === 'miss') this.shout('Missed', e.why, 'bad quiet'); else if (e.type === 'escape' && !e.dropped) this.shout('You Broke Free', '', 'fine'); else if (e.type === 'grabbed') this.shout('Grabbed', '', 'bad'); else if (e.type === 'stun') this.shout('You’re Stunned', '', 'bad held'); else if (e.type === 'up') { if ($('shout').classList.contains('held')) $('shout').className = ''; } else if (e.type === 'dead') this.shout('Eaten', '', 'bad');
-    else if (e.type === 'nohook') this.flash(e.side ? 'markR' : 'markL'); else if (e.type === 'slash') { if (this.tied) this.untie(); } else if (e.type === 'glance') this.shout('Scratched', 'Let go of your hooks to cut the neck', 'bad quiet'); else if (e.type === 'nohands') { this.tied = 'one'; this.tip(`Both hands are on hooks. Let go of ${game.player.nearestTitan()?.part === 'nape' ? 'both to cut the neck' : 'one to slice'}`); } else if (e.type === 'noburst') { if (e.ground) this.tip('You can only burst in the air'); else this.flash('burst'); }
+    else if (e.type === 'nohook') this.flash('mark'); else if (e.type === 'slash') { if (this.tied) this.untie(); } else if (e.type === 'glance') this.shout('Scratched', 'Let go of the hook to cut the neck', 'bad quiet'); else if (e.type === 'noburst') { if (e.ground) this.tip('You can only burst in the air'); else this.flash('burst'); }
     if (e.type === 'burst' && ['up', 'down'].includes(e.key) && !this.quiet) { $('burst').classList.add('known'); try { localStorage.setItem('aot.burst', 1); } catch { /* private mode */ } } // its keys show until you've used it
-    if (e.type === 'kill' && !thumbs() && !this.quiet) { this.freed = true; if (this.remember) try { localStorage.setItem('aot.freed', 1); } catch { /* private mode */ } } // killed one, so you know to let go of your hooks
+    if (e.type === 'kill' && !thumbs() && !this.quiet) { this.freed = true; if (this.remember) try { localStorage.setItem('aot.freed', 1); } catch { /* private mode */ } } // killed one, so you know to let go of the hook
     if (this.lesson) return;
     if (e.type === 'release' && this.hint === 2 && thumbs()) this.nextHint();
     if (e.type === 'attach' && this.hint === 1 && e.point.distanceTo(game.player.pos) > 3) this.nextHint(); if (e.type === 'slash' && this.hint === 3 && this.last.hint === 'slash') this.nextHint();
@@ -76,27 +75,26 @@ export class Hud {
     this.effects.update(p.speed, dt, !game.over && !p.grabbed); this.cls('cutword', 'off', !!p.primed); // out of the way for the next cut
     cam.updateMatrixWorld();
     const goal = game.over || p.grabbed ? null : p.nearestTitan(), neck = goal && goal.part === 'nape' && p.primed && !(p.input && p.input.cutDrops) && goal.point.distanceTo(p.pos) < 14; // about to cut a neck, which takes both hands
-    if (this.tied && p.freeHands >= (this.tied === 'one' ? 1 : 2)) this.untie();
-    if (!neck) this.asked = false; else if (!this.asked && !this.freed && p.freeHands < 2) { this.asked = true; this.tied = 'both'; this.tip('Let go of your hooks to cut the neck'); }
-    // One mark per hook, where it would land: a green bracket on its own side when it will reach (gold on a giant), a small cross when it won't.
+    if (this.tied && p.freeHands === 2) this.untie();
+    if (!neck) this.asked = false; else if (!this.asked && !this.freed && p.freeHands < 2) { this.asked = true; this.tied = true; this.tip('Let go of the hook to cut the neck'); }
+    // Where the hook would land: a pair of green brackets when it will reach (gold on a giant), small crosses when it won't.
     let under = false; const k = w >= 1800 && h >= 1100 ? 1.4 : 1; // the size step in style.css
     this.marks.forEach((m, i) => {
       const a = p.aim[i], idle = p.hooks[i].state === 'idle' && !neck && !p.grabbed && !p.stun && !game.over, wide = !!a.titan && a.point.distanceTo(a.titan.point('nape')) < 1.3; let on = idle && a.ok; // on a neck the brackets open up around the ring
-      if (on && !a.snapped) m.style.transform = `translate(${w / 2}px,${h / 2}px)`; else if (on && (on = this.place(m, a.point, cam, w, h))) under = under || overCross(this.v.x * w / 2, -this.v.y * h / 2, i, wide, k);
+      if (on && !a.snapped) m.style.transform = `translate(${w / 2}px,${h / 2}px)`; else if (on && (on = this.place(m, a.point, cam, w, h))) under = under || overCross(this.v.x * w / 2, -this.v.y * h / 2, wide, k);
       m.classList.toggle('on', !!on); m.classList.toggle('far', !a.inRange); m.classList.toggle('flesh', !!a.titan); m.classList.toggle('wide', wide);
     });
     this.cls('cross', 'under', under);
-    // The ring on the neck is dashed at first, solid once you're behind it, and red while letting go would cut. Heels and eyes only show while your axes are ready.
-    let near = game.over || p.grabbed || p.attacking ? null : p.nearestTitan(); if (near && near.part !== 'nape' && !p.primed) near = { ...near, part: 'nape' }; const knee = near && near.part !== 'nape';
-    const front = near && !knee && (near.titan.in(p.pos).z < near.titan.local.nape.z - 0.6 || Game.faceOn(near.titan, p.vel)), spot = near && near.titan.point(near.part), show = near && !game.city.world.blocked(cam.position, spot) && this.place($('nape'), spot, cam, w, h); this.cls('nape', 'on', !!show); if (show) { this.cls('nape', 'front', !!front); this.cls('nape', 'knee', !!knee); ['no-l', 'no-r'].forEach((c, i) => this.cls('nape', c, !knee && p.primed && !p.free(i) && !(p.input && p.input.cutDrops))); } if (show) { const fast = !front; this.cls('nape', 'fast', fast); this.cls('nape', 'now', fast && !p.attacking && cutsNow(near, p)); }
+    // The ring on the neck is red while letting go would cut. Heels and eyes only show while your axes are ready.
+    let near = game.over || p.grabbed || p.attacking ? null : p.nearestTitan(); if (near && near.part !== 'nape' && !p.primed) near = { ...near, part: 'nape', point: near.titan.point('nape', p.pos) }; const knee = near && near.part !== 'nape';
+    const spot = near && near.point, show = near && !game.city.world.blocked(cam.position, spot) && this.place($('nape'), spot, cam, w, h); this.cls('nape', 'on', !!show); if (show) { this.cls('nape', 'knee', !!knee); this.cls('nape', 'no-l', !knee && p.primed && !p.free(0) && !(p.input && p.input.cutDrops)); } if (show) { this.cls('nape', 'fast', true); this.cls('nape', 'now', !p.attacking && cutsNow(near, p)); }
     this.finder(alive, p, cam, w, h, game); this.cls('grip', 'on', !!p.grabbed); if (p.grabbed) $('grip').style.setProperty('--struggle', game.struggle.toFixed(3));
     if (this.lesson) { this.lessonLine(); this.lessonKeys(); return; }
     if (p.hooked && !p.grounded && p.input && p.input.stop) { this.reeled += dt; if (this.hint === 2 && this.reeled > 0.6) this.nextHint(); }
     if (this.hint === 0 && p.pos.y < 49) this.nextHint();
     const reach = p.aim.some((a) => a.ok && a.inRange), ok = [true, !p.hooked && !p.grounded || reach && !p.hooked, p.hooked, !p.grounded && alive.length > 0][this.hint];
     const hint = HINTS[this.hint], spare = thumbs() && this.hint > 2 && !this.quiet && !p.grounded && !p.primed && !p.nearestTitan(); // nothing to cut, so there's time for the finer points, until you've done each once
-    if (p.both && !this.both) { this.both = 1; if (this.remember) try { localStorage.setItem('aot.both', 1); } catch { /* private mode */ } }
-    const more = !spare ? '' : !p.hooked && p.tank >= BURST.cost && !$('burst').classList.contains('known') ? 'burst' : p.hooked && !this.both ? 'both' : '';
+    const more = !spare ? '' : !p.hooked && p.tank >= BURST.cost && !$('burst').classList.contains('known') ? 'burst' : '';
     const want = game.over || p.grabbed ? '' : more || (hint && ok ? hint.id : ''); if (this.last.hint !== want) { this.last.hint = want; if (want) $('hint').innerHTML = thumbs() ? BY_THUMB[want] : hint.text(); $('hint').classList.toggle('on', !!want); }
   }
   // Points to the closest titan: above its head from a distance, at the edge of the screen when it's out of view.
