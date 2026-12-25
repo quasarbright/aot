@@ -598,7 +598,7 @@ export class Player {
   // The movement keys push where you're looking, less the closer you are to top speed that way.
   airKeys(share) {
     const { input } = this; if (!FEEL.control || (!input.x && !input.y)) return;
-    const look = dir(flat(input.look)), want = dir(look.multiplyScalar(input.y).addScaledVector(rightOf(look), input.x));
+    const look = dir(flat(input.look)), want = dir(look.clone().multiplyScalar(input.y).addScaledVector(rightOf(look), input.x));
     this.push(want, AIR.push * share * FEEL.control * clamp01(1.25 - this.vel.dot(want) / (0.8 * LIMIT.horizontal)));
   }
 

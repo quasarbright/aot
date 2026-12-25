@@ -25,7 +25,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Downward pull while reeling, two hooks / one | 4 / 6 | one hook, 4 | Same |
 | Downward pull while hooked, not reeling | 15 | 15 | |
 | W and S while gassing on a hook | nothing | W adds up to 11 of push where you look, S takes 30% off the pull and pushes back | My note: more control of my airspeed, but not much. The `feel` gym page changes both |
-| A and D while gassing on a hook | bend the pull a little | bend it twice as much | Same |
+| A and D while gassing on a hook | bend the pull a little | bend it twice as much, and push that way too, with or without the reel | Same. Until 2026-12-25 the push was missing with A or D alone and went the wrong way with S |
 | Sideways speed kept each step while reeling, two hooks / one | 0.92 / 0.97 | one hook, 0.92 | Same |
 | Letting go of a hook | keeps your speed | keeps your speed | |
 | Free air push | 25, uses gas | 25, but only adds speed up to 16 m/s after 1 second off a hook. No gas | Air movement is free, and it shouldn't be faster than hooking |
