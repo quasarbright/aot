@@ -90,7 +90,7 @@ function capture(then, orStay = false) {
 }
 function teach(l) { lesson = l; hud.teach(l); document.body.classList.toggle('teaching', !!l); }
 function taught() { input.clear(); sound.hush(); if (!lesson.skipped) { store.set('taught', 1); hud.learned(); } teach(null); show('taught'); if (document.pointerLockElement) document.exitPointerLock(); }
-function begin(tutorial = false) { capture(() => { bestBefore = store.get('best', 0); end.leave(); front.leave(view.camera); game = new Game(city); view.reset(); hud.reset(); teach(tutorial ? new Tutorial(game) : null); chase.reset(game.player.pos, 0, tutorial ? 0.1 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
+function begin(tutorial = false) { capture(() => { bestBefore = store.get('best', 0); end.leave(); front.leave(view.camera); game = new Game(city); view.reset(); hud.reset(); teach(tutorial ? new Tutorial(game) : null); chase.reset(game.player.pos, tutorial ? 0.35 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
 let pausedAt = 0, bestBefore = 0, overAt = 0;
 function pause() { if (screen !== 'play') return; pausedAt = performance.now(); keepBest(); input.clear(); game.player.primed = false; sound.pause(); if (document.pointerLockElement) document.exitPointerLock(); $('stuck').hidden = true; show(game.over ? 'over' : 'pause'); if (game.over) finish(); }
 // Runs only end when you die, so a best score counts however you stop.
