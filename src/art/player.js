@@ -57,7 +57,7 @@ export function joints(p) {
   return j;
 }
 
-const C = Object.fromEntries(Object.entries({ jacket: 0x9d5cae, jacketDark: 0x74428a, shirt: 0xeadfca, skin: 0xffb48a, hair: 0xe0b65f, pants: 0x566386, cloth: 0x4a5676, belt: 0x6b4830, boot: 0x7a4e38, fur: 0xf3eee4, scarf: 0xff8a2a, wood: 0xb67c4a, steel: 0xc3d0dc, steelDark: 0x66748a, iron: 0x3b4152, edge: 0xffb14a, rope: 0xd8452c, eye: 0x2a2233, brow: 0xb98a3e }).map(([k, v]) => [k, new THREE.Color(v)]));
+const C = Object.fromEntries(Object.entries({ jacket: 0x9d5cae, jacketDark: 0x74428a, shirt: 0xeadfca, skin: 0xffb48a, hair: 0xe0b65f, pants: 0x566386, cloth: 0x4a5676, belt: 0x6b4830, boot: 0x7a4e38, fur: 0xf3eee4, scarf: 0xff8a2a, wood: 0xb67c4a, steel: 0xc3d0dc, steelDark: 0x66748a, iron: 0x3b4152, edge: 0xffb14a, rope: 0xd8452c, horn: 0xffe6b0, eye: 0x2a2233, brow: 0xb98a3e }).map(([k, v]) => [k, new THREE.Color(v)]));
 
 // Half outlines around the body, by height above the hips: [side, front to back], front middle first.
 const HIPS = [
@@ -121,6 +121,10 @@ function build() {
     skin.loft([ring(0.196, 0.108, 0.132), ring(0.222, 0.114, 0.138)], () => vary(C.edge, 0.95)); skin.loft([[0.215, 0.017, -0.139], [0.165, 0.013, -0.138], [0.118, 0.018, -0.146]].map(([y, a, z]) => ({ w: W, pts: [h(-a, y, z), h(a, y, z), h(a, y, z + 0.014), h(-a, y, z + 0.014)] })), () => C.edge); skin.loft(dome.map((r) => ring(...r)), (i, k) => vary(k % 2 ? C.steel : C.steelDark, k % 2 ? 0.9 : 1.15));
     for (const turn of [0, 1]) for (const k of [-1, 1]) { const at = ([y, a, b, dz], o) => { const r = turn ? [k * (a + 0.006), 0] : [0, k * (b + 0.006)]; return { w: W, pts: [[-0.013, 0], [0.013, 0], [0.013, 0.014], [-0.013, 0.014]].map(([u, q]) => (turn ? h(r[0] * (1 + q * 2) , y + q, dz + u) : h(u, y + q, dz + r[1] * (1 + q * 2)))) }; }; skin.loft((k > 0) === !!turn ? dome.map(at) : dome.map((d) => { const l = at(d); l.pts.reverse(); return l; }), () => C.edge); }
     skin.spike(ngon(6, 0.024, 0.024, 0, 0.012).map(([x, z]) => h(x, 0.336, z)), h(0, 0.385, 0.012), W, C.edge);
+    // Two horns, out from the sides of the cap and curving up to a point.
+    for (const k of [-1, 1]) { const line = new THREE.CatmullRomCurve3([[0.082, 0.262, 0.002], [0.15, 0.272, -0.004], [0.205, 0.325, -0.012], [0.222, 0.405, -0.02], [0.2, 0.478, -0.03]].map(([x, y, z]) => V(x * k, y, z))), wide = [0.036, 0.034, 0.03, 0.0245, 0.0175, 0.003];
+      const horn = (u, r) => { const c = line.getPoint(u), d = line.getTangent(u), a = V(0, 0, 1), b = d.clone().cross(a).normalize(); return { w: W, pts: ngon(6, r, r).map(([x, y]) => { const v = c.clone().addScaledVector(b, x * k).addScaledVector(a, y); return h(v.x, v.y, v.z); }) }; };
+      skin.loft(wide.map((r, i) => horn(i / 5, r)), (i) => vary(C.horn, 1.06 - i * 0.1)); skin.loft([horn(0.1, 0.042), horn(0.2, 0.041)], () => C.edge); }
     const knot = (t) => ({ w: t < 0.3 ? W : { head: 0.35, chest: 0.65 }, pts: ngon(6, t > 0.95 ? 0.014 : 0.034 - t * 0.008, t > 0.95 ? 0.012 : 0.026 - t * 0.006).map(([x, z]) => h(x, 0.13 - t * 0.3, 0.105 + 0.045 * Math.sin(t * 2.4) + z)) }); skin.loft([0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].map((t, i) => { const r = knot(t); if (i % 2) r.pts.forEach((v) => v.lerp(h(0, 0.13 - t * 0.3, 0.105 + 0.045 * Math.sin(t * 2.4)), 0.32)); return r; }), () => vary(C.hair, 1.05)); skin.loft([knot(0.7), knot(0.76)], () => C.scarf); skin.loft([knot(0.76), knot(0.86), knot(1)], () => vary(C.hair, 1.15));
   }
   for (const s of ['L', 'R']) {
@@ -233,16 +237,17 @@ export class PlayerArt {
     // Going up, the hips hang out from the wall. Jumping off a side run, the body stays by the wall for a moment, coiled, before it goes.
     this.out = lerp(this.out || 0, climb * 0.15, ease); const coil = kick >= 0 && !p.wall ? Math.max(0, 1 - kick / 0.55) ** 2 * Math.min(p.kick.t, 0.09) * 9 : 0; if (p.wallNormal) pos.addScaledVector(p.wallNormal, this.out - coil);
     this.held = p.grabbed ? lerp(this.held || 0, 0.2, 1 - Math.exp(-9 * dt)) : 0; pos.y += this.held; // in the fist: head and shoulders out of the top, boots out of the bottom
-    const down = p.grabbed && this.dropTo ? this.dropTo.k : 0; if (down) { pos.lerp(this.dropTo.at, down * down); pos.y += Math.sin(down * Math.PI) * 0.5; } this.group.scale.setScalar(1 - 0.35 * down ** 3); // and in you go
+    const down = this.dropTo ? this.dropTo.k : 0; if (down) { pos.lerp(this.dropTo.at, down * down); if (!this.dropTo.bite) pos.y += Math.sin(down * Math.PI) * 0.5; } this.group.scale.setScalar(1 - 0.4 * clamp01((down - 0.8) / 0.2)); // and in you go
     if (p.grabbed && !this.caught) this.caught = { off: (this.last || pos).clone().sub(pos), t: 0 }; else if (!p.grabbed) this.caught = null; if (this.caught && (this.caught.t += dt) < 0.24 && this.caught.off.length() < 6) pos.addScaledVector(this.caught.off, 1 - smooth(this.caught.t / 0.24)); this.last = pos.clone(); // swept into the hand, not put there
     this.group.position.copy(pos); this.group.quaternion.copy(rot); const tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(lean.x, 0, lean.z, 'XYZ')).invert(), wallAt = (x, y, z) => { const v = V(x, y, z).applyQuaternion(tilt); return v.set(v.x / 0.88, v.y + 0.08, v.z / 0.9); }, wallDir = (x, y, z) => V(x, y, z).applyQuaternion(tilt);
     const q = rest(), t = p.time, run = clamp01(p.runSpeed / 10); let rate = 14, fast = 14, feet = 10;
     const cycle = (k, amp, lift) => { const a = this.phase + (k > 0 ? Math.PI : 0); return V(k * 0.09, -1 + Math.max(0, Math.cos(a)) * lift, -Math.sin(a) * amp); };
     const arms = (hand, blade) => { q.handL.set(-hand[0], hand[1], hand[2]); q.handR.set(...hand); q.bladeL.set(-blade[0], blade[1], blade[2]); q.bladeR.set(...blade); };
-    if (p.grabbed) {
+    if (p.grabbed || down) {
       const kickL = Math.sin(t * 12), kickR = Math.sin(t * 12 + 2.6), push = 0.05 * Math.sin(t * 11); q.twist = 0.22 * Math.sin(t * 5.3); q.footL.set(-0.12, -0.92 + 0.16 * Math.max(0, kickL), 0.42 * kickL); q.footR.set(0.12, -0.92 + 0.16 * Math.max(0, kickR), 0.42 * kickR); feet = 24; arms([0.5, 0.42 + push, -0.16], [0.8, 0.25, -0.4]);
       for (const [s, k, a] of [['L', -1, Math.sin(t * 8.5)], ['R', 1, Math.sin(t * 8.5 + 2.2)]]) { q['hand' + s].y += 0.2 * a; q['hand' + s].z -= 0.14 * Math.max(0, -a); q['blade' + s].set(k * 0.6, 0.25 + 0.75 * a, -0.55); } // hacking down at the fingers, one axe and then the other
-      if (down) { q.handL.set(-0.36, 0.85, 0.05); q.handR.set(0.36, 0.85, 0.05); q.bladeL.set(-0.4, 0.8, 0.1); q.bladeR.set(0.4, 0.8, 0.1); } q.pitch = 0.1 + push; q.roll = 0.16 * Math.sin(t * 7); q.head = 0.22 * Math.sin(t * 9);
+      if (p.grabbed && p.grabbed.titan && p.grabbed.titan.point) { const body = p.grabbed.titan.point('chest').sub(pos).applyQuaternion(rot.clone().invert()), k = body.x < 0 ? -1 : 1, s = k < 0 ? 'L' : 'R'; q['hand' + s].set(k * 0.3, 0.4, -0.3); q['blade' + s].set(k * 0.1, 0.95, -0.25); } // the arm next to its body has no room to swing
+      if (down) { q.handL.set(-0.36, 0.85, 0.05); q.handR.set(0.36, 0.85, 0.05); q.bladeL.set(-0.4, 0.8, 0.1); q.bladeR.set(0.4, 0.8, 0.1); const tuck = smooth((down - 0.35) / 0.35); for (const [s, k] of [['L', -1], ['R', 1]]) { q['hand' + s].lerp(V(k * 0.3, 0.12, -0.12), tuck); q['blade' + s].lerp(V(k * 0.12, -0.98, -0.1), tuck); } } q.pitch = 0.1 + push; q.roll = 0.16 * Math.sin(t * 7); q.head = 0.22 * Math.sin(t * 9);
     } else if (side) { // along a wall: feet planting on it, the near hand dragging behind you with its axe
       feet = 30; this.phase = (wr.steps + (alpha - 1) * TICK * pace(wr, p.speed) + 0.5) * Math.PI; const w = Math.sin(this.phase), near = side > 0 ? 'R' : 'L', far = side > 0 ? 'L' : 'R';
       q.footL = cycle(-1, 0.6, 0.46); q.footR = cycle(1, 0.6, 0.46); for (const n of ['footL', 'footR']) { q[n].x = q[n].x * 0.5 - side * 0.3 * Math.max(0, q[n].y + 1); } q.y = -0.05 + 0.05 * Math.abs(w); q.pitch = 0.3; q.twist = -side * 0.22 + 0.16 * w; q.hips = 0.2; q.head = 0.06; q.look = side * 0.12;
@@ -265,10 +270,10 @@ export class PlayerArt {
       q.twist = 0; q.footL.set(-0.16, -0.66, -0.32); q.footR.set(0.14, -0.86, -0.34); q.pitch = 0.12; arms([0.38, -0.04, -0.1], [0.55, -0.4, -0.7]);
     } else if (p.grounded) {
       feet = 40;
-      if (p.sliding) { // on one knee, the other foot out in front, leaning back with an axe dragging behind
+      if (p.sliding) { // on one knee, the other foot out in front, leaning back with both arms swept out behind and the axes up in front
         const slow = 1 - clamp01((p.runSpeed - 11) / 14), bump = (1 - slow * 0.6) * (Math.sin(t * 31) * 0.012 + Math.sin(t * 19.3) * 0.012), sway = Math.sin(t * 6.1) * 0.05 + Math.sin(t * 9.7) * 0.03; feet = 20; fast = 14; rate = 11;
         q.y = -0.56 - 0.03 * slow + bump; q.pitch = -0.46 + 0.2 * slow + bump * 2; q.twist = -0.34 + sway; q.roll = -0.1 + sway * 0.8; q.hips = 0.5; q.head = -0.12; q.look = 0.28 - sway; q.toe = 0; q.footL.set(-0.22, -1, -0.62 + 0.1 * slow); q.footR.set(0.2, -1.0, 0.56);
-        q.handR.set(0.52, -0.6 + bump, 0.4); q.bladeR.set(0.42, -0.2, 0.88); q.handL.set(-0.54, -0.2 + sway * 1.4, -0.28); q.bladeL.set(-0.66, 0.16 + sway * 2, -0.74);
+        for (const [s, k] of [['L', -1], ['R', 1]]) { q['hand' + s].set(k * 0.64, -0.4 + bump + k * sway * 0.6, 0.6); q['blade' + s].set(k * 0.42, 0.55 + k * sway, -0.72); }
       } else if (p.landing) {
         const k = p.landing.kind === 'soft' ? 0.32 : 0.54; q.y = -k; q.pitch = 0.55; q.footL.set(-0.2, -1, -0.2); q.footR.set(0.2, -1, 0.24); arms([0.42, -0.3, 0.04], [0.6, 0.0, -0.8]); if (k > 0.4) { q.handL.set(-0.3, -0.84, -0.32); q.bladeL.set(-0.95, 0.12, -0.3); }
       } else {

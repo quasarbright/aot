@@ -46,7 +46,7 @@ export class Hud {
     const l = this.lesson, s = l.step, more = l.note || (s.of ? `${l.count} of ${s.of}` : ''), id = [s.id, more, l.passed].join(); if (id === this.shown) return; this.shown = id;
     const e = $('hint'), words = document.createElement('div'), foot = document.createElement('small'), key = (name) => { const b = document.createElement('kbd'); b.textContent = name; return b; }; e.textContent = ''; e.classList.toggle('passed', l.passed); e.classList.toggle('on', !(l.passed && s.id === 'neck')); // the last kill has its own show
     if (l.passed) { words.textContent = '✓ Done'; e.append(words); return; }
-    let keys = null; for (const part of s.line) { if (!part.key) { keys = null; words.append(part); continue; } if (!keys) { keys = document.createElement('span'); keys.className = 'keys'; words.append(keys); } keys.append(key(keyName(part.key))); } // keys side by side stay on one line
+    let keys = null; for (const part of s.line) { if (!part.key) { keys = null; words.append(part); continue; } if (!keys) { keys = document.createElement('span'); keys.className = 'together'; words.append(keys); } keys.append(key(keyName(part.key))); } // keys side by side stay on one line
     e.append(words); if (more) { const c = document.createElement('b'); c.textContent = more; e.append(c); }
     foot.append(`Lesson ${l.number} of ${l.total}. Press `, key('Enter'), ' to skip.'); e.append(foot);
   }
@@ -54,7 +54,7 @@ export class Hud {
     const l = this.lesson, e = $('taps'), key = l.step.tap; e.hidden = !key; if (!key) return; const [a, b, say] = e.children, name = keyName(key); a.textContent = b.textContent = name;
     const beat = (l.now - l.since) % 1.4, demo = beat < 0.12 ? 'one' : beat > 0.17 && beat < 0.45 ? 'done' : 'waiting';
     const state = l.taps === 2 ? 'done' : !l.tried ? demo : l.slip && l.now - l.slipAt < 0.5 ? 'late' : l.taps === 1 ? 'one' : 'waiting';
-    if (e.dataset.state !== state) e.dataset.state = state; const text = l.slip ? SLIPS[l.slip] : `Burst ${key}`; if (say.textContent !== text) say.textContent = text;
+    if (e.dataset.state !== state) e.dataset.state = state; e.classList.toggle('demo', !l.tried && l.taps !== 2); const text = l.slip ? SLIPS[l.slip] : `Burst ${key}`; if (say.textContent !== text) say.textContent = text;
   }
   place(el, p, cam, w, h) { const v = this.v.copy(p).project(cam); const on = v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1; el.style.transform = `translate(${((v.x + 1) * w / 2).toFixed(1)}px,${((1 - v.y) * h / 2).toFixed(1)}px)`; return on; }
   update(game, view, dt) {

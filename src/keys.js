@@ -1,18 +1,18 @@
 // The keys: what each one does, which one it is now, and what to call it. Changes are kept in this browser.
 export const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '');
 export const ACTIONS = [
-  { id: 'forward', name: 'Move Forward', code: 'KeyW' },
-  { id: 'back', name: 'Move Back', code: 'KeyS' },
-  { id: 'left', name: 'Move Left', code: 'KeyA' },
-  { id: 'right', name: 'Move Right', code: 'KeyD' },
-  { id: 'hookL', name: 'Left Hook', code: 'Mouse0' },
-  { id: 'hookR', name: 'Right Hook', code: 'Mouse2' },
+  { id: 'forward', name: 'Move forward', code: 'KeyW' },
+  { id: 'back', name: 'Move back', code: 'KeyS' },
+  { id: 'left', name: 'Move left', code: 'KeyA' },
+  { id: 'right', name: 'Move right', code: 'KeyD' },
+  { id: 'hookL', name: 'Left hook', code: 'Mouse0' },
+  { id: 'hookR', name: 'Right hook', code: 'Mouse2' },
   { id: 'jump', name: 'Jump', code: 'Space' },
   { id: 'slash', name: 'Slash', code: 'KeyF' },
-  { id: 'stop', name: 'Stop Reeling', code: MAC ? 'Control' : 'KeyC' }, // off a Mac, Ctrl and W together close the tab
-  { id: 'giants', name: 'Aim Hooks at Giants Only', code: 'Shift' },
-  { id: 'burstUp', name: 'Burst Up', code: 'KeyE' },
-  { id: 'burstDown', name: 'Burst Down', code: 'KeyQ' },
+  { id: 'stop', name: 'Stop reeling', code: MAC ? 'Control' : 'KeyC' }, // off a Mac, Ctrl and W together close the tab
+  { id: 'giants', name: 'Aim hooks at giants only', code: 'Shift' },
+  { id: 'burstUp', name: 'Burst up', code: 'KeyE' },
+  { id: 'burstDown', name: 'Burst down', code: 'KeyQ' },
 ];
 const SAVED = 'aot.keys', now = new Map(), heard = new Set();
 // The left and right Shift, Ctrl and Alt keys count as one.

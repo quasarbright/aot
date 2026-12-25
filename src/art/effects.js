@@ -1,5 +1,5 @@
 // Loose pieces: chips and blocks of ice that tumble and settle, and bright meltwater that sprays and splats.
-import { THREE, V, clamp01, dir, rng } from '../math.js';
+import { THREE, V, clamp01, lerp, dir, rng } from '../math.js';
 import { Skin } from './body.js';
 import { poly } from './look.js';
 
@@ -94,9 +94,9 @@ export class Wounds {
   slice(at, along, len) { if (this.few < 1) return; this.flash.position.copy(at); this.flash.quaternion.setFromUnitVectors(V(1, 0, 0), along); this.flashLen = len; this.flashT = 0.13; }
   // A steady stream of meltwater, for as long as you keep calling it: one rope of water near the wound that breaks into drops.
   // key names it, k (0 to 1) is how hard it runs. Gives back where it lands, or null.
-  gush(key, at, way, speed, k, dt) {
-    let s = this.streams.get(key); if (!s) this.streams.set(key, s = new Stream(this.scene)); const last = s.shape(at, way, speed, k, dt);
-    for (let n = 75 * k * this.few * dt + Math.random(); n > 1; n--) { const [p, v] = s.on(last * (0.62 + Math.random() * 0.38)), z = 0.1 + Math.random() * 0.14 * (0.4 + k); this.water.add(p.addScaledVector(jit(), 0.14), v.addScaledVector(jit(), 1.3), { size: V(z, z, z), life: 1.5, color: any(MELT), drop: 20 }); }
+  gush(key, at, way, speed, k, dt, wide = 1) {
+    let s = this.streams.get(key); if (!s) this.streams.set(key, s = new Stream(this.scene)); const last = s.shape(at, way, speed, k, dt, wide, this.eye);
+    for (let n = 75 * k * this.few * dt + Math.random(); n > 1; n--) { const [p, v] = s.on(last * (0.62 + Math.random() * 0.38)), z = (0.1 + Math.random() * 0.14 * (0.4 + k)) * (0.4 + 0.6 * wide); this.water.add(p.addScaledVector(jit(), 0.14), v.addScaledVector(jit(), 1.3), { size: V(z, z, z), life: 1.5, color: any(MELT), drop: 20 }); }
     return s.land();
   }
   jet(where, time) { this.jets.push({ where, time, left: time, due: 0 }); }
@@ -119,6 +119,7 @@ export class Wounds {
   snow(at, n, r) { for (let i = 0; i < n * this.few; i++) { const a = Math.random() * 6.28, q = r; r = q * (0.35 + Math.random() * 0.65); this.puffs.add(V(at.x + Math.cos(a) * r * 0.4, Math.max(0.2, Math.min(at.y, 0.8)), at.z + Math.sin(a) * r * 0.4), V(Math.cos(a) * r * 2.4, 1 + Math.random() * 1.8, Math.sin(a) * r * 2.4), { size: 0.3, grow: 0.55 * r, life: 0.7 + Math.random() * 0.7, color: i % 2 ? 0xffffff : 0xd3e2f4, alpha: 0.85, puff: true }); r = q; } }
   breath(at, way) { this.puffs.add(at.clone().addScaledVector(jit(), 0.7), way.clone().multiplyScalar(7 + Math.random() * 5).addScaledVector(jit(), 2.5), { size: 0.18, grow: 0.95, life: 0.9, color: 0xf4faff, alpha: 0.6, puff: true, drag: 1.6 }); }
   update(dt, eye) {
+    this.eye = eye.clone();
     for (const j of this.jets) { j.left -= dt; j.due += dt * 90 * this.few * (0.35 + 0.65 * Math.abs(Math.sin(j.left * 11))) * clamp01(j.left / j.time + 0.15); const w = j.where(); while (w && j.due > 1) { j.due--; const s = 0.09 + Math.random() * 0.16; this.water.add(w.at.clone().addScaledVector(jit(), 0.35), w.way.clone().multiplyScalar(5 + Math.random() * 6).addScaledVector(jit(), 3.5), { size: V(s, s, s), life: 2, color: any(MELT), drop: 18 }); } }
     for (const [key, s] of this.streams) if (!s.fed) { s.dispose(); this.streams.delete(key); } else s.fed = false;
     this.jets = this.jets.filter((j) => j.left > 0); for (const l of [this.ice, this.shards, this.water, this.slabs]) l.update(dt, eye);
@@ -132,16 +133,16 @@ export class Wounds {
 const ALONG = 13, ROUND = 5, FALL = 20, WATER = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
 class Stream {
   constructor(scene) {
-    this.scene = scene; this.time = Math.random() * 9; const g = this.geometry = new THREE.BufferGeometry(), idx = [], col = [], tone = [[0.86, 0.98, 1], [0.4, 0.8, 0.97], [0.16, 0.58, 0.88], [0.24, 0.67, 0.93], [0.58, 0.9, 1]];
+    this.scene = scene; this.time = Math.random() * 9; const g = this.geometry = new THREE.BufferGeometry(), idx = [], col = [], tone = [[0.78, 0.96, 1], [0.32, 0.74, 0.95], [0.12, 0.5, 0.84], [0.18, 0.6, 0.9], [0.42, 0.82, 0.98]];
     for (let i = 0; i < ALONG; i++) for (let k = 0; k < ROUND; k++) { col.push(...tone[k], ...tone[k]); if (i < ALONG - 1) { const q = (r, c, e) => (r * ROUND + c % ROUND) * 2 + e, a = q(i, k, 0), b = q(i, k + 1, 1), c = q(i + 1, k + 1, 1), d = q(i + 1, k, 0); idx.push(a, b, c, a, c, d); } }
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ALONG * ROUND * 6), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); this.mesh = new THREE.Mesh(g, WATER); this.mesh.frustumCulled = false; scene.add(this.mesh);
   }
   on(t) { return [this.at.clone().addScaledVector(this.v, t).add(V(0, -FALL / 2 * t * t, 0)), this.v.clone().add(V(0, -FALL * t, 0))]; }
   // How long until it reaches the snow.
   get down() { const h = this.at.y - SNOWTOP, v = this.v.y; return (v + Math.sqrt(Math.max(0, v * v + 2 * FALL * h))) / FALL; }
-  shape(at, way, speed, k, dt) {
-    this.fed = true; this.time += dt; this.at = at; this.v = way.clone().multiplyScalar(speed); const last = Math.min(0.62 * (0.45 + 0.55 * k), this.down), P = this.geometry.attributes.position, up = V(0, 1, 0);
-    for (let i = 0; i < ALONG; i++) { const u = i / (ALONG - 1), t = u * last, [p, v] = this.on(t), d = dir(v), s = dir(d.clone().cross(up).add(V(1e-4, 0, 0))), n = s.clone().cross(d), r = (0.06 + 0.15 * k) * (1 - 0.45 * u) * (1 + (0.12 + 0.6 * u) * Math.sin(t * 34 - this.time * 26)) * (u === 1 ? 0.05 : 1);
+  shape(at, way, speed, k, dt, wide = 1, eye = null) {
+    this.fed = true; this.time += dt; this.age = (this.age || 0) + dt; const grown = clamp01(this.age / 0.22), thin = wide * (0.35 + 0.65 * grown) * (eye ? lerp(0.45, 1, clamp01((eye.distanceTo(at) - 2) / 9)) : 1); this.at = at; this.v = way.clone().multiplyScalar(speed); const last = Math.min(0.62 * (0.45 + 0.55 * k) * (0.6 + 0.4 * thin) * (0.1 + 0.9 * grown), this.down), P = this.geometry.attributes.position, up = V(0, 1, 0);
+    for (let i = 0; i < ALONG; i++) { const u = i / (ALONG - 1), t = u * last, [p, v] = this.on(t), d = dir(v), s = dir(d.clone().cross(up).add(V(1e-4, 0, 0))), n = s.clone().cross(d), r = (0.06 + 0.15 * k) * thin * (1 - 0.45 * u) * (1 + (0.12 + 0.6 * u) * Math.sin(t * 34 - this.time * 26)) * (u === 1 ? 0.05 : 1);
       for (let c = 0; c < ROUND; c++) { const a = c / ROUND * 6.2832, x = p.clone().addScaledVector(n, Math.cos(a) * r).addScaledVector(s, Math.sin(a) * r), q = (i * ROUND + c) * 2; P.setXYZ(q, x.x, x.y, x.z); P.setXYZ(q + 1, x.x, x.y, x.z); } }
     P.needsUpdate = true; return last;
   }

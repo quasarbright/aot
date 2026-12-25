@@ -24,8 +24,12 @@ export function keysScreen() {
   }
   // First in line, so a key you're choosing does nothing else.
   addEventListener('keydown', (e) => { if (!e.repeat) take(e, e.code); else if (asking) e.stopImmediatePropagation(); }, true);
-  let swallow = false; addEventListener('mousedown', (e) => { if (asking) { swallow = true; take(e, 'Mouse' + e.button); } }, true);
+  let swallow = false; addEventListener('mousedown', (e) => {
+    swallow = false; if (!asking) return; const b = e.target.closest('button');
+    if (e.button === 0 && b && b !== document.activeElement) { said.textContent = ASK; return stop(); } // you changed your mind: the click does what it says
+    swallow = e.button === 0; take(e, 'Mouse' + e.button);
+  }, true);
   addEventListener('click', (e) => { if (swallow) { swallow = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true); addEventListener('contextmenu', (e) => { if (body.dataset.panel) { swallow = false; e.preventDefault(); } }, true);
-  $('#resetKeys').onclick = () => { resetKeys(); said.textContent = 'Every key is back to its default.'; }; onKeys(draw); draw();
+  $('#resetKeys').onclick = () => { resetKeys(); $('.in-controls .back').focus({ preventScroll: true }); said.textContent = 'Every key is back to its default.'; }; onKeys(draw); draw();
   new MutationObserver(() => { if (!body.dataset.panel) { said.textContent = ASK; if (asking) stop(); } }).observe(body, { attributes: true, attributeFilter: ['data-panel'] });
 }
