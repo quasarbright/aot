@@ -68,7 +68,7 @@ export function hook(w, size = 0.24) {
 // The board behind settings, controls and results: one flat slab with chipped corners.
 export function board(el) {
   const w = el.offsetWidth, h = el.offsetHeight, o = `M14 0H${w - 22}L${w} 18V${h - 12}L${w - 14} ${h}H20L0 ${h - 18}V12Z`, s = document.createElement('div'); s.className = 'slab';
-  s.innerHTML = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${both(o)}<path d="${o}" fill="#4a3029"/><path d="M14 0H${w - 22}L${w - 14} 7H18L7 16L0 12Z" fill="#8a5a40"/><path d="M${w} 18V${h - 12}L${w - 14} ${h}H20L12 ${h - 7}H${w - 18}L${w - 7} ${h - 16}V12Z" fill="#33211f"/></svg>`; el.prepend(s);
+  s.innerHTML = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${both(o)}<path d="${o}" fill="#4a3029"/><path d="M14 0H${w - 22}L${w - 14} 7H18L7 16L0 12Z" fill="#8a5a40"/><path d="M${w} 18V${h - 12}L${w - 14} ${h}H20L12 ${h - 7}H${w - 18}L${w - 7} ${h - 16}V24Z" fill="#33211f"/></svg>`; el.prepend(s);
 }
 // The burst bar: a splinter of ice.
 export function shard(w, h, f, low) {
