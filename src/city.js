@@ -2,7 +2,7 @@
 // Where things stand is in layout.js. What they look like is up to art/town.js.
 import { V } from './math.js';
 import { World, prism } from './world.js';
-import { RING, CAVES, CAVE, CRAGS, layTown, streetNodes } from './layout.js';
+import { RING, CAVES, CAVE, CRAGS, SEAGATE, layTown, streetNodes } from './layout.js';
 
 export const WALL_HEIGHT = 50, WALL_THICK = 10;
 
@@ -20,7 +20,7 @@ export function buildCity() {
       spawns.push(Object.assign(V(ax + dx * u - dz * (T - 3), 0, az + dz * u + dx * (T - 3)), { yaw: Math.atan2(dz, -dx) })); // just inside, facing out
     }
     part(last, l + 3);
-    for (const [side, u, w] of CRAGS) if (side === i) part(u - w * 0.36, u + w * 0.36, { kind: 'crag', y1: WALL_HEIGHT + 9 });
+    for (const [side, u, w] of CRAGS) if (side === i) { if (i === SEAGATE) { for (const k of [-1, 1]) part(u + k * 15.6 - 4.6, u + k * 15.6 + 4.6, { kind: 'crag', y1: WALL_HEIGHT + 9 }, -0.5, WALL_THICK + 1); part(u - 11, u + 11, { kind: 'crag', y1: WALL_HEIGHT + 1.6 }); } else part(u - w * 0.36, u + w * 0.36, { kind: 'crag', y1: WALL_HEIGHT + 9 }); }
   });
 
   // The gate in the south wall stands out a little: the leaves, the two great posts and the beam over them.
