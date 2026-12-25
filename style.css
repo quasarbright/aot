@@ -72,7 +72,7 @@ body.teaching .tally, body.teaching #burst em { display: none; }
 .on > .rope { transform: translate(0, -50%); transition: transform .19s cubic-bezier(.15, .8, .3, 1.12) .09s; } @starting-style { .on > .rope { transform: translate(var(--away), -50%); } }
 .item.on .ember { animation: struck .16s .2s; } @keyframes struck { 40% { transform: translateX(6px); } }
 .panel { position: relative; width: 620px; padding: 30px 40px 28px 62px; } .panel > :not(.slab) { position: relative; } .slab { position: absolute; inset: 0; } .panel h2 { margin-bottom: 24px; } .back { margin-top: 20px; }
-.wide { width: 1010px; } .wide h2 { margin-bottom: 16px; }
+.panel.wide { width: 1010px; } .panel.wide h2 { margin-bottom: 16px; }
 .keys { display: grid; grid-template-columns: 1fr 1fr; column-gap: 64px; grid-auto-flow: column; } .key { position: relative; display: flex; justify-content: space-between; align-items: center; width: 100%; height: 44px; padding: 0; border: 0; background: none; color: #fff; font: inherit; white-space: nowrap; cursor: pointer; } .key:focus { outline: none; } .key.on kbd { background: var(--ember); box-shadow: 0 3px 0 #c97a12; } .key.fixed { cursor: default; }
 .keys .key kbd { min-width: 44px; } .bursts { margin-top: 16px; padding-top: 16px; box-shadow: inset 0 3px 0 #6b4334; } .bursts b { font: 400 24px/30px Cut; color: #bfe6fb; } .bursts p { margin: 4px 0; } .bursts kbd { margin: 0 2px; }
 .said { height: 26px; margin: 8px 0 !important; color: var(--ember); } .panel > p, .bursts p { -webkit-text-stroke: 0; }
