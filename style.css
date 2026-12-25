@@ -68,5 +68,5 @@ body:not(.keyboard) .go:focus-visible { outline: none; }
 #finder .far, #finder.edge path { display: none; } #finder.edge .far { display: inline; }
 .feeling .for-pause .keys { display: none; } .feeling .sheet label { grid-template-columns: 145px 1fr 46px; }
 
-.sheet .tick { grid-template-columns: 145px 1fr; } .tick input { justify-self: start; width: 20px; height: 20px; margin: 0; accent-color: #d9624a; }
+.sheet .tick { grid-template-columns: max-content 1fr; white-space: nowrap; } .tick input { justify-self: start; width: 20px; height: 20px; margin: 0; accent-color: #d9624a; }
 #shout.quiet b { font-size: 30px; } #shout.quiet span { font-size: 20px; }
