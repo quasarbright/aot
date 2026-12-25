@@ -90,7 +90,7 @@ export function tickWallRun(p) {
 // Steps a second on a wall: long bounds, not a patter.
 export const pace = (w, speed) => { const [long, least, most] = R.pace[w.kind]; return clamp(speed / long, least, most); };
 // The cables you've already run past.
-const passed = (p, w) => [0, 1].filter((i) => p.hooks[i].state === 'attached' && p.hooks[i].target.clone().sub(p.pos).dot(w.kind === 'up' ? UP : w.heading) < 0);
+const passed = (p, w) => p.hooks.map((_, i) => i).filter((i) => p.hooks[i].state === 'attached' && p.hooks[i].target.clone().sub(p.pos).dot(w.kind === 'up' ? UP : w.heading) < 0);
 const letGo = (p, w) => { for (const i of passed(p, w)) { p.releaseHook(i); p.slipped[i] = w.kind === 'up' ? UP : w.heading.clone(); } };
 const used = (p, w) => { p.wallUsed = { n: w.n, t: w.t + w.tired, up: w.kind === 'up' || !!(p.wallUsed && p.wallUsed.up && p.wallUsed.n.dot(w.n) > 0.9) }; };
 function leave(p, over = false) {

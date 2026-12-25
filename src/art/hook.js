@@ -1,5 +1,5 @@
 // The grapple: three toothed ice picks round one steel head, on a short shank with an orange ring for the rope.
-import { THREE, V, dir, clamp01 } from '../math.js';
+import { THREE, V, UP, dir, lookRotation } from '../math.js';
 import { Skin } from './body.js';
 import { poly } from './look.js';
 
@@ -21,21 +21,20 @@ function build() {
   return s.geometry();
 }
 
+const NEAR = 0.5, SINK = 0.07, ROUND = new THREE.Quaternion().setFromAxisAngle(UP, Math.PI); // its size up close, how deep the nose goes in, and the model faces the other way from everything else
+// Where the ring of a stuck hook is, up close. That's what her hand goes to when she hangs there.
+export const ringAt = (h) => (h.state === 'attached' && h.turn ? h.target.clone().addScaledVector(V(0, 0, -1).applyQuaternion(h.turn), (RING - SINK) * NEAR) : h.target.clone());
+
 export class Hook {
-  constructor(scene) { shape = shape || build(); this.mesh = new THREE.Mesh(shape, poly({ rim: 0.6 })); this.mesh.castShadow = true; this.mesh.visible = false; scene.add(this.mesh); this.bite = 0; this.rope = V(); }
-  // `end` is where the rope has got to and `d` the way it flies. Once in, it swings over like an ice axe: one pick
-  // driven into the surface, the shank hanging back toward you. Grows a little with distance so you can follow it.
-  place(end, d, normal, stuck, eye, dt) {
-    const m = this.mesh, size = Math.min(2.6, Math.max(1, end.distanceTo(eye) * 0.055)); this.bite = stuck ? Math.min(1, this.bite + dt / 0.07) : 0; m.visible = true;
-    const up = Math.abs(d.y) > 0.95 ? V(1, 0, 0) : V(0, 1, 0), face = (z, y) => { const x = dir(y.clone().cross(z)); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z)); };
-    m.quaternion.copy(face(d, up)); m.position.copy(end).addScaledVector(d, -0.2 * size); m.scale.setScalar(size);
-    if (this.bite > 0 && normal) {
-      const n = normal, along = d.clone().addScaledVector(n, -d.dot(n)).add(V(0, 0.35, 0).addScaledVector(n, -0.35 * n.y)); if (along.lengthSq() < 0.02) along.set(n.y, 0, n.x || 1); const f = dir(along).addScaledVector(n, -0.12).normalize(), k = clamp01(this.bite), y = dir(n.clone().negate().addScaledVector(f, n.dot(f)));
-      m.quaternion.slerp(face(f, y), k); m.position.lerp(end.clone().addScaledVector(y, -(TIP[0] - 0.09) * size).addScaledVector(f, -TIP[1] * size), k);
-    }
-    return this.rope.set(0, 0, RING - 0.05).multiplyScalar(size).applyQuaternion(m.quaternion).add(m.position);
+  constructor(scene) { shape = shape || build(); this.mesh = new THREE.Mesh(shape, poly({ rim: 0.6 })); this.mesh.castShadow = true; this.mesh.visible = false; scene.add(this.mesh); this.rope = V(); }
+  // `end` is where the rope has got to and `d` the way it flies. Once in, it stays exactly as it went in (`h.turn`), with its nose
+  // in the surface. It's drawn bigger from far away so you can follow it. Returns where the rope goes through its ring.
+  place(end, d, h, eye) {
+    const m = this.mesh, size = Math.min(2.6, Math.max(NEAR, end.distanceTo(eye) * 0.055)), stuck = h.state === 'attached' && h.turn; m.visible = true; m.scale.setScalar(size);
+    if (stuck) m.quaternion.copy(h.turn).multiply(ROUND); else m.quaternion.copy(lookRotation(d)).multiply(ROUND);
+    m.position.copy(end).addScaledVector(V(0, 0, 1).applyQuaternion(m.quaternion), -SINK * size); return this.rope.set(0, 0, RING).multiplyScalar(size).applyQuaternion(m.quaternion).add(m.position);
   }
-  hide() { this.mesh.visible = false; this.bite = 0; }
+  hide() { this.mesh.visible = false; }
 }
 // One folded away on its launcher.
 export const stowed = () => { shape = shape || build(); const m = new THREE.Mesh(shape, poly({ rim: 0.6 })); m.castShadow = true; m.scale.setScalar(0.34); return m; };

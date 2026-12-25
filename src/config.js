@@ -7,8 +7,9 @@ export const GRAVITY = 13;
 
 export const SPEED = {
   run: 10, idleJump: 7, runJump: 8,
-  reelDouble: 3.15, reelSingle: 2.7,                       // multiply the acceleration curve
-  reelGravDouble: 4, reelGravSingle: 6, reelGravBrake: 15, // downward pull while hooked
+  // One hook pulls as hard as the reference's two together, or she'd sag past the necks she aims at.
+  reel: 3.15,                     // multiplies the acceleration curve
+  reelGrav: 4, reelGravBrake: 15, // downward pull while hooked
 };
 
 export const LIMIT = {
@@ -45,6 +46,9 @@ export const RUNWALL = {
 export const KNEE = { start: 19, end: 11.5, steer: 85, brake: 3, coast: 0.8 }; // landing this fast slides you on your knees down to a run. Keys turn it up to `steer` degrees a second, holding back brakes, holding on along it goes a little further
 
 export const HOOK = { speed: 250 };
+// Reeled all the way in you come to rest: hips this far `out` from the wall and this far `down` from the hook and to the `side` of it, so it's never by her head, or this far `under` a beam.
+// `pull` is how firmly (1/s). It takes hold at the distance it needs to stop you, never further than `reach`, and with a key held or on a giant only when you're `slow` and `near`.
+export const REST = { out: 0.78, down: 0.68, side: 0.58, under: 1.05, pull: 14, reach: 4.5, near: 1.4, slow: 6, turn: 14 };
 // Hooks snap a little: to the neck, or else to any part of a giant, when you aim this many degrees off it, and no more than this many meters. With a building in reach under the crosshair, the `wall` pair is used for the body. `keep` holds on a bit longer so it doesn't flicker.
 export const SNAP = { neck: 4, neckMost: 2.2, body: 3, bodyMost: 1.5, wall: 1.5, wallMost: 0.5, keep: 1.35 };
 
@@ -58,16 +62,16 @@ export const JUMP = { idleDelay: 0.327, runDelay: 0.308, idleTime: 0.42, runTime
 
 export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2 };
 
-// Each hand throws its own hook, and that hand's axe hangs at the hip until the hook is let go. One axe cuts eyes, legs and hands. A neck takes both.
+// The hook comes out of her left wrist, and the left axe hangs on her back until it's let go. The right one cuts eyes, legs and hands meanwhile. A neck takes both.
 export const HANDS = {
-  late: 0.15,  // letting go of a hook this long (s) after the slash still counts: the axe jumps to the hand and joins the swing
-  busy: 0.12,  // a hand in mid-swing throws its hook this long after the swing began
+  late: 0.15,  // letting go of the hook this long (s) after the slash still counts: the axe jumps to the hand and joins the swing
+  busy: 0.12,  // in the middle of a two-handed swing the hook only goes out this long after it began
 };
 
 export const SLASH = {
   releaseTime: 0.32,       // how long the cut itself lasts
   windup: 0.18, charge: 0.5, bigger: 1.3, // no swing before this long a wind-up, and a tap finishes it by itself. Held this long it's charged, and reaches this much further
-  late: 0.2, lateReach: 12, // a cut lands if you're in reach at any moment of it, or were this long before, and no further than this from it now
+  late: 0.2, lateReach: 16, // a cut lands if you're in reach at any moment of it, or were this long before, and no further than this from it now
   evadeFrames: 6, evadeGap: 0.75, // no hand cut if you slashed just before (a wind-up and a swing take 0.5), so mashing doesn't work
   slideTurn: 45, slideSide: 1.5, // sliding on your knees the body turns no further than this, and a target you'll pass this far to the side of (m) gets a side slice instead of the cross slice
   near: 12, turnIn: 0.2, swingIn: 0.45, yaw: 80, pitch: 55, free: 60, // with a target this close the body turns to it (share per step), never further than this from where you look

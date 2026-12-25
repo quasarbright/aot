@@ -2,15 +2,16 @@
 import { codeOf, keyName, plain, MAC, ACTIONS } from './keys.js';
 
 const MOVES = { forward: 'w', back: 's', left: 'a', right: 'd' };
+const SLASH = ['slash', 'slash2']; // either one does
 // The controls lists are drawn from this.
 export const controls = () => {
   const move = Object.keys(MOVES).map(keyName);
   return [
     { keys: move, does: 'Move, on the ground or in the air' },
-    { keys: [keyName('hookL'), keyName('hookR')], does: 'Left and right hooks (hold). They reel you in' },
+    { keys: [keyName('hook')], does: 'Shoot your hook (hold). It reels you in' },
     { keys: [keyName('stop')], does: 'Stop reeling and swing (hold)' },
     { keys: [keyName('jump')], does: 'Jump. Press it again in the air to burst up' },
-    { keys: [keyName('slash')], does: 'Hold to ready, release to slash' },
+    { keys: [keyName('slash'), keyName('slash2')], does: 'Hold to ready, release to slash' },
     { keys: move, does: 'In the air, tap the same key twice, fast, to burst that way. Bursts use gas' },
     { keys: [keyName('burstDown')], does: 'In the air, burst down' },
     { keys: ['Esc'], does: 'Pause or resume' },
@@ -58,10 +59,10 @@ export class Input {
   turn(at = Infinity) { let x = 0, y = 0; while (this.moves.length && this.moves[0].t <= at) { const m = this.moves.shift(); x += m.x; y += m.y; } return [x, y]; }
   ahead() { let x = 0, y = 0; for (const m of this.moves) { x += m.x; y += m.y; } return [x, y]; }
   apply({ code, on }) {
-    if (on === 'up') { for (const id in MOVES) if (code === codeOf(id) && this.down.has(code)) this.taps.push(MOVES[id].toUpperCase()); if (code === codeOf('slash') && this.slashFresh && this.down.has(code)) this.slashTap = true; this.down.delete(code); return; }
+    if (on === 'up') { for (const id in MOVES) if (code === codeOf(id) && this.down.has(code)) this.taps.push(MOVES[id].toUpperCase()); if (SLASH.some((id) => code === codeOf(id)) && this.slashFresh && this.down.has(code)) this.slashTap = true; this.down.delete(code); return; }
     this.down.add(code); if (on === 'again') return;
     if (code === codeOf('jump')) this.jumpPressed = true;
-    if (code === codeOf('slash')) this.slashFresh = true;
+    if (SLASH.some((id) => code === codeOf(id))) this.slashFresh = true;
     if (code === codeOf('burstDown')) this.lift = -1; // counts even if it's let go before the next step
     for (const id in MOVES) if (code === codeOf(id)) this.taps.push(MOVES[id]);
   }
@@ -69,7 +70,7 @@ export class Input {
   read(look, eye, at = Infinity) {
     while (this.line.length && this.line[0].t <= at) this.apply(this.line.shift());
     const k = (id) => this.down.has(codeOf(id)), stop = k('stop');
-    const i = { x: k('right') - k('left'), y: k('forward') - k('back'), stop, reel: !stop, jumpPressed: this.jumpPressed, hooks: [k('hookL'), k('hookR')], snap: this.snap, vertical: this.lift || -k('burstDown'), taps: this.taps, slash: k('slash'), slashTap: this.slashTap, look, eye };
+    const i = { x: k('right') - k('left'), y: k('forward') - k('back'), stop, reel: !stop, jumpPressed: this.jumpPressed, hooks: [k('hook')], snap: this.snap, vertical: this.lift || -k('burstDown'), taps: this.taps, slash: SLASH.some(k), slashTap: this.slashTap, look, eye };
     this.jumpPressed = false; this.slashTap = false; this.slashFresh = false; this.taps = []; this.lift = 0; return i;
   }
 }

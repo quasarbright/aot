@@ -10,15 +10,22 @@ let t = 0, stopped = 0; const send = (type, o) => { t += 1; for (const f of hear
 test('Every action has its own key and a name for it', () => { assert.equal(new Set(ACTIONS.map((a) => a.code)).size, ACTIONS.length); for (const a of ACTIONS) assert.ok(a.name && label(a.code)); assert.equal(label('Mouse0'), 'Left Mouse'); assert.equal(label('ShiftRight'), 'Shift'); assert.equal(label('KeyQ'), 'Q'); });
 test('Hooks reel by themselves until you hold the stop key', () => { assert.ok(ask().reel); send('keydown', { code: code('stop') }); assert.ok(ask().stop && !ask().reel); send('keyup', { code: code('stop') }); assert.ok(ask().reel); });
 test('Every held action reaches the game, and a jump press counts once', () => {
-  for (const [id, read] of [['forward', (i) => i.y === 1], ['back', (i) => i.y === -1], ['left', (i) => i.x === -1], ['right', (i) => i.x === 1], ['slash', (i) => i.slash], ['burstDown', (i) => i.vertical === -1]]) { send('keydown', { code: code(id) }); assert.ok(read(ask()), id); send('keyup', { code: code(id) }); assert.ok(!read(ask()), id); }
+  for (const [id, read] of [['forward', (i) => i.y === 1], ['back', (i) => i.y === -1], ['left', (i) => i.x === -1], ['right', (i) => i.x === 1], ['slash2', (i) => i.slash], ['burstDown', (i) => i.vertical === -1]]) { send('keydown', { code: code(id) }); assert.ok(read(ask()), id); send('keyup', { code: code(id) }); assert.ok(!read(ask()), id); }
   send('keydown', { code: 'Space' }); assert.ok(ask().jumpPressed); assert.ok(!ask().jumpPressed); send('keyup', { code: 'Space' });
 });
-test('A click with Ctrl held fires the left hook, even where the browser calls it the right button', () => {
-  for (const button of [0, 2]) { send('mousedown', { button, buttons: 1, ctrlKey: true }); assert.deepEqual(ask().hooks, [true, false]); send('mousedown', { button: 2, buttons: 3, ctrlKey: true }); assert.deepEqual(ask().hooks, [true, true]); send('mouseup', { button, buttons: 2, ctrlKey: true }); assert.deepEqual(ask().hooks, [false, true]); send('mouseup', { button: 2, buttons: 0 }); assert.deepEqual(ask().hooks, [false, false]); }
+test('A click with Ctrl held slashes, even where the browser calls it the right button', () => {
+  for (const button of [0, 2]) { const now = () => { const i = ask(); return [i.slash, i.hooks[0]]; }; send('mousedown', { button, buttons: 1, ctrlKey: true }); assert.deepEqual(now(), [true, false]); send('mousedown', { button: 2, buttons: 3, ctrlKey: true }); assert.deepEqual(now(), [true, true]); send('mouseup', { button, buttons: 2, ctrlKey: true }); assert.deepEqual(now(), [false, true]); send('mouseup', { button: 2, buttons: 0 }); assert.deepEqual(now(), [false, false]); }
 });
 test('A changed key is saved, a taken one swaps, and Reset brings them all back', () => {
-  let told = 0; const quiet = onKeys(() => told++); assert.equal(bind('slash', 'KeyC'), null); assert.equal(codeOf('slash'), 'KeyC'); assert.equal(codeOf('stop'), 'KeyF'); assert.ok(told === 1 && !isDefault() && JSON.parse(kept['aot.keys']).slash === 'KeyC');
+  let told = 0; const quiet = onKeys(() => told++); assert.equal(bind('slash2', 'KeyC'), null); assert.equal(codeOf('slash2'), 'KeyC'); assert.equal(codeOf('stop'), 'KeyF'); assert.ok(told === 1 && !isDefault() && JSON.parse(kept['aot.keys']).slash2 === 'KeyC');
   assert.equal(bind('burstDown', 'AltRight'), null); assert.equal(codeOf('burstDown'), 'Alt'); send('keydown', { code: 'KeyC' }); assert.ok(ask().slash); send('keyup', { code: 'KeyC' }); assert.ok(controls().some((c) => c.keys.includes('C') && /slash/.test(c.does)));
   resetKeys(); assert.ok(isDefault() && !kept['aot.keys']); quiet();
 });
 test('Keys the browser or computer needs are refused with a reason', () => { for (const c of ['Escape', 'MetaLeft', 'F5', '', ...(MAC ? [] : ['ControlLeft'])]) assert.match(bind('slash', c), /\.$/); assert.ok(isDefault()); });
+test('Right click hooks, left click and F both slash, and holding either keeps the axes back', () => {
+  assert.deepEqual(['hook', 'slash', 'slash2'].map(codeOf), ['Mouse2', 'Mouse0', 'KeyF']); send('keydown', { code: 'KeyF' }); send('mousedown', { button: 0, buttons: 1 }); send('keyup', { code: 'KeyF' }); assert.ok(ask().slash); send('mouseup', { button: 0, buttons: 0 }); assert.ok(!ask().slash);
+});
+test('Keys saved when there were two hooks carry over', async () => {
+  kept['aot.keys'] = JSON.stringify({ forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', hookL: 'Mouse0', hookR: 'Mouse2', jump: 'Space', slash: 'KeyV', stop: 'KeyC', burstDown: 'Shift' }); const k = await import('../src/keys.js?old');
+  assert.deepEqual(['hook', 'slash', 'slash2'].map(k.codeOf), ['Mouse2', 'Mouse0', 'KeyV']); delete kept['aot.keys'];
+});

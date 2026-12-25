@@ -5,10 +5,10 @@ export const ACTIONS = [
   { id: 'back', name: 'Move Backward', code: 'KeyS' },
   { id: 'left', name: 'Move Left', code: 'KeyA' },
   { id: 'right', name: 'Move Right', code: 'KeyD' },
-  { id: 'hookL', name: 'Left Hook', code: 'Mouse0' },
-  { id: 'hookR', name: 'Right Hook', code: 'Mouse2' },
+  { id: 'hook', name: 'Hook', code: 'Mouse2' },
+  { id: 'slash', name: 'Slice', code: 'Mouse0' },
+  { id: 'slash2', name: 'Slice (Second Key)', code: 'KeyF' },
   { id: 'jump', name: 'Jump', code: 'Space' },
-  { id: 'slash', name: 'Slice', code: 'KeyF' },
   { id: 'stop', name: 'Stop Reeling', code: 'KeyC' },
   { id: 'burstDown', name: 'Burst Down', code: 'Shift' },
 ];
@@ -28,6 +28,7 @@ function reset() { for (const a of ACTIONS) now.set(a.id, a.code); }
 function load() {
   reset(); let saved = null; try { saved = JSON.parse(localStorage.getItem(SAVED)); } catch { /* private mode, or something else wrote there */ }
   if (!saved || typeof saved !== 'object') return;
+  if (!saved.hook && (saved.hookL || saved.hookR)) saved = { ...saved, hook: saved.hookR, slash: 'Mouse0', slash2: saved.slash }; // from when there were two hooks. Your own slice key becomes the second one
   for (const a of ACTIONS) { const c = saved[a.id]; if (typeof c === 'string' && !refuse(c)) now.set(a.id, c); }
   if (new Set(now.values()).size < ACTIONS.length) reset(); // two actions on one key can't have come from here
 }

@@ -15,10 +15,10 @@ function lesson(id) {
 const air = (g, y = 45) => { g.player.reset(V(0, y, 150)); };
 const taps = (...at) => (i) => ({ taps: at.includes(i) ? ['d'] : at.includes(i - 1) ? ['D'] : [] });
 
-test('The first two lessons need their own hook', () => {
-  const at = (x, hooks) => (i) => ({ look: V(x, 0.3, -0.85).normalize(), hooks, reel: i > 10, stop: i <= 10 });
-  const a = lesson(); a.go(150, at(0.4, [false, true])); assert.equal(a.t.step.id, 'left');
-  const b = lesson(); b.go(150, at(-0.4, [true, false])); assert.equal(b.t.step.id, 'right');
+test('Hooking a house passes the first lesson, and looking at it does not', () => {
+  const at = (on) => () => ({ look: V(-0.45, 0.3, -0.85).normalize(), hooks: [on], reel: true });
+  const a = lesson(); a.go(150, at(false)); assert.equal(a.t.step.id, 'hook');
+  const b = lesson(); b.go(150, at(true)); assert.equal(b.t.step.id, 'air');
 });
 test('The next burst lesson only starts once another burst is allowed', () => { const { g, t, go } = lesson('burst'); air(g); go(9, taps(2, 8)); const at = g.player.burstAt; while (t.step.id === 'burst') go(1); assert.ok(g.time - at > LIMIT.burstCooldown); });
 test('A full gas bar really is three bursts, as the gas lesson says', () => assert.equal(Math.floor(BURST.tank / BURST.cost + 0.01), 3));
@@ -50,10 +50,9 @@ test('A giant you lost turns up on a street near you, facing you when it hunts a
     assert.ok(id === 'dodge' || id === 'hand' ? Math.abs(G.facing(g.player.pos)) < 0.5 : Math.abs(G.facing(g.player.pos)) > 2.6, id);
   }
 });
-test('The right hook counts even when the left one has already pulled you to a wall', () => { const { t, go } = lesson('right'); go(200, (i) => ({ look: V(-0.4, 0.3, -0.85).normalize(), hooks: [true, i > 90], reel: true })); assert.ok(t.ending !== null || t.step.id === 'air'); });
 test('Hooking a house with forward held runs up its wall, and jump leaves it', () => {
   for (const side of [-1, 1]) { const { g, t, go } = lesson('wallrun'); go(80); let up = 0; const ids = new Set();
-    go(700, (i) => { ids.add(t.step.id); if (g.player.wallRun) up++; return { look: V(side * 0.8, 0.25, -0.5).normalize(), hooks: [side < 0 && (i + 80) % 120 < 100, side > 0 && (i + 80) % 120 < 100], reel: true, y: 1, jumpPressed: t.step.id === 'walljump' && !!g.player.wallRun }; }); assert.ok(up > 10, 'ran ' + up); assert.ok(ids.has('burst'), [...ids].join()); }
+    go(700, (i) => { ids.add(t.step.id); if (g.player.wallRun) up++; return { look: V(side * 0.8, 0.25, -0.5).normalize(), hooks: [(i + 80) % 120 < 100], reel: true, y: 1, jumpPressed: t.step.id === 'walljump' && !!g.player.wallRun }; }); assert.ok(up > 10, 'ran ' + up); assert.ok(ids.has('burst'), [...ids].join()); }
 });
 test('The gas lesson wants a burst up and a burst down, not two of one', () => { const { g, t, go } = lesson('gas'), at = (key) => t.step.tick(t, g, {}, [{ type: 'burst', key }]); at('d'); at('up'); at('up'); assert.equal(t.count, 1); at('down'); assert.ok(t.ending !== null); });
 test('Holding off the reel on the ground says what to do first', () => { const { t, go } = lesson('stop'); go(20, () => ({ stop: true, reel: false })); assert.match(t.note, /Hook a house/); });
@@ -66,11 +65,12 @@ test('By thumb, no lesson names a key, a mouse button or a hold on the reel', ()
   const t = new Tutorial(new Game(city, { seed: 7, titans: false }), { touch: true }); assert.equal(t.steps.length, STEPS.length);
   for (const s of t.steps) for (const part of s.line) if (part.key) assert.ok(BUTTONS[part.key], `${s.id}: ${part.key}`);
 });
-test('By thumb, one hook, then both, then a slice to let go', () => {
-  const g = new Game(city, { seed: 7, titans: false }), t = new Tutorial(g, { touch: true }), hooks = (a, b, ev = []) => { g.player.hooks[0].state = a ? 'attached' : 'idle'; g.player.hooks[1].state = b ? 'attached' : 'idle'; for (let i = 0; i < 60 && t.ending === null; i++) t.step.tick(t, g, input(g.player), ev); };
-  hooks(0, 1); assert.ok(t.ending !== null); t.index = 1; t.enter(g); hooks(1, 0); assert.equal(t.ending, null); hooks(1, 1); assert.ok(t.ending !== null);
-  t.index = 3; t.enter(g); hooks(0, 0, [{ type: 'slash' }]); assert.match(t.note, /Hook/); hooks(1, 0); hooks(1, 0, [{ type: 'slash' }]); assert.ok(t.ending !== null);
+test('By thumb, a hook, then a slice to let go', () => {
+  const g = new Game(city, { seed: 7, titans: false }), t = new Tutorial(g, { touch: true }), hook = (on, ev = []) => { g.player.hooks[0].state = on ? 'attached' : 'idle'; for (let i = 0; i < 60 && t.ending === null; i++) t.step.tick(t, g, input(g.player), ev); };
+  hook(false); assert.equal(t.ending, null); hook(true); assert.ok(t.ending !== null);
+  t.index = STEPS.findIndex((s) => s.id === 'stop'); t.enter(g); hook(false, [{ type: 'slash' }]); assert.match(t.note, /Hook/); hook(true); hook(true, [{ type: 'slash' }]); assert.ok(t.ending !== null);
 });
+test('No lesson, on keys or by thumb, talks about two hooks', () => { for (const touch of [false, true]) for (const s of new Tutorial(new Game(city, { seed: 7, titans: false }), { touch }).steps) assert.ok(!/both hooks|other hook|your hooks|two hooks|one hand/i.test(s.line.filter((x) => typeof x === 'string').join(' ')), s.id); });
 test('Nothing in the tutorial mentions the boss', () => { for (const s of STEPS) assert.ok(!/boss|ymir/i.test(s.line.filter((x) => typeof x === 'string').join())); });
 test('Every lesson can be skipped, and skipping them all finishes', () => { const { t, go } = lesson(); for (const s of STEPS) { assert.equal(t.step, s); t.skip(); go(2); } assert.ok(t.finished); });
 test('Killing the giant early brings another for the last lesson', () => { const { t, go } = lesson(); t.giant.kill(); while (t.step.id !== 'neck') { t.skip(); go(2); } assert.ok(!t.giant.dead); });

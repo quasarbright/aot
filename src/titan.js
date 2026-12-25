@@ -108,6 +108,7 @@ export class Titan {
     return new THREE.Matrix4().makeBasis(x, y, x.clone().cross(y)).setPosition(s.a);
   }
   toLocal(bone, p) { return p.clone().applyMatrix4(this.boneFrame(bone).invert()); }
+  turnOf(bone) { return new THREE.Quaternion().setFromRotationMatrix(this.boneFrame(bone)); }
   toWorld(bone, p) { return p.clone().applyMatrix4(this.boneFrame(bone)); }
 
   // What it goes back to when it's done with something: hurt parts come first.
