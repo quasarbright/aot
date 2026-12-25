@@ -54,14 +54,14 @@ export const STEPS = [
     tick(t, g, input) { const p = g.player; if (p.hooked && !p.grounded && !p.perched && t.stopped(input) && (t.coast += t.dt) > COAST) t.done(); } },
   burst('d', 'right'),
   burst('a', 'left'),
-  { id: 'gas', line: ['Bursts use gas. It refills by itself.'], start() {}, tick(t, g) { if (g.time - t.since > 3.5) t.done(0); } },
+  { id: 'gas', line: [k('burstUp'), 'and', k('burstDown'), 'burst up and down. Every burst uses gas, and it refills by itself.'], start() {}, tick(t, g) { if (g.time - t.since > 5) t.done(0); } },
   { id: 'kill', giant: true, line: ['Come in from behind. Hold', k('slash'), 'and let go when the ring on its neck turns red.'],
     start() {}, tick(t, g, input, events) { if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
 ];
 
 export class Tutorial {
   // `stopped(input)` says whether the player is holding off the reel, whatever the controls call it.
-  constructor(game, { stopped = (i) => !i.reel, dt = 1 / 50 } = {}) {
+  constructor(game, { stopped = (i) => i.stop ?? !i.reel, dt = 1 / 50 } = {}) {
     this.stopped = stopped; this.dt = dt; this.index = 0; this.finished = this.skipped = false; this.ending = null;
     game.spawning = false; game.titans.length = 0; game.player.reset(START); this.addGiant(game); this.enter(game);
   }
