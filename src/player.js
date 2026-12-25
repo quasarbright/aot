@@ -443,7 +443,7 @@ export class Player {
       const front = titan.in(this.pos).z < titan.local.eyes.z;
       for (const part of front ? (titan.blind > 0 ? ['nape'] : ['nape', 'eyes']) : titan.down || titan.injured.knee > 0 ? ['nape'] : ['nape', 'calfL', 'calfR']) {
         const p = titan.point(part), d = p.distanceTo(this.pos);
-        if (d >= SLASH.range) continue; const off = 1 - dir(p.clone().sub(this.pos)).dot(this.input ? this.input.look : this.forward), c = { titan, part, dist: d, rank: d * (1 + off) * (part !== 'nape' ? 1 : front ? 1.5 : 0.7), point: p, side: this.side.dot(p.clone().sub(this.pos)) < 0 ? -1 : 1 };
+        if (d >= SLASH.range) continue; const off = 1 - dir(p.clone().sub(this.pos)).dot(this.input ? this.input.look : this.forward), c = { titan, part, dist: d, rank: d * (1 + off) * (part !== 'nape' ? 1 : front ? 1.5 : 0.7) * (this.favor && this.favor.includes(part) ? 0.2 : 1), point: p, side: this.side.dot(p.clone().sub(this.pos)) < 0 ? -1 : 1 };
         if (!best || c.rank < best.rank) best = c; if (held && held.titan === titan && held.part === part) kept = c;
       }
     }

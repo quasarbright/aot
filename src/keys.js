@@ -18,6 +18,7 @@ export const plain = (code) => (code || '').replace(/^(Shift|Control|Alt)(Left|R
 function refuse(code) {
   if (!code || code === 'Unidentified') return 'The browser can’t tell which key that is.';
   if (code === 'Escape') return 'Esc always pauses.';
+  if (/^(Numpad)?Enter$/.test(code)) return 'Enter skips lessons in the tutorial.';
   if (/^(Meta|OS)/.test(code)) return `The ${MAC ? 'Command' : 'Windows'} key belongs to your computer.`;
   if (code === 'Control' && !MAC) return 'Ctrl can’t be used here, because Ctrl+W closes the tab.';
   if (/^(F\d+|Tab|PrintScreen|ContextMenu|CapsLock|NumLock|ScrollLock|Fn.*)$/.test(code)) return 'Your browser or computer uses that key.';
