@@ -2,12 +2,12 @@
 // It is built from the same shapes the rules use, so nothing you can see is missing from the world.
 import { THREE, V, rng, dir } from '../math.js';
 import { RING, GATES, WALL_HEIGHT, WALL_THICK } from '../city.js';
-import { toon } from './toon.js';
+import { poly } from './look.js';
 
 const hex = (...c) => c.map((h) => new THREE.Color(h));
-const STONE = hex(0x9aa3a1, 0xb5ac9a, 0xa5a59c, 0x8b989d, 0xc2b69f, 0xadb0a8), ROOFS = [hex(0xb2523a, 0xa84a34, 0xba5a40), hex(0x8f4637, 0x9a5040, 0x84402f), hex(0xc47a4c, 0xb96f45, 0xcc8658), hex(0x7a5a52, 0x86645a, 0x6f534d)], COPPER = new THREE.Color(0x4f9385);
+const STONE = hex(0xc9b49a, 0xd8c3a0, 0xb9a99c, 0xa9a6a8, 0xdfccab, 0xc4a68e), ROOFS = [hex(0xa8483e, 0x9c4140, 0xb35443), hex(0x7d3b46, 0x8a434a, 0x70364a), hex(0xb9643f, 0xad5a40, 0xc47048), hex(0x5f4660, 0x6b4d63, 0x553f5a)], COPPER = new THREE.Color(0x4f9385);
 const SHUTTER = hex(0x4f7470, 0x6b7f58, 0x8a4a3a, 0x54687e), LEAF = new THREE.Color(0x5f7d43), BLOOM = hex(0xd9694f, 0xe6b45a, 0xe7dcc8);
-const [TRIM, PANE, PANE2, DOOR, BRICK, FLAT, RAMPART, RIB, GATE, GATE_BAR] = hex(0xd6d3c6, 0x2a3338, 0x3a474d, 0x5c3b27, 0x7d7a72, 0xb9b8ac, 0xa3a9a1, 0xb9bdb2, 0x5a2119, 0x3b1611);
+const [TRIM, PANE, PANE2, DOOR, BRICK, FLAT, RAMPART, RIB, GATE, GATE_BAR] = hex(0xe6d5b8, 0x3f3f5e, 0xf0b766, 0x5e3436, 0x8a6a66, 0xb7a596, 0xa99a9b, 0xc0aea6, 0x6b2c34, 0x3f1d2c);
 // Each quarter of the town has its own shade of tile, so you can tell where you are.
 const roofOf = (c) => ROOFS[c.z > 95 ? 0 : c.z > 0 ? (c.x < 0 ? 1 : 2) : c.z > -95 ? (c.x < 0 ? 2 : 0) : c.x < 0 ? 0 : 3][Math.floor(c.tint * 3)];
 const FLOOR = 3.2, BAY = 2.6, GROUND = 3.6;
@@ -15,8 +15,8 @@ const FLOOR = 3.2, BAY = 2.6, GROUND = 3.6;
 // Collects flat faces into one mesh.
 class Pile {
   constructor() { this.pos = []; this.nrm = []; this.col = []; this.idx = []; }
-  face(pts, n, c, k = 1) { const b = this.pos.length / 3; for (const p of pts) { this.pos.push(p.x, p.y, p.z); this.nrm.push(n.x, n.y, n.z); this.col.push(c.r * k, c.g * k, c.b * k); } for (let i = 2; i < pts.length; i++) this.idx.push(b, b + i - 1, b + i); }
-  mesh() { const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', this.pos], ['normal', this.nrm], ['color', this.col]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); g.setIndex(this.idx); const m = new THREE.Mesh(g, toon({ vertexColors: true })); m.castShadow = m.receiveShadow = true; return m; }
+  face(pts, n, c, k = 1) { const b = this.pos.length / 3; for (const p of pts) { this.pos.push(p.x, p.y, p.z); this.nrm.push(n.x, n.y, n.z); const t = Math.min(1, Math.max(0, p.y / 20)) ** 0.8; this.col.push(c.r * k * (0.6 + 0.46 * t), c.g * k * (0.58 + 0.44 * t), c.b * k * (0.76 + 0.2 * t)); } for (let i = 2; i < pts.length; i++) this.idx.push(b, b + i - 1, b + i); }
+  mesh() { const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', this.pos], ['normal', this.nrm], ['color', this.col]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); g.setIndex(this.idx); const m = new THREE.Mesh(g, poly({ flat: false, rim: 0.12 })); m.castShadow = m.receiveShadow = true; return m; }
 }
 
 export function buildTown(city) {
@@ -28,7 +28,7 @@ export function buildTown(city) {
   const rect = (s, u0, u1, y0, y1, out, c, k = 1, pile = p) => pile.face([at(s, u0 / s.w, y0, out), at(s, u1 / s.w, y0, out), at(s, u1 / s.w, y1, out), at(s, u0 / s.w, y1, out)], s.n, c, k);
   const block = (c, grow, y0, y1, col, k = 1, under = false) => { const s = sides(c, grow); s.forEach((q) => rect(q, 0, q.w, y0, y1, 0, col, k)); p.face(s.map((q) => q.a.clone().setY(y1)), V(0, 1, 0), col, k); if (under) p.face(s.map((q) => q.a.clone().setY(y0)).reverse(), V(0, -1, 0), col, k * 0.8); };
   const ring = (c, grow, y) => { const s = sides(c, grow); line(...s.map((q) => q.a.clone().setY(y)), s[0].a.clone().setY(y)); };
-  const window_ = (s, u, y, w, h, shut) => { if (shut) { for (const k of [-1, 1]) { const m = u + k * (w / 2 + 0.38); rect(s, m - 0.22, m + 0.22, y - 0.08, y + h + 0.05, 0.09, shut, k < 0 ? 0.95 : 1.05, fine); } if (rand() < 0.16) { rect(s, u - w / 2 - 0.1, u + w / 2 + 0.1, y - 0.42, y - 0.1, 0.22, DOOR, 1.1, fine); for (let i = 0; i < 4; i++) rect(s, u - w / 2 + i * w / 4, u - w / 2 + (i + 1) * w / 4, y - 0.12, y + 0.1 + rand() * 0.18, 0.24, i % 2 ? BLOOM[Math.floor(rand() * 3)] : LEAF, 1, fine); } } rect(s, u - w / 2 - 0.16, u + w / 2 + 0.16, y - 0.24, y + h + 0.16, 0.06, TRIM, 1, fine); rect(s, u - w / 2, u + w / 2, y, y + h, 0.1, rand() < 0.8 ? PANE : PANE2, 1, fine); };
+  const window_ = (s, u, y, w, h, shut) => { if (shut) { for (const k of [-1, 1]) { const m = u + k * (w / 2 + 0.38); rect(s, m - 0.22, m + 0.22, y - 0.08, y + h + 0.05, 0.09, shut, k < 0 ? 0.95 : 1.05, fine); } if (rand() < 0.16) { rect(s, u - w / 2 - 0.1, u + w / 2 + 0.1, y - 0.42, y - 0.1, 0.22, DOOR, 1.1, fine); for (let i = 0; i < 4; i++) rect(s, u - w / 2 + i * w / 4, u - w / 2 + (i + 1) * w / 4, y - 0.12, y + 0.1 + rand() * 0.18, 0.24, i % 2 ? BLOOM[Math.floor(rand() * 3)] : LEAF, 1, fine); } } rect(s, u - w / 2 - 0.16, u + w / 2 + 0.16, y - 0.24, y + h + 0.16, 0.06, TRIM, 1, fine); rect(s, u - w / 2, u + w / 2, y, y + h, 0.1, rand() < 0.9 ? PANE : PANE2, 1, fine); };
 
   const roof = (c, over, color, gable) => {
     const f = frame(c), hw = c.w / 2, hd = c.d / 2, y = c.y1, top = y + c.roof;
@@ -100,14 +100,14 @@ export function buildTown(city) {
   }
   const body = p.mesh(), detail = fine.mesh(); detail.castShadow = false; group.add(body, detail);
   const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(walk, 3)); wg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); wg.computeVertexNormals();
-  const top = new THREE.Mesh(wg, toon({ map: paving(rng(2), 128, 4, 2, '#6b3427', [[150, 78, 58], [160, 86, 64], [140, 71, 53]]), side: THREE.DoubleSide })); top.receiveShadow = true; group.add(top);
-  const shape = new THREE.Shape(RING.map(([x, z]) => new THREE.Vector2(x, -z))), gg = new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), stones = paving(rng(3), 512, 6, 4, '#aaa79d', [[180, 177, 167], [184, 181, 171], [176, 173, 163]]);
-  stones.repeat.set(0.085, 0.085); const ground = new THREE.Mesh(gg, toon({ map: stones })); ground.receiveShadow = true; group.add(ground);
+  const top = new THREE.Mesh(wg, new THREE.MeshLambertMaterial({ map: paving(rng(2), 128, 4, 2, '#5b3440', [[142, 78, 72], [150, 85, 76], [134, 72, 70]]), side: THREE.DoubleSide })); top.receiveShadow = true; group.add(top);
+  const shape = new THREE.Shape(RING.map(([x, z]) => new THREE.Vector2(x, -z))), gg = new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), stones = paving(rng(3), 512, 6, 4, '#a88f86', [[186, 162, 146], [192, 168, 151], [180, 155, 142]]);
+  stones.repeat.set(0.085, 0.085); const ground = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ map: stones })); ground.receiveShadow = true; group.add(ground);
   // Open country past the wall.
-  const land = new THREE.Mesh(new THREE.CircleGeometry(1000, 40).rotateX(-Math.PI / 2), toon({ color: 0x8fa568 })); land.position.y = -0.3; group.add(land);
-  const hills = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 7), toon({ color: 0x7c9660, flat: true })), many = new THREE.InstancedMesh(hills.geometry, hills.material, 60), m4 = new THREE.Matrix4();
+  const land = new THREE.Mesh(new THREE.CircleGeometry(1000, 40).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x9a9a5c })); land.position.y = -4; group.add(land);
+  const hills = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 7), new THREE.MeshLambertMaterial({ color: 0x7d8a6a, flatShading: true })), many = new THREE.InstancedMesh(hills.geometry, hills.material, 60), m4 = new THREE.Matrix4();
   for (let i = 0; i < 60; i++) { const a = i / 60 * 6.283 + rand() * 0.1, d = 520 + rand() * 300, w = 70 + rand() * 90; m4.compose(V(Math.cos(a) * d, 0, Math.sin(a) * d), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), rand() * 6), V(w, 24 + rand() * 60, w)); many.setMatrixAt(i, m4); } many.frustumCulled = false; group.add(many);
-  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3)); group.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x26221f, transparent: true, opacity: 0.7 })));
+  
   return group;
 }
 
