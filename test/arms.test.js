@@ -15,12 +15,19 @@ const inner = (art, v) => { const o = art.pose, q = new THREE.Quaternion().setFr
 const check = (art, name) => { for (const s of ['L', 'R']) { const [a, b, c] = ['shoulder', 'elbow', 'wrist'].map((n) => inner(art, art.joints[n + s])), f = armFaults(a, b, c, art.joints.skull); assert.ok(f.head < 0.02 && f.chest < 0.03 && f.limit < 0.1, `${name}, ${s} arm: ${JSON.stringify(f)} ${[a, b, c].map((v) => v.toArray().map((n) => n.toFixed(2)))}`); } };
 
 test('Arms never pass through the head or chest, or bend where a person’s can’t', () => {
-  for (const [name, set] of Object.entries(POSES)) { const art = new PlayerArt(new THREE.Scene()), p = { ...base() }; for (let i = 0; i < 20; i++) art.update(p, 1, 1 / 60); Object.assign(p, set); for (let i = 0; i < 90; i++) { p.time += 1 / 60; art.update(p, 1, 1 / 60); check(art, `${name} frame ${i}`); } }
+  for (const [name, set] of Object.entries(POSES)) { const art = new PlayerArt(new THREE.Scene()), p = { ...base(), slashSide: 1 }; for (let i = 0; i < 20; i++) art.update(p, 1, 1 / 60); Object.assign(p, set); for (let i = 0; i < 150; i++) { p.time += 1 / 60; if (i === 60) p.slashSide = -1; if (i === 108) p.slashSide = 1; art.update(p, 1, 1 / 60); check(art, `${name} frame ${i}`); } }
 });
-test('The cut is clean all the way through', () => {
-  const art = new PlayerArt(new THREE.Scene()), p = { ...base(), ...air, primed: true }; for (let i = 0; i < 60; i++) art.update(p, 1, 1 / 60);
-  p.primed = false; p.attacking = true; for (p.slash = 0; p.slash < 0.35; p.slash += 1 / 60) { art.update(p, 1, 1 / 60); check(art, `cut at ${p.slash.toFixed(2)}`); }
-  p.attacking = false; for (let i = 0; i < 60; i++) { art.update(p, 1, 1 / 60); check(art, `after the cut ${i}`); }
+test('The cut is clean all the way through, from either side, in the air and on the ground', () => {
+  for (const slashSide of [1, -1]) for (const [where, set] of [['air', air], ['standing', {}], ['running', { runSpeed: 10 }]]) {
+    const art = new PlayerArt(new THREE.Scene()), p = { ...base(), ...set, slashSide, ...(where === 'air' ? { primed: true } : { heldSlash: true }) }, name = `${where}, side ${slashSide}`; for (let i = 0; i < 60; i++) art.update(p, 1, 1 / 60);
+    p.primed = p.heldSlash = false; if (where === 'air') p.attacking = true; for (p.slash = 0; p.slash < 0.28; p.slash += 1 / 60) { art.update(p, 1, 1 / 60); check(art, `${name}: cut at ${p.slash.toFixed(2)}`); }
+    p.attacking = false; for (let i = 0; i < 60; i++) { art.update(p, 1, 1 / 60); check(art, `${name}: after the cut ${i}`); }
+  }
+});
+test('The cut is sideways, and the left one mirrors the right one', () => {
+  const tips = [1, -1].map((slashSide) => { const art = new PlayerArt(new THREE.Scene()), p = { ...base(), ...air, primed: true, slashSide }, out = []; for (let i = 0; i < 90; i++) art.update(p, 1, 1 / 60); p.primed = false; p.attacking = true; for (p.slash = 0; p.slash < 0.2; p.slash += 1 / 60) { art.update(p, 1, 1 / 60); out.push(art.tips.map((t) => t.clone())); } return out; });
+  tips[0].forEach(([l, r], i) => { const [L, R] = tips[1][i]; assert.ok(Math.abs(l.x + R.x) < 0.02 && Math.abs(l.y - R.y) < 0.02 && Math.abs(r.z - L.z) < 0.02, `frame ${i} isn't mirrored`); });
+  for (const k of [0, 1]) { const xs = tips[0].map((t) => t[k].x), ys = tips[0].map((t) => t[k].y); assert.ok(xs[0] > 0.2 && xs[xs.length - 1] < -0.2, `blade ${k} goes ${xs[0].toFixed(2)} to ${xs[xs.length - 1].toFixed(2)}`); assert.ok(Math.max(...ys) - Math.min(...ys) < 1, `blade ${k} rises ${(Math.max(...ys) - Math.min(...ys)).toFixed(2)}`); }
 });
 
 const grounded = ['standing', 'running', 'crouching', 'soft landing', 'hard landing', 'wound up standing', 'wound up running'];
