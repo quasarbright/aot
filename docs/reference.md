@@ -32,7 +32,8 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Double tap window | 0.2 | 0.2 | |
 | Hard landing starts at | 20 | 20 | |
 | Field of view, slow to fast | 60 to 70 | 60 to 70 | |
-| Camera distance, slow to fast | 3 to 8 | 3 to 8 | |
+| Camera distance at 10, 20, 40 and 60 m/s | 3, 6, 8, 10 | same | Ours stopped at 8.5 until my note that gassing felt different |
+| Camera lag in the air | a tenth of the way to where you were 0.6 seconds ago | same, but never through a wall | Same note. Ours only lagged 0.2 seconds |
 
 ## Slash
 

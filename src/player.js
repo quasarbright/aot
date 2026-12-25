@@ -100,7 +100,7 @@ export class Player {
     this.aimHooks(); this.controlHooks();
     this.turn();
 
-    this.reelProjection();
+    this.reelProjection(); this.notePull();
     this.moveHooks();
     this.integrate();
     this.afterStep();
@@ -550,7 +550,7 @@ export class Player {
       }
       const dist = h.target.distanceTo(this.pos);
       if (h.state === 'flying') {
-        h.length += step;
+        h.length += step - this.vel.dot(dir(h.target.clone().sub(this.pos))) * this.dt; // the tip flies at its own speed, however fast you follow it
         if (h.length >= dist) { h.state = 'attached'; h.length = h.max = dist; h.current = dist; this.emit('attach', { side: i, point: h.target.clone(), normal: h.normal, titan: h.titan, kind: h.kind }); }
       } else if (h.state === 'returning') { h.length = Math.min(h.length, dist) - step; if (h.length <= 0) h.state = 'idle'; } else h.length = dist;
     });
@@ -568,12 +568,14 @@ export class Player {
     if (across.lengthSq() > 1e-9 && along.lengthSq() > 1e-9) across = rotateTowards(across, along, 0.0019634955);
     this.vel.copy(across.add(along));
   }
+  // The pull goes by your speed before this step, as in the reference.
+  notePull() { this.pullSpeed = this.speed; this.pullAngle = angle(this.vel, this.hookDirection()); }
 
   hookForces() {
     const { input } = this;
     if (this.perched || this.burst || this.burstTurn) return;
     if (input.reel) {
-      const pull = reelAcceleration(this.speed, angle(this.vel, this.hookDirection()));
+      const pull = reelAcceleration(this.pullSpeed, this.pullAngle);
       this.push(this.steerDirection(), pull * (this.both ? SPEED.reelDouble : SPEED.reelSingle));
     }
     this.accel.y -= !input.reel ? SPEED.reelGravBrake : this.both ? SPEED.reelGravDouble : SPEED.reelGravSingle;

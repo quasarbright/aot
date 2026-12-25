@@ -38,7 +38,7 @@ export const SLASH = {
 };
 
 export const CAMERA = {
-  fov: 60, fovExtra: 10, near: 3, far: 8, offsetX: 0.55, offsetY: 0.4, pitchMax: 80,
+  fov: 60, fovExtra: 10, near: 3, far: 8, trail: 0.58, offsetX: 0.55, offsetY: 0.4, pitchMax: 80,
   degreesPerPixel: 0.1,
 };
 

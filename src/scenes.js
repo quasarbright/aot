@@ -20,5 +20,6 @@ export const SCENES = [
   { id: 'dying', name: 'A titan dies', states: ['dead'], set(g, c) { spot(g, c, V(-10, 1.03, 108), -0.4, 0.15); titan(g, 0, 85).kill(); } },
   { id: 'six', name: 'Six titans at once', states: ['idle'], set(g, c) { spot(g, c, V(0, 40, 170), 0, -0.4); for (const [x, z] of [[-9, 120], [9, 112], [0, 100], [-9, 88], [9, 80], [0, 66]]) titan(g, x, z, x); } },
   { id: 'empty', name: 'An empty burst tank in the air', states: [], set(g, c) { spot(g, c, V(0, 45, 170), 0, 0); g.player.tank = 0; } },
+  { id: 'gas', name: 'Over a street, to hook and gas', states: [], set(g, c) { spot(g, c, V(0, 22, 170), 0, 0.12); g.player.vel.set(0, 6, -12); } },
   { id: 'wall', name: 'Flying into a wall run', states: [], set(g, c) { spot(g, c, V(-3, 9, 120), 0.5, 0.1); g.player.vel.set(-22, 6, -34); } },
 ];
