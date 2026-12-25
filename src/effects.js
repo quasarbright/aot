@@ -28,12 +28,13 @@ export class Effects {
   }
   clear() { const e = $('cutword'); e.className = ''; e.innerHTML = ''; }
   reset() { this.clear(); this.fast = 0; for (const id of ['frost', 'pop']) $(id).getAnimations().forEach((a) => a.cancel()); $('view').getAnimations().forEach((a) => a.cancel()); this.pen.clearRect(0, 0, this.canvas.width, this.canvas.height); }
-  // `size` is a kill's rank, or 'cut' for everything smaller.
-  hit(kind, size, line, count = 0) {
-    const e = $('cutword'), ms = LENGTH[size]; e.className = ''; e.innerHTML = word(WORDS[kind], { iced: 'sliced', shattered: 'broken' }[size]);
-    const small = document.createElement('div'); small.className = 'under'; small.textContent = line;
+  // `size` is a kill's rank, or 'cut' for everything smaller. `great` is a very high score: the number itself becomes the show.
+  hit(kind, size, line, count = 0, great = false) {
+    const e = $('cutword'), ms = LENGTH[size] + (great ? 500 : 0); e.className = ''; e.innerHTML = word(WORDS[kind], { iced: 'sliced', shattered: 'broken' }[size]);
+    const small = document.createElement('div'); small.className = 'under'; const said = document.createElement('span'); said.className = 'said'; said.textContent = line; small.append(said);
     if (count > 1) { const x = document.createElement('b'); x.textContent = `x${count}`; small.append(x); }
-    e.append(small); void e.offsetWidth; e.style.setProperty('--ms', `${ms}ms`); e.className = `on ${size} ${kind}${this.calm ? ' calm' : ''}`;
+    if (great && !this.calm) for (let i = 0; i < 14; i++) { const c = document.createElement('i'); c.style.setProperty('--a', `${i * 25.7 + (i % 3) * 7}deg`); c.style.setProperty('--far', 1 + (i * 5 % 7) / 7); said.append(c); }
+    e.append(small); void e.offsetWidth; e.style.setProperty('--ms', `${ms}ms`); e.className = `on ${size} ${kind}${great ? ' great' : ''}${this.calm ? ' calm' : ''}`;
     const k = FROST[size]; $('frost').getAnimations().forEach((a) => a.cancel());
     $('frost').animate(this.calm ? [{ opacity: 0 }, { opacity: 0.35 * k, offset: 0.2 }, { opacity: 0 }] : [{ opacity: 0, transform: 'scale(1.35)' }, { opacity: 0.9 * k, transform: `scale(${1.22 - 0.22 * k})`, offset: 0.12, easing: 'ease-out' }, { opacity: 0.8 * k, transform: `scale(${1.2 - 0.2 * k})`, offset: 0.5 }, { opacity: 0, transform: 'scale(1.12)' }], { duration: ms * 0.9 });
     if (this.calm) return;

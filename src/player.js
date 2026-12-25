@@ -207,7 +207,11 @@ export class Player {
     this.sliding = this.sliding ? this.runSpeed > this.slideEnd() : this.runSpeed >= this.slideStart();
     if (wasSliding && !this.sliding) this.slideRise = 0.45;
     if (!wasSliding && this.sliding) this.emit('slide', { speed: this.runSpeed });
-    if (this.sliding && moving) { const l = dir(flat(input.look)), d = dir(l.clone().multiplyScalar(input.y).addScaledVector(rightOf(l), input.x)); this.landDir = rotateTowards(this.landDir, d, THREE.MathUtils.degToRad(KNEE.steer) * dt); }
+    let grip = 1; // how hard the knees dig in
+    if (this.sliding && moving) {
+      const l = dir(flat(input.look)), d = dir(l.clone().multiplyScalar(input.y).addScaledVector(rightOf(l), input.x)), along = d.dot(this.landDir);
+      if (along < -0.5) grip = KNEE.brake; else { this.landDir = rotateTowards(this.landDir, d, THREE.MathUtils.degToRad(KNEE.steer) * dt); if (along > 0.9) grip = KNEE.coast; }
+    }
     if (this.slideRise > 0) this.slideRise -= dt;
     const slideAnim = this.sliding || this.slideRise > 0;
     let rate = target === 0 ? 0.2 : this.runSpeed >= SPEED.run ? 0.04 : 0.1;
@@ -215,6 +219,7 @@ export class Player {
       const face = this.slide === 'front' ? this.landDir : this.slide === 'back' ? this.landDir.clone().negate()
         : this.slide === 'right' ? rightOf(this.landDir) : rightOf(this.landDir).negate();
       rate = this.slide === 'front' ? 0.0275 : this.slide === 'back' ? 0.06 : 0.0375;
+      rate *= grip;
       this.rot.copy(lookRotation(rotateTowards(dir(flat(this.forward)), face, THREE.MathUtils.degToRad(120) * dt)));
     }
     if (slideAnim && !this.sliding) rate /= 4;
