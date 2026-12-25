@@ -44,7 +44,8 @@ function slideRun(g, x) {
 
 // Drifting along over the street, one burst every two and a half seconds.
 function burstDrill(g, k) {
-  const p = g.player, n = g.drill = (g.drill || 0) + 1, at = n % 125; if (at === 1) { p.reset(V(0, 24, 131)); p.vel.set(0, 4, -9); }
+  const p = g.player, run = g.run ??= { n: 0 }, at = ++run.n % 125; // clearing g.run starts it over, which is how clips replay it
+  if (at === 1) { p.reset(V(0, 24, 131)); p.vel.set(0, 4, -9); }
   const on = at === 45, tap = k.length === 1; return { x: 0, y: 0, vertical: !tap && on ? (k === 'up' ? 1 : -1) : 0, taps: tap ? (at === 39 || on ? [k] : at === 42 ? [k.toUpperCase()] : []) : [] };
 }
 
