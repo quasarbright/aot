@@ -117,6 +117,7 @@ function controls() {
   ui.play = button('Play', '', () => pause()); ui.play.id = 'go'; ui.slower = button('Slower', 'Half the speed (−)', () => faster(-1), icon('slower')); ui.faster = button('Faster', 'Twice the speed (+)', () => faster(1), icon('faster')); ui.sound = button('Sound', '', setSound);
   const near = bar(button('Previous scene', 'Previous scene (↑)', () => go(-1), icon('prev', true)), button('Next scene', 'Next scene (↓)', () => go(1), icon('next', true))); near.id = 'near'; $('title').before(near);
   $('run').append(bar(button('Back one step', 'Back one step (←)', () => nudge(-1), icon('back')), ui.play, button('Forward one step', 'Forward one step (→)', () => nudge(1), icon('on'))), bar(ui.slower, make('output', { id: 'speed' }), ui.faster), bar(ui.sound));
+  for (const a of document.querySelectorAll('.menu')) { a.append(icon('back'), make('span', { textContent: 'Main Menu' })); a.dataset.tooltip = 'Back to the main menu (Esc)'; }
   $('open').append(icon('list')); $('open').onclick = () => { document.body.classList.add('listing'); const on = document.querySelector('[aria-current=true]'); if (on) on.scrollIntoView({ block: 'center' }); }; $('close').append(icon('close')); $('close').onclick = () => document.body.classList.remove('listing');
   const line = $('seek'); let was = false; line.oninput = () => { wantTick = +line.value; }; line.onpointerdown = () => { was = playing; if (playing) pause(true); }; line.onpointerup = line.onpointercancel = () => { line.blur(); if (was) pause(false); was = false; };
   // The list, one group open at a time.
@@ -135,7 +136,7 @@ function controls() {
   };
   box.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Escape') { if (box.value) { box.value = ''; box.oninput(); } else { box.blur(); document.body.classList.remove('listing'); } } else if (e.key === 'Enter' && box.value.trim()) { const b = $('groups').querySelector('details:not([hidden]) .moves > :is(button, a):not([hidden])'); if (b) { b.click(); box.blur(); } } };
   addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape') return document.body.classList.remove('listing');
+    if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape') { if (document.body.classList.contains('listing')) document.body.classList.remove('listing'); else if (!e.repeat) location.href = 'index.html'; return; }
     const on = document.activeElement, does = { ' ': () => pause(), ArrowLeft: () => nudge(-1), ArrowRight: () => nudge(1), ArrowUp: () => go(-1), ArrowDown: () => go(1), '-': () => faster(-1), '=': () => faster(1), '+': () => faster(1), m: setSound, g: () => pick('Game'), 0: () => pick('Default'), 1: () => pick('Front'), 2: () => pick('Behind'), 3: () => pick('Left'), 4: () => pick('Right'), 5: () => pick('Above') }[e.key];
     if (!does || e.repeat && e.key === ' ' || (e.key === ' ' && on && /^(BUTTON|A|SUMMARY)$/.test(on.tagName) && document.body.classList.contains('tabbing'))) return; e.preventDefault(); does();
   });
@@ -169,7 +170,7 @@ async function boot() {
   const page = new DOMParser().parseFromString(await (await fetch('index.html')).text(), 'text/html'); $('view').after(document.adoptNode(page.getElementById('hud'))); document.querySelector('#grip kbd').textContent = touch ? 'Slice' : keyName('slash'); document.querySelectorAll('#burst kbd').forEach((k, i) => { k.textContent = keyName(['jump', 'burstDown'][i]); });
   city = buildCity(); try { view = new View($('view'), city); } catch (e) { console.error(e); return wait('This browser can’t draw 3D graphics (WebGL). Try another browser, or turn on hardware acceleration.'); }
   const { Hud } = await import('./hud.js'); hud = new Hud(false); view.calm = hud.effects.calm = calm; controls(); resize(); addEventListener('resize', resize);
-  const find = () => scenes.find((s) => s.id === location.hash.slice(1)); open(find() || scenes[0]); addEventListener('hashchange', () => { const s = find(); if (s && s.id !== scene.id) open(s); });
+  const find = () => scenes.find((s) => s.id === location.hash.slice(1)); open(find() || scenes.find((s) => s.id === 'kill')); addEventListener('hashchange', () => { const s = find(); if (s && s.id !== scene.id) open(s); });
   $('view').addEventListener('webglcontextlost', (e) => { e.preventDefault(); playing = false; wait('The 3D view stopped working. Reload the page to carry on.'); });
   window.gym = { events: () => info.log.filter((e) => MARKS[e.type] && e.tick > 5).map((e) => e.tick * TICK), get stage() { return stage; }, get scene() { return scene; }, view, orbit, seek: (t) => seek(Math.round(t * 50)), open: (id) => open(scenes.find((s) => s.id === id)), pick, pause, draw: () => { draw(0, 1); dirty = false; }, scenes }; // for checks
   wait(''); requestAnimationFrame(loop);
