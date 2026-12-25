@@ -8,7 +8,7 @@ import { Clock } from './clock.js';
 import { Sound, quietFall } from './sound.js';
 import { Stage } from './stage.js';
 import { SCENES } from './scenes.js';
-import { listed } from './moves.js';
+import { ALSO, listed } from './moves.js';
 import { ANGLES, Orbit } from './orbit.js';
 import { keyName } from './keys.js';
 
@@ -47,10 +47,11 @@ const giants = () => info.stage.game.titans.length || info.states.size, target =
 function aim() { const w = innerWidth - side; orbit.aim(stage, info, { on: target(), angle, aspect: w / innerHeight }); spots = null; dirty = true; }
 // Spots on a giant only move once a step, so the camera goes from the last one to the next, and slow motion stays smooth.
 let spots = null;
+const looks = () => { const t = stage.game.titans[0]; return !t ? 0 : scene.faces === 'body' ? t.yaw : t.yaw + t.pose.twist + t.pose.headYaw; };
 function focusOn(dt) {
-  const on = target(); if (on === 'hero' || on === 'giant') return orbit.follow(Orbit.at(stage, info, on, playing ? clock.part : 1), on, dt);
-  if (!spots || spots.tick > stage.ticks || spots.tick < stage.ticks - 1) { const now = Orbit.at(stage, info, on).clone(); spots = { was: now, now, tick: stage.ticks }; } else if (spots.tick < stage.ticks) spots = { was: spots.now, now: Orbit.at(stage, info, on).clone(), tick: stage.ticks };
-  orbit.follow(spots.was.clone().lerp(spots.now, playing ? clock.part : 1), on, dt);
+  const on = target(); if (!spots || spots.tick > stage.ticks || spots.tick < stage.ticks - 1) { const now = Orbit.at(stage, info, on).clone(); spots = { was: now, now, turn: looks(), turned: looks(), tick: stage.ticks }; } else if (spots.tick < stage.ticks) spots = { was: spots.now, now: Orbit.at(stage, info, on).clone(), turned: spots.turn, turn: looks(), tick: stage.ticks };
+  const part = playing ? clock.part : 1; if (scene.faces && angle === 'Default') { const by = spots.turn - spots.turned; orbit.face = spots.turned + Math.atan2(Math.sin(by), Math.cos(by)) * part; }
+  orbit.follow(on === 'hero' ? Orbit.at(stage, info, on, part) : spots.was.clone().lerp(spots.now, part), on, dt);
 }
 // The words and frost run on the page's own animations. They follow the scene's clock, so they pause, slow and wind back with it.
 // Plain fades (transitions) are left alone: they only follow what's showing.
@@ -98,7 +99,7 @@ const pause = (on = playing) => { playing = !on; if (sound) { if (playing) sound
 const nudge = (by) => { if (playing) pause(true); wantTick = (wantTick ?? stage.ticks) + by; };
 const go = (by) => open(scenes[(scenes.indexOf(scene) + by + scenes.length) % scenes.length]);
 const faster = (by) => { speed = SPEEDS[clamp(SPEEDS.indexOf(speed) + by, 0, SPEEDS.length - 1)]; refresh(); };
-const pick = (name) => { angle = name; chosen = name === 'Default' ? null : name; aim(); centerPicture(); refresh(); };
+const pick = (name) => { if (name === 'Default' && scene.view === 'game') { chosen = null; name = 'Game'; } angle = name; chosen = name === 'Default' || scene.view === 'game' ? null : name; aim(); centerPicture(); refresh(); };
 function setSound() { if (!sound) { sound = new Sound(0.7); sound.start(); if (!playing) sound.pause(); } else { sound.hush(); sound.pause(); sound = null; } refresh(); }
 function refresh() {
   for (const [name, b] of Object.entries(ui.angles)) b.setAttribute('aria-pressed', String(name === angle));
@@ -114,10 +115,10 @@ function controls() {
   ui.hero = button('Follow the hero', 'Keep the hero in the middle', () => { follow = 'hero'; aim(); refresh(); }, 'Hero'); ui.giant = button('Follow the giant', 'Keep the giant in the middle', () => { follow = scene.on === 'hero' ? 'giant' : scene.on; aim(); refresh(); }, 'Giant'); ui.who = bar(ui.hero, ui.giant); ui.who.id = 'who';
   ui.own = make('a', { className: 'link bar', id: 'own' }, 'Play It Yourself', icon('out')); ui.own.dataset.tooltip = 'Play this scene in the real game'; $('angles').append(views, ui.who, ui.own);
   ui.play = button('Play', '', () => pause()); ui.play.id = 'go'; ui.slower = button('Slower', 'Half the speed (−)', () => faster(-1), icon('slower')); ui.faster = button('Faster', 'Twice the speed (+)', () => faster(1), icon('faster')); ui.sound = button('Sound', '', setSound);
-  const near = bar(button('Previous scene', 'Previous scene (↑)', () => go(-1), icon('prev', true)), button('Next scene', 'Next scene (↓)', () => go(1), icon('next', true))); near.id = 'near'; $('open').after(near);
+  const near = bar(button('Previous scene', 'Previous scene (↑)', () => go(-1), icon('prev', true)), button('Next scene', 'Next scene (↓)', () => go(1), icon('next', true))); near.id = 'near'; $('title').before(near);
   $('run').append(bar(button('Back one step', 'Back one step (←)', () => nudge(-1), icon('back')), ui.play, button('Forward one step', 'Forward one step (→)', () => nudge(1), icon('on'))), bar(ui.slower, make('output', { id: 'speed' }), ui.faster), bar(ui.sound));
   $('open').append(icon('list')); $('open').onclick = () => { document.body.classList.add('listing'); const on = document.querySelector('[aria-current=true]'); if (on) on.scrollIntoView({ block: 'center' }); }; $('close').append(icon('close')); $('close').onclick = () => document.body.classList.remove('listing');
-  const line = $('seek'); let was = false; line.oninput = () => { wantTick = +line.value; }; line.onpointerdown = () => { was = playing; if (playing) pause(true); }; line.onpointerup = line.onpointercancel = () => { if (was) pause(false); was = false; };
+  const line = $('seek'); let was = false; line.oninput = () => { wantTick = +line.value; }; line.onpointerdown = () => { was = playing; if (playing) pause(true); }; line.onpointerup = line.onpointercancel = () => { line.blur(); if (was) pause(false); was = false; };
   // The list, one group open at a time.
   ui.items = [];
   for (const { group, scenes: list } of groups) {
@@ -129,7 +130,7 @@ function controls() {
   // Typing in the box narrows the list to the scenes with every word in their name or their group's.
   const box = $('find'), all = [...document.querySelectorAll('#groups details')]; box.oninput = () => {
     const words = box.value.toLowerCase().split(/\s+/).filter(Boolean); let found = 0;
-    for (const d of all) { const group = d.querySelector('summary span').textContent; let n = 0; for (const b of d.querySelectorAll('.moves > :is(button, a)')) { const has = words.every((w) => `${b.textContent} ${group}`.toLowerCase().includes(w)); b.hidden = !has; n += has; } d.hidden = !n; found += n; d.querySelector('small').textContent = n; if (words.length) d.removeAttribute('name'); d.open = words.length ? n > 0 : !!d.querySelector('[aria-current=true]'); }
+    for (const d of all) { const group = d.querySelector('summary span').textContent; let n = 0; for (const b of d.querySelectorAll('.moves > :is(button, a)')) { const has = words.every((w) => [w, ALSO[w] || w].some((x) => `${b.textContent} ${group}`.toLowerCase().includes(x))); b.hidden = !has; n += has; } d.hidden = !n; found += n; d.querySelector('small').textContent = n; if (words.length) d.removeAttribute('name'); d.open = words.length ? n > 0 : !!d.querySelector('[aria-current=true]'); }
     if (!words.length) for (const d of all) d.name = 'groups'; none.hidden = found > 0; $('groups').scrollTop = 0;
   };
   box.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Escape') { if (box.value) { box.value = ''; box.oninput(); } else { box.blur(); document.body.classList.remove('listing'); } } else if (e.key === 'Enter' && box.value.trim()) { const b = $('groups').querySelector('details:not([hidden]) .moves > :is(button, a):not([hidden])'); if (b) { b.click(); box.blur(); } } };
@@ -139,7 +140,7 @@ function controls() {
     if (!does || e.repeat && e.key === ' ' || (e.key === ' ' && on && /^(BUTTON|A|SUMMARY)$/.test(on.tagName) && document.body.classList.contains('tabbing'))) return; e.preventDefault(); does();
   });
   addEventListener('keydown', (e) => { if (e.key === 'Tab') document.body.classList.add('tabbing'); }); addEventListener('pointerdown', () => document.body.classList.remove('tabbing'));
-  hold($('view')); $('tell').textContent = touch ? 'Drag to look around, pinch to zoom' : 'Drag to look around, pinch or use the wheel to zoom';
+  setTimeout(() => $('tell').classList.add('gone'), 7000); hold($('view')); $('tell').textContent = touch ? 'Drag to look around, pinch to zoom' : 'Drag to look around, pinch or use the wheel to zoom';
 }
 // Drag to turn around the subject, scroll or pinch to come closer. From the game's camera, a drag takes over from where it is.
 function hold(el) {

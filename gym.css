@@ -28,9 +28,11 @@ body.gym { background: #a9b9d4; color: #fff; font: 600 16px/1.3 Barlow, system-u
 .gym #groups button[aria-current=true] { background: var(--ember); color: var(--navy); font-weight: 700; }
 #groups p { margin: 0; padding: 0 16px 6px 28px; font-size: 14px; color: #c9dcef; }
 
-#top { position: fixed; top: 16px; left: calc(var(--side) + 16px); right: 16px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 2; } #top > * { pointer-events: auto; }
+#top { position: fixed; top: 16px; left: calc(var(--side) + 16px); right: 16px; display: flex; gap: 10px; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 2; } #top > * { pointer-events: auto; }
 #title { display: flex; align-items: center; min-height: var(--row); margin: 0; padding: 0 16px; background: var(--glass); font: 700 18px/1.2 Barlow, system-ui, sans-serif; } #open { display: none; }
-#angles { margin-left: auto; gap: 10px; background: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; flex-wrap: wrap; justify-content: flex-end; }
+#title { flex: 0 1 auto; } #near { flex: none; }
+/* The angles never move. What only some scenes have goes below them. */
+#angles { margin-left: auto; display: grid !important; grid-template-columns: 1fr auto; justify-items: end; gap: 10px; background: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; } #views { grid-column: 1 / -1; } #who { grid-column: 1; } #own { grid-column: 2; }
 #under { position: fixed; left: calc(var(--side) + 16px); right: 16px; top: calc(var(--h) - var(--foot) - 8px); transform: translateY(-100%); max-width: 900px; margin: 0 auto; z-index: 2; display: grid; gap: 8px; }
 #line { position: relative; height: 54px; padding: 0 16px; background: var(--glass); } #marks { position: absolute; left: 24px; right: 24px; top: 6px; height: 40px; pointer-events: none; }
 #marks i { position: absolute; bottom: 0; width: 2px; height: 14px; margin-left: -1px; background: var(--ember); } #marks span { position: absolute; top: 0; transform: translateX(-50%); font-size: 13px; line-height: 16px; white-space: nowrap; color: #ffd68a; }
@@ -49,14 +51,13 @@ body.gym { background: #a9b9d4; color: #fff; font: 600 16px/1.3 Barlow, system-u
   :root { --side: 0px; }
   #list { width: 100%; visibility: hidden; transform: translateY(100%); transition: transform .2s, visibility .2s; z-index: 4; background: var(--navy); } .listing #list { visibility: visible; transform: none; }
   #top { left: 8px; right: 8px; top: 8px; gap: 8px; } #title { display: none; } #open { display: flex; } .gym #open { flex: 1; min-width: 0; height: 48px; justify-content: space-between; background: var(--glass); font-weight: 700; font-size: 17px; } #open span { overflow: hidden; text-overflow: ellipsis; }
-  #near { --row: 48px; } #angles { width: 100%; gap: 8px; justify-content: space-between; } #views { flex: 1 1 100%; } .gym #views button { flex: 1 1 auto; padding: 0 4px; min-width: 0; font-size: 15px; }
+  #top { flex-wrap: wrap; } #near { --row: 48px; order: 1; } #angles { order: 2; width: 100%; gap: 8px; } #who { justify-self: start; } #views { width: 100%; } .gym #views button { flex: 1 1 auto; padding: 0 4px; min-width: 0; font-size: 15px; }
   #under { left: 8px; right: 8px; } .gym #groups :is(button, a) { min-height: 44px; font-size: 16px; } #groups summary { height: 48px; } #tell { bottom: 164px; }
   #run { justify-content: space-between; gap: 6px; } #run .bar button { min-width: 0; padding: 0 9px; } #speed { width: 44px; } .gym #burst { bottom: 212px; }
 }
-@media (max-width: 799px) and (min-width: 600px), (max-width: 899px) and (min-width: 600px) and (orientation: portrait) { #run { justify-content: center; } #views { flex: 0 1 auto; } .gym #views button { padding: 0 12px; } #angles { justify-content: flex-start; } #top { flex-wrap: nowrap; } .gym #open { height: 40px; font-size: 16px; } #near { --row: 40px; } #near button { padding: 0 8px; min-width: 40px; } #angles { width: 410px; flex: none; } }
 #run .bar button { min-width: 44px; }
 /* A short, wide window, like an unfolded phone on its side: the list stays, narrower. */
-@media (max-width: 999px) and (orientation: landscape) and (min-width: 800px) { :root { --side: 220px; } #top { left: calc(var(--side) + 8px); right: 8px; top: 8px; gap: 8px; } #title { font-size: 16px; padding: 0 12px; } .gym #views button { padding: 0 8px; } #under { left: calc(var(--side) + 8px); right: 8px; } #list header { height: 52px; } }
+@media (max-width: 999px) and (orientation: landscape) and (min-width: 800px) { :root { --side: 220px; } #top { left: calc(var(--side) + 8px); right: 8px; top: 8px; gap: 8px; } #top { flex-wrap: wrap; } #title { flex: 1; font-size: 16px; padding: 0 12px; } #angles { width: 100%; } .gym #views button { padding: 0 7px; } #views { grid-area: 1 / 2; } #who { grid-area: 1 / 1; justify-self: start; } #under { left: calc(var(--side) + 8px); right: 8px; } #list header { height: 52px; } }
 @media (max-height: 520px) { #line { height: 48px; } #tell { display: none; } .gym #burst { display: none; } }
 @media (max-width: 799px), (max-width: 899px) and (orientation: portrait) { #list header button { display: inline-flex !important; } }
 
