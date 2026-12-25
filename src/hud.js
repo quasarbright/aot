@@ -11,7 +11,7 @@ const clock = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Ma
 const K = (id) => `<kbd>${keyName(id).replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</kbd>`;
 const HINTS = [
   { id: 'run', text: () => `Hold ${K('forward')} to run off the wall` },
-  { id: 'hook', text: () => `When a green mark shows, hold ${K('hookL')} or ${K('hookR')} to throw a hook there` },
+  { id: 'hook', text: () => `When a green mark shows, hold ${K('hookL')} or ${K('hookR')} to shoot a hook there` },
   { id: 'stop', text: () => `While hooked, hold ${K('stop')} to stop reeling and swing` },
   { id: 'slash', text: () => `Come in from behind. Hold ${K('slash')}, then let go when the ring on its neck turns red` },
 ];
@@ -19,9 +19,9 @@ const HINTS = [
 const thumbs = () => document.body.classList.contains('touch');
 const BY_THUMB = {
   run: 'Hold the up arrow to run off the wall',
-  hook: 'Drag to look around. When a green mark shows, tap to throw a hook there',
+  hook: 'Drag to look around. When a green mark shows, tap to shoot a hook there',
   stop: 'Tap somewhere new to swing on, or tap Slice to let go',
-  both: 'Tap twice to throw both hooks',
+  both: 'Tap twice to shoot both hooks',
   burst: 'Tap Jump in the air to burst up',
   slash: 'Come in from behind. Hold Slice, then let go when the ring on its neck turns red',
 };
