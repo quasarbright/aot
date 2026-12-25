@@ -229,7 +229,7 @@ export class PlayerArt {
       feet = 40;
       if (p.sliding) { // on one knee, the other foot out in front, leaning back with an axe dragging behind
         const shake = Math.sin(t * 41) * 0.006; feet = 20; fast = 18; q.y = -0.44 + shake; q.pitch = -0.3; q.twist = -0.38; q.hips = 0.5; q.head = -0.2; q.look = 0.3; q.toe = 0; q.footL.set(-0.2, -0.99, -0.66); q.footR.set(0.17, -0.95, 0.52);
-        q.handR.set(0.5, -0.62 + shake, 0.42); q.bladeR.set(0.42, -0.2, 0.88); q.handL.set(-0.52, 0.06, -0.24); q.bladeL.set(-0.6, -0.12, -0.78);
+        q.handR.set(0.5, -0.62 + shake, 0.42); q.bladeR.set(0.42, -0.2, 0.88); q.handL.set(-0.54, -0.26, -0.3); q.bladeL.set(-0.66, 0.1, -0.74);
       } else if (p.landing) {
         const k = p.landing.kind === 'soft' ? 0.32 : 0.54; q.y = -k; q.pitch = 0.55; q.footL.set(-0.2, -1, -0.2); q.footR.set(0.2, -1, 0.24); arms([0.42, -0.3, 0.04], [0.6, 0.0, -0.8]); if (k > 0.4) { q.handL.set(-0.3, -0.84, -0.32); q.bladeL.set(-0.95, 0.12, -0.3); }
       } else {

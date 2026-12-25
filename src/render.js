@@ -133,8 +133,10 @@ export class View {
       if (often(16)) this.puffs.add(hand, r.n.clone().multiplyScalar(1.2).addScaledVector(p.vel, 0.25).add(rand(1.5)), { size: 0.05, grow: 0.24, life: 0.45, color: 0xffffff, alpha: 0.75, puff: true });
     }
     if (p.grounded && p.sliding) {
-      const d = dir(flat(p.vel)), s = V(-d.z, 0, d.x), at = p.pos.clone().add(V(0, -0.92, 0)), k = clamp01(p.runSpeed / 24); let n = 90 * few * dt; for (n += Math.random(); n > 1; n--) { const e = Math.random() < 0.5 ? 1 : -1, u = Math.random(); this.puffs.add(at.clone().addScaledVector(s, e * 0.2).addScaledVector(d, 0.5 * u - 0.1), s.clone().multiplyScalar(e * (2 + 4 * Math.random()) * k).addScaledVector(d, p.runSpeed * (0.25 + 0.2 * u)).add(V(0, 1.5 + 3 * Math.random() * k, 0)), { size: 0.07, grow: 0.42, life: 0.4 + Math.random() * 0.4, color: Math.random() < 0.6 ? 0xffffff : 0xd3e2f4, alpha: 0.85, puff: true }); }
-      if (often(26)) w.chip(at.clone().addScaledVector(s, Math.random() - 0.5), d.clone().multiplyScalar(p.runSpeed * 0.5).addScaledVector(s, (Math.random() - 0.5) * 8).add(V(0, 3 + Math.random() * 3, 0)), 0.05 + Math.random() * 0.08, { color: 0xf4faff, life: 0.6 });
+      // Two wings of snow, one off each side, that start at the front boot, rise and fall behind.
+      const d = dir(flat(p.vel)), s = V(-d.z, 0, d.x), at = p.pos.clone().add(V(0, -0.95, 0)), k = clamp01(p.runSpeed / 22), wing = (u, e, v) => [at.clone().addScaledVector(d, 0.75 - 0.9 * u).addScaledVector(s, e * (0.12 + 0.2 * u)), s.clone().multiplyScalar(e * (2.2 + 3.6 * v) * k).addScaledVector(d, p.runSpeed * (0.72 - 0.3 * v)).add(V(0, (1.6 + 3.4 * v) * k, 0))];
+      for (let n = 170 * few * dt + Math.random(); n > 1; n--) { const [a, b] = wing(Math.random(), Math.random() < 0.5 ? 1 : -1, Math.random()); this.puffs.add(a, b, { size: 0.05, grow: 0.17 + 0.12 * Math.random(), life: 0.28 + Math.random() * 0.34, color: Math.random() < 0.65 ? 0xffffff : 0xd3e2f4, alpha: 0.8, puff: true }); }
+      for (let n = 60 * few * dt + Math.random(); n > 1; n--) { const [a, b] = wing(Math.random(), Math.random() < 0.5 ? 1 : -1, 0.4 + 0.8 * Math.random()); w.chip(a, b, 0.03 + Math.random() * 0.06, { color: 0xf4faff, life: 0.7 }); }
     }
   }
   render() { this.renderer.render(this.scene, this.camera); }
