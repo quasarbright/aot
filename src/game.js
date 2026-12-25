@@ -1,6 +1,6 @@
 // The rules of a run: titans arriving, cuts, grabs, score, streak and the end. No drawing here.
 import { V, UP, clamp, clamp01, ratio, dir, flat, rng } from './math.js';
-import { TICK, SLASH, TITAN, SPAWN, RANK, SCORE, STRUGGLE, SPIN } from './config.js';
+import { TICK, SLASH, HANDS, TITAN, SPAWN, RANK, SCORE, STRUGGLE, SPIN } from './config.js';
 import { Player } from './player.js';
 import { Titan, EAT, sweepDistance } from './titan.js';
 import { closestOnSegment } from './world.js';
@@ -21,9 +21,12 @@ export function arrivals(time) {
 }
 
 // Whether letting go right now would cut, if you keep going the way you are.
-export function cutsNow({ part, point }, p) {
+export function cutsNow({ titan, part, point }, p) {
+  if (part === 'nape' && titan && titan.covers(p.pos)) return false; // its chin is down over it
+  if (part === 'nape' ? p.freeHands < 2 : !p.freeHands) return false; // a neck takes both axes
+  if (p.primed && p.wound < SLASH.windup - 1e-6) return false; // still winding up
   const to = point.clone().sub(p.pos), v = p.vel, s2 = v.lengthSq(), when = clamp(to.dot(v) / Math.max(1, s2), 0, SLASH.releaseTime);
-  return to.addScaledVector(v, -when).length() <= (part === 'nape' ? REACH.nape : part === 'eyes' ? REACH.eyes : REACH.calf);
+  return to.addScaledVector(v, -when).length() <= (part === 'nape' ? REACH.nape : part === 'eyes' ? REACH.eyes : REACH.calf) * p.reach;
 }
 
 export class Game {
@@ -83,23 +86,21 @@ export class Game {
   addTitan(pos, yaw = 0) { const t = new Titan(this.city, pos, yaw, this.rand); this.titans.push(t); this.emit('spawn', { titan: t }); return t; }
 
   // --- cuts ---------------------------------------------------------------------------------------
-  // Whether you're flying at its face, or past it toward its back. The neck never counts then, however close it is.
-  static faceOn(t, v) { const s = v.length(); return s > 1 && v.dot(t.forward) / s < -0.45; }
-  // The parts of a titan you're close enough to cut right now, from the side where it counts.
+  // The parts of a titan you're close enough to cut right now. The neck counts from any side, the eyes from the front and the legs from behind.
   // The whole path since the last step is checked, so nothing is too fast to hit.
   partsInReach(t) {
-    const p = this.player, by = (part) => sweepDistance(p.prevPos, p.pos, t.point(part)), now = t.in(p.pos).z, was = t.in(p.prevPos).z, out = [];
+    const p = this.player, by = (part) => sweepDistance(p.prevPos, p.pos, t.point(part, p.pos)), now = t.in(p.pos).z, was = t.in(p.prevPos).z, out = [];
     if (Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) > 14) return out;
-    // From behind or beside the neck, never through the throat or from the face. It goes by where you were when you came closest.
-    const close = closestOnSegment(t.point('nape'), p.prevPos, p.pos);
-    const nape = by('nape'); if (nape <= REACH.nape && t.in(close).z > t.local.nape.z - 0.55 && !Game.faceOn(t, p.vel)) out.push({ part: 'nape', d: nape });
-    const eyes = by('eyes'); if (t.blind <= 0 && eyes <= REACH.eyes && Math.min(now, was) < t.local.eyes.z + 0.35) out.push({ part: 'eyes', d: eyes });
+    const nape = by('nape'); if (nape <= REACH.nape * p.reach && !t.covers(p.pos)) out.push({ part: 'nape', d: nape });
+    const eyes = by('eyes'); if (t.blind <= 0 && eyes <= REACH.eyes * p.reach && p.vel.dot(t.forward) <= 0.4 * p.speed + 0.5 && Math.min(now, was) < t.local.eyes.z + 0.35) out.push({ part: 'eyes', d: eyes });
     // The back of the leg, from the knee down to the heel.
-    if (t.injured.knee <= 0 && !t.down) for (const s of ['L', 'R']) { const d = Math.min(by('knee' + s), by('calf' + s), by('heel' + s)); if (d <= (p.grounded ? REACH.step : REACH.calf) && Math.max(now, was) > t.local['calf' + s].z - 1.2) out.push({ part: 'calf' + s, d }); }
+    if (t.injured.knee <= 0 && !t.down) for (const s of ['L', 'R']) { const d = Math.min(by('knee' + s), by('calf' + s), by('heel' + s)); if (d <= (p.grounded ? REACH.step : REACH.calf) * p.reach && Math.max(now, was) > t.local['calf' + s].z - 1.2) out.push({ part: 'calf' + s, d }); }
     return out.sort(this.closer(t));
   }
   // Several parts at once: the one you're going for, the same one the ring shows, then the neck from behind, then the closest.
-  closer(t, going = true) { const p = this.player, aim = going && p.slashTarget, behind = p.vel.dot(t.forward) > 0.4 * p.speed, meant = (c) => !!aim && aim.titan === (c.t || t) && aim.part === c.part; return (a, b) => meant(b) - meant(a) || (behind ? (b.part === 'nape') - (a.part === 'nape') : 0) || a.d - b.d; }
+  closer(t) { const p = this.player, aim = p.slashTarget, behind = p.vel.dot(t.forward) > 0.4 * p.speed, meant = (c) => !!aim && aim.titan === (c.t || t) && aim.part === c.part; return (a, b) => meant(b) - meant(a) || (behind ? (b.part === 'nape') - (a.part === 'nape') : 0) || a.d - b.d; }
+  // A slice you aimed at the eyes only ever takes the eyes, however close the neck is. And letting go on a red ring cuts what the ring was on.
+  wanted(c) { const aim = this.player.slashTarget, sure = this.swing && this.swing.sure; if (sure && sure.titan === c.t) return c.part === sure.part; return !(c.part === 'nape' && aim && aim.part === 'eyes' && aim.titan === c.t); }
   checkSlash() {
     const p = this.player, speed = Math.max(p.ownSpeed, this.lastSpeed || 0); this.lastSpeed = p.ownSpeed;
     if (p.grabbed) { this.finishSwing(); this.swing = null; this.passes = []; return; }
@@ -116,32 +117,35 @@ export class Game {
       return;
     }
     const frames = p.slashFrames;
-    if (!this.swing || frames < this.swing.frames) { // just let go
-      this.swing = { near: Infinity, front: false, hit: false }; const aim = p.slashTarget;
-      if (aim && !aim.titan.dead && aim.titan.contact <= 0 && this.cuttable(aim.titan, aim.part) && cutsNow(aim, p)) this.swing.sure = { ...aim, near: Infinity, speed }; // the ring was red
-      const good = this.passes.filter((w) => !reached.some((c) => c.t === w.t && c.part === w.part) && w.t.contact <= 0).sort((a, b) => this.closer(a.t, false)(a, b))[0]; // just past it, what you were going for is behind you now
-      if (good) {
+    const fresh = !this.swing || frames < this.swing.frames; if (fresh) this.swing = { big: p.reach, near: Infinity, hit: false, both: p.twoHanded };
+    const can = (part) => part !== 'nape' || p.twoHanded; // one axe isn't enough for a neck
+    const aim = p.slashTarget;
+    if (fresh || p.twoHanded && !this.swing.both) { // just let go, or the second axe just joined in
+      this.swing.both = p.twoHanded;
+      if (!this.swing.landing && aim && !aim.titan.dead && aim.titan.contact <= 0 && cutsNow(aim, p)) this.swing.sure = { ...aim, near: Infinity, speed }; // the ring was red
+      const good = !this.swing.landing && this.passes.filter((w) => can(w.part) && !reached.some((c) => c.t === w.t && c.part === w.part) && w.t.contact <= 0 && this.wanted(w)).sort((a, b) => this.closer(a.t)(a, b))[0]; // just past it
+      if (good && !(aim && can(aim.part) && reached.some((c) => c.t === aim.titan && c.part === aim.part))) { // what you're going for is still in reach, so that comes first
         const late = this.time - good.at;
-        if (late <= SLASH.late + 0.025 && good.t.point(good.part).distanceTo(p.pos) <= SLASH.lateReach) { this.swing.frames = frames; this.land(good.t, good.part, good.speed, good.d); return; }
+        if (late <= SLASH.late + p.waited + 0.025 && good.t.point(good.part).distanceTo(p.pos) <= SLASH.lateReach) { this.swing.frames = frames; this.land(good.t, good.part, good.speed, good.d); return; }
       }
     }
     this.swing.frames = frames; if (this.swing.landing) return this.land();
-    const sure = this.swing.sure; if (sure) sure.near = Math.min(sure.near, sweepDistance(p.prevPos, p.pos, sure.titan.point(sure.part)));
-    for (const t of this.titans) { if (t.dead) continue; const d = t.point('nape').distanceTo(p.pos); if (d < this.swing.near) {
-      const s = this.swing, came = p.pos.clone().addScaledVector(p.vel, -0.35), to = t.point('nape').sub(p.pos), k = to.dot(p.vel) / Math.max(1, p.vel.lengthSq()); // the side you came from, not the side you end up on
+    const sure = this.swing.sure; if (sure) sure.near = Math.min(sure.near, sweepDistance(p.prevPos, p.pos, sure.titan.point(sure.part, p.pos)));
+    for (const t of this.titans) { if (t.dead) continue; const d = t.point('nape', p.pos).distanceTo(p.pos); if (d < this.swing.near) {
+      const s = this.swing, to = t.point('nape', p.pos).sub(p.pos), k = to.dot(p.vel) / Math.max(1, p.vel.lengthSq());
       if (s.t !== t) s.gap = to.clone().addScaledVector(p.vel, -k).length();
       s.off = to.addScaledVector(p.vel, -k); // how far off the path runs, up or sideways
-      s.near = d; s.t = t; s.front = Math.max(t.in(came).z, t.in(p.pos).z) < t.local.nape.z - 0.6 && p.vel.dot(t.forward) <= 0.4 * p.speed || Game.faceOn(t, p.vel);
+      s.near = d; s.t = t;
     } }
-    const c = reached.filter((x) => x.t.contact <= 0).sort((a, b) => this.closer(a.t)(a, b))[0]; if (c) { const w = this.passes.find((x) => x.t === c.t && x.part === c.part); this.land(c.t, c.part, w && this.time - w.at <= SLASH.late + 0.011 + frames / 60 ? Math.max(speed, w.speed) : speed); }
+    { const s = this.swing, neck = !p.twoHanded && !s.glanced && reached.find((x) => x.part === 'nape' && x.t.contact <= 0); if (neck) s.scraped = neck.t; // one axe reached a neck. It only scratches it, unless the other hand comes free in time
+      if (s.scraped && !s.glanced && !s.hit && !s.scraped.dead && !p.twoHanded && p.slash > SLASH.lands + 0.02) { s.glanced = true; this.emit('glance', { titan: s.scraped, point: s.scraped.point('nape', p.pos), dir: dir(p.vel) }); } }
+    const c = reached.filter((x) => can(x.part) && x.t.contact <= 0 && this.wanted(x)).sort((a, b) => this.closer(a.t)(a, b))[0]; if (c) { const w = this.passes.find((x) => x.t === c.t && x.part === c.part); this.land(c.t, c.part, w && this.time - w.at <= SLASH.late + 0.011 + frames / 60 ? Math.max(speed, w.speed) : speed); }
   }
-  // Could this part be cut from where you are now?
-  cuttable(t, part) { return part !== 'nape' || t.in(this.player.pos).z > t.local.nape.z - 0.55 && !Game.faceOn(t, this.player.vel); }
   // The swing is over, or something knocked you out of it. A hit that was on its way still counts, and so does letting go on a red ring when the giant then moved a little out of the way.
   finishSwing() {
     const s = this.swing; if (!s) return;
     if (s.landing) { if (!s.landed) { s.landed = true; if (!s.landing[0].dead) this.cut(...s.landing); } return; }
-    const a = s.sure; if (a && !s.hit && !a.titan.dead && a.titan.contact <= 0 && a.near <= REACH.sure) this.cut(a.titan, a.part, a.speed, REACH.nape);
+    const a = s.sure; if (a && !s.hit && !a.titan.dead && a.titan.contact <= 0 && a.near <= REACH.sure * s.big) this.cut(a.titan, a.part, a.speed, REACH.nape);
   }
   // A hit is settled at once, then breaks when the blades reach it, so the axes come first and the ice after.
   land(t, part, speed, off = null) {
@@ -151,10 +155,10 @@ export class Game {
   // Why a swing touched nothing: always a matter of where you were. It goes by the neck you came closest to, and the straight line you were on.
   missReason(w) {
     const t = w.t, p = this.player; if (!t || t.dead) return null;
-    const nape = t.point('nape'), to = nape.clone().sub(p.pos), v = p.vel, ahead = to.dot(v) / Math.max(1, v.lengthSq()), gap = to.clone().addScaledVector(v, -ahead).length();
+    const nape = t.point('nape', p.pos), to = nape.clone().sub(p.pos), v = p.vel, ahead = to.dot(v) / Math.max(1, v.lengthSq()), gap = to.clone().addScaledVector(v, -ahead).length();
     if (w.near >= 9 && !(ahead > 0 && ahead < 0.7 && gap < 4)) return null; // nowhere near one
-    if (w.front) return 'Come from behind';
-    if (w.gap < REACH.nape || gap < REACH.nape + 0.6) return 'Too far away';
+    if (w.glanced) return null; // the scratch has already said why
+    if (w.gap < REACH.nape * w.big || gap < REACH.nape * w.big + 0.1) return 'Too far away';
     return Math.abs(w.off.y) > Math.hypot(w.off.x, w.off.z) ? (w.off.y < 0 ? 'Too high' : 'Too low') : 'Too far to the side';
   }
   // Any speed cuts. Speed only counts toward the score.
@@ -168,13 +172,13 @@ export class Game {
   }
   miss(why) { this.emit('miss', { why }); }
   killTitan(t, speed, off) {
-    if (off === null) { const p = this.player, to = t.point('nape').sub(p.pos), v = p.vel, ahead = to.dot(v) / Math.max(1, v.lengthSq()); off = to.addScaledVector(v, -Math.max(0, ahead)).length(); } // where your line will pass it
+    if (off === null) { const p = this.player, to = t.point('nape', p.pos).sub(p.pos), v = p.vel, ahead = to.dot(v) / Math.max(1, v.lengthSq()); off = to.addScaledVector(v, -Math.max(0, ahead)).length(); } // where your line will pass it
     const hands = (t.injured.L > 0) + (t.injured.R > 0), kill = gradeKill({ speed, off, knee: t.down, blind: t.blind > 0, hands }), { rank, great } = kill;
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const points = Math.max(10, Math.round(kill.points * clamp(1 + 0.1 * Math.sqrt(this.streak ** 3), 1, 1.5) / 10) * 10);
     this.score += points; this.renew(15);
     t.kill(); t.rank = rank;
-    this.emit('kill', { titan: t, points, rank, great, streak: this.streak, point: t.point('nape').clone(), dir: dir(this.player.vel), speed });
+    this.emit('kill', { titan: t, points, rank, great, streak: this.streak, point: t.point('nape', this.player.pos), dir: dir(this.player.vel), speed });
   }
   renew(s) { if (this.streak) this.streakLeft = Math.min(30, this.streakLeft + s); }
 
@@ -185,7 +189,7 @@ export class Game {
     if (p.grabbed || p.evade) return;
     for (const t of this.titans) {
       if (t.dead) continue;
-      if (t.biting && t.joints.mouth.distanceTo(closestOnSegment(t.joints.mouth, p.prevPos, p.pos)) < REACH.mouth) return this.die('eaten', t, 'bitten');
+      if (t.biting && t.joints.mouth.distanceTo(closestOnSegment(t.joints.mouth, p.prevPos, p.pos)) < (t.attack.low && t.in(p.pos).z < t.local.nape.z ? TITAN.biteLow : REACH.mouth)) return this.die('eaten', t, 'bitten');
       const s = t.stomping;
       if (s && p.pos.y < 2.2) { const f = closestOnSegment(p.pos, t.joints['heel' + s], t.joints['toe' + s]); if (Math.hypot(f.x - p.pos.x, f.z - p.pos.z) < REACH.foot && f.y < 1.6 && p.canStun) return this.knock('stomp', t); }
       const k = t.kicking;
@@ -193,6 +197,7 @@ export class Game {
       const range = (t.swipe ? REACH.swipe : t.attack?.kind === 'back' ? REACH.back : REACH.hand), h = t.contact <= 0 && t.liveHands.find((s) => sweepDistance(p.prevPos, p.pos, t.hand(s)) < range);
       if (h) {
         if (p.spin) { t.hurtHand(h); t.contact = 1; this.renew(5); this.emit('evade', { titan: t, point: t.hand(h), dir: dir(p.vel) }); return; }
+        if (p.freeHands && (p.primed && p.waited > 0 && p.time - p.releasedAt >= SLASH.evadeGap || p.waited > 0 && p.slash === 0 && p.slashGap >= SLASH.evadeGap)) return; // you pressed in time: the hand closes a moment later, once the axes come round
         if (p.slashFrames > 0 && p.slashFrames <= SLASH.evadeFrames && p.slashGap >= SLASH.evadeGap) {
           t.hurtHand(h); t.contact = 1; if (this.swing) this.swing.hit = true; p.aimSlice(t.hand(h)); p.startEvade(); this.renew(5); this.emit('evade', { titan: t, point: t.hand(h), dir: dir(p.slashVel) });
         } else if (t.swipe) { if (!p.canStun) continue; t.contact = 0.5; this.knock('kick', t, flat(p.pos.clone().sub(t.pos))); } // a wild arm throws you, it can't hold you
