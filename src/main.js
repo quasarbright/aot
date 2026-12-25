@@ -41,19 +41,20 @@ function boot() {
   const useTouch = (on) => { if (on === touch.on) return; touch.use(on); input.drag = on || params.has('drag'); }; useTouch(matchMedia('(pointer: coarse)').matches);
   touch.button('Skip Lesson', () => { if (lesson && screen === 'play') lesson.skip(); });
   addEventListener('pointerdown', (e) => { const thumb = e.pointerType !== 'mouse'; if (screen !== 'play') useTouch(thumb); else if (thumb !== touch.on) pause(); }, true);
-  for (const [key, name, min, max, d] of [['sens', 'Aiming speed', 2, 60, 20], ['volume', 'Volume', 0, 100, 70]]) { // the same two sliders on the start and pause screens
+  for (const [key, name, min, max, d] of [['sens', 'Aim Sensitivity', 2, 60, 20], ['volume', 'Volume', 0, 100, 70]]) { // the same two sliders on the start and pause screens
     settings[key] = store.get(key, d); const all = []; const set = (v) => { settings[key] = +v; store.set(key, v); if (key === 'volume') sound.setVolume(v / 100); for (const [e, o] of all) { e.value = v; o.textContent = v; } };
     for (const box of document.querySelectorAll('.settings')) { const l = document.createElement('label'), e = document.createElement('input'), o = document.createElement('output'); Object.assign(e, { type: 'range', min, max, value: settings[key], className: key, oninput: () => set(e.value) }); o.textContent = settings[key]; l.append(name, e, o); box.append(l); all.push([e, o]); }
   }
-  // Yes or no settings, on the start and pause screens. Less flashing and shaking means no flashes, shake or stopping, and starts on when the computer asks for less motion.
-  for (const [key, name, d, use] of [['snap', 'Snap hooks to giants', 1, (v) => { input.snap = v; }], ['calm', 'Less flashing and shaking', matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0, (v) => { view.calm = chase.calm = hud.effects.calm = v; document.body.classList.toggle('calm', v); }]]) {
+  // Yes or no settings, on the start and pause screens. Reduce Motion means no flashes, shake or stopping, and starts on when the computer asks for less motion.
+  for (const [key, name, note, d, use] of [['snap', 'Aim Assist', 'Hooks snap to giants', 1, (v) => { input.snap = v; }], ['calm', 'Reduce Motion', 'No shaking or flashing', matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0, (v) => { view.calm = chase.calm = hud.effects.calm = v; document.body.classList.toggle('calm', v); }]]) {
     const boxes = [], set = (v) => { settings[key] = v ? 1 : 0; store.set(key, settings[key]); use(!!v); for (const b of boxes) b.checked = !!v; };
-    for (const box of document.querySelectorAll('.settings')) { const l = document.createElement('label'), b = document.createElement('input'); l.className = 'tick'; b.type = 'checkbox'; b.onchange = () => set(b.checked); l.append(name, b); box.append(l); boxes.push(b); }
+    for (const box of document.querySelectorAll('.settings')) { const l = document.createElement('label'), b = document.createElement('input'), n = document.createElement('span'), more = document.createElement('small'); more.textContent = note; n.append(name, more); l.className = 'tick'; b.type = 'checkbox'; b.onchange = () => set(b.checked); l.append(n, b); box.append(l); boxes.push(b); }
     set(store.get(key, d));
   }
   if (scene && scene.feel) feelPanel();
   addEventListener('resize', resize); resize(); toMenu();
-  $('play').onclick = $('again').onclick = $('taughtPlay').onclick = () => begin(); $('tutorial').onclick = () => begin(true); $('restart').onclick = () => begin(!!lesson); $('resume').onclick = () => capture(() => show('play')); $('taughtMenu').onclick = toMenu; for (const id of ['menu1', 'menu2']) { $(id).onclick = scene ? () => { location.href = 'gym.html'; } : toMenu; if (scene) $(id).textContent = 'Gym'; } // a scene was opened from the gym $('taughtText').textContent = DONE.replace(/\. /g, '.\n');
+  $('play').onclick = $('again').onclick = $('taughtPlay').onclick = () => begin(); $('tutorial').onclick = () => begin(true); $('restart').onclick = () => begin(!!lesson); $('resume').onclick = () => capture(() => show('play')); $('taughtMenu').onclick = toMenu; for (const id of ['menu1', 'menu2']) { $(id).onclick = scene ? () => { location.href = 'gym.html'; } : toMenu; if (scene) $(id).textContent = 'Gym'; } // a scene was opened from the gym
+  $('taughtText').textContent = DONE.replace(/\. /g, '.\n');
   addEventListener('keydown', (e) => { if (e.code === 'Enter' && screen === 'play' && lesson && !e.repeat) lesson.skip(); });
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && screen === 'play' && !input.drag) pause(); });
   addEventListener('blur', () => { if (screen === 'play') pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') pause(); });

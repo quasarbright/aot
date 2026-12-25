@@ -1,16 +1,16 @@
 // The keys: what each one does, which one it is now, and what to call it. Changes are kept in this browser.
 export const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '');
 export const ACTIONS = [
-  { id: 'forward', name: 'Move forward', code: 'KeyW' },
-  { id: 'back', name: 'Move back', code: 'KeyS' },
-  { id: 'left', name: 'Move left', code: 'KeyA' },
-  { id: 'right', name: 'Move right', code: 'KeyD' },
+  { id: 'forward', name: 'Move Forward', code: 'KeyW' },
+  { id: 'back', name: 'Move Backward', code: 'KeyS' },
+  { id: 'left', name: 'Move Left', code: 'KeyA' },
+  { id: 'right', name: 'Move Right', code: 'KeyD' },
   { id: 'hook', name: 'Hook', code: 'Mouse2' },
   { id: 'slash', name: 'Slice', code: 'Mouse0' },
-  { id: 'slash2', name: 'Slice, second key', code: 'KeyF' },
+  { id: 'slash2', name: 'Slice (Second Key)', code: 'KeyF' },
   { id: 'jump', name: 'Jump', code: 'Space' },
-  { id: 'stop', name: 'Stop reeling', code: 'KeyC' },
-  { id: 'burstDown', name: 'Burst down', code: 'Shift' },
+  { id: 'stop', name: 'Stop Reeling', code: 'KeyC' },
+  { id: 'burstDown', name: 'Burst Down', code: 'Shift' },
 ];
 const SAVED = 'aot.keys', now = new Map(), heard = new Set();
 // The left and right Shift, Ctrl and Alt keys count as one.
