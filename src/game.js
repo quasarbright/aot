@@ -140,6 +140,7 @@ export class Game {
   cut(t, part, speed, off = null) {
     const p = this.player;
     t.contact = 1; this.swing.hit = true; for (const w of this.passes) if (w.t === t) w.used = true;
+    if (p.slashTarget?.titan !== t || p.slashTarget?.part !== part) p.aimSlice(t.point(part)); // the axes go through whatever broke
     if (part === 'nape') return this.killTitan(t, speed, off);
     if (part === 'eyes') t.hurtEyes(); else t.hurtKnee(part.slice(-1));
     this.renew(5); this.emit(part === 'eyes' ? 'eyes' : 'knee', { titan: t, point: t.point(part).clone(), dir: dir(p.vel) });
@@ -172,7 +173,7 @@ export class Game {
       if (h) {
         if (p.spin) { t.hurtHand(h); t.contact = 1; this.renew(5); this.emit('evade', { titan: t, point: t.hand(h), dir: dir(p.vel) }); return; }
         if (p.slashFrames > 0 && p.slashFrames <= SLASH.evadeFrames && p.slashGap >= SLASH.evadeGap) {
-          t.hurtHand(h); t.contact = 1; if (this.swing) this.swing.hit = true; p.startEvade(); this.renew(5); this.emit('evade', { titan: t, point: t.hand(h), dir: dir(p.slashVel) });
+          t.hurtHand(h); t.contact = 1; if (this.swing) this.swing.hit = true; p.aimSlice(t.hand(h)); p.startEvade(); this.renew(5); this.emit('evade', { titan: t, point: t.hand(h), dir: dir(p.slashVel) });
         } else if (t.swipe) { if (!p.canStun) continue; t.contact = 0.5; this.knock('kick', t, flat(p.pos.clone().sub(t.pos))); } // a wild arm throws you, it can't hold you
         else { p.grab({ titan: t, side: h }); this.grabTime = 0; this.struggle = 0; t.hold(p, h); }
         return;
