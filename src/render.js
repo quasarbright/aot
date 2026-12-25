@@ -7,7 +7,7 @@ import { PlayerArt } from './art/player.js';
 import { YmirArt } from './art/ymir.js';
 import { Wounds, Snowfall } from './art/effects.js';
 import { EAT } from './titan.js';
-import { CHOP } from './config.js';
+import { CHOP, TICK } from './config.js';
 import { closestOnSegment } from './world.js';
 import { Snow, DEEP } from './art/snow.js';
 import { setBeat, SUN, LIGHT, addLights } from './art/look.js';
@@ -149,7 +149,7 @@ export class View {
   smash(art, t) { art.broken = true; this.wounds.shatter(art.slabs(), t.pos.clone().addScaledVector(t.forward, 6 * t.pose.fall), { out: 5, lift: 4 }); this.wounds.ring(t.pos.clone().addScaledVector(t.forward, 7), 9, 0.5); }
 
   update(game, chase, alpha, dt) {
-    const p = game.player, dead = !!game.over; this.dt = dt; setBeat(this.beat = (this.beat || 0) + dt, this.still);
+    const p = game.player, dead = !!game.over; this.dt = dt; this.alpha = alpha; setBeat(this.beat = (this.beat || 0) + dt, this.still);
     const bit = this.bitten; if (bit) { bit.t += dt; if (!dead || bit.t > 0.6) this.bitten = null; else if (bit.t > 0.12 && !bit.in) { bit.in = true; bit.art.swallow(); } } this.player.setVisible(!dead || !!this.bitten && bit.t < 0.14); const g = p.grabbed, eater = g && this.titans.get(g.titan); if (g) { this.eater = eater; const left = g.titan.eatAt - g.titan.t; this.player.dropTo = eater && g.titan.state === 'eat' && left < EAT.drop ? { at: eater.throat.add(V(0, 0.2, 0)), k: clamp01(1 - (left - 0.04) / (EAT.drop - 0.04)) } : null; } else this.player.dropTo = this.bitten ? { at: bit.art.throat, k: clamp01(bit.t / 0.13), bite: true } : null; for (const [t, a] of this.titans) a.force = t.holding ? game.struggle || 0 : 0; this.player.eye = this.camera.quaternion; this.player.update(p, alpha, dt);
     for (const t of game.titans) { let a = this.titans.get(t); if (!a) { this.titans.set(t, a = new TitanArt(this.scene, t.id)); if (game.time > 1) this.wounds.snow(t.pos.clone().addScaledVector(t.forward, 4), 26, 2.8); } a.update(t, alpha, dt);
       if (a.rank === 'shattered' && !a.broken && (t.deadFor > 0.22 || t.deadFor > 0.05 && this.reaches(t, chase.position, p.vel))) // before the camera gets to it, so the body never fades out and comes back as pieces
@@ -192,7 +192,7 @@ export class View {
     if (t && (!this.scene3 || this.scene3.t !== t)) this.scene3 = { t, side: g.side === 'L' ? 1 : -1, yaw: chase.yaw, at: null };
     const s = this.scene3; if (!s) return; if (eaten) s.over = true; else if (s.over) { this.scene3 = null; return; } s.k = clamp01((s.k || 0) + (t ? dt / 0.45 : -dt / 0.3)); if (!s.k && !t) { this.scene3 = null; return; }
     if (t) {
-      const left = g ? t.eatAt - t.t : 0, up = clamp01((EAT.raise - left) / 0.45), drop = g ? clamp01((EAT.drop - left) / EAT.drop) : 1, face = t.point('mouth'), f = t.forward, hand = g ? t.hand(g.side) : face, apart = clamp01((face.distanceTo(hand) - 2.5) / 5), look = face.clone().lerp(hand, g ? (0.5 + 0.4 * apart) * (1 - 0.6 * drop) : 0).add(V(0, g ? -0.25 * up : -0.9, 0));
+      const left = g ? t.eatAt - t.t + (1 - this.alpha) * TICK : 0, up = clamp01((EAT.raise - left) / 0.45), drop = g ? clamp01((EAT.drop - left) / EAT.drop) : 1, now = (n) => { const v = t.prevLocal[n].clone().lerp(t.local[n], this.alpha); return v.applyAxisAngle(UP, t.yaw).add(t.pos); }, face = now('mouth'), f = t.forward, hand = g ? now('wrist' + g.side).lerp(now('fingers' + g.side), 0.6) : face, apart = clamp01((face.distanceTo(hand) - 2.5) / 5), look = face.clone().lerp(hand, g ? (0.5 + 0.4 * apart) * (1 - 0.6 * drop) : 0).add(V(0, g ? -0.25 * up : -0.9, 0));
       const tall = Math.max(1, 1.25 / this.camera.aspect) ** 0.9, far = (1 - 0.14 * drop * (g ? 1 : 0)) * (1 + 0.3 * Math.abs(Math.sin(chase.yaw - s.yaw)) * up) * tall; // further back on a narrow screen, and closer as you fall in
       const swing = chase.yaw - s.yaw, turn = Math.max(-0.85, Math.min(0.85, Math.atan2(Math.sin(swing), Math.cos(swing))));
       const spot = (side, lift = 0) => { const w = f.clone().multiplyScalar(3.8).addScaledVector(V(-f.z, 0, f.x), side * 1.9).add(V(0, 0.4 + lift + 1.7 * up * (g ? 1 : 0.3), 0)).multiplyScalar(far).applyAxisAngle(UP, turn), at = look.clone().add(w); for (const c of t.capsules()) { const q = closestOnSegment(at, c.a, c.b), n = at.clone().sub(q), l = n.length(); if (l < c.r + 0.9 && l > 0.01) at.addScaledVector(n, (c.r + 0.9 - l) / l); } return at; };
