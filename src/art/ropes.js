@@ -15,8 +15,8 @@ function between(l, r, half) {
 const turned = (way, lean, yaw) => { const up = rotateTowards(UP, way, Math.min(lean * angle(UP, way), 62) * RAD); return new THREE.Quaternion().setFromUnitVectors(UP, up).multiply(new THREE.Quaternion().setFromAxisAngle(UP, yaw)); };
 
 // The turn of the whole body for these ropes. `ways` are [left, right] directions as the body stands now, or null. `chest` is
-// how the chest is turned on the hips. `stiff`: busy with a slice or a burst, so she only leans a little and keeps facing her way.
-export function hang(ways, chest, last, stiff) {
+// how the chest is turned on the hips. `stiff`: busy with a slice or a burst, so she only leans a little and keeps facing her way. `firm`: her feet are on something, so she only turns.
+export function hang(ways, chest, last, stiff, firm) {
   const on = ways.map((v, i) => v && { v, k: i ? 1 : -1 }).filter(Boolean); if (!on.length) return { q: new THREE.Quaternion(), lean: 0, yaw: 0 };
   const sum = on.reduce((a, o) => a.add(o.v), V()), way = sum.length() > 0.25 ? dir(sum) : V(0, 1, 0), back = chest.clone().invert(), like = stiff ? 0.1 : 0.32, round = stiff ? 3 : 0.32;
   const cost = (lean, yaw) => {
@@ -25,8 +25,8 @@ export function hang(ways, chest, last, stiff) {
     return c + (last ? 0.16 * (1 - Math.cos(yaw - last.yaw)) : 0); // stays as she is unless another way is clearly better
   };
   let best = null; const look = (lean, yaw) => { lean = clamp(lean, 0, 1); const c = cost(lean, yaw); if (!best || c < best.c) best = { c, lean, yaw }; };
-  for (let i = 0; i < 16; i++) for (const lean of [0, 0.35, 0.7]) look(lean, (i / 16 * 2 - 1) * Math.PI);
-  for (let s = 0.2; s > 0.01; s /= 2) { const { lean, yaw } = best; look(lean, yaw + s); look(lean, yaw - s); look(lean + s * 0.8, yaw); look(lean - s * 0.8, yaw); }
+  for (let i = 0; i < 16; i++) for (const lean of firm ? [0] : [0, 0.35, 0.7]) look(lean, (i / 16 * 2 - 1) * Math.PI);
+  for (let s = 0.2; s > 0.01; s /= 2) { const { lean, yaw } = best; look(lean, yaw + s); look(lean, yaw - s); if (!firm) { look(lean + s * 0.8, yaw); look(lean - s * 0.8, yaw); } }
   return { q: turned(way, best.lean, best.yaw), lean: best.lean, yaw: best.yaw };
 }
 
