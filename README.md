@@ -9,6 +9,8 @@ To play it, serve this folder and open it in a browser on a computer with a keyb
 
 Then go to http://localhost:8941. There's nothing to install or build.
 
+`tools/one-file.mjs` packs the game into one HTML file that opens with a double-click.
+
 `npm test` checks the rules. The numbers behind the movement are in `src/config.js`, and
 `docs/reference.md` compares them with the reference. `?dev` on the address exposes the running game
 as `aot` in the console, and `lab.html` stages scenes for screenshots.

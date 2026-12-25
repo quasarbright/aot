@@ -18,8 +18,9 @@ export class Input {
     addEventListener('keydown', (e) => {
       if (!this.active) return;
       if (USED.includes(e.code) && !e.metaKey && !e.ctrlKey) e.preventDefault();
-      if (e.repeat || e.metaKey) return;
-      this.down.add(e.code);
+      if (e.metaKey) return;
+      this.down.add(e.code); // a repeat counts as held, so a key pressed just before play starts still works
+      if (e.repeat) return;
       if (e.code === 'Space') this.reelPressed = true;
       if (e.code === 'KeyF') this.slashFresh = true;
       const t = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd' }[e.code]; if (t) this.taps.push(t);
