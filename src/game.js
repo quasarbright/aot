@@ -2,7 +2,7 @@
 import { V, UP, clamp, clamp01, ratio, dir, rng } from './math.js';
 import { TICK, LIMIT, SLASH, TITAN, SPAWN, RANK } from './config.js';
 import { Player } from './player.js';
-import { Titan, sweepDistance } from './titan.js';
+import { Titan, EAT, sweepDistance } from './titan.js';
 import { closestOnSegment } from './world.js';
 
 export const REACH = { nape: 2.5, calf: 1.6, eyes: 1.9, hand: 1.35, swipe: 1.9, mouth: 1.2, foot: 1.9 };
@@ -215,6 +215,7 @@ export class Game {
     this.grabTime += TICK;
     const { titan, side } = g, spot = titan.hand(side);
     if (titan.dead || !titan.holding) { p.letGo(); return; } // killed, or hurt enough to drop you
+    const fall = clamp01(1 - (this.eatAt - this.grabTime) / EAT.drop); if (fall) spot.lerp(titan.point('mouth').lerp(titan.point('neck'), 0.5), fall * fall); // let go of, over its open mouth
     p.pos.copy(spot); p.next.copy(spot);
     if (this.grabTime >= this.escapeAt) {
       this.lastEscape = this.time; this.escapes++;
