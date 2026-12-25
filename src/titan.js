@@ -25,8 +25,8 @@ const rotY = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return V(v.x * 
 const rotZ = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return V(v.x * c - v.y * s, v.x * s + v.y * c, v.z); };
 
 // Two-bone reach from a to target: returns the middle joint and where the end really gets to.
-export function reach(a, target, l1, l2, pole) {
-  const to = target.clone().sub(a), d = clamp(to.length(), Math.abs(l1 - l2) + 0.2, l1 + l2 - 0.02), u = dir(to);
+export function reach(a, target, l1, l2, pole, slack = 0.02) {
+  const to = target.clone().sub(a), d = clamp(to.length(), Math.abs(l1 - l2) + 0.2, l1 + l2 - slack), u = dir(to);
   const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
   const p = dir(pole.clone().addScaledVector(u, -pole.dot(u)));
   return { mid: a.clone().addScaledVector(u, x).addScaledVector(p, h), end: a.clone().addScaledVector(u, d) };
