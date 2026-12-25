@@ -166,6 +166,10 @@ function build() {
   return out;
 }
 
+// How far forward the breastplate and its scales reach at a spot on his front, in the space of his upper body.
+const BREAST = [[10, 1.5, 1.4], [16.4, 2.6, 2.5], [18.8, 4.7, 3.45], [20.8, 5.3, 3.3], [22.1, 3.7, 2.4], [23.4, 2.0, 2.2]].map(([y, a, b]) => [y * K - YMIR.pelvis, a * K, b * K]);
+export function breastAt(x, y) { let i = 1; while (i < BREAST.length - 1 && BREAST[i][0] < y) i++; const [p, q] = [BREAST[i - 1], BREAST[i]], t = clamp01((y - p[0]) / (q[0] - p[0])), a = lerp(p[1], q[1], t), b = lerp(p[2], q[2], t); return -0.35 - b * Math.sqrt(Math.max(0, 1 - (x / a) ** 2)); }
+
 // The pieces a plate breaks into: every slab by itself, and a slab that went right round a limb in three.
 function pieces(p) {
   if (p.pieces) return p.pieces;
@@ -203,6 +207,18 @@ export class YmirArt {
     H.compose(wrist, q, one); const B = this.model.bind, axis = m.d.clone().cross(m.out), curl = y.pose['curl' + s], step = new THREE.Matrix4();
     for (let i = 0; i < 5; i++) { const a = `digit${s}${i}a`, b = `digit${s}${i}b`, thumb = i === 4, u = -curl * (thumb ? 0.55 : 0.95 + 0.06 * i); flex.setFromAxisAngle(axis, u); const M = this.body.bones[a].matrix.copy(H).multiply(step.compose(B[a].clone().sub(B['wrist' + s]), flex, one)); flex.setFromAxisAngle(axis, u * (thumb ? 0.8 : 1.15)); this.body.bones[b].matrix.copy(M).multiply(step.compose(B[b].clone().sub(B[a]), flex, one)); }
   }
+  // Lifts both halves of the beard just far enough that they lie on the breastplate instead of in it.
+  offChest(p, j, head) {
+    const B = this.model.bind, turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(-p.pitch, p.twist, p.roll, 'YZX')), drop = p.fall * 1.52, back = (v) => v.sub(j.pelvis).applyAxisAngle(V(1, 0, 0), drop).applyQuaternion(turn.clone().invert());
+    const face = p.twist + p.headYaw, way = (a) => V(0, -Math.cos(a), -Math.sin(a)).applyAxisAngle(V(0, 1, 0), face), from = B.beardA.clone().sub(B.neck).applyMatrix4(head), long = [B.beardA.distanceTo(B.beardB), B.beardB.distanceTo(B.beardBEnd)];
+    this.pressed = [0, 0]; const hang = this.hang = [0, 0];
+    for (const i of [0, 1]) {
+      const deep = (a) => { let most = -9; for (const t of i ? [0.3, 0.6, 1] : [0.4, 0.7, 1]) { const v = back(from.clone().addScaledVector(way(a), long[i] * t)); most = Math.max(most, v.z + (i ? 0.35 : 0.5) - breastAt(v.x, v.y)); } return most; };
+      let a = this.lag[i], n = 0; for (; n < 26 && deep(a) > 0; n++) a += 0.04; if (n) { let lo = a - 0.04, hi = a; for (let m = 0; m < 5; m++) { const c = (lo + hi) / 2; if (deep(c) > 0) lo = c; else hi = c; } a = hi; }
+      hang[i] = a; this.pressed[i] = deep(a); from.addScaledVector(way(a), long[i]);
+    }
+    return hang;
+  }
   // `y`: { pos, prevPos, yaw, prevYaw, local, prevLocal, pose, covered: plates whose crack is out of reach, blind }
   update(y, alpha, dt = 1 / 60) {
     this.time += dt; const j = {}, B = this.model.bind, p = y.pose, one = V(1, 1, 1), step = new THREE.Matrix4(), turn = new THREE.Quaternion(); for (const n in y.local) j[n] = y.prevLocal[n].clone().lerp(y.local[n], alpha);
@@ -210,9 +226,9 @@ export class YmirArt {
     const face = p.twist + p.headYaw; this.body.pose(j, { pelvis: p.twist * 0.4, chest: p.twist, neck: p.twist + p.headYaw * 0.4, head: face });
     for (const [s, k] of SIDES) this.hand(s, k, y, j);
     // The beard hangs down whatever the head does, and swings a little late.
-    const head = this.body.bones.head.matrix, jaw = p.jaw * 0.5, lean = -p.pitch - 1.52 * p.fall, to = Math.max(lean + 0.1 + 0.22 * p.jaw, 0.02) * (1 - p.fall) + lean * p.fall; this.lag[0] += (to - this.lag[0]) * (1 - Math.exp(-dt * 7)); this.lag[0] = Math.max(this.lag[0], to); this.lag[1] += (this.lag[0] - this.lag[1]) * (1 - Math.exp(-dt * 4)); // angles from straight down; always in front of the chest, however far he leans back
+    const head = this.body.bones.head.matrix, jaw = p.jaw * 0.5, lean = -p.pitch - 1.52 * p.fall, to = Math.max(lean + 0.1 + 0.22 * p.jaw, 0.02) * (1 - p.fall) + lean * p.fall; this.lag[0] += (to - this.lag[0]) * (1 - Math.exp(-dt * 7)); this.lag[0] = Math.max(this.lag[0], to); this.lag[1] += (this.lag[0] - this.lag[1]) * (1 - Math.exp(-dt * 4)); const hang = this.offChest(p, j, head); // angles from straight down; always in front of the chest, however far he leans back
     const X = V(1, 0, 0), hung = (n, from, parent, a) => this.body.bones[n].matrix.copy(parent).multiply(step.compose(B[n].clone().sub(B[from]), turn.setFromAxisAngle(X, a), one));
-    hung('jaw', 'neck', head, -jaw); const nod = Math.asin(Math.max(-1, Math.min(1, V(0, 0, -1).transformDirection(this.body.bones.jaw.matrix).y))); hung('beardA', 'jaw', this.body.bones.jaw.matrix, this.lag[0] - nod + Math.sin(this.time * 0.9) * 0.015); hung('beardB', 'beardA', this.body.bones.beardA.matrix, this.lag[1] - this.lag[0] + Math.sin(this.time * 0.9 - 0.8) * 0.03);
+    hung('jaw', 'neck', head, -jaw); const nod = Math.asin(Math.max(-1, Math.min(1, V(0, 0, -1).transformDirection(this.body.bones.jaw.matrix).y))); hung('beardA', 'jaw', this.body.bones.jaw.matrix, hang[0] - nod + Math.sin(this.time * 0.9) * 0.015); hung('beardB', 'beardA', this.body.bones.beardA.matrix, hang[1] - hang[0] + Math.sin(this.time * 0.9 - 0.8) * 0.03);
     this.shut += ((y.blind > 0 ? 1 : 0) - this.shut) * (1 - Math.exp(-dt * 12)); this.lids.visible = this.shut > 0.4; this.eyes.visible = !this.lids.visible;
     this.skin.userData.glow.value = y.dead ? Math.max(0, 1 - (y.t || 0) / 1.5) : 1; this.eyes.material.color.setScalar(0.12 + 0.88 * this.skin.userData.glow.value);
     for (const n in this.plates) {

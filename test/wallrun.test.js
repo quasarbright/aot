@@ -155,3 +155,10 @@ test('Hanging at a hook, you know which way the wall is and where each foot can 
   p = hang(V(-0.25, 12, 0), V(-0.25, 8, 9), new World([prism({ x: -30, z: -5, w: 60, d: 10, y1: 40 })])); assert.ok(p.hang && p.hang.feet[0] && !p.hang.feet[1], 'at a corner one leg hangs');
   p = hang(V(0, 12, 0), V(0, 8, 9), new World([prism({ x: 0, z: -0.5, w: 8, d: 1, y0: 11.6, y1: 12.6 })])); assert.ok(p.hang && !p.hang.n && !p.hang.feet[0] && !p.hang.feet[1], 'under a beam both legs hang'); assert.ok(p.hang.hook.distanceTo(V(0, 12, 0)) < 0.5);
 });
+test('Running into the big wall, she pulls up in front of it instead of putting her head in', async () => {
+  const { PlayerArt } = await import('../src/art/player.js'), { THREE, dir } = await import('../src/math.js'), { joint, INWARD, WALL_THICK } = await import('../src/layout.js');
+  for (const u of [3, 30, 60]) for (const turn of [0, 0.8]) {
+    const n = INWARD[1], a = joint(1, WALL_THICK / 2), g = fresh(a.clone().addScaledVector(dir(joint(2, WALL_THICK / 2).sub(a)), u).addScaledVector(n, 2.5).setY(1.03)), art = new PlayerArt(new THREE.Scene()), look = n.clone().negate().applyAxisAngle(V(0, 1, 0), turn);
+    for (let i = 0; i < 70; i++) { g.tick(input(g.player, { y: 1, look: look.clone() })); art.update(g.player, 1, 0.02); art.group.updateMatrixWorld(true); const head = art.group.localToWorld(art.joints.skullAt.clone()); let deep = -9; g.city.world.collideSphere(head, 0.2, (m, d) => { deep = Math.max(deep, d); }); assert.ok(deep < 0.13, `${u} m along, turned ${turn}, step ${i}: ${deep.toFixed(2)}`); }
+  }
+});

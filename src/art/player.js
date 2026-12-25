@@ -428,7 +428,7 @@ export class PlayerArt {
     const down = this.dropTo ? this.dropTo.k : 0; if (down) { pos.lerp(this.dropTo.at, down * down); if (!this.dropTo.bite) pos.y += Math.sin(down * Math.PI) * 0.5; } this.group.scale.setScalar(1 - 0.4 * clamp01((down - 0.8) / 0.2)); // and in you go
     if (p.grabbed && !this.caught) this.caught = { off: (this.last || pos).clone().sub(pos), t: 0 }; else if (!p.grabbed) this.caught = null; if (this.caught && (this.caught.t += dt) < 0.24 && this.caught.off.length() < 6) pos.addScaledVector(this.caught.off, 1 - smooth(this.caught.t / 0.24)); this.last = pos.clone(); // swept into the hand, not put there
     rot.multiply(this.hang); this.group.position.copy(pos); this.group.quaternion.copy(rot); const tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(lean.x, 0, lean.z, 'XYZ')).invert(), wallAt = (x, y, z) => { const v = V(x, y, z).applyQuaternion(tilt); return v.set(v.x / 0.88, v.y + 0.08, v.z / 0.9); }, wallDir = (x, y, z) => V(x, y, z).applyQuaternion(tilt);
-    const q = rest(), t = p.time, run = clamp01(p.runSpeed / 10); let rate = 14, fast = 14, feet = 10;
+    const q = rest(), t = p.time; let run = clamp01(p.runSpeed / 10); let rate = 14, fast = 14, feet = 10;
     // Which way a slide takes her, as she faces: [ahead, to her right].
     if (p.sliding) { const v = flat(p.vel || V()); if (v.lengthSq() < 0.01) v.set(0, 0, -1); else v.normalize().applyQuaternion(rot.clone().invert()); const m = this.gliding ? 1 - Math.exp(-14 * dt) : 1, g = this.gliding || [0, 0]; this.gliding = [lerp(g[0], -v.z, m), lerp(g[1], v.x, m)]; } else this.gliding = null;
     const gliding = this.gliding || [1, 0];
@@ -476,9 +476,9 @@ export class PlayerArt {
       } else if (p.landing) {
         const k = p.landing.kind === 'soft' ? 0.32 : 0.54; q.y = -k; q.pitch = 0.55; q.footL.set(-0.2, -1, -0.2); q.footR.set(0.2, -1, 0.24); arms([0.42, -0.3, 0.04], [0.6, 0.0, -0.8]); if (k > 0.4) { q.handL.set(-0.3, -0.84, -0.32); q.bladeL.set(-0.95, 0.12, -0.3); }
       } else {
-        this.phase += dt * lerp(0, 15.5, run); const w = Math.sin(this.phase);
+        this.phase += dt * lerp(0, 15.5, run); const w = Math.sin(this.phase), open = clamp01(((p.room ?? 9) - 0.5) / 0.7), full = run; run *= lerp(0.3, 1, open); // up against a wall: upright, with short steps
         if (run > 0.02) { // leaning into it, blades trailing low
-          const idle = rest(); q.footL.copy(idle.footL).lerp(cycle(-1, 0.5, 0.44), Math.min(1, run * 3)); q.footR.copy(idle.footR).lerp(cycle(1, 0.5, 0.44), Math.min(1, run * 3)); q.y = -0.03 + Math.abs(w) * 0.06 * run - 0.05 * run; q.pitch = 0.05 + 0.4 * run; q.twist = lerp(0.16, w * 0.24, run * 3); q.head = -0.12 * run;
+          const idle = rest(); q.footL.copy(idle.footL).lerp(cycle(-1, 0.5, 0.44), Math.min(1, run * 3)); q.footR.copy(idle.footR).lerp(cycle(1, 0.5, 0.44), Math.min(1, run * 3)); q.y = -0.03 + Math.abs(w) * 0.06 * run - 0.05 * run; q.pitch = 0.05 + 0.4 * run - 0.16 * (1 - open) * full; q.twist = lerp(0.16, w * 0.24, run * 3); q.head = -0.12 * run;
           q.handL.lerp(V(-0.35, 0.0, 0.02 + 0.17 * w), run); q.handR.lerp(V(0.35, 0.0, 0.02 - 0.17 * w), run); q.bladeL.lerp(V(-0.42, -0.3 - 0.15 * w, -0.85), run); q.bladeR.lerp(V(0.42, -0.3 + 0.15 * w, -0.85), run);
         } else { q.y += Math.sin(t * 2) * 0.006; q.handL.y += Math.sin(t * 2) * 0.008; q.handR.y += Math.sin(t * 2) * 0.008; }
         if (p.slideRise > 0) { rate = 7; fast = 8; feet = 12; } // up off the knee and into the run

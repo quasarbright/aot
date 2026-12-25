@@ -244,6 +244,7 @@ export class Player {
       if (a && b) d = a.point.clone().sub(b.point);
     }
     this.vel.copy(dir(d).multiplyScalar(this.runSpeed));
+    const f = dir(flat(this.forward)), x = rightOf(f); this.room = this.runSpeed > 1 && !slideAnim ? Math.min(...[-0.2, 0, 0.2].map((k) => { const h = this.world.raycast(this.pos.clone().addScaledVector(x, k).setY(this.pos.y + 0.6), f, 2, OBSTACLE); return h ? h.dist : 9; })) : 9; // how far it is to what's in front of her face, so she doesn't lean into it
   }
   onSlope() { const h = this.world.raycast(this.pos, V(0, -1, 0), 2, SOLID); return !!h && h.normal.y < 0.99; }
 
