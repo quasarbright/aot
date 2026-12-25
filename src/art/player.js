@@ -519,14 +519,14 @@ export class PlayerArt {
     this.ropes.forEach((r, i) => {
       const f = 1 - i, S = 'LR'[i], F = 'LR'[f]; if (!r.on || this.ropes[f].on) { if (this.ropes[f].on || !r.on) this.shove[f].multiplyScalar(1 - k(12)); return; }
       const h = shown['hand' + F], push = clear([V((i ? 1 : -1) * B.shoulder, B.spine, -0.03).applyQuaternion(chest).add(hips), V(shown['hand' + S].x * 0.88, shown['hand' + S].y - 0.08, shown['hand' + S].z * 0.9)], [V((f ? 1 : -1) * B.shoulder, B.spine, -0.03).applyQuaternion(chest).add(hips), V(h.x * 0.88, h.y - 0.08, h.z * 0.9)], dir(shown['blade' + F]), this.sides, i);
-      this.shove[f].lerp(push.multiplyScalar(r.on), k(cutting ? 60 : 24)); const by = this.shove[f]; shown['hand' + F] = h.clone().add(V(by.x / 0.88, by.y, by.z / 0.9));
+      this.shove[f].lerp(push.multiplyScalar(r.on), k(cutting ? 60 : 40)); const by = this.shove[f]; shown['hand' + F] = h.clone().add(V(by.x / 0.88, by.y, by.z / 0.9));
     });
     const axeOf = (j, i) => (this.ropes[i].stow ? null : { position: j['grip' + 'LR'[i]], quaternion: facing(j['haft' + 'LR'[i]], o['edge' + 'LR'[i]]) });
     // Arms and axes that would pass through each other, or through her, are moved apart until they don't.
     const apartNow = winding || cutting || this.settle > 0, before = { at: { ...this.elbows.at }, pull: { ...this.elbows.pull } }, own = { L: shown.handL, R: shown.handR }; this.apart.forEach((v) => v.multiplyScalar(1 - k(12)));
     let j; for (let round = 0; ; round++) {
       for (const [i, s] of [[0, 'L'], [1, 'R']]) { const by = this.apart[i]; shown['hand' + s] = own[s].clone().add(V(by.x / 0.88, by.y, by.z / 0.9)); }
-      this.elbows = { at: { ...before.at }, pull: { ...before.pull }, most: 32 * dt }; j = this.joints = joints(shown, this.elbows); if (!apartNow || round > 11) break;
+      this.elbows = { at: { ...before.at }, pull: { ...before.pull }, most: 32 * dt }; j = this.joints = joints(shown, this.elbows); if (!apartNow || round > 18) break;
       const free = [0, 1].map((i) => !this.ropes[i].on), move = (free[0] || free[1]) && untangle(j, [axeOf(j, 0), axeOf(j, 1)], V(0, 0.6, -0.8), free, this.turn < 0 ? 0.35 : 0.65); if (!move) break; move.forEach((m, i) => this.apart[i].add(m).clampLength(0, 0.3));
     } this.body.pose(j, { pelvis: o.twist * o.hips, chest: o.twist, head: o.look });
     this.trail = lerp(this.trail || 0, p.grounded || p.wall || p.perched ? 0 : 0.6, k(9)); // in the air the hafts on her hips trail with her legs
