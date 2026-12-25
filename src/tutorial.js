@@ -5,7 +5,7 @@ import { BURST } from './config.js';
 
 const START = V(0, 1.03, 184), PLACES = [V(0, 0, 70), V(0, 0, 112), V(0, 0, 28)]; // the giant stands down the street with its back to you, and another takes a free place if you kill it early
 export const DONE = 'Giants never stop coming, so score all you can. Faster, cleaner cuts score more, and so do kills without cutting the legs or eyes first. Stay behind them, and burst away from their hands.';
-const HOLD = 1, HOOKS = 3, APART = 8, COAST = 0.6, RUN = 0.35, CHEER = 2.8, LINGER = 1.1, REST = 1.6; // `REST` outlasts the wait between bursts, so the next lesson's first try always counts
+const HOLD = 1, HOOKS = 3, APART = 8, COAST = 0.6, RUN = 0.35, READ = 1.5, CHEER = 2.8, LINGER = 1.1, REST = 1.6; // `REST` outlasts the wait between bursts, so the next lesson's first try always counts
 const k = (key) => ({ key });
 
 // Why a double tap didn't become a burst.
@@ -16,6 +16,7 @@ export const SLIPS = {
 };
 
 const hold = (side) => ({ start(t) { t.held = 0; }, tick(t, g) { const on = g.player.hooks.map((h) => h.state === 'attached'); t.held = (side === undefined ? on[0] || on[1] : side === 'both' ? on[0] && on[1] : on[side]) ? t.held + t.dt : 0; if (t.held > (side === 'both' ? HOLD / 2 : HOLD)) t.done(); } });
+const far = (t, g, part) => Math.min(...(part === 'eyes' ? ['eyes'] : ['calfL', 'calfR']).map((s) => t.giant.point(s).distanceTo(g.player.pos))) > 8;
 // One weak spot. A slash that hits nothing says so here, since the game's own reasons are about the neck.
 const slash = (part, killed) => ({
   start(t, g) { t.swungAt = null; g.player.favor = part === 'eyes' ? ['eyes'] : ['calfL', 'calfR']; },
@@ -24,7 +25,7 @@ const slash = (part, killed) => ({
     if (events.some((e) => e.type === part)) { t.done(CHEER); return; }
     if (events.some((e) => e.type === 'kill')) { t.swungAt = null; t.tell(killed, 4); }
     if (events.some((e) => e.type === 'slash')) t.swungAt = g.time;
-    if (t.swungAt !== null && g.time - t.swungAt > 0.6) { t.swungAt = null; t.tell('Missed. Let go closer to it'); }
+    if (t.swungAt !== null && g.time - t.swungAt > 0.6) { t.swungAt = null; t.tell(far(t, g, part) ? 'Too far away. Hook the giant and get close first.' : 'Missed. Let go when the ring turns red.'); }
   },
 });
 // Says what to do when it hasn't reached for you in a while: you're behind it, or behind a house.
@@ -53,10 +54,10 @@ export const STEPS = [
   { id: 'wallrun', thumb: { line: ['Hook a house and keep holding the up arrow as you reach the wall to run on it'] }, line: ['Hook a house and keep holding', k('forward'), 'as you reach the wall to run on it'],
     start(t) { t.ran = t.hung = 0; },
     tick(t, g) {
-      const p = g.player; if (p.wallRun && (t.ran += t.dt) > RUN) t.done(0.8);
+      const p = g.player; if (p.wallRun && g.time - t.since > READ && (t.ran += t.dt) > RUN) t.done(0.8);
       t.hung = p.hooked && !p.grounded && !p.wallRun && p.speed < 1 ? t.hung + t.dt : 0; if (t.hung > 1) t.tell(t.touch ? 'Hold the arrow before you reach the wall' : 'Hold the key before you reach the wall');
     } }, // short, so you can be told to jump while you're still up there
-  { id: 'walljump', thumb: { line: ['Run on a wall again, and tap', k('jump'), 'to jump off it'] }, line: ['Run on a wall again, and press', k('jump'), 'to jump off it'], ...on((e) => e.type === 'walljump') },
+  { id: 'walljump', thumb: { line: ['While you’re running on a wall, tap', k('jump'), 'to jump off it'] }, line: ['While you’re running on a wall, press', k('jump'), 'to jump off it'], ...on((e) => e.type === 'walljump') },
   { id: 'burst', tap: 'right', thumb: { line: ['In the air, tap the right arrow twice, fast, to burst right. The other arrows work the same way.'] }, line: ['In the air, tap', k('right'), 'twice, fast, to burst right.', k('forward'), k('left'), k('back'), 'work the same way.'],
     start(t) { t.taps = 0; t.tapAt = -9; t.slip = t.slipAt = null; t.tried = false; },
     tick(t, g, input, events) {
@@ -81,16 +82,16 @@ export const STEPS = [
       const G = t.giant; waiting(t, g, 10, 'Fly in front of it, over the street');
       const reaching = G.state === 'attack' && G.swingTime <= 0.67; if (reaching && events.some((e) => e.type === 'burst')) t.dodged = true;
       if (g.player.grabbed) t.dodged = false; else if (t.dodged && !reaching) t.done();
-      if (events.some((e) => e.type === 'escape')) t.tell('It caught you. Burst as its hand comes');
+      for (const e of events) if (e.type === 'escape') { if (!e.dropped) t.broke = true; t.tell(e.dropped ? 'It caught you. Burst as its hand comes.' : 'You broke free. Now burst as its hand comes.', 4); }
     } },
   { id: 'hand', giant: true, awake: true, line: ['Let it catch you this once, then tap', k('slash'), 'fast to break free'], fact: 'That hand can’t grab for a while, but the other one can',
-    start(t) { t.quiet = 0; },
+    start(t) { t.quiet = 0; t.giant.clock.attack = Math.min(t.giant.clock.attack, 0.3); },
     tick(t, g, input, events) {
-      waiting(t, g, 6, 'Let go, and get right in front of it');
+      waiting(t, g, 5, 'Let go, and get right in front of it');
       for (const e of events) if (e.type === 'evade' || e.type === 'escape' && !e.dropped) t.done(CHEER); else if (e.type === 'escape') t.tell('In a real run, it would have eaten you. Tap faster.', 4);
     } },
   { id: 'legs', giant: true, line: ['Now it has lost you. Get behind its legs and hold', k('slash'), 'until the ring on a leg turns red, then let go.'], fact: 'It’s down on one knee for a few seconds', ...slash('knee', 'That killed it. Cut the back of a leg this time') },
-  { id: 'eyes', giant: true, line: ['Now cut its eyes the same way, from the front'], fact: 'It’s blind. In a real run it goes wild, so get clear.', ...slash('eyes', 'That killed it. Cut its eyes this time') },
+  { id: 'eyes', giant: true, line: ['Now its eyes. Hook its head from the front, let the hook pull you in, and cut the same way.'], fact: 'It’s blind. In a real run it goes wild, so get clear.', ...slash('eyes', 'That killed it. Cut its eyes this time') },
   { id: 'neck', giant: true, line: ['Only the back of the neck kills it, and you can go straight for it. Come in from behind, hold', k('slash'), 'and let go when the ring turns red.'], start() {}, tick(t, g, input, events) { if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
 ];
 
@@ -145,6 +146,6 @@ export class Tutorial {
     if (this.ending === null) this.step.tick(this, g, input, events);
     if (this.step.awake && this.ending === null) { this.giant.injured.L = this.giant.injured.R = 0; g.grip = 0; } // both hands stay good for another try, and breaking out stays easy
     if (this.ending === null || g.time < this.ending) return;
-    if (this.index === STEPS.length - 1) this.finished = true; else { this.index++; this.enter(g); }
+    if (this.index === STEPS.length - 1) this.finished = true; else { this.index++; if (this.step.id === 'hand' && this.broke && !this.jumped) this.index++; this.enter(g); }
   }
 }
