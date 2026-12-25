@@ -52,7 +52,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Hooks or bursts while readied | cancel it | keep it ready | Readying should never cost you movement |
 | Tapping | slashes | slashes | |
 | Hooks on release | let go if a titan is within 30 along the aim, or right beside you | stay on. Only touch lets go of them | Mike: swinging shouldn't cancel the grapple (2026-12-25) |
-| Hands | hooks come from the hips, both hands always free | a hook comes out of each wrist. A hand on a rope can't swing, one free hand cuts eyes, legs and hands, and the neck takes both. An axe is back in the hand 0.09 seconds after its hook lets go, and a slash released with no hand free waits 0.15 seconds for one. Numbers in `HANDS` | Mike's idea, and it makes a kill a choice between pulling and cutting |
+| Hands | hooks come from the hips, both hands always free | a hook comes out of each wrist. A hand on a rope can't swing, one free hand cuts eyes, legs and hands, and the neck takes both. A hand can swing as soon as its hook lets go, and the axe is drawn from the hip in 0.18 seconds, or faster in a swing, and a slash released with no hand free waits 0.15 seconds for one. Numbers in `HANDS` | Mike's idea, and it makes a kill a choice between pulling and cutting |
 | Hook button still held after a slash | fires again | same | |
 | Releasing during a burst | the burst cancels the slash | it cuts | A release should always cut |
 | Side the slash comes from | the side the target is on | the side it will be on as you pass, and it only flips when that's clear | My ask, without flicker |

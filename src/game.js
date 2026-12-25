@@ -159,7 +159,7 @@ export class Game {
     const t = w.t, p = this.player; if (!t || t.dead) return null;
     const nape = t.point('nape'), to = nape.clone().sub(p.pos), v = p.vel, ahead = to.dot(v) / Math.max(1, v.lengthSq()), gap = to.clone().addScaledVector(v, -ahead).length();
     if (w.near >= 9 && !(ahead > 0 && ahead < 0.7 && gap < 4)) return null; // nowhere near one
-    if (w.glanced) return 'The neck takes both axes';
+    if (w.glanced) return null; // the scratch has already said why
     if (w.front) return 'Come from behind';
     if (w.gap < REACH.nape * w.big || gap < REACH.nape * w.big + 0.6) return 'Too far away';
     return Math.abs(w.off.y) > Math.hypot(w.off.x, w.off.z) ? (w.off.y < 0 ? 'Too high' : 'Too low') : 'Too far to the side';
