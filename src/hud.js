@@ -20,7 +20,8 @@ const thumbs = () => document.body.classList.contains('touch');
 const BY_THUMB = {
   run: 'Hold the up arrow to run off the wall',
   hook: 'Drag to look around. When a green mark shows, tap to throw a hook there',
-  stop: 'Tap somewhere new to swing on, or tap Slice to let go',
+  stop: 'Tap somewhere new to swing on. Tap twice for both hooks',
+  burst: 'Tap Jump in the air to burst up',
   slash: 'Come in from behind. Hold Slice, then let go when the ring on its neck turns red',
 };
 export { clock };
@@ -85,7 +86,8 @@ export class Hud {
     if (p.hooked && !p.grounded && p.input && p.input.stop) { this.reeled += dt; if (this.hint === 2 && this.reeled > 0.6) this.nextHint(); }
     if (this.hint === 0 && p.pos.y < 49) this.nextHint();
     const reach = p.aim.some((a) => a.ok && a.inRange), ok = [true, !p.hooked && !p.grounded || reach && !p.hooked, p.hooked, !p.grounded && alive.length > 0][this.hint];
-    const hint = HINTS[this.hint], want = hint && ok && !game.over && !p.grabbed ? hint.id : ''; if (this.last.hint !== want) { this.last.hint = want; if (want) $('hint').innerHTML = thumbs() ? BY_THUMB[want] : hint.text(); $('hint').classList.toggle('on', !!want); }
+    const hint = HINTS[this.hint], falling = thumbs() && this.hint > 1 && !this.quiet && !p.hooked && !p.grounded && p.tank >= BURST.cost && !$('burst').classList.contains('known'); // until you've burst once
+    const want = game.over || p.grabbed ? '' : falling ? 'burst' : hint && ok ? hint.id : ''; if (this.last.hint !== want) { this.last.hint = want; if (want) $('hint').innerHTML = thumbs() ? BY_THUMB[want] : hint.text(); $('hint').classList.toggle('on', !!want); }
   }
   // Points to the closest titan: above its head from a distance, at the edge of the screen when it's out of view.
   finder(alive, p, cam, w, h, game) {
