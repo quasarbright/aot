@@ -90,15 +90,16 @@ function capture(then, orStay = false) {
   const give = () => { if (orStay) { $('stuck').hidden = false; return; } input.drag = true; then(); hud.note('Your browser won’t hold the mouse, so turning stops at the window’s edge'); }; ask();
 }
 function teach(l) { lesson = l; hud.teach(l); document.body.classList.toggle('teaching', !!l); }
-function taught() { input.clear(); sound.hush(); if (!lesson.skipped) { store.set('taught', 1); hud.learned(); } teach(null); show('taught'); if (document.pointerLockElement) document.exitPointerLock(); }
+function taught() { input.clear(); sound.hush(); title($('taughtTitle'), lesson.skipped ? 'Time to Play' : 'You’re Ready'); if (!lesson.skipped) { store.set('taught', 1); hud.learned(); } teach(null); show('taught'); if (document.pointerLockElement) document.exitPointerLock(); }
 function begin(tutorial = false) { capture(() => { bestBefore = store.get('best2', 0); end.leave(); front.leave(view.camera); game = new Game(city); view.reset(); hud.reset(); teach(tutorial ? new Tutorial(game) : null); chase.reset(game.player.pos, tutorial ? 0.35 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
 let pausedAt = 0, bestBefore = 0, overAt = 0;
 function pause() { if (screen !== 'play') return; pausedAt = performance.now(); keepBest(); input.clear(); game.player.primed = false; sound.pause(); if (document.pointerLockElement) document.exitPointerLock(); $('stuck').hidden = true; show(game.over ? 'over' : 'pause'); if (game.over) finish(); }
 // Runs only end when you die, so a best score counts however you stop.
 function keepBest() { const best = store.get('best2', 0); if (!lesson && game.score > best) store.set('best2', game.score); return best; }
+const tapName = () => (document.body.classList.contains('touch') ? 'Slice' : keyName('slash')); // what frees you from a hand
 function finish() {
   input.clear(); sound.hush(); title($('overTitle'), 'A Giant|Ate You'); overAt = performance.now();
-  $('overTip').textContent = { bitten: 'It bites when you fly close to its mouth.', eaten: `Tap ${keyName('slash')} fast to break free, or cut the hand before it grabs you.` }[game.over.by || game.over.how];
+  $('overTip').innerHTML = { bitten: 'It bites when you fly close to its mouth.', eaten: `Tap <kbd>${tapName().replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</kbd> fast to break free. Or cut the hand before it grabs you.` }[game.over.by || game.over.how];
   for (const [id, v] of [['endScore', game.score.toLocaleString('en-US')], ['endKills', game.kills], ['endTime', clock(game.over.time)]]) $(id).textContent = v;
   const best = bestBefore; keepBest(); const fresh = game.score > best; $('endBest').textContent = best.toLocaleString('en-US'); $('bestRow').hidden = !best; $('bestName').textContent = fresh ? 'Old best' : 'Best score'; $('scoreName').textContent = fresh ? 'New best score' : 'Score';
   end.enter(view, [...document.querySelectorAll('#sums > div:not([hidden])')].map((d) => [d.firstElementChild.textContent, d.lastElementChild.textContent])); show('over'); if (document.pointerLockElement) document.exitPointerLock();
