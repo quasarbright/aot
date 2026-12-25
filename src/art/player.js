@@ -27,7 +27,7 @@ function joints(p) {
   return j;
 }
 
-const C = Object.fromEntries(Object.entries({ jacket: 0x94562f, jacketDark: 0x683a26, shirt: 0xe4dcc6, skin: 0xe3a882, hair: 0x231d28, pants: 0xece6da, cloth: 0x4e2a2b, sash: 0x8f8d50, strap: 0x6a3a28, boot: 0x5e3227, bootTop: 0x74402f, box: 0xaaa58f, boxDark: 0x85806f, steel: 0xb4bfc6, steelDark: 0x7d8890, iron: 0x43434d, tank: 0xd9e6ec, blade: 0xe4ebf0, eye: 0x231a22, crest: 0xdfe3e2, crestEdge: 0x6f7f88 }).map(([k, v]) => [k, new THREE.Color(v)]));
+const C = Object.fromEntries(Object.entries({ jacket: 0x875229, jacketDark: 0x5f3823, shirt: 0xe4dcc6, skin: 0xe3a882, hair: 0x231d28, pants: 0xece6da, cloth: 0x4e2a2b, sash: 0x8f8d50, strap: 0x6a3a28, boot: 0x47241f, bootTop: 0x5a2f26, box: 0xaaa58f, boxDark: 0x85806f, steel: 0xb4bfc6, steelDark: 0x7d8890, iron: 0x43434d, tank: 0xd9e6ec, blade: 0xe4ebf0, eye: 0x231a22, crest: 0xdfe3e2, crestEdge: 0x6f7f88 }).map(([k, v]) => [k, new THREE.Color(v)]));
 
 // Half outlines around the body, by height above the hips: [side, front to back], front middle first.
 const HIPS = [
@@ -52,7 +52,7 @@ const HEAD = [ // by height above the neck, before SKULL scales it up
   [0.095, [[0, -0.106], [0.044, -0.088], [0.074, 0.0], [0.05, 0.075], [0, 0.086]]],
   [0.165, [[0, -0.104], [0.054, -0.088], [0.08, 0.0], [0.056, 0.082], [0, 0.098]]],
   [0.24, [[0, -0.072], [0.038, -0.062], [0.056, 0.0], [0.04, 0.062], [0, 0.074]]],
-], SKULL = 1.24;
+], SKULL = 1.16;
 const HEX = [[0.5, 0.87], [1, 0], [0.5, -0.87], [-0.5, -0.87], [-1, 0], [-0.5, 0.87]];
 const hex = (s, f, df = 0) => HEX.map(([a, b]) => [a * s, b * f * 1.1 + df]);
 
@@ -90,11 +90,11 @@ function build() {
     skin.spike([e(0.076, 0.155, -0.012), e(0.076, 0.145, 0.022), e(0.07, 0.095, 0.002)], e(0.098, 0.14, 0.02), W, C.skin); }
   skin.patch([h(-0.024, 0.077, -0.107), h(0.024, 0.077, -0.107), h(0.016, 0.07, -0.107), h(-0.016, 0.07, -0.107)], W, C.jacketDark, deep);
   // Hair: a few big wedges, all swept back the same way.
-  const lock = (c, len, w, t, aim, tone) => skin.lock(h(...c), len * 0.78 * SKULL, w * 1.12 * SKULL, t * SKULL, aim, W, () => vary(C.hair, tone));
+  const lock = (c, len, w, t, aim, tone) => skin.lock(h(...c), len * 0.8 * SKULL, w * 1.2 * SKULL, t * SKULL, aim, W, () => vary(C.hair, tone));
   skin.loft([[0.07, 0.82, 0.03], [0.14, 1.06, 0.022], [0.2, 1.1, 0.01], [0.25, 0.92, 0.01], [0.276, 0.46, 0.014]].map(([y, r, dz]) => ({ w: W, pts: ngon(8, 0.083 * r, 0.1 * r, 0, 0, 0.5).map(([x, z]) => h(x, z < -0.03 ? Math.max(y, 0.195) : z < 0.045 ? Math.max(y, 0.15) : y, z + dz)) })), () => vary(C.hair, 1.1));
   // Short and messy: tufts laid like roof tiles from the nape up, kicking out at the ends.
-  for (const [a, y, len, w, down, tone] of [[-0.95, 0.135, 0.075, 0.045, -0.7, 0.95], [0.95, 0.135, 0.08, 0.045, -0.75, 1.05], [-0.32, 0.105, 0.07, 0.045, -1.3, 1.1], [0.32, 0.105, 0.075, 0.045, -1.2, 0.95], [-1.25, 0.2, 0.09, 0.045, -0.15, 1.25], [-0.55, 0.2, 0.1, 0.05, -0.3, 1.1], [0.1, 0.195, 0.1, 0.055, -0.5, 1.4], [0.7, 0.205, 0.105, 0.05, -0.2, 1.2], [1.35, 0.2, 0.085, 0.045, -0.2, 1.0]]) lock([Math.sin(a) * 0.06, y, Math.cos(a) * 0.06 + 0.01], len, w, 0.03, V(Math.sin(a), down, Math.cos(a)), tone);
-  for (const [x, z, len, w, side, up, tone] of [[-0.045, -0.02, 0.1, 0.042, -0.7, 0.75, 1.35], [0.04, -0.03, 0.11, 0.042, 0.55, 0.8, 1.2], [0, 0.02, 0.12, 0.046, 0.1, 0.8, 1.55], [0.045, 0.04, 0.09, 0.04, 0.6, 0.5, 1.3], [-0.05, 0.05, 0.095, 0.04, -0.5, 0.45, 1.15]]) lock([x, 0.245, z], len, w, 0.032, V(side, up, 0.6), tone);
+  for (const [a, y, len, w, down, tone] of [[-0.95, 0.135, 0.075, 0.045, -0.7, 0.95], [0.95, 0.135, 0.08, 0.045, -0.75, 1.05], [-0.32, 0.105, 0.07, 0.045, -1.3, 1.1], [0.32, 0.105, 0.075, 0.045, -1.2, 0.95], [-1.25, 0.2, 0.085, 0.05, -1.5, 1.25], [-0.55, 0.2, 0.1, 0.055, -1.5, 1.1], [0.1, 0.195, 0.1, 0.06, -1.7, 1.4], [0.7, 0.205, 0.105, 0.055, -1.3, 1.2], [1.35, 0.2, 0.08, 0.05, -1.4, 1.0]]) lock([Math.sin(a) * 0.06, y, Math.cos(a) * 0.06 + 0.01], len, w, 0.03, V(Math.sin(a), down, Math.cos(a)), tone);
+  for (const [x, z, len, w, side, up, tone] of [[-0.045, -0.02, 0.085, 0.046, -0.8, 0.2, 1.35], [0.04, -0.03, 0.09, 0.046, 0.7, 0.25, 1.2], [0, 0.0, 0.085, 0.04, 0.15, 0.75, 1.55], [0.045, 0.04, 0.085, 0.046, 0.6, -0.1, 1.3], [-0.05, 0.05, 0.09, 0.046, -0.5, -0.1, 1.15]]) lock([x, 0.245, z], len, w, 0.032, V(side, up, 0.6), tone);
   for (const [x, len, side, tone] of [[-0.045, 0.085, -0.35, 1.3], [-0.01, 0.075, 0.25, 1.15], [0.03, 0.09, 0.1, 1.4], [0.056, 0.08, 0.5, 1.2]]) lock([x, 0.24, -0.075], len, 0.028, 0.02, V(side, -1, -0.38), tone); // bangs
   for (const s of ['L', 'R']) {
     const k = s === 'L' ? -1 : 1, J = (q) => j[q + s], limb = (a, b, t, pts, w) => around(a.clone().lerp(b, t), b.clone().sub(a).normalize(), k, pts, w), U = 'upperArm' + s, F = 'foreArm' + s, T = 'thigh' + s, S = 'shin' + s, X = 'foot' + s, sh = J('shoulder'), el = J('elbow'), wr = J('wrist'), hip = J('hip'), kn = J('knee'), an = J('ankle');
