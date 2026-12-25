@@ -79,7 +79,7 @@ export class Titan {
     this.pose = restPose(); this.local = solvePose(this.pose); this.prevLocal = this.local;
     this.state = 'idle'; this.t = 0; this.speed = 0; this.phase = 0; this.walkRatio = 0.7 + 0.3 * rand();
     this.clock = { attack: 0, bite: 0, turn: 0, walk: 0.5 }; this.alert = 0; this.hiddenFor = 0; this.blockedFor = 0;
-    this.injured = { L: 0, R: 0, knee: 0 }; this.blind = 0; this.down = false; this.swipe = null; this.felt = 0; this.only = null; this.eatAt = TITAN.eatTime; this.dead = false; this.gone = false; this.deadFor = 0;
+    this.injured = { L: 0, R: 0, knee: 0 }; this.severed = { L: false, R: false }; this.blind = 0; this.down = false; this.swipe = null; this.felt = 0; this.only = null; this.eatAt = TITAN.eatTime; this.dead = false; this.gone = false; this.deadFor = 0;
     this.attack = null; this.path = null; this.holding = null; this.bump = 0; this.contact = 0;
     this.events = []; this.sway = rand() * 9; this.refresh();
   }
@@ -124,7 +124,7 @@ export class Titan {
     this.prevPos.copy(this.pos); this.prevYaw = this.yaw; this.prevLocal = this.local;
     this.t += dt; this.sway += dt; this.contact = Math.max(0, this.contact - dt); this.bump = Math.max(0, this.bump - dt);
     for (const k in this.clock) this.clock[k] = Math.max(0, this.clock[k] - dt);
-    for (const k of ['L', 'R']) this.injured[k] = Math.max(0, this.injured[k] - dt);
+    for (const k of ['L', 'R']) { this.injured[k] = Math.max(0, this.injured[k] - dt); if (!this.injured[k]) this.severed[k] = false; }
     if (this.dead) this.tickDead(dt);
     else {
       const alive = player && !player.dead;
@@ -371,6 +371,7 @@ export class Titan {
   hold(player, side) { this.holding = { player, side }; this.ate = side; this.attack = null; this.swipe = null; this.go('eat'); }
   letGo() { this.holding = null; }
   hurtHand(side) { this.injured[side] = TITAN.handHeals; this.clock.attack = TITAN.attackCooldown; if (this.state === 'attack' || this.state === 'eat' || this.state === 'flail') { this.holding = null; this.settle(); } }
+  sever(side) { this.hurtHand(side); this.severed[side] = true; } // cut clean off: the hand is gone until it heals
   hurtKnee(side) { if (this.injured.knee > 0) return false; this.injured.knee = TITAN.kneeHeals; this.kneeSide = side; this.down = true; this.attack = null; this.swipe = null; this.holding = null; this.go('fall'); return true; }
   hurtEyes() {
     if (this.blind > 0) return false;

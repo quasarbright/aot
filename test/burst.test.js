@@ -3,8 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, fresh, run, has } from './help.js';
 import { THREE } from '../src/math.js';
-import { BURST, LIMIT, SPIN, TICK } from '../src/config.js';
+import { BURST, CHOP, LIMIT, TICK } from '../src/config.js';
 import { PlayerArt, armFaults } from '../src/art/player.js';
+import { human } from './poses.js';
 
 const WAY = { w: V(0, 0, -1), s: V(0, 0, 1), a: V(-1, 0, 0), d: V(1, 0, 0), up: V(0, 1, 0), down: V(0, -1, 0) }, KEYS = Object.keys(WAY), out = (k) => BURST.out[k] ?? BURST.out.level;
 const press = (k, at = 0) => (i) => (k === 'up' || k === 'down' ? { vertical: i === at ? (k === 'up' ? 1 : -1) : 0 } : { taps: i === at || i === at + 4 ? [k] : i === at + 2 ? [k.toUpperCase()] : [] });
@@ -27,25 +28,29 @@ test('One burst can cancel another, after a very short gap', () => {
 test('With less than a third of the bar there is no burst, and it says so', () => { const g = start(V()); g.player.tank = BURST.cost - 1; const log = run(g, 12, press('up')); assert.ok(!has(log, 'burst') && has(log, 'noburst')); });
 test('A hook can be thrown in the middle of a burst', () => { const g = fresh(V(0, 14, 120)), log = run(g, 12, (i) => ({ look: V(-0.8, 0, -0.6), vertical: i === 2 ? 1 : 0, hooks: [i > 3, false] })); assert.ok(log.some((e) => e.type === 'fire' && e.i <= 6)); });
 test('A burst away from a hook is not stopped by the cable', () => { const g = fresh(V(0, 14, 120)), p = g.player, look = V(-0.8, 0, -0.6), held = { look, hooks: [true, false] }; run(g, 30, () => held); assert.ok(p.left); const away = p.pos.clone().sub(p.hooks[0].target).normalize(), from = p.pos.clone(); run(g, 14, (i) => ({ ...held, ...press('s')(i) })); assert.ok(p.pos.clone().sub(from).dot(away) > 2, String(p.pos.clone().sub(from).dot(away))); });
-test('Breaking out of a hand throws you clear in a spin', () => {
-  const g = fresh(V(0, 11, 78)), t = g.addTitan(V(0, 0, 85), 0), p = g.player; p.grab({ titan: t, side: 'R' }); g.grabTime = 0; t.hold(p, 'R'); g.struggle = 0.999; g.events.length = 0;
-  let log = run(g, 1, () => ({ slashTap: true })); assert.ok(has(log, 'escape') && has(log, 'spin') && p.spin); assert.ok(p.speed > SPIN.out - 2, String(p.speed)); const from = p.pos.clone(); log = run(g, Math.ceil(SPIN.time / TICK)); assert.ok(!p.spin && p.pos.distanceTo(from) > 6 && !has(log, 'grabbed'));
-});
-test('A hand that reaches you while you spin is cut, and can’t hold you', () => {
-  const go = (spin) => { const g = fresh(V(0, 11, 78)), t = g.addTitan(V(0, 0, 85), 0), p = g.player; t.alert = 100; const log = run(g, 150, () => { p.pos.set(0, 11, 78); p.vel.set(0, 0, 0); if (spin) p.spin = { t: 0 }; return {}; }); return [has(log, 'grabbed'), has(log, 'evade')]; }; assert.deepEqual(go(false), [true, false]); assert.deepEqual(go(true), [false, true]);
-});
+const caught = (side, face = 1) => { const g = fresh(V(0, 11, 78)), t = g.addTitan(V(0, 0, 85), 0), p = g.player; if (face < 0) p.rot.setFromAxisAngle(V(0, 1, 0), Math.PI * 0.5); p.grab({ titan: t, side }); g.grabTime = 0; t.hold(p, side); run(g, 60); g.struggle = 0.999; g.events.length = 0; return { g, t, p }; };
+test('Breaking out of a hand takes it off at the wrist, then throws you clear', () => { for (const side of ['L', 'R']) {
+  const { g, t, p } = caught(side); let log = run(g, 1, () => ({ slashTap: true })); assert.ok(has(log, 'escape') && !has(log, 'sever') && p.grabbed && !t.severed[side]);
+  log = run(g, Math.round(CHOP.hit / TICK) + 1); const cut = log.find((e) => e.type === 'sever'); assert.ok(cut && t.severed[side] && t.injured[side] > 10 && !t.severed[side === 'L' ? 'R' : 'L']); assert.ok(cut.dir.y < -0.8 && cut.point.distanceTo(t.point('wrist' + side)) < 0.5);
+  const from = p.pos.clone(); log = run(g, 40); assert.ok(!p.grabbed && p.pos.distanceTo(from) > 6 && !has(log, 'grabbed')); while (t.injured[side] > 0) t.tick(p, [t]); assert.ok(!t.severed[side], 'it grows back'); } });
+test('Nothing can eat you once the hand is open', () => { const { g, t, p } = caught('R'); g.grabTime = t.eatAt - 0.03; run(g, 1, () => ({ slashTap: true })); const log = run(g, 60); assert.ok(has(log, 'sever') && !p.dead); });
+test('In the fist you look into the palm or out at the world, whichever way you were caught', () => { const ways = [1, -1].map((f) => { const { p } = caught('R', f); return p.forward.clone(); }); assert.ok(Math.abs(ways[0].y) < 0.1); });
 
 const inner = (art, v) => { const o = art.pose, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-o.pitch, o.twist, o.roll, 'YXZ')); return v.clone().sub(art.joints.pelvis).applyQuaternion(q.invert()); };
 const sound = (art, name) => { const skull = art.joints.neck.clone().lerp(art.joints.headTop, 0.53); ['L', 'R'].forEach((s, k) => {
   const [a, b, c] = ['shoulder', 'elbow', 'wrist'].map((n) => inner(art, art.joints[n + s])), f = armFaults(a, b, c, art.joints.skull); assert.ok(f.head < 0.02 && f.chest < 0.03 && f.limit < 0.1, `${name}, ${s} arm: ${JSON.stringify(f)}`);
   const d = art.pose['blade' + s].clone().normalize(); for (let u = 0.1; u < 1; u += 0.05) assert.ok(art.blades[k].position.clone().addScaledVector(d, u).distanceTo(skull) > 0.13, `${name}: axe ${s} in the head`); }); };
 const flying = () => ({ prevPos: V(), pos: V(), prevRot: new THREE.Quaternion(), rot: new THREE.Quaternion(), time: 0, runSpeed: 0, grounded: false, vel: V(0, -4, -24), speed: 24, wall: 0, hooks: [], slashSide: 1 });
-test('Every burst pose, the spin, and a slash held through them keep the arms and axes sound', () => {
-  for (const extra of [{}, { hooked: true }, { primed: true }]) for (const k of [...KEYS, 'spin']) { const art = new PlayerArt(new THREE.Scene()), p = Object.assign(flying(), extra); for (let i = 0; i < 40; i++) art.update(p, 1, 1 / 60);
-    if (k === 'spin') p.spin = { t: 0 }; else p.dash = { key: k, t: 0 }; for (let i = 0; i < 70; i++) { p.time += 1 / 60; for (const [n, end] of [['spin', SPIN.time], ['dash', BURST.show]]) if (p[n] && (p[n].t += 1 / 60) >= end) p[n] = null; art.update(p, 1, 1 / 60); sound(art, `${k} ${Object.keys(extra)} frame ${i}`); } }
+test('Every burst pose, the chop, and a slash held through them keep the arms and axes sound', () => {
+  for (const extra of [{}, { hooked: true }, { primed: true }]) for (const k of [...KEYS, 'chop']) { const art = new PlayerArt(new THREE.Scene()), p = Object.assign(flying(), extra); for (let i = 0; i < 40; i++) art.update(p, 1, 1 / 60);
+    if (k === 'chop') p.chop = { t: 0, arm: 1 }; else p.dash = { key: k, t: 0 }; for (let i = 0; i < 70; i++) { p.time += 1 / 60; for (const [n, end] of [['chop', CHOP.hit + CHOP.after], ['dash', BURST.show]]) if (p[n] && (p[n].t += 1 / 60) >= end) p[n] = null; art.update(p, 1, 1 / 60); sound(art, `${k} ${Object.keys(extra)} frame ${i}`); } }
 });
-// Mike: "it should be as if you're being pulled", with the limbs left behind.
-test('In a burst the hands, feet and axes trail behind the body, whichever way it goes', () => { for (const k of KEYS) { const art = new PlayerArt(new THREE.Scene()), p = flying(); p.dash = { key: k, t: 0 }; for (let i = 0; i < 14; i++) { p.dash.t += 1 / 60; art.update(p, 1, 1 / 60); } const at = (n) => art.world(art.joints[n]).dot(WAY[k]), mid = (at('chest') + at('pelvis')) / 2; for (const n of ['wristL', 'wristR', 'ankleL', 'ankleR']) assert.ok(at(n) < mid - 0.05, `${k}: ${n} is ${(at(n) - mid).toFixed(2)} ahead`); for (const t of art.tips) assert.ok(t.dot(WAY[k]) < mid - 0.5, `${k}: an axe leads`); } });
+// Mike: the character is "still kind of in control, but also is affected by the burst".
+const riding = (k, frames) => { const art = new PlayerArt(new THREE.Scene()), p = flying(); p.dash = { key: k, t: 0 }; for (let i = 0; i < frames; i++) { p.dash.t += 1 / 60; art.update(p, 1, 1 / 60); } return { art, p }; };
+test('Her joints stay human in the fist, through the chop and in every burst', () => { for (const arm of [1, -1]) for (const k of [...KEYS, 'chop']) { const art = new PlayerArt(new THREE.Scene()), p = flying(); for (let i = 0; i < 30; i++) { if (k === 'chop') { p.grabbed = { tugAt: Math.floor(p.time * 8) / 8 }; } p.time += 1 / 60; art.update(p, 1, 1 / 60); if (k === 'chop') human(art, `pinned, frame ${i}`); }
+  p[k === 'chop' ? 'chop' : 'dash'] = { key: k, t: 0, arm }; if (k === 'chop') p.grabbed = null; for (let i = 0; i < 45; i++) { p.time += 1 / 60; p[k === 'chop' ? 'chop' : 'dash'].t += 1 / 60; art.update(p, 1, 1 / 60); human(art, `${k}, frame ${i}`); } } });
+test('The shove throws the feet and axes behind the body, whichever way it goes', () => { for (const k of KEYS) { const { art } = riding(k, 8), at = (v) => v.dot(WAY[k]), mid = (at(art.world(art.joints.chest)) + at(art.world(art.joints.pelvis))) / 2; for (const n of ['ankleL', 'ankleR']) assert.ok(at(art.world(art.joints[n])) < mid - 0.05, `${k}: ${n} leads`); assert.ok(at(art.tips[0]) + at(art.tips[1]) < 2 * mid - 0.5, `${k}: the axes lead`); } });
+test('Then you hold still, braced: no flapping', () => { for (const k of KEYS) { const { art, p } = riding(k, 20); let was = null; for (let i = 0; i < 6; i++) { p.dash.t += 1 / 60; art.update(p, 1, 1 / 60); const now = ['wristL', 'wristR', 'ankleL', 'ankleR'].map((n) => art.joints[n].clone()); if (was) now.forEach((v, n) => assert.ok(v.distanceTo(was[n]) < 0.012, `${k}: limb ${n} moved ${v.distanceTo(was[n]).toFixed(3)} in a frame`)); was = now; } } });
 test('Up bursts alone can\u2019t keep you flying: three, then you come down', () => { const g = start(V()), p = g.player; let t = 0, n = 0; while (!p.grounded && t++ < 3000) { const was = p.burstAt; run(g, 1, () => ({ vertical: t % 12 ? 0 : 1 })); if (p.burstAt !== was) n++; } assert.equal(n, 3); assert.ok(p.grounded); });
 test('Gas comes back while you hang on a hook', () => { const g = start(V()), p = g.player; run(g, 1); p.tank = 0; Object.defineProperty(p, 'hooked', { get: () => true }); for (let i = 0; i < 3.5 / TICK; i++) p.fillTank(); assert.equal(p.tank, BURST.tank); });
 test('The kick\u2019s extra shove doesn\u2019t count for the score', () => { const g = start(V()), p = g.player; run(g, 1); p.vel.set(0, 0, 0); p.startBurst('w'); assert.ok(p.speed > BURST.out.level + 10); near(p.ownSpeed, BURST.out.level, 'own speed'); });
