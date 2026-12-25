@@ -1,7 +1,8 @@
 // Everything drawn flat over the game: crosshair and hook marks, readouts, messages and hints.
 import { V, clamp } from './math.js';
-import { BURST } from './config.js';
-import { cutsNow } from './game.js';
+import { BURST, SCORE } from './config.js';
+import { cutsNow, REACH } from './game.js';
+import { closestOnSegment } from './world.js';
 import { Effects } from './effects.js';
 import { overCross } from './marks.js';
 import { SLIPS, BUTTONS } from './tutorial.js';
@@ -28,8 +29,13 @@ const BY_THUMB = {
 };
 export { clock };
 
+// Each bonus worth naming, biggest first.
+const BONUS = { none: 'No hook', giant: 'No hook on giant', speed: 'Speed', accuracy: 'Accuracy' };
+export const bonusLines = (b = {}) => Object.entries(b).map(([k, v]) => [BONUS[k], Math.round(v / 10) * 10]).filter(([, v]) => v >= SCORE.show).sort((a, c) => c[1] - a[1]);
+// Hanging still on a giant with its neck out of reach.
+export function stuckOn(p) { const h = p.hooks.find((k) => k.state === 'attached' && k.titan && !k.titan.dead); return !!h && !p.grounded && !p.grabbed && p.speed < 3 && h.titan.point('nape', p.pos).distanceTo(p.pos) > REACH.nape + 0.5 && h.titan.capsules().some((c) => closestOnSegment(p.pos, c.a, c.b).distanceTo(p.pos) < c.r + 3); }
 export class Hud {
-  constructor(remember = true) { this.effects = new Effects(); $('shout').onanimationend = () => { if (!$('shout').classList.contains('held')) $('shout').className = ''; }; this.remember = remember; this.quiet = !remember; this.last = {}; this.hint = 0; this.reeled = 0; try { this.hint = +localStorage.getItem('aot.hint') || 0; } catch { /* private mode */ } try { this.both = +localStorage.getItem('aot.both') || 0; } catch { /* private mode */ } try { this.freed = !!localStorage.getItem('aot.freed'); } catch { /* private mode */ } if (this.quiet) this.hint = HINTS.length; try { $('burst').classList.toggle('known', !!localStorage.getItem('aot.burst')); } catch { /* private mode */ } this.marks = [$('markL'), $('markR')]; this.v = V(); onKeys(() => { this.last.hint = this.shown = null; }); new MutationObserver(() => { if (this.byThumb !== thumbs()) { this.byThumb = thumbs(); this.last.hint = this.shown = null; } }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
+  constructor(remember = true) { this.effects = new Effects(); $('shout').onanimationend = () => { if (!$('shout').classList.contains('held')) $('shout').className = ''; }; this.remember = remember; try { this.killed = +localStorage.getItem('aot.killed') || 0; } catch { /* private mode */ } this.quiet = !remember; this.last = {}; this.hint = 0; this.reeled = 0; try { this.hint = +localStorage.getItem('aot.hint') || 0; } catch { /* private mode */ } try { this.both = +localStorage.getItem('aot.both') || 0; } catch { /* private mode */ } try { this.freed = !!localStorage.getItem('aot.freed'); } catch { /* private mode */ } if (this.quiet) this.hint = HINTS.length; try { $('burst').classList.toggle('known', !!localStorage.getItem('aot.burst')); } catch { /* private mode */ } this.marks = [$('markL'), $('markR')]; this.v = V(); onKeys(() => { this.last.hint = this.shown = null; }); new MutationObserver(() => { if (this.byThumb !== thumbs()) { this.byThumb = thumbs(); this.last.hint = this.shown = null; } }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
   text(id, v) { if (this.last[id] !== v) { this.last[id] = v; $(id).textContent = v; } }
   cls(id, name, on) { const k = id + name; if (this.last[k] !== on) { this.last[k] = on; $(id).classList.toggle(name, on); } }
   reset() { this.effects.reset(); $('shout').className = ''; $('note').className = ''; $('tip').className = ''; this.reeled = 0; }
@@ -39,7 +45,7 @@ export class Hud {
   note(t) { const e = $('note'); e.textContent = t; e.className = ''; void e.offsetWidth; e.className = 'on'; }
   flash(id) { const e = $(id); e.classList.remove('flash'); void e.getBoundingClientRect(); e.classList.add('flash'); }
   react(e, game) {
-    const cut = { knee: 'It can’t walk', eyes: 'It can’t see you', evade: 'It can’t use that hand' }[e.type]; if (cut || e.type === 'kill') { $('shout').className = ''; if (cut) this.effects.hit(e.type, 'cut', cut); else this.effects.hit(e.rank, e.rank, `+${e.points.toLocaleString('en-US')}`, e.streak, e.great); } else if (e.type === 'miss') this.shout('Missed', e.why, 'bad quiet'); else if (e.type === 'escape' && !e.dropped) this.shout('You Broke Free', '', 'fine'); else if (e.type === 'grabbed') this.shout('Grabbed', '', 'bad'); else if (e.type === 'stun') this.shout('You’re Stunned', '', 'bad held'); else if (e.type === 'up') { if ($('shout').classList.contains('held')) $('shout').className = ''; } else if (e.type === 'dead') this.shout('Eaten', '', 'bad');
+    const cut = { knee: 'It can’t walk', eyes: 'It can’t see you', evade: 'It can’t use that hand' }[e.type]; if (cut || e.type === 'kill') { $('shout').className = ''; if (cut) this.effects.hit(e.type, 'cut', e.points ? `${cut}  +${e.points}` : cut); else this.effects.hit(e.rank, e.rank, `+${e.points.toLocaleString('en-US')}`, e.streak, e.great, bonusLines(e.bonuses)); } else if (e.type === 'miss') this.shout('Missed', e.why, 'bad quiet'); else if (e.type === 'escape' && !e.dropped) this.shout('You Broke Free', '', 'fine'); else if (e.type === 'grabbed') this.shout('Grabbed', '', 'bad'); else if (e.type === 'stun') this.shout('You’re Stunned', '', 'bad held'); else if (e.type === 'up') { if ($('shout').classList.contains('held')) $('shout').className = ''; } else if (e.type === 'dead') this.shout('Eaten', '', 'bad');
     else if (e.type === 'nohook') this.flash(e.side ? 'markR' : 'markL'); else if (e.type === 'slash') { if (this.tied) this.untie(); } else if (e.type === 'glance') this.shout('Scratched', 'Let go of both hooks to cut the neck', 'bad quiet'); else if (e.type === 'nohands') { this.tied = 'one'; this.tip(`Both hands are on hooks. Let go of ${game.player.nearestTitan()?.part === 'nape' ? 'both to cut the neck' : 'one to slice'}`); } else if (e.type === 'noburst') { if (e.ground) this.tip('You can only burst in the air'); else this.flash('burst'); }
     if (e.type === 'burst' && ['up', 'down'].includes(e.key) && !this.quiet) { $('burst').classList.add('known'); try { localStorage.setItem('aot.burst', 1); } catch { /* private mode */ } } // its keys show until you've used it
     if (e.type === 'kill' && !thumbs() && !this.quiet) { this.freed = true; if (this.remember) try { localStorage.setItem('aot.freed', 1); } catch { /* private mode */ } } // killed one, so you know to let go of your hooks
@@ -91,6 +97,8 @@ export class Hud {
     const spot = near && near.point, show = near && !game.city.world.blocked(cam.position, spot) && this.place($('nape'), spot, cam, w, h); this.cls('nape', 'on', !!show); if (show) { this.cls('nape', 'knee', !!knee); ['no-l', 'no-r'].forEach((c, i) => this.cls('nape', c, !knee && p.primed && !p.free(i) && !(p.input && p.input.cutDrops))); } if (show) { this.cls('nape', 'fast', true); this.cls('nape', 'now', !p.attacking && cutsNow(near, p)); }
     this.finder(alive, p, cam, w, h, game); this.cls('grip', 'on', !!p.grabbed); if (p.grabbed) $('grip').style.setProperty('--struggle', game.struggle.toFixed(3));
     if (this.lesson) { this.lessonLine(); this.lessonKeys(); return; }
+    if (game.kills && !this.killed) { this.killed = 1; if (this.remember) try { localStorage.setItem('aot.killed', 1); } catch { /* private mode */ } }
+    this.hung = !this.killed && !game.over && stuckOn(p) ? (this.hung || 0) + dt : Math.min(0, this.hung || 0); if (this.hung > 1.5) { this.hung = -6; this.tip('Only the neck kills it. Let go and swing at its neck.'); }
     if (p.hooked && !p.grounded && p.input && p.input.stop) { this.reeled += dt; if (this.hint === 2 && this.reeled > 0.6) this.nextHint(); }
     if (this.hint === 0 && p.pos.y < 49) this.nextHint();
     const reach = p.aim.some((a) => a.ok && a.inRange), ok = [true, !p.hooked && !p.grounded || reach && !p.hooked, p.hooked, !p.grounded && alive.length > 0][this.hint];
