@@ -6,7 +6,11 @@ import { stowed } from '../src/art/hook.js';
 import { addLights } from '../src/art/look.js';
 const FRAMES = 12, SIZE = 288, EDGE = SIZE / 101; // a third of a turn: the hook has three picks, so it repeats, and the first frame is the one it rests on. EDGE is one pixel of the menu's outline
 const r = new THREE.WebGLRenderer({ alpha: true, antialias: true }); r.setSize(SIZE, SIZE); r.setClearAlpha(0);
-const scene = new THREE.Scene(), spin = new THREE.Group(), aim = new THREE.Group(), m = stowed(); m.scale.setScalar(1); m.castShadow = false; m.position.z = 0.08; spin.add(m); aim.add(spin); scene.add(aim); aim.rotation.set(0, Math.PI / 2 - 0.3, 0); // pointing right, turned a little toward you
+const scene = new THREE.Scene(), spin = new THREE.Group(), aim = new THREE.Group(), m = stowed(); m.scale.setScalar(1); m.castShadow = false; m.position.z = 0.12; spin.add(m); aim.add(spin); scene.add(aim); aim.rotation.set(0, Math.PI / 2 - 0.3, 0); // pointing right, turned a little toward you
+// The end of the rope: a loop through the hook's ring, tied off just behind it. ui/carve.js draws the rest of the rope up to the knot.
+const rope = (g, color = 0xe2492c) => { const o = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color, flatShading: true })); spin.add(o); return o; }, Z = 0.12 - 0.36;
+rope(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0.012], [0.05, -0.02], [0.056, -0.09], [0.018, -0.17], [-0.018, -0.17], [-0.056, -0.09], [-0.05, -0.02]].map(([x, z]) => V(x, 0, Z + z)), true), 28, 0.021, 6, true), 0xd23a20);
+const knot = rope(new THREE.CylinderGeometry(0.045, 0.04, 0.055, 7), 0xb52c18); knot.rotation.x = Math.PI / 2; knot.position.z = Z - 0.185;
 const { fill, sun } = addLights(scene); sun.position.set(-0.3, 0.9, 0.8); sun.color.set(0xffffff); fill.intensity = 4; sun.intensity = 5.4;
 const half = 0.42 / 0.8, cam = new THREE.OrthographicCamera(-half, half, half, -half, 0.1, 10); cam.position.set(0, 1.1, 4); cam.lookAt(0, 0, 0);
 const strip = document.createElement('canvas'); strip.id = 'strip'; strip.width = SIZE * FRAMES; strip.height = SIZE; const g = strip.getContext('2d'), flat = document.createElement('canvas'); flat.width = flat.height = SIZE; const f = flat.getContext('2d');
