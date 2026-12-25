@@ -231,10 +231,10 @@ const RISE = both([[0.42, -0.1, 0.3], [0.46, -0.1, -0.2], [0.17, 0.2, -0.6], [-0
 // Swoop: both axes over one shoulder, like splitting a log at an angle. Up: arms reeled right back, axes crossed behind the hips.
 const HELD = {
   down: { handR: V(0.17, 0.86, 0.06), bladeR: V(-0.5, -0.45, 0.8), handL: V(-0.17, 0.88, 0.05), bladeL: V(0.5, -0.33, 0.85), elbowR: V(0.45, 0.5, -0.85), elbowL: V(-0.45, 0.5, -0.85) },
-  swoop: { handR: V(0.36, 0.74, 0.0), bladeR: V(0.4, 0.4, 0.8), handL: V(0.13, 0.4, -0.38), bladeL: V(0.75, 0.62, 0.2), elbowR: V(0.7, 0.3, -0.7), elbowL: V(-0.5, -0.5, -0.7) },
-up: { handR: V(0.3, 0.02, 0.4), bladeR: V(-0.66, -0.36, 0.8), handL: V(-0.3, 0.06, 0.38), bladeL: V(0.66, -0.22, 0.84), elbowR: V(0.5, 0.2, 0.8), elbowL: V(-0.5, 0.2, 0.8), low: true }, // however far she crouches, the axes point back and down, not up
+  swoop: { handR: V(0.36, 0.74, 0.0), bladeR: V(0.85, 0.55, 0.6), handL: V(0.13, 0.4, -0.38), bladeL: V(0.75, 0.62, 0.2), elbowR: V(0.7, 0.3, -0.7), elbowL: V(-0.5, -0.5, -0.7) },
+up: { handR: V(0.3, 0.02, 0.4), bladeR: V(-0.6, -0.55, 0.76), handL: V(-0.3, 0.06, 0.38), bladeL: V(0.6, -0.42, 0.8), elbowR: V(0.5, 0.2, 0.8), elbowL: V(-0.5, 0.2, 0.8), low: true }, // however far she crouches, the axes point back and down, not up
 };
-const SWOOP = 0.87, swooping = (tilt) => smooth(1 - Math.abs(tilt + SWOOP) / 0.47);
+const SWOOP = 0.87, swooping = (tilt) => smooth(1.4 * (1 - Math.abs(tilt + SWOOP) / 0.52));
 // Where the arms and axes are at one moment of a cut. `tilt` is the way the blades travel (0 sideways, a quarter turn up
 // or down for the X cuts, anything between is a slant) and `aim` how far up or down the whole swing points.
 // A swing aimed steeply up or down levels out once it's past the middle, so it ends out in front and never wraps back over or under you.
