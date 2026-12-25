@@ -34,7 +34,7 @@ export class Hud {
     $('burstFill').style.transform = `scaleX(${p.tank / BURST.tank})`; this.cls('burst', 'low', p.tank < 25);
     cam.updateMatrixWorld();
     // One mark per hook, where it would land. Brackets when it will reach, a small cross when it won't.
-    this.marks.forEach((m, i) => { const a = p.aim[i], idle = p.hooks[i].state === 'idle' && !p.grabbed && !game.over; const on = idle && a.ok && this.place(m, a.point, cam, w, h); m.classList.toggle('on', !!on); m.classList.toggle('far', !a.inRange); m.classList.toggle('flesh', !!a.titan); });
+    this.marks.forEach((m, i) => { const a = p.aim[i], idle = p.hooks[i].state === 'idle' && !p.grabbed && !game.over; let on = idle && a.ok; if (on && p.input && !p.input.split) m.style.transform = `translate(${w / 2}px,${h / 2}px)`; else on = on && this.place(m, a.point, cam, w, h); m.classList.toggle('on', !!on); m.classList.toggle('far', !a.inRange); m.classList.toggle('flesh', !!a.titan); });
     // The nape frame is solid red when you're behind it and fast enough. Knees only show while your blades are ready.
     let near = game.over || p.grabbed ? null : p.nearestTitan(); const knee = near && near.part !== 'nape'; if (knee && !p.primed) near = null;
     const front = near && !knee && near.titan.in(p.pos).z < near.titan.local.nape.z - 0.6, show = near && this.place($('nape'), near.titan.point(near.part), cam, w, h); this.cls('nape', 'on', !!show); if (show) { this.cls('nape', 'front', !!front); this.cls('nape', 'knee', !!knee); } if (show) this.cls('nape', 'fast', !front && p.speed >= (near.part === 'nape' ? SLASH.napeSpeed : SLASH.kneeSpeed));
