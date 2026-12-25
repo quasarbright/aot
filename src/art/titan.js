@@ -13,7 +13,6 @@ const DARK = C.dark;
 
 const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); };
 // A soft round light, brightest in the middle.
-let soft = null; const glow = () => { if (soft) return soft; const n = 64, d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { const r = Math.hypot(i % n - 31.5, Math.floor(i / n) - 31.5) / 31.5, a = Math.max(0, 1 - r); d.set([255, 170 + 85 * a, 90 + 150 * a * a, 255 * a ** 1.6], i * 4); } soft = new THREE.DataTexture(d, n, n); soft.magFilter = soft.minFilter = THREE.LinearFilter; soft.needsUpdate = true; return soft; };
 // Fingers are only for looking at, so their bones live here: three fingers and a thumb, two joints each.
 const DIGITS = ['L', 'R'].flatMap((s) => [0, 1, 2, 3].flatMap((i) => [`digit${s}${i}a`, `digit${s}${i}b`]));
 const BONES = [...PARTS, ...DIGITS.map((n) => [n, n, n + 'End'])];
@@ -269,13 +268,12 @@ export class TitanArt {
   eyeSpots() {
     const [fw, fd] = this.model.look.head, N = this.bind.neck, mid = this.on('head', N.clone().add(inHead(V(0, 0.85, -fd * 1.1)))); return [-1, 1].map((k) => { const at = this.on('head', N.clone().add(inHead(V(k * fw * 0.6, 0.76, -fd * 1.06)))); return { at, side: dir(at.clone().sub(mid)) }; });
   }
-  // The lump going down: a ring of ice that swells past the neck, and you glowing inside it.
+  // The lump going down: a ring of ice that swells past the neck.
   lumpAt(g) {
     const u = clamp01((g - 0.2) / 0.75); if (!this.lump) { if (u <= 0 || u >= 1) return; const n = this.model.look.neck, k = new THREE.Color(C.mid), s = new Skin(['a']); maker(s, rng(3)).slab([[V(0, -0.42, 0), n * 0.9, n * 0.9, { a: 1 }], [V(0, 0, 0), n * 1.5, n * 1.5, { a: 1 }], [V(0, 0.42, 0), n * 0.9, n * 0.9, { a: 1 }]], { n: 7, rough: 0.08, color: k });
-      this.lump = new THREE.Mesh(s.geometry(), this.material); this.warm = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(), color: 0xffb060, transparent: true, depthTest: false, depthWrite: false })); this.scene.add(this.lump, this.warm); }
-    this.lump.visible = this.warm.visible = u > 0 && u < 1; if (!this.lump.visible) return; this.group.updateWorldMatrix(false, false);
-    const top = this.on('neck', this.bind.neck.clone().add(V(0, 0.1, 0.05))), low = this.on('chest', this.bind.neck.clone().add(V(0, -1.5, 0))), size = Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 0.5 || 0; for (const m of [this.lump, this.warm]) m.position.lerpVectors(top, low, u * u * (3 - 2 * u)); this.lump.scale.setScalar(Math.max(0.01, size)); this.lump.rotation.y = this.group.rotation.y;
-    this.warm.scale.setScalar(this.model.look.neck * 3.4 * Math.max(0.01, size)); this.warm.material.opacity = 0.95 * clamp01(u / 0.15) * clamp01((0.72 - u) / 0.25); // gone by the collar
+      this.lump = new THREE.Mesh(s.geometry(), this.material); this.scene.add(this.lump); }
+    this.lump.visible = u > 0 && u < 1; if (!this.lump.visible) return; this.group.updateWorldMatrix(false, false);
+    const top = this.on('neck', this.bind.neck.clone().add(V(0, 0.1, 0.05))), low = this.on('chest', this.bind.neck.clone().add(V(0, -1.5, 0))), size = Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 0.5 || 0; this.lump.position.lerpVectors(top, low, u * u * (3 - 2 * u)); this.lump.scale.setScalar(Math.max(0.01, size)); this.lump.rotation.y = this.group.rotation.y;
   }
-  dispose() { if (this.lump) { this.scene.remove(this.lump, this.warm); this.lump.geometry.dispose(); this.warm.material.dispose(); } this.scene.remove(this.group, this.halos.points); this.halos.dispose(); this.material.dispose(); this.body.mesh.skeleton.dispose(); }
+  dispose() { if (this.lump) { this.scene.remove(this.lump); this.lump.geometry.dispose(); } this.scene.remove(this.group, this.halos.points); this.halos.dispose(); this.material.dispose(); this.body.mesh.skeleton.dispose(); }
 }

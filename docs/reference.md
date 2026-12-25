@@ -41,6 +41,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Wall runs | speed only, no key needed, gas jumps off | a key held toward the wall, run along or up it, wall jump and backflip | I wanted a parkour wall run (2026-12-25) |
 | Reeling into a wall | stops you dead at the hook | W held carries your speed along or up it, and a hook you ran past lets go | Hitting a wall killed the flow. No key held still stops you |
 | Hooks near a giant | go exactly where you aim | snap to a neck within 4 degrees, or a body within 3, unless you turn it off | I asked for a little snap (2026-12-25). Lines in `SNAP` |
+| Climbing a wall | none | rising at 5 or more toward a wall runs you up it with that speed, a burst included. No key needed from 7 up | I wanted any upward speed into a wall to become a climb |
 | Knee slide | from 45 m/s down to 25 | from 19 m/s down to 11.5, whichever way you face, and you can steer it hard, brake it or stretch it | I wanted it on any fast landing, with more freedom in it |
 | Camera lag in the air | a tenth of the way to where you were 0.6 seconds ago | same, but never through a wall | Same note. Ours only lagged 0.2 seconds |
 
@@ -86,9 +87,17 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Rest between grabs | 1.5 | 1.5 | |
 | Cutting the neck from the front or side | the head blocks it | kills, unless you aim at the eyes | My ask |
 | Time held before being eaten | 4.6 | 4.6 | |
-| Kick and stomp | none | both stun you, and it can pick you up while you are. It grabs instead about a third of the time | My ask |
+| Kick and stomp | none | both stun you, a stomp for 2.6, and it can pick you up while you are. It grabs instead about a third of the time | My ask |
 | Hanging around its body | nothing | after 3.5 it reaches back for you | My ask |
 | Hitting a titan's body | halves your speed | halves your speed | |
+
+## Score and pace
+
+| | Reference | Ours | Why |
+|---|---|---|---|
+| Score for a kill | damage from speed | 100, up to 750 for speed, 300 for passing close, 400 for no hook on that giant in 5 seconds, 1,000 more for no hook at all in 5 seconds. Half on a kneeling giant, times the streak | My ask |
+| Score for other cuts | none | 30 for eyes, a leg or a hand, once each per giant | They should be worth something |
+| Giants at the start | not compared | 2, far apart, and only one comes for you until your first kill or 75 seconds | New players died before they learned to fly |
 
 ## Controls
 
