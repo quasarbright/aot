@@ -29,6 +29,14 @@ test('The cut is sideways, and the left one mirrors the right one', () => {
   tips[0].forEach(([l, r], i) => { const [L, R] = tips[1][i]; assert.ok(Math.abs(l.x + R.x) < 0.02 && Math.abs(l.y - R.y) < 0.02 && Math.abs(r.z - L.z) < 0.02, `frame ${i} isn't mirrored`); });
   for (const k of [0, 1]) { const xs = tips[0].map((t) => t[k].x), ys = tips[0].map((t) => t[k].y); assert.ok(xs[0] > 0.2 && xs[xs.length - 1] < -0.2, `blade ${k} goes ${xs[0].toFixed(2)} to ${xs[xs.length - 1].toFixed(2)}`); assert.ok(Math.max(...ys) - Math.min(...ys) < 1, `blade ${k} rises ${(Math.max(...ys) - Math.min(...ys)).toFixed(2)}`); }
 });
+test('The arms swing out wide in the cut, instead of folding up under the chin', () => {
+  for (const slashSide of [1, -1]) for (const set of [air, {}]) { const art = new PlayerArt(new THREE.Scene()), p = { ...base(), ...set, slashSide, primed: set === air, heldSlash: true }; for (let i = 0; i < 60; i++) art.update(p, 1, 1 / 60); p.primed = p.heldSlash = false; p.attacking = set === air;
+    for (let i = 0; i < 7; i++) { p.slash = i / 60; art.update(p, 1, 1 / 60); if (i < 2) continue; for (const s of ['L', 'R']) { const j = art.joints, reach = j['wrist' + s].distanceTo(j['shoulder' + s]); assert.ok(reach > 0.37, `side ${slashSide}, frame ${i}, ${s} hand is only ${reach.toFixed(2)} from the shoulder`); } } }
+});
+test('Changing sides never puts a blade through the head or snaps a wrist back', () => {
+  for (const set of [{ ...air, primed: true }, { heldSlash: true }, { heldSlash: true, runSpeed: 10 }]) for (const first of [1, -1]) { const art = new PlayerArt(new THREE.Scene()), p = { ...base(), ...set, slashSide: first }; for (let i = 0; i < 110; i++) { if (i === 50) p.slashSide = -first; if (i === 56) p.slashSide = first; if (i === 80) p.slashSide = -first; art.update(p, 1, 1 / 60); if (i < 20) continue; const j = art.joints, skull = j.neck.clone().lerp(j.headTop, 0.53);
+    ['L', 'R'].forEach((s, k) => { const d = art.pose['blade' + s].clone().normalize(), g = art.blades[k].position; for (let u = 0.1; u < 1; u += 0.04) assert.ok(g.clone().addScaledVector(d, u).distanceTo(skull) > 0.14, `frame ${i}: blade ${s} in the head`); const bend = j['wrist' + s].clone().sub(j['elbow' + s]).angleTo(d); assert.ok(bend < 1.75, `frame ${i}: wrist ${s} bent ${bend.toFixed(2)}`); }); } }
+});
 
 const grounded = ['standing', 'running', 'crouching', 'soft landing', 'hard landing', 'wound up standing', 'wound up running'];
 test('On the ground a foot stays near the ground, and no foot goes above the hips', () => {
