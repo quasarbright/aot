@@ -228,7 +228,7 @@ export class Game {
   // Bodies are solid. The first touch costs half your speed.
   bumpInto(t) {
     const p = this.player;
-    if (Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) > 11) return;
+    if (Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) > 11 || p.stun && p.stun.down) return; // flat on the ground, a foot lifting off you doesn't push you up
     for (const c of t.capsules()) {
       const q = closestOnSegment(p.pos, c.a, c.b), n = p.pos.clone().sub(q), d = n.length(), gap = c.r + 0.38;
       if (d >= gap || d < 1e-4) continue;

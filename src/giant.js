@@ -440,6 +440,8 @@ export class Giant {
       if (this.wasKneeling) { q.pelvisY = lerp(4.7, 7, q.fall); for (const n of ['footL', 'footR']) { q[n].z = lerp(3.1, 0.3, q.fall); } } // the folded legs straighten out as it goes over
       p.fall = q.fall; footRate = 0.05;
     } else p.fall = 0;
+    if (player && player.stun && player.stun.down && !this.dead && !(this.state === 'attack' && this.attack.kind === 'stomp' && this.t < 0.9)) { // with you flat on the ground it keeps its feet off you, and steps round
+      const at = this.in(player.pos); if (Math.hypot(at.x, at.z) < 6) for (const [n, x] of [['footL', -1], ['footR', 1]]) { const f = q[n], out = V(f.x - at.x, 0, f.z - 0.5 - at.z), l = out.length(); if (l >= 2.7) continue; if (l > 0.3) out.divideScalar(l); else out.set(x, 0, 0); f.x = at.x + out.x * 2.7; f.z = at.z + 0.5 + out.z * 2.7; f.y = Math.max(f.y, Math.min(1.4, Math.hypot(f.x - p[n].x, f.z - p[n].z) * 0.7)); footRate = 0.2; } }
     for (const n of ['pelvisY', 'pelvisX', 'pelvisZ', 'pitch', 'roll', 'twist', 'headPitch', 'headYaw', 'headRoll', 'jaw', 'curl']) { const by = (q[n] - p[n]) * k(rate), most = this.state === 'flail' && WILD[n]; p[n] += most ? clamp(by, -most * dt, most * dt) : by; }
     near(p.footL, q.footL, k(footRate)); near(p.footR, q.footR, k(footRate));
     this.moveArms(p, q, handRate, dt); this.local = solvePose(p);
@@ -492,8 +494,8 @@ export class Giant {
       const f = 'foot' + s, w = this.t, tx = clamp(aim.x, x < 0 ? -2.6 : -0.6, x < 0 ? 0.6 : 2.6); setRate(0.2);
       const o = s === 'L' ? 'R' : 'L', away = V(-x * 4.4, 8.6, -1.6), back = V(-x * 3.4, 7.4, 2.2); // the other arm swings against the leg, to keep its balance
       if (w < GIANT.kickWindup) { const u = clamp01(w / (GIANT.kickWindup * 0.8)), e = u * u * (3 - 2 * u); q[f].set(x * 1.4, lerp(0.6, 4.6, e), lerp(1, 5.6, e)); q.pitch = 0.1 + 0.42 * e; q.headPitch = -0.1; q.pelvisY -= 0.9 * e; q.pelvisZ = 0.3 * e; q.pelvisX = -x * 0.6 * e; q.twist = -x * 0.5 * e; q.roll = -x * 0.08 * e; q['hand' + o].set(-x * 3.6, lerp(7.3, 9.4, e), lerp(-0.7, -3.6, e)); q['hand' + s] = V(x * 4, lerp(7.3, 9, e), lerp(-0.7, 2.6, e)); setRate(0.13); return; } // the whole body coils: leg far behind, chest over the knee, arms wide
-      if (w > GIANT.kickEnd + 0.06 && w < GIANT.kickEnd + 0.26) { q[f].set(tx, 4.4, -5.4); q.pitch = -0.24; q.pelvisZ = -0.5; q.pelvisX = -x * 0.4; q.twist = x * 0.42; q['hand' + o].copy(away); q['hand' + s] = V(x * 3.8, 7.6, 2.4); setRate(0.16); }
-      else if (w >= GIANT.kickEnd + 0.26 && w < GIANT.kickEnd + 0.62) { const u = clamp01((w - GIANT.kickEnd - 0.26) / 0.34), e = u * u * (3 - 2 * u), home = q[f].clone(); q[f].set(lerp(tx, home.x, e), lerp(4.4, 0, e), lerp(-5.4, home.z, e)); q.pitch = lerp(-0.24, 0.08, e); q.twist = x * 0.42 * (1 - e); setRate(0.14); } // and comes down again
+      if (w > GIANT.kickEnd + 0.06 && w < GIANT.kickEnd + 0.26) { q[f].set(tx * 0.9, 5, -7.3); q.pitch = -0.24; q.pelvisZ = -0.5; q.pelvisX = -x * 0.4; q.twist = x * 0.42; q['hand' + o].copy(away); q['hand' + s] = V(x * 3.8, 7.6, 2.4); setRate(0.16); }
+      else if (w >= GIANT.kickEnd + 0.26 && w < GIANT.kickEnd + 0.62) { const u = clamp01((w - GIANT.kickEnd - 0.26) / 0.34), e = u * u * (3 - 2 * u), home = q[f].clone(); q[f].set(lerp(tx, home.x, e), lerp(5, 0, e), lerp(-7.3, home.z, e)); q.pitch = lerp(-0.24, 0.08, e); q.twist = x * 0.42 * (1 - e); setRate(0.14); } // and comes down again
       else if (w < GIANT.kickEnd + 0.12) { const u = clamp01((w - GIANT.kickWindup) / (GIANT.kickEnd - GIANT.kickWindup)); q[f].set(tx, lerp(0.5, 2.6, u * u), lerp(1, clamp(aim.z - 1.4, -5.8, -3), u)); q.pitch = -0.12; q.pelvisZ = -0.4; q.pelvisX = -x * 0.4; q.twist = x * 0.3; q['hand' + o].copy(away); }
       q.headPitch = 0.35; return;
     }

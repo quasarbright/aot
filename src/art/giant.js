@@ -104,10 +104,10 @@ function build(look) {
     const k = s === 'L' ? -1 : 1, U = 'upperArm' + s, F = 'foreArm' + s, H = 'hand' + s, T = 'thigh' + s, S = 'shin' + s, X = 'foot' + s, J = (n) => j[n + s], sh = J('shoulder'), el = J('elbow'), wr = J('wrist'), at = (a, b, t) => a.clone().lerp(b, t), o = look.arm;
     core([[at(sh, el, -0.1), o * 0.6, o * 0.6, { chest: 0.6, [U]: 0.4 }], [at(sh, el, 0.3), o * 0.55, o * 0.55, { [U]: 1 }]]);
     core([[at(sh, el, 0.8), o * 0.55, o * 0.55, { [U]: 1 }], [at(el, wr, 0.2), o * 0.55, o * 0.55, { [F]: 1 }]]);
-    slab([[at(sh, el, -0.16), o * 1.2, o * 1.3, { chest: 0.7, [U]: 0.3 }], [at(sh, el, 0.1), o * 1.75, o * 1.75, { chest: 0.3, [U]: 0.7 }], [at(sh, el, 0.34), o * 1.2, o * 1.25, { [U]: 1 }]], { n: 6 }); // shoulder boulder
+    slab([[at(sh, el, -0.16), o * 1.2, o * 1.3, { chest: 0.85, [U]: 0.15 }], [at(sh, el, 0.1), o * 1.75, o * 1.75, { chest: 0.6, [U]: 0.4 }], [at(sh, el, 0.34), o * 1.2, o * 1.25, { [U]: 1 }]], { n: 6 }); // shoulder boulder
     slab([[at(sh, el, 0.4), o * 0.98, o, { [U]: 1 }], [at(sh, el, 0.66), o * 1.08, o * 1.1, { [U]: 1 }], [at(sh, el, 0.98), o * 0.8, o * 0.85, { [U]: 1 }]]);
     slab([[at(el, wr, 0.02), o * 0.86, o * 0.9, { [F]: 1 }], [at(el, wr, 0.6), look.fist * 1.02, look.fist * 1.02, { [F]: 1 }], [at(el, wr, 0.95), look.fist * 0.72, look.fist * 0.74, { [F]: 0.8, [H]: 0.2 }]]);
-    const top = at(sh, el, 0).add(V(0, 0.4, 0)), n = look.name === 'Spire' ? 4 : 2; for (let i = 0; i < n; i++) shard(top.clone().add(V(k * (i * 0.32 - 0.25), 0, (i % 2 - 0.5) * 0.7)), V(k * (0.35 + i * 0.22), 1, (i % 2 - 0.4) * 0.7), (look.name === 'Spire' ? 1.7 : 0.9) - i * 0.18 + rand() * 0.3, 0.3, { chest: 0.4, [U]: 0.6 });
+    const top = at(sh, el, 0).add(V(0, 0.4, 0)), n = look.name === 'Spire' ? 4 : 2; for (let i = 0; i < n; i++) shard(top.clone().add(V(k * (i * 0.32 - 0.25), 0, (i % 2 - 0.5) * 0.7)), V(k * (0.35 + i * 0.22), 1, (i % 2 - 0.4) * 0.7), (look.name === 'Spire' ? 1.7 : 0.9) - i * 0.18 + rand() * 0.3, 0.3, { chest: 0.85, [U]: 0.15 });
     icicles(at(el, wr, 0.15).add(V(0, -o * 0.6, 0)), at(el, wr, 0.8).add(V(0, -look.fist * 0.7, 0)), 4, 0.75, { [F]: 1 });
 
     // Hand: a chipped palm, three blunt fingers and a thumb.
@@ -193,7 +193,7 @@ export class GiantArt {
 
   // Turns a hand and folds its fingers: open and spread as it reaches, shut round you when it has you.
   hand(t, s, j, dt, now) { // now: the giant's own clock, between steps
-    const m = this.bind['palm' + s], f = this.fingers[s], has = t.holding && t.holding.side === s, dropped = has && t.state === 'eat' && t.eatAt - t.t < EAT.drop, held = has && !dropped, out = held && !!t.holding.player.grabbed?.chop, reach = !held && t.reaching === s, hurt = t.injured[s] > 0 || t.dead, near = (n, to, k) => { f[n] += (to - f[n]) * (1 - (1 - k) ** (dt * 60)); }, let_ = this.sprung && this.sprung.s === s && this.sprung.left > 0, free = let_ || dropped || out; if (let_) { this.sprung.left -= dt; if (!out) f.grip = 0; } f.loose = out ? Math.min(1, (f.loose || 0) + dt / 0.14) : 0; // forced open, the hand stays under her and lies flat
+    const m = this.bind['palm' + s], f = this.fingers[s], has = t.holding && t.holding.side === s, dropped = has && t.state === 'eat' && t.eatAt - t.t < EAT.drop, held = has && !dropped, out = held && !!t.holding.player.grabbed?.chop, reach = !held && t.reaching === s, hurt = t.injured[s] > 0 || t.dead, near = (n, to, k) => { f[n] += (to - f[n]) * (1 - (1 - k) ** (dt * 60)); }, let_ = this.sprung && this.sprung.s === s && this.sprung.left > 0, free = let_ || dropped || out; if (let_) { this.sprung.left -= dt; if (!out) f.grip = 0; } f.loose = out ? Math.min(t.holding.player.grabbed.chop.cut ? 1 : 0.42, (f.loose || 0) + dt / 0.14) : 0; // forced half open, the fingers stay round her legs until she takes the hand off
     near('grip', held ? 1 : 0, held ? 0.22 : 0.15); f.shut = held ? now : dropped ? 9 : 0; near('open', free ? 1.5 : reach ? 1 : 0, free ? 0.6 : 0.2); near('curl', hurt ? 0.95 : t.state === 'clutch' ? 0.25 : 0.45, 0.12);
     const H = this.body.bones['hand' + s].matrix, wrist = j['wrist' + s], q = new THREE.Quaternion().setFromRotationMatrix(H), one = V(1, 1, 1), size = V(1, 1, 1).multiplyScalar(1 - 0.16 * f.grip - 0.08 * Math.sin(Math.PI * clamp01((f.shut - 0.28) / 0.2))), row0 = dir(V(0, 0, -1).addScaledVector(m.d, m.d.z)), palm0 = m.out.clone().negate(), at = wrist.clone();
     if (f.grip > 0.01) { // the knuckles stand up in line with your body, so the fingers go round you
@@ -222,7 +222,7 @@ export class GiantArt {
   // How it goes: 'melted', 'iced' or 'shattered', from the plainest cut to the best one.
   die(rank, t) {
     this.off = this.slabs().find((s) => s.bone === 'head'); this.headless = this.stump.visible = true; // `off` is the head, for whoever throws it
-    this.rank = rank; this.crack(0, 'neckSpot', { melted: 2.5, iced: 7, shattered: 30 }[rank], rank === 'shattered' ? 0.2 : 0.45);
+    this.rank = rank; if (rank !== 'melted') this.crack(0, 'neckSpot', { iced: 7, shattered: 30 }[rank], rank === 'shattered' ? 0.2 : 0.45);
     if (rank !== 'shattered') { this.still = {}; for (const k in t.local) this.still[k] = t.local[k].clone(); }
   }
   // Where each piece of the body is right now.
@@ -249,7 +249,7 @@ export class GiantArt {
   letGo(s) { this.sprung = { s, left: 0.5 }; }
   update(t, alpha, dt = 1 / 60) {
     const j = {}, melt = this.rank === 'melted' ? clamp01((t.deadFor - 0.2) / 2.5) : 0, sag = melt * melt * (3 - 2 * melt); this.melt = sag; this.sunk = 14.5 * melt ** 1.7; // how far it has gone down into its own puddle, feet first, keeping its size
-    for (const k in t.local) { j[k] = this.still ? this.still[k].clone() : t.prevLocal[k].clone().lerp(t.local[k], alpha); if (this.rank === 'iced') { const v = j[k], a = t.pose.fall * Math.PI / 2 * 0.97, y = v.y, z = v.z; v.y = Math.max(0.3, y * Math.cos(a) - z * -Math.sin(a) + t.pose.fall * 0.9); v.z = z * Math.cos(a) - y * Math.sin(a); } } if (sag) slump(j, sag);
+    for (const k in t.local) { j[k] = this.still ? this.still[k].clone() : t.prevLocal[k].clone().lerp(t.local[k], alpha); if (this.rank === 'iced') { const v = j[k], a = t.pose.fall * Math.PI / 2 * 0.97, y = v.y, z = v.z; v.y = Math.max(0.3, y * Math.cos(a) - z * -Math.sin(a) + t.pose.fall * 0.9); v.z = z * Math.cos(a) - y * Math.sin(a); } } if (melt) slump(j, smooth((t.deadFor - 0.1) / 1.5));
     this.group.position.lerpVectors(t.prevPos, t.pos, alpha);
     let dy = t.yaw - t.prevYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.group.rotation.y = t.prevYaw + dy * alpha;
     { const at = this.group.position; this.material.userData.melt.value.set(at.x, at.y, at.z, clamp01(melt * 2.2)); at.y -= this.sunk; } this.roared += dt; const p = t.pose, roar = t.dead ? 0 : clamp01((this.roared - 0.05) / 0.15) * clamp01((1.5 - this.roared) / 0.4), shake = roar * Math.sin(this.roared * 46) * 0.05; let yaw = 0, nod = roar * 0.42 + shake;

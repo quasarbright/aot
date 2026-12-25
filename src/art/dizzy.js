@@ -2,7 +2,7 @@
 // tweets in the sound (0.9 s, see 'dazed' in src/sound.js). They pop out one after another and pop away as she comes to.
 import { THREE, V, clamp01, lerp } from '../math.js';
 
-const COUNT = 3, ROUND = 0.9, WIDE = 0.54, SIZE = 0.18;
+const COUNT = 3, ROUND = 0.9, WIDE = 0.44, SIZE = 0.18;
 // A flat curl that gets thicker toward its outer end, drawn as a strip around its own line. `fat` widens it for the dark edge behind.
 function curl(fat) {
   const n = 46, turns = 2.3, at = [], index = [];
@@ -24,7 +24,7 @@ export class Dizzy {
   // `stun` is the player's, or null. `head` is where the top of her head is.
   update(stun, head, camera, dt) {
     const on = !!stun && stun.down && !!head; this.group.visible = on; if (!on) { this.t = 0; return; }
-    const want = head.clone().add(V(0, 0.42, 0)); if (this.t === 0) this.at.copy(want); else this.at.lerp(want, 1 - Math.exp(-14 * dt)); this.t += dt; const t = this.t, left = stun.time - stun.t;
+    const want = head.clone().add(V(0, 0.5, 0)); if (this.t === 0) this.at.copy(want); else this.at.lerp(want, 1 - Math.exp(-14 * dt)); this.t += dt; const t = this.t, left = stun.time - stun.t;
     this.curls.forEach((g, i) => {
       const a = (t / ROUND + i / COUNT) * 2 * Math.PI, k = pop((t - 0.3 - i * 0.12) / 0.28) * clamp01((left - 0.1 - i * 0.07) / 0.14); g.visible = t > 0.3 + i * 0.12 && k > 0.01; if (!g.visible) return;
       g.position.set(Math.cos(a) * WIDE, Math.sin(a * 2 + i) * 0.07 + Math.sin(a) * 0.1, Math.sin(a) * WIDE).add(this.at); // a ring that wobbles like a plate
