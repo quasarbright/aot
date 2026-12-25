@@ -450,7 +450,7 @@ export class Player {
         if (!best || c.rank < best.rank) best = c; if (held && held.titan === titan && held.part === part) kept = c;
       }
     }
-    return kept && kept.rank < best.rank * 1.3 + 1.5 ? kept : best;
+    return kept && kept.rank < best.rank * 2 + 3 ? kept : best;
   }
 
   // --- hooks ----------------------------------------------------------------------------------
