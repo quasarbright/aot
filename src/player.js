@@ -421,7 +421,7 @@ export class Player {
     const at = this.pointAt(spot), climb = this.grounded ? 0 : ratio(this.speed, ...SLASH.tiltSpeed);
     // How steeply you fly decides the tilt. The slower you go, the more the target's height does.
     const steep = lerp(spot ? at.rise : 0, Math.atan2(this.vel.y, this.speedXZ), climb), tilt = Math.sign(steep) * Math.PI / 2 * ratio(Math.abs(steep), ...SLASH.tilt.map(THREE.MathUtils.degToRad));
-    if (this.sliding) { const beside = spot ? angle(this.landDir, dir(flat(spot.clone().sub(this.pos)))) : 0, turn = this.crossing ? 6 : -6; this.crossing = !(beside > SLASH.slideSide + turn && beside < 180); return { side: this.slashSide, tilt: this.crossing ? 0 : tilt * 0.3, pitch: at.pitch, yaw: at.yaw, cross: +this.crossing }; }
+    if (this.sliding) { const beside = spot ? angle(this.landDir, dir(flat(spot.clone().sub(this.pos)))) : 0, turn = this.crossing ? 6 : -6; this.crossing = !(beside > SLASH.slideSide + turn && beside < 180); return { side: this.slashSide, tilt: this.crossing ? 0 : tilt * (tilt > 0 ? 0.1 : 0.3), /* an upward slant would start in the snow */ pitch: at.pitch, yaw: at.yaw, cross: +this.crossing }; }
     return { side: this.slashSide, tilt: this.grounded ? tilt * 0.4 : tilt, pitch: at.pitch, yaw: at.yaw, cross: 0 };
   }
   // Turned toward a spot, or left as you are with none. Always out ahead of the camera, never back toward it.

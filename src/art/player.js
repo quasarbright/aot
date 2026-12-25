@@ -199,6 +199,7 @@ function hatchet() {
     s.spike([V(-0.016, 0.035, -0.83), V(0.016, 0.035, -0.83), V(0.016, 0.035, -0.75), V(-0.016, 0.035, -0.75)], V(0, 0.17, -0.77), w, C.steel);
   });
 }
+const AXE_ENDS = [V(0, 0, -1), V(0, -0.235, -0.98), V(0, -0.235, -0.585)]; // the corners of an axe that could touch the ground
 // One pulse of light through both axes when a slash is fully charged: the steel lights up and a soft halo swells and fades.
 class Glow {
   constructor(blades) {
@@ -413,7 +414,7 @@ export class PlayerArt {
     const cutting = p.attacking || this.swing >= 0, since = p.attacking ? p.slash + alpha * TICK : this.swing; this.cutting = cutting;
     if (p.primed || cutting || held) {
       const between = (n) => (!p.slice ? 0 : p.slice.was ? lerp(p.slice.was[n], p.slice[n], alpha) : p.slice[n]); // drawn between two steps, like everything else
-      const legs = [q.footL.clone(), q.footR.clone()], bob = q.y, still = p.grounded && run <= 0.02, side = p.slashSide < 0 ? -1 : 1, before = this.turn, tilt = between('tilt'), aim = between('pitch'), level = p.slice && p.slice.cross !== undefined ? between('cross') : 0, slid = p.sliding, x = Math.max(crossed(tilt), level), up = clamp(tilt / 1.4, -1, 1);
+      const legs = [q.footL.clone(), q.footR.clone()], bob = q.y, still = p.grounded && run <= 0.02, side = p.slashSide < 0 ? -1 : 1, before = this.turn, tilt = between('tilt'), aim = p.sliding ? clamp(between('pitch'), -0.2, 0.35) : between('pitch'), level = p.slice && p.slice.cross !== undefined ? between('cross') : 0, slid = p.sliding, x = Math.max(crossed(tilt), level), up = clamp(tilt / 1.4, -1, 1);
       // Winds up on the target's side. If the side changes while holding, the arms sweep round the front, along the first half of a cut and back up the mirrored one.
       if (!this.windup) this.turn = side; else if (!cutting) this.turn += clamp(side - this.turn, -dt * 8, dt * 8); this.windup += dt;
       const u = (1 - this.turn) / 2, across = 0.5 - 0.5 * Math.cos(u * Math.PI), round = Math.min(across, 1 - across) * (1 - x), swung = cutting ? 1 - (1 - clamp01(since / 0.15)) ** 2.2 : 0, e = cutting ? lerp(round, 1, swung) : round;
@@ -438,7 +439,7 @@ export class PlayerArt {
       if (cutting) { fast = 90; rate = 60; feet = 16; } else { fast = this.turn === before ? 20 : 45; rate = this.turn === before ? 16 : 30; }
     } else this.windup = 0;
     if (p.evade) { q.pitch = 0.4; q.twist = p.evade.t * 6.28; q.hips = 1; for (const n of ['handL', 'handR', 'bladeL', 'bladeR', 'footL', 'footR']) q[n].applyAxisAngle(V(0, 1, 0), q.twist); }
-    if (cutting) this.settle = 0.4; else if (this.settle > 0 && !p.primed && !held && !p.grabbed) { this.settle -= dt; const s = 1 - this.settle / 0.4; rate = Math.min(rate, lerp(4, rate, s)); fast = Math.min(fast, lerp(4, fast, s)); feet = Math.min(feet, lerp(6, feet, s)); } // eases back out of the follow-through
+    if (cutting) this.settle = 0.4; else if (this.settle > 0 && !p.primed && !held && !p.grabbed) { this.settle -= dt; const s = 1 - this.settle / 0.4; rate = Math.min(rate, lerp(4, rate, s)); fast = Math.min(fast, lerp(4, fast, s)); feet = Math.min(feet, lerp(6, feet, s)); if (p.sliding) { const m = 1 - smooth(s * 1.4 - 0.2); fast = Math.max(fast, 7); for (const [n, x] of [['L', -1], ['R', 1]]) { q['hand' + n].lerp(V(x * 0.62, 0.1, -0.3), m); q['blade' + n].lerp(V(x * 0.75, 0.35, -0.55), m); } } } // eases back out of the follow-through
     const o = this.pose, k = (r) => 1 - Math.exp(-r * dt);
     for (const n of ['y', 'pitch', 'twist', 'roll', 'head', 'look', 'hips', 'toe', 'sole']) o[n] = lerp(o[n], q[n], k(rate));
     if (p.evade) { o.twist = q.twist; for (const n of ['handL', 'handR', 'bladeL', 'bladeR', 'footL', 'footR']) o[n].copy(q[n]); }
@@ -451,7 +452,9 @@ export class PlayerArt {
     this.elbows.most = 32 * dt; const j = this.joints = joints(o, this.elbows); this.body.pose(j, { pelvis: o.twist * o.hips, chest: o.twist, head: o.look });
     this.blades.forEach((g, i) => {
       const s = i ? 'R' : 'L', d = j['haft' + s]; g.position.copy(j['grip' + s]);
-      g.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(V(), d, o['edge' + s].clone().negate().addScaledVector(d, o['edge' + s].dot(d)).add(V(0.001, 0.002, 0.003)))); this.tips[i].copy(g.position).addScaledVector(d, 0.98).applyQuaternion(rot).add(pos); this.hands[i].copy(g.position).addScaledVector(d, 0.35).applyQuaternion(rot).add(pos);
+      g.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(V(), d, o['edge' + s].clone().negate().addScaledVector(d, o['edge' + s].dot(d)).add(V(0.001, 0.002, 0.003))));
+      if (p.grounded && !p.landing && !p.jump && !p.stun) { const deep = -1 - Math.min(...AXE_ENDS.map((c) => c.clone().applyQuaternion(g.quaternion).y + g.position.y)); if (deep > 0) { const out = V(d.x, 0, d.z).normalize(), up = new THREE.Quaternion().setFromAxisAngle(V(-out.z, 0, out.x), Math.min(0.5, deep * 1.15)); g.quaternion.premultiply(up); d.applyQuaternion(up); } } // the last bit, measured on the axe itself
+      this.tips[i].copy(g.position).addScaledVector(d, 0.98).applyQuaternion(rot).add(pos); this.hands[i].copy(g.position).addScaledVector(d, 0.35).applyQuaternion(rot).add(pos);
     });
     this.glow.update(dt, !!p.primed && !!p.charged, p.free ? [p.free(0), p.free(1)] : [true, true], rot.clone().invert().multiply(this.eye || rot)); // the halo faces the camera
     { // The scarf's ends stream out behind you, and hang when you stand still.
