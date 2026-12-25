@@ -8,7 +8,7 @@ const $ = (id) => document.getElementById(id);
 const clock = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const HINTS = [
   { id: 'run', text: 'Hold <kbd>W</kbd> to run off the wall' },
-  { id: 'hook', text: 'Aim at a nearby building and hold <kbd>Left Mouse</kbd> or <kbd>Right Mouse</kbd> to hook it' },
+  { id: 'hook', text: 'When a green mark shows, hold <kbd>Left Mouse</kbd> or <kbd>Right Mouse</kbd> to throw a hook there' },
   { id: 'reel', text: 'Hold <kbd>Space</kbd> to reel in' },
   { id: 'slash', text: 'Fly in fast from behind. Hold <kbd>F</kbd>, then let go when the ring on its neck turns red' },
 ];
@@ -20,7 +20,7 @@ export function cutsNow({ part, point }, p) {
 }
 
 export class Hud {
-  constructor(remember = true) { this.effects = new Effects(); $('shout').onanimationend = () => { $('shout').className = ''; }; this.remember = remember; this.quiet = !remember; this.last = {}; this.hint = 0; this.reeled = 0; try { this.hint = +localStorage.getItem('aot.hint') || 0; } catch { /* private mode */ } if (this.quiet) this.hint = HINTS.length; this.marks = [$('markL'), $('markR')]; this.v = V(); }
+  constructor(remember = true) { this.effects = new Effects(); $('shout').onanimationend = () => { $('shout').className = ''; }; this.remember = remember; this.quiet = !remember; this.last = {}; this.hint = 0; this.reeled = 0; try { this.hint = +localStorage.getItem('aot.hint') || 0; } catch { /* private mode */ } if (this.quiet) this.hint = HINTS.length; try { $('burst').classList.toggle('known', !!localStorage.getItem('aot.burst')); } catch { /* private mode */ } this.marks = [$('markL'), $('markR')]; this.v = V(); }
   text(id, v) { if (this.last[id] !== v) { this.last[id] = v; $(id).textContent = v; } }
   cls(id, name, on) { const k = id + name; if (this.last[k] !== on) { this.last[k] = on; $(id).classList.toggle(name, on); } }
   reset() { this.effects.reset(); $('shout').className = ''; $('note').className = ''; $('tip').className = ''; this.reeled = 0; }
@@ -31,6 +31,7 @@ export class Hud {
   react(e, game) {
     const cut = { knee: 'It can’t walk', eyes: 'It can’t see you', evade: 'It can’t use that hand' }[e.type]; if (cut || e.type === 'kill') { $('shout').className = ''; if (cut) this.effects.hit(e.type, 'cut', cut); else this.effects.hit(e.rank, e.rank, `+${e.points.toLocaleString('en-US')}`, e.streak); } else if (e.type === 'miss') this.shout('Missed', e.why, 'bad quiet'); else if (e.type === 'escape') this.shout('You Broke Free', '', 'fine'); else if (e.type === 'grabbed') this.shout('Grabbed', Number.isFinite(game.escapeAt) ? 'You’ll break free this time' : 'You can’t break free', 'bad'); else if (e.type === 'dead') this.shout(e.how === 'eaten' ? 'Eaten' : 'Crushed', '', 'bad');
     else if (e.type === 'nohook') this.flash(e.side ? 'markR' : 'markL'); else if (e.type === 'noburst') { if (e.ground) this.tip('You can only burst in the air'); else this.flash('burst'); } else if (e.type === 'noslash' && !game.player.grabbed) this.tip('You can only slash in the air');
+    if (e.type === 'burst' && !this.quiet) { $('burst').classList.add('known'); try { localStorage.setItem('aot.burst', 1); } catch { /* private mode */ } } // its keys show until you've used it
     if (e.type === 'attach' && this.hint === 1 && e.point.distanceTo(game.player.pos) > 3) this.nextHint(); if (e.type === 'slash' && this.hint === 3 && this.last.hint === 'slash') this.nextHint();
   }
   nextHint() { this.hint++; if (this.remember) try { localStorage.setItem('aot.hint', this.hint); } catch { /* private mode */ } }
@@ -42,7 +43,7 @@ export class Hud {
     $('burstFill').style.transform = `scaleX(${p.tank / BURST.tank})`; this.cls('burst', 'low', p.tank < 25);
     this.effects.update(p.speed, dt, !game.over && !p.grabbed); this.cls('cutword', 'off', !!p.primed); // out of the way for the next cut
     cam.updateMatrixWorld();
-    // One mark per hook, where it would land. Brackets when it will reach, a small cross when it won't.
+    // One mark per hook, where it would land. A green hook when it will reach, a small cross when it won't.
     this.marks.forEach((m, i) => { const a = p.aim[i], idle = p.hooks[i].state === 'idle' && !p.grabbed && !game.over; let on = idle && a.ok; if (on && p.input && !p.input.split && !a.snapped) m.style.transform = `translate(${w / 2}px,${h / 2}px)`; else on = on && this.place(m, a.point, cam, w, h); m.classList.toggle('on', !!on); m.classList.toggle('far', !a.inRange); m.classList.toggle('flesh', !!a.titan); });
     // The ring on the neck is dashed at first, solid once you're behind it and fast enough, and red while letting go would cut. Heels and eyes only show while your axes are ready.
     let near = game.over || p.grabbed || p.attacking ? null : p.nearestTitan(); if (near && near.part !== 'nape' && !p.primed) near = { ...near, part: 'nape' }; const knee = near && near.part !== 'nape';

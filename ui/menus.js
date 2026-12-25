@@ -30,7 +30,7 @@ function close() { delete body.dataset.panel; if (from && shown(from)) from.focu
 function fit() {
   const s = current(); if (!s) return; const H = innerHeight, W = innerWidth; s.style.zoom = 1; tracks();
   for (const p of $$('.panel', s)) { const old = p.querySelector('.slab'); if (old) old.remove(); board(p); }
-  const top = s.offsetTop, h = top + s.scrollHeight, w = s.offsetLeft + s.scrollWidth; s.style.zoom = Math.min(Math.max(1, Math.min(H / 900, W / 1440)), (H - 50) / h, W / (w + 24));
+  const top = s.offsetTop, h = top + s.scrollHeight, w = s.offsetLeft + s.scrollWidth; s.style.zoom = Math.min(Math.max(1, Math.min(H / 900, W / 1440)), (H - 50) / h, W / (w + 24), body.dataset.screen === 'pause' || body.dataset.panel ? 9 : Math.max(0.68, W * 0.47 / 648));
 }
 
 export function startMenus() {

@@ -6,7 +6,7 @@ import { TICK } from './config.js';
 
 export const SHOT = {
   giant: [-1.9, 47.2, -1.95], hero: [-5.73, 13.98, 51.47], turn: -1.22, dive: -0.22, side: 1, vel: [16, -8, -14], hook: [0, 0.05, -0.2], // where each stands and faces, and where in the neck the hook bites
-  eye: [-6.6, 13.0, 55], to: [-5.8, 15.15, 46], fov: 51, bob: 0.06,
+  eye: [-6.6, 13.0, 55], to: [-5.8, 15.4, 46], fov: 51, bob: 0.06,
 };
 const at = (a) => V(...a);
 
@@ -39,7 +39,8 @@ export class MenuScene {
   apply(c) {
     const s = this.shot, k = this.time, a = c.aspect; c.position.copy(at(s.eye)).add(V(Math.sin(k * 0.23) * 0.12, Math.sin(k * 0.31) * 0.08, 0)); c.lookAt(at(s.to)); c.fov = s.fov;
     const slide = (a < 1.6 ? 1.6 - a : 0.69 * (1.6 - a)) - 0.1; // half heights to slide the frame by, so you and the giant stay right of the buttons in any window
-    c.setViewOffset(a, 1, slide / 2, 0, a, 1); c.updateMatrixWorld();
+    const tall = clamp01((1.25 - a) / 0.35); c.fov += tall * 22; // a tall window puts you both under the buttons
+    c.setViewOffset(a, 1, slide / 2 * (1 - tall * 0.55), -0.2 * tall, a, 1); c.updateMatrixWorld();
   }
   leave(c) { c.clearViewOffset(); }
 }
