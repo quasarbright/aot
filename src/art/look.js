@@ -3,7 +3,7 @@
 import { THREE, V } from '../math.js';
 
 export const SUN = V(-0.72, 0.62, 0.3).normalize();
-export const LIGHT = { sun: 0xffd9a8, sunPower: 3.1, sky: 0xaebcf2, bounce: 0x7a5468, fill: 1.75, haze: 0xe9c7ad };
+export const LIGHT = { sun: 0xffd9a8, sunPower: 3.1, sky: 0xbdbdee, bounce: 0x7a5468, fill: 1.75, haze: 0xe9c7ad };
 
 export function addLights(scene) {
   const fill = new THREE.HemisphereLight(LIGHT.sky, LIGHT.bounce, LIGHT.fill), sun = new THREE.DirectionalLight(LIGHT.sun, LIGHT.sunPower);

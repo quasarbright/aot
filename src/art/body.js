@@ -24,6 +24,12 @@ export class Skin {
   }
   // A tapering spike or wedge from a base polygon to a point.
   spike(base, tip, w, color) { const c = base.reduce((a, p) => a.add(p), V()).divideScalar(base.length); base.forEach((p, i) => this.tri(p, base[(i + 1) % base.length], tip, w, w, w, color, c.clone().lerp(tip, 0.2))); base.forEach((p, i) => this.tri(p, base[(i + 1) % base.length], c, w, w, w, color, tip)); }
+  // A thick lock of hair (or any tapering tuft): rooted at o, w wide, t thick, ending in a point.
+  lock(o, len, w, t, aim, weight, color) {
+    const d = aim.clone().normalize(), s = d.clone().cross(V(0, 1, 0.001)).normalize(), u = s.clone().cross(d).normalize(), q = (a, b, f) => o.clone().addScaledVector(s, a).addScaledVector(u, b).addScaledVector(d, f);
+    const base = [q(-w, 0, 0), q(0, t, len * 0.1), q(w, 0, 0), q(0, -t, len * 0.1)], mid = [q(-w * 0.8, t * 0.2, len * 0.5), q(0, t * 1.15, len * 0.5), q(w * 0.8, t * 0.2, len * 0.5), q(0, -t * 0.5, len * 0.5)];
+    this.loft([{ w: weight, pts: base }, { w: weight, pts: mid }], color, { capEnd: false }); this.spike(mid, q(0, t * 0.5, len), weight, color());
+  }
   // A flat patch facing away from `inside`.
   patch(pts, w, color, inside) { for (let i = 2; i < pts.length; i++) this.tri(pts[0], pts[i - 1], pts[i], w, w, w, color, inside); }
   geometry() {

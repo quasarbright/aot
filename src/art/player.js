@@ -27,7 +27,7 @@ function joints(p) {
   return j;
 }
 
-const C = Object.fromEntries(Object.entries({ jacket: 0x8e4527, jacketDark: 0x5c2a2a, shirt: 0xe7d3b4, skin: 0xe0a07c, hair: 0x33222f, pants: 0xcdbfae, strap: 0x4a2430, boot: 0x4b2a35, bootTop: 0x65383a, scarf: 0x2f9c94, scarfDark: 0x1f6f78, steel: 0xb9c6d2, steelDark: 0x7f8fa6, iron: 0x3d3a50, brass: 0xe0a64a, blade: 0xe9f0f5, eye: 0x2b1a28, crest: 0xeadfc9 }).map(([k, v]) => [k, new THREE.Color(v)]));
+const C = Object.fromEntries(Object.entries({ jacket: 0x8e4527, jacketDark: 0x5c2a2a, shirt: 0xe7d3b4, skin: 0xe0a07c, hair: 0x33222f, pants: 0xcdbfae, strap: 0x4a2430, boot: 0x74463c, bootTop: 0x935a42, scarf: 0x45c2b0, scarfDark: 0x2a8f92, steel: 0xb9c6d2, steelDark: 0x7f8fa6, iron: 0x3d3a50, brass: 0xe0a64a, blade: 0xe9f0f5, eye: 0x2b1a28, crest: 0xeadfc9 }).map(([k, v]) => [k, new THREE.Color(v)]));
 
 // Half outlines around the body, by height above the hips: [side, front to back], front middle first.
 const HIPS = [
@@ -82,7 +82,7 @@ function build() {
     skin.spike([e(0.076, 0.155, -0.012), e(0.076, 0.145, 0.022), e(0.07, 0.095, 0.002)], e(0.098, 0.14, 0.02), W, C.skin); }
   skin.patch([h(-0.024, 0.077, -0.107), h(0.024, 0.077, -0.107), h(0.016, 0.07, -0.107), h(-0.016, 0.07, -0.107)], W, C.jacketDark, deep);
   // Hair: a few big wedges, all swept back the same way.
-  const lock = (c, len, w, t, aim, tone) => { const d = dir(aim), s = dir(d.clone().cross(V(0, 1, 0.001))), u = dir(s.clone().cross(d)), o = h(...c), q = (a, b, f) => o.clone().addScaledVector(s, a).addScaledVector(u, b).addScaledVector(d, f); const base = [q(-w, 0, 0), q(0, t, 0.02), q(w, 0, 0), q(0, -t, 0.02)], mid = [q(-w * 0.8, t * 0.2, len * 0.5), q(0, t * 1.15, len * 0.5), q(w * 0.8, t * 0.2, len * 0.5), q(0, -t * 0.5, len * 0.5)]; const col = C.hair.clone().multiplyScalar(tone); skin.loft([{ w: W, pts: base }, { w: W, pts: mid }], () => vary(col), { capEnd: false }); skin.spike(mid, q(0, t * 0.5, len), W, col); };
+  const lock = (c, len, w, t, aim, tone) => skin.lock(h(...c), len, w, t, aim, W, () => vary(C.hair, tone));
   skin.loft([[0.07, 0.82, 0.03], [0.14, 1.06, 0.022], [0.2, 1.1, 0.01], [0.25, 0.92, 0.01], [0.276, 0.46, 0.014]].map(([y, r, dz]) => ({ w: W, pts: ngon(8, 0.083 * r, 0.1 * r, 0, 0, 0.5).map(([x, z]) => h(x, z < -0.03 ? Math.max(y, 0.195) : z < 0.045 ? Math.max(y, 0.15) : y, z + dz)) })), () => vary(C.hair, 1.1));
   // Laid like roof tiles from the nape up, so each layer covers the roots of the one below.
   for (const [a, y, len, w, down, tone] of [[-0.95, 0.12, 0.12, 0.05, -0.75, 0.9], [0.95, 0.12, 0.12, 0.05, -0.75, 1], [-0.35, 0.09, 0.11, 0.05, -1.3, 1.05], [0.35, 0.09, 0.12, 0.05, -1.25, 0.9], [-0.75, 0.185, 0.16, 0.055, -0.55, 1.25], [0.7, 0.185, 0.17, 0.055, -0.5, 1.15], [0, 0.17, 0.17, 0.062, -0.75, 1.35]]) lock([Math.sin(a) * 0.055, y, Math.cos(a) * 0.055 + 0.01], len, w, 0.034, V(Math.sin(a), down, Math.cos(a)), tone);
