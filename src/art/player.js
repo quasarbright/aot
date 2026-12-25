@@ -155,7 +155,7 @@ function build() {
   // The coat is closed, with a flared skirt trimmed in fur.
   skin.loft(JACKET.map(([y, h]) => mirror(h, y, spine(y), 1, j.pelvis)), (i, k) => vary(k === 0 || k === 7 ? C.jacketDark : C.jacket, i > 2 ? 1.08 : 1));
   const flare = (y, g, follow = 0) => { const pts = ngon(12, 0.13 * g, 0.108 * g, 0, 0, 0.5).map(([x, z]) => P(x, y, z)); return { pts, mid: { pelvis: 1 }, w: pts.map((v) => (v.x < 0 ? { pelvis: 1 - follow, thighL: follow } : { pelvis: 1 - follow, thighR: follow })) }; }; // the hem swings with the legs
-  skin.loft([flare(0.12, 1.02), flare(-0.02, 1.26, 0.3), flare(-0.1, 1.46, 0.72)], () => vary(C.jacket)); skin.loft([flare(-0.085, 1.53, 0.72), flare(-0.15, 1.58, 0.8)], () => vary(C.fur)); skin.loft([flare(0.035, 1.22), flare(0.085, 1.17)], () => C.belt);
+  skin.loft([flare(0.12, 1.02), flare(-0.02, 1.42, 0.45), flare(-0.1, 1.6, 0.8)], () => vary(C.jacket)); skin.loft([flare(-0.085, 1.67, 0.8), flare(-0.15, 1.7, 0.88)], () => vary(C.fur)); skin.loft([flare(0.035, 1.22), flare(0.085, 1.17)], () => C.belt);
   for (const y of [0.17, 0.25, 0.33]) skin.spike([P(-0.028, y + 0.012, -0.108), P(0.028, y + 0.012, -0.108), P(0.028, y - 0.012, -0.108), P(-0.028, y - 0.012, -0.108)], P(0, y, -0.128), { chest: 1 }, C.wood); // toggles
   skin.loft([[0.415, 0.098, 0.092], [0.45, 0.118, 0.112], [0.5, 0.11, 0.106], [0.53, 0.086, 0.084]].map(([y, a, b]) => ({ w: { chest: 1 }, pts: ngon(9, a, b, 0, 0.004, 0.5).map(([x, z]) => P(x, y, z)) })), () => vary(C.scarf)); // scarf
   const N = j.neck, h = (x, y, z) => N.clone().add(V(x, y, z).multiplyScalar(SKULL)), W = { head: 1 }, deep = h(0, 0.14, 0.03);
@@ -437,7 +437,7 @@ export class PlayerArt {
         const slow = 1 - clamp01((p.runSpeed - 11) / 14), bump = (1 - slow * 0.6) * (Math.sin(t * 31) * 0.012 + Math.sin(t * 19.3) * 0.012), sway = Math.sin(t * 6.1) * 0.05 + Math.sin(t * 9.7) * 0.03; feet = 20; fast = 14; rate = 11;
         const [ahead, across] = gliding, back = Math.max(0, -ahead);
         q.y = -0.47 - 0.02 * slow + bump; q.pitch = lerp(-0.46 + 0.2 * slow, 0.48 - 0.18 * slow, (1 - ahead) / 2) + bump * 2; q.twist = -0.3 * (1 - back) + sway; q.roll = -0.1 * Math.max(0, ahead) + (0.36 - 0.14 * slow) * across + sway * 0.8; q.hips = 0.1; q.head = lerp(-0.12, -0.38, back); q.look = 0.28 * (1 - back) - sway; q.toe = 0; q.tuck = 1; kneel(q);
-        for (const [s, k] of [['L', -1], ['R', 1]]) { q['hand' + s].set(k * 0.64 - 0.12 * across, -0.4 + bump + k * sway * 0.6, 0.6 - 0.3 * Math.abs(across)); q['blade' + s].set(k * 0.42, 0.55 + k * sway, -0.72); }
+        for (const [s, k] of [['L', -1], ['R', 1]]) { q['hand' + s].set(k * 0.64 - 0.12 * across, -0.4 + bump + k * sway * 0.6, 0.6 - 0.3 * Math.max(Math.abs(across), back)); q['blade' + s].set(k * 0.42, 0.55 + k * sway, -0.72); }
       } else if (p.landing) {
         const k = p.landing.kind === 'soft' ? 0.32 : 0.54; q.y = -k; q.pitch = 0.55; q.footL.set(-0.2, -1, -0.2); q.footR.set(0.2, -1, 0.24); arms([0.42, -0.3, 0.04], [0.6, 0.0, -0.8]); if (k > 0.4) { q.handL.set(-0.3, -0.84, -0.32); q.bladeL.set(-0.95, 0.12, -0.3); }
       } else {
@@ -552,7 +552,7 @@ export class PlayerArt {
     this.glow.update(dt, !!p.primed && !!p.charged, p.free ? [p.free(0), p.free(1)] : [true, true], rot.clone().invert().multiply(this.eye || rot)); // the halo faces the camera
     { // The scarf's ends stream out behind you, and hang when you stand still.
       const back = this.body.bones.chest.matrix, turn = new THREE.Quaternion().setFromRotationMatrix(back), air = p.vel.clone().multiplyScalar(-1).add(V(0, -5, 0)).applyQuaternion(rot.clone().multiply(turn).invert()), speed = clamp01(p.vel.length() / 30);
-      this.wind = (this.wind || V(0, -1, 0.3)).lerp(dir(air), k(9)); const d = this.wind.clone(); d.z = Math.max(d.z, 0.3); d.normalize();
+      this.wind = (this.wind || V(0, -1, 0.3)).lerp(dir(air), k(9)); const d = this.wind.clone(), from = clamp01(-d.z * 1.5); d.z = Math.max(d.z, 0.3); d.y = lerp(d.y, -0.9, from); d.normalize(); // with the wind at her back they lie down it, not up over her helmet
       for (const t of this.tails) { t.g.rotation.set(-Math.asin(d.y), Math.atan2(d.x, d.z) + t.k * 0.12, 0, 'YXZ'); t.links.forEach((m, i) => { const a = p.time * (5 + 13 * speed) - i * 1.1 + t.k; m.rotation.set(Math.sin(a) * (0.05 + 0.24 * speed), Math.sin(a * 0.7) * 0.16 * speed, 0); }); }
     }
     this.world = (v) => v.clone().applyQuaternion(rot).add(pos);

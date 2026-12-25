@@ -3,6 +3,7 @@ import { V, clamp } from './math.js';
 import { BURST } from './config.js';
 import { cutsNow, Game } from './game.js';
 import { Effects } from './effects.js';
+import { overCross } from './marks.js';
 import { SLIPS, BUTTONS } from './tutorial.js';
 import { keyName, onKeys } from './keys.js';
 
@@ -77,8 +78,14 @@ export class Hud {
     const goal = game.over || p.grabbed ? null : p.nearestTitan(), neck = goal && goal.part === 'nape' && p.primed && !(p.input && p.input.cutDrops) && goal.point.distanceTo(p.pos) < 14; // about to cut a neck, which takes both hands
     if (this.tied && p.freeHands >= (this.tied === 'one' ? 1 : 2)) this.untie();
     if (!neck) this.asked = false; else if (!this.asked && !this.freed && p.freeHands < 2) { this.asked = true; this.tied = 'both'; this.tip('Let go of your hooks to cut the neck'); }
-    // One mark per hook, where it would land. A green hook when it will reach, a small cross when it won't.
-    this.marks.forEach((m, i) => { const a = p.aim[i], idle = p.hooks[i].state === 'idle' && !neck && !p.grabbed && !p.stun && !game.over; let on = idle && a.ok; if (on && !a.snapped) m.style.transform = `translate(${w / 2}px,${h / 2}px)`; else on = on && this.place(m, a.point, cam, w, h); m.classList.toggle('on', !!on); m.classList.toggle('far', !a.inRange); m.classList.toggle('flesh', !!a.titan); m.classList.toggle('wide', !!a.titan && a.point.distanceTo(a.titan.point('nape')) < 1.3); }); // on a neck the brackets open up around the ring
+    // One mark per hook, where it would land: a green bracket on its own side when it will reach (gold on a giant), a small cross when it won't.
+    let under = false; const k = w >= 1800 && h >= 1100 ? 1.4 : 1; // the size step in style.css
+    this.marks.forEach((m, i) => {
+      const a = p.aim[i], idle = p.hooks[i].state === 'idle' && !neck && !p.grabbed && !p.stun && !game.over, wide = !!a.titan && a.point.distanceTo(a.titan.point('nape')) < 1.3; let on = idle && a.ok; // on a neck the brackets open up around the ring
+      if (on && !a.snapped) m.style.transform = `translate(${w / 2}px,${h / 2}px)`; else if (on && (on = this.place(m, a.point, cam, w, h))) under = under || overCross(this.v.x * w / 2, -this.v.y * h / 2, i, wide, k);
+      m.classList.toggle('on', !!on); m.classList.toggle('far', !a.inRange); m.classList.toggle('flesh', !!a.titan); m.classList.toggle('wide', wide);
+    });
+    this.cls('cross', 'under', under);
     // The ring on the neck is dashed at first, solid once you're behind it, and red while letting go would cut. Heels and eyes only show while your axes are ready.
     let near = game.over || p.grabbed || p.attacking ? null : p.nearestTitan(); if (near && near.part !== 'nape' && !p.primed) near = { ...near, part: 'nape' }; const knee = near && near.part !== 'nape';
     const front = near && !knee && (near.titan.in(p.pos).z < near.titan.local.nape.z - 0.6 || Game.faceOn(near.titan, p.vel)), spot = near && near.titan.point(near.part), show = near && !game.city.world.blocked(cam.position, spot) && this.place($('nape'), spot, cam, w, h); this.cls('nape', 'on', !!show); if (show) { this.cls('nape', 'front', !!front); this.cls('nape', 'knee', !!knee); ['no-l', 'no-r'].forEach((c, i) => this.cls('nape', c, !knee && p.primed && !p.free(i) && !(p.input && p.input.cutDrops))); } if (show) { const fast = !front; this.cls('nape', 'fast', fast); this.cls('nape', 'now', fast && !p.attacking && cutsNow(near, p)); }
