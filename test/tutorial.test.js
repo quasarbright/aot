@@ -38,4 +38,15 @@ test('The giant never hurts you, even with its eyes and a heel cut', () => {
     for (let i = 0; i < 12; i++) { g.player.reset(spot); go(50); assert.ok(!g.over && !g.player.grabbed, hurt); }
   }
 });
+const reach = (burstAt) => { // hangs in front of the giant, and bursts this many steps into its reach
+  const x = lesson('dodge'), { g, t, go } = x; let n = -1; t.giant.yaw = Math.PI; g.player.reset(V(0, 9, 82)); g.player.vel.set(0, 3, -4);
+  for (let i = 0; i < 300 && t.ending === null && !g.player.grabbed; i++) { if (t.giant.state === 'attack') n++; else if (n < 0) { g.player.pos.set(0, 9, 75.5); g.player.vel.set(0, 0, 0); } go(1, () => ({ taps: n === burstAt || n === burstAt + 4 ? ['d'] : [] })); }
+  return x;
+};
+test('Bursting away as the giant reaches passes the dodge lesson', () => { const { g, t } = reach(10); assert.ok(!g.player.grabbed); assert.ok(t.ending !== null); });
+test('Hanging still gets you caught, then let go with both its hands good for another try', () => {
+  const { g, t, go } = reach(-9); assert.ok(g.player.grabbed); for (let n = 0; n < 3; n++) { go(120); assert.ok(!g.over && !g.player.dead); }
+  assert.equal(t.step.id, 'dodge'); assert.equal(t.ending, null); assert.equal(t.giant.injured.L + t.giant.injured.R, 0);
+});
+test('For the kill, the giant turns its back on you and stays put', () => { const { g, t, go } = lesson('dodge'); g.player.reset(V(0, 1.03, 90)); go(200); t.skip(); go(2); assert.equal(t.step.id, 'kill'); const from = g.player.pos.clone(); go(200); assert.ok(Math.abs(t.giant.facing(from)) > 2.4, String(t.giant.facing(from))); const at = t.giant.pos.clone(); go(100); assert.ok(at.distanceTo(t.giant.pos) < 0.1); });
 test('A kill finishes the last lesson, once its effects have had time to play', () => { const { g, t, go } = lesson('kill'); t.tick(g, input(g.player), [{ type: 'kill' }]); go(60); assert.ok(!t.finished); go(80); assert.ok(t.finished); });
