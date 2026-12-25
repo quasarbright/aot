@@ -344,7 +344,8 @@ export class Player {
   tickBurst() {
     const b = this.burst; if (this.dash && (this.dash.t += this.dt) >= BURST.show) this.dash = null;
     if (!b) return; b.t += this.dt; const had = this.surge, left = Math.min(had, BURST.surge * Math.max(0, 1 - b.t / BURST.time) ** 2);
-    this.vel.addScaledVector(b.d, left - had); b.surge = left; if (b.t >= BURST.time - 1e-6) this.burst = null;
+    this.vel.addScaledVector(b.d, left - had); b.surge = left; if (this.dash && this.vel.dot(b.d) < 2) this.dash.t = Math.max(this.dash.t, BURST.hold); // stopped by a wall
+    if (b.t >= BURST.time - 1e-6) this.burst = null;
   }
   endBurst() { if (this.burst) this.vel.addScaledVector(this.burst.d, -this.surge); this.burst = this.dash = null; }
 
@@ -476,7 +477,7 @@ export class Player {
     const { input } = this;
     const range = this.hookRange(input.look);
     const camRight = rightOf(dir(flat(input.look)));
-    const f = dir(flat(this.forward)), snap = input.snap ? this.snapAim(range) : null, snapped = snap && snap.hit; this.snappedTo = snapped && snapped.titan; this.snappedNeck = !!(snap && snap.neck);
+    const snap = input.snap ? this.snapAim(range) : null, snapped = snap && snap.hit; this.snappedTo = snapped && snapped.titan; this.snappedNeck = !!(snap && snap.neck);
     for (const i of [0, 1]) {
       const sign = i ? 1 : -1, aim = this.aim[i];
       const hit = snapped || this.world.raycast(input.eye.clone().addScaledVector(camRight, 0.05 * sign), input.look, 500, HOOKABLE);
@@ -484,9 +485,7 @@ export class Player {
       if (hit) { aim.point = hit.point; aim.titan = hit.titan || null; aim.bone = hit.bone; aim.normal = hit.normal; aim.kind = hit.kind; }
       aim.inRange = false;
       if (hit) {
-        const to = hit.point.clone().sub(this.pos), h = dir(flat(to));
-        const side = rightOf(f).dot(h) * sign; // hooks refuse targets hard on the other side
-        aim.inRange = to.length() <= range && hit.dist <= range && angle(h, f) <= 110 && side >= -0.9;
+        aim.inRange = hit.point.distanceTo(this.pos) <= range && hit.dist <= range; // only distance matters, whichever way she's facing
       }
       aim.dist = hit ? hit.point.distanceTo(this.pos) : 0;
     }
