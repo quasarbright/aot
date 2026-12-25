@@ -18,7 +18,7 @@ export class Game {
     this.player.reset(this.city.playerSpawn, 0); this.player.events.length = 0;
     this.titans = []; this.world.titans = this.titans; this.events = [];
     this.time = 0; this.kills = 0; this.score = 0; this.streak = 0; this.streakLeft = 0; this.bestStreak = 0; this.over = null;
-    this.spawned = 0; this.spawnIn = 0; this.lastSpawn = -1; this.lastEscape = -Infinity; this.escapes = 0; this.grabTime = 0; this.playerContact = 0;
+    this.spawned = 0; this.spawnIn = 0; this.lastSpawn = -1; this.lastEscape = -Infinity; this.escapes = 0; this.grabTime = 0; this.playerContact = 0; this.swing = null;
   }
   emit(type, data = {}) { this.events.push({ type, ...data }); }
 
@@ -54,20 +54,27 @@ export class Game {
   // --- cuts ---------------------------------------------------------------------------------------
   checkSlash() {
     const p = this.player;
-    if (!p.attacking || p.grabbed) return;
+    if (!p.attacking || p.grabbed) { // a swing that ended close to a nape without touching it says why
+      const w = this.swing; this.swing = null;
+      if (w && !w.hit && !p.grabbed && w.near < 9) this.miss(w.front ? 'Wrong Side' : 'Too Far');
+      return;
+    }
+    if (!this.swing || p.slashFrames < this.swing.frames) this.swing = { near: Infinity, front: false, hit: false };
+    this.swing.frames = p.slashFrames;
+    for (const t of this.titans) { if (t.dead) continue; const d = t.point('nape').distanceTo(p.pos); if (d < this.swing.near) { this.swing.near = d; this.swing.front = t.in(p.pos).z < t.local.nape.z - 0.6; } }
     const frames = p.slashFrames, speed = Math.max(p.speed, p.slashSpeed);
     for (const t of this.titans) {
       if (t.dead || t.contact > 0) continue;
       const by = (part) => sweepDistance(p.prevPos, p.pos, t.point(part));
       // The cut has to land from behind or beside the neck, never through the throat.
       if (by('nape') <= REACH.nape && Math.max(t.in(p.pos).z, t.in(p.prevPos).z) > t.local.nape.z - 0.6) {
-        t.contact = 1;
+        t.contact = 1; this.swing.hit = true;
         if (speed < SLASH.napeSpeed) this.miss(t.bump > 0 ? 'Too Late' : 'Too Slow');
         else if (frames > SLASH.napeFrames) this.miss('Too Late'); else this.killTitan(t, speed, frames);
         return;
       }
       for (const s of ['L', 'R']) if (by('knee' + s) <= REACH.knee && t.injured.knee <= 0) {
-        t.contact = 1;
+        t.contact = 1; this.swing.hit = true;
         if (speed < SLASH.kneeSpeed) this.miss('Too Slow');
         else if (frames > SLASH.kneeFrames) this.miss('Too Late');
         else { t.hurtKnee(s); this.renew(5); this.emit('knee', { titan: t, point: t.point('knee' + s).clone(), dir: dir(p.vel) }); }
@@ -100,11 +107,11 @@ export class Game {
       if (t.dead) continue;
       if (t.biting && t.joints.mouth.distanceTo(closestOnSegment(t.joints.mouth, p.prevPos, p.pos)) < REACH.mouth) return this.die('eaten', t);
       const s = t.stomping;
-      if (s && p.pos.y < 2.2 && t.t > 0.45) { const f = closestOnSegment(p.pos, t.joints['heel' + s], t.joints['toe' + s]); if (Math.hypot(f.x - p.pos.x, f.z - p.pos.z) < REACH.foot && f.y < 1.6) return this.die('stomped', t); }
+      if (s && p.pos.y < 2.2) { const f = closestOnSegment(p.pos, t.joints['heel' + s], t.joints['toe' + s]); if (Math.hypot(f.x - p.pos.x, f.z - p.pos.z) < REACH.foot && f.y < 1.6) return this.die('stomped', t); }
       const h = t.activeHand;
       if (h && t.contact <= 0 && sweepDistance(p.prevPos, p.pos, t.hand(h)) < REACH.hand) {
         if (p.slashFrames > 0 && p.slashFrames <= SLASH.evadeFrames) {
-          t.hurtHand(h); t.contact = 1; p.startEvade(); this.renew(5); this.emit('evade', { titan: t, point: t.hand(h), dir: dir(p.slashVel) });
+          t.hurtHand(h); t.contact = 1; if (this.swing) this.swing.hit = true; p.startEvade(); this.renew(5); this.emit('evade', { titan: t, point: t.hand(h), dir: dir(p.slashVel) });
         } else { p.grab({ titan: t, side: h }); t.hold(p, h); this.grabTime = 0; this.planEscape(); }
         return;
       }

@@ -13,15 +13,15 @@
 <canvas id="view" aria-label="Titan Slayer"></canvas>
 
 <div id="hud" aria-hidden="true">
+  <div id="grip"></div>
   <div class="tally top-left"><div><span>Time</span><b id="time">00:00</b></div><div><span>Titans</span><b id="titans">0</b></div><div><span>Nearest</span><b id="nearest">-</b></div></div>
-  <div class="tally top-right"><div class="main"><span>Score</span><b id="score">0</b></div><div><span>Kills</span><b id="kills">0</b></div><div><span>Streak</span><b id="streak">0</b></div><i class="thin"><i id="streakBar"></i></i></div>
+  <div class="tally top-right"><div><span>Score</span><b id="score">0</b></div><div><span>Kills</span><b id="kills">0</b></div><div><span>Streak</span><b id="streak">0</b></div><i class="thin" id="streakLine"><i id="streakBar"></i></i></div>
   <div id="burst"><span>Burst</span><i><i id="burstFill"></i></i></div>
-  <svg id="cross" viewBox="-14 -14 28 28"><path d="M-9 0h5M4 0h5M0-9v5M0 4v5"/></svg>
-  <svg id="markL" class="mark" viewBox="-14 -14 28 28"><path class="reach" d="M-3-9h-6v18h6"/><path class="miss" d="M-7-4l5 8M-2-4l-5 8"/></svg>
-  <svg id="markR" class="mark" viewBox="-14 -14 28 28"><path class="reach" d="M3-9h6v18h-6"/><path class="miss" d="M7-4l-5 8M2-4l5 8"/></svg>
+  <svg id="cross" viewBox="-20 -20 40 40"><circle r="2.6"/></svg>
+  <svg id="markL" class="mark" viewBox="-20 -20 40 40"><path class="reach" d="M-9-10h-7v20h7"/><path class="miss" d="M-17-4l7 8M-10-4l-7 8"/></svg>
+  <svg id="markR" class="mark" viewBox="-20 -20 40 40"><path class="reach" d="M9-10h7v20h-7"/><path class="miss" d="M17-4l-7 8M10-4l7 8"/></svg>
   <svg id="nape" viewBox="-24 -24 48 48"><path d="M-18-8v-10h10M8-18h10v10M18 8v10h-10M-8 18h-10v-10"/></svg>
   <svg id="finder" viewBox="-12 -12 24 24"><path d="M-8-6L8-6L0 8Z"/></svg>
-  <div id="grip"></div>
   <div id="shout" role="status"></div>
   <div id="note"></div>
   <div id="hint"></div>
@@ -32,7 +32,7 @@
   <section class="sheet for-fail"><h1>Titan Slayer</h1><p id="failText"></p></section>
   <section class="sheet for-menu">
     <h1>Titan Slayer</h1>
-    <p>Cut the nape to kill a titan.</p>
+    <p>To kill a titan, cut its nape: the red mark on the back of its neck.</p>
     <button class="go" id="play">Play</button>
     <dl class="keys"></dl>
   </section>

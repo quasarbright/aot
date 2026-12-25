@@ -89,7 +89,7 @@ export class View {
     this.cables.forEach((c, i) => this.cable(c, p.hooks[i], this.player.reelPoint[i], p, dead));
     chase.apply(this.camera);
     // Don't draw a titan while the camera is passing through it.
-    for (const [t, a] of this.titans) a.group.visible = !t.capsules().some((c) => closestOnSegment(this.camera.position, c.a, c.b).distanceTo(this.camera.position) < c.r + 0.55);
+    for (const [t, a] of this.titans) a.group.visible = !!t.holding || !t.capsules().some((c) => closestOnSegment(this.camera.position, c.a, c.b).distanceTo(this.camera.position) < c.r + 0.55);
     this.puffs.update(dt, this.camera.position);
     const f = this.camera.position, snap = 150 / 2048 * 8, x = Math.round((f.x + chase.look.x * 32) / snap) * snap, z = Math.round((f.z + chase.look.z * 32) / snap) * snap;
     this.sun.target.position.set(x, 0, z); this.sun.position.set(x, 0, z).addScaledVector(SUN, 170);

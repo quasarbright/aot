@@ -1,7 +1,7 @@
 // The chase camera: over the right shoulder, further back and wider the faster you go.
 import { V, UP, clamp, clamp01, lerp, lerpPerFrame, rightOf, dir, flat, THREE } from './math.js';
 import { CAMERA, SPEED, LIMIT } from './config.js';
-import { SOLID, HOOKABLE } from './world.js';
+import { SOLID, HOOKABLE, closestOnSegment } from './world.js';
 
 export class ChaseCamera {
   constructor(world) { this.world = world; this.yaw = 0; this.pitch = 0; this.reset(V()); }
@@ -25,6 +25,9 @@ export class ChaseCamera {
     const back = look.clone().negate(), hit = this.world.raycast(target, back, this.dist + 0.3, mask);
     if (hit) this.dist = Math.max(0.35, Math.min(this.dist, hit.dist - 0.3));
     this.target.copy(target); this.position.copy(target).addScaledVector(back, this.dist); this.position.y = Math.max(0.25, this.position.y);
+    if (player.grabbed) for (const c of player.grabbed.titan.capsules()) { // stay outside the body that is holding you
+      const q = closestOnSegment(this.position, c.a, c.b), n = this.position.clone().sub(q), l = n.length(); if (l < c.r + 0.7) this.position.addScaledVector(l > 0.01 ? n.divideScalar(l) : back, c.r + 0.7 - l);
+    }
     this.shake = Math.max(0, this.shake - dt * 2.5); this.eye = this.position.clone();
     if (this.shake > 0) { const t = performance.now() / 1000, a = this.shake * 0.12; this.position.addScaledVector(right, Math.sin(t * 71) * a).addScaledVector(UP, Math.sin(t * 83 + 1) * a); }
   }
