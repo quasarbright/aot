@@ -37,5 +37,5 @@ export class Hook {
   }
   hide() { this.mesh.visible = false; this.bite = 0; }
 }
-// One folded away on its winch.
+// One folded away on its launcher.
 export const stowed = () => { shape = shape || build(); const m = new THREE.Mesh(shape, poly({ rim: 0.6 })); m.castShadow = true; m.scale.setScalar(0.34); return m; };

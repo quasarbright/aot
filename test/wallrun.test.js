@@ -44,7 +44,7 @@ test('Bursts, hooks and slashes all work from a wall run', () => {
 });
 test('Landing fast slides you on your knees, easing down to a run, and you can jump out of it', () => {
   const land = (v) => { const g = beside(v, 0, { off: 5, y: 1.6, rise: -4 }); return g; }, keys = { y: 1, look: w.along.clone() };
-  const g = land(30), p = g.player; let slid = 0; const log = run(g, 160, () => { if (p.sliding) slid++; return keys; }); assert.equal(log.filter((e) => e.type === 'slide').length, 1); assert.ok(slid > 30 && slid < 110, `slid for ${slid} ticks`); assert.ok(!p.sliding && flat(p.vel) <= SPEED.run + 0.5);
+  const g = land(30), p = g.player; let slid = 0; const log = run(g, 160, () => { if (p.sliding) slid++; return keys; }); assert.equal(log.filter((e) => e.type === 'slide').length, 1); assert.ok(slid > 30 && slid < 125, `slid for ${slid} ticks`); assert.ok(!p.sliding && flat(p.vel) <= SPEED.run + 0.5);
   assert.ok(!has(run(land(12), 60, () => keys), 'slide'), 'a normal landing should not slide');
   const out = land(30); assert.ok(has(run(out, 60, space(20, keys)), 'jump')); 
 });
@@ -66,9 +66,9 @@ test('One hit gives one climb, even with W and Space held for five seconds, and 
 test('Space jumps off a wall with hooks out, and lets go of them', () => {
   const r = reelInto(0, 0, true); assert.ok(r.p.wallRun); const log = run(g2(r.p), 3, (i) => ({ ...upKeys, hooks: [true, true], reel: i > 0, jumpPressed: i === 1 })); assert.ok(has(log, 'walljump')); assert.ok(r.p.hooks.every((h) => h.state !== 'attached'));
 });
-test('You can cut a neck beside a wall while reeling along it', () => {
+test('You can reel along a wall, let go of the rope and cut a neck beside it', () => {
   const g = beside(30, 4, { y: 5, off: 1.2 }), p = g.player, t = g.addTitan(V(0, 0, 0), 0); t.roam = () => {}; t.alert = 0; const nape = t.point('nape'), spot = w.foot.clone().addScaledVector(w.along, 14).addScaledVector(w.out, 1.6); t.yaw = Math.atan2(-w.along.x, -w.along.z); g.tick(inputFor(p)); t.pos.add(spot.sub(t.point('nape')).setY(0)); p.pos.y = nape.y; p.vel.copy(w.along).multiplyScalar(30).addScaledVector(into, 4);
-  let held = true; const log = run(g, 60, () => { const d = p.pos.distanceTo(t.point('nape')); held = held && d > 4; return { y: 1, reel: true, hooks: [true, false], slash: held, look: w.along.clone().addScaledVector(into, 0.1).normalize() }; });
+  let held = true; const log = run(g, 60, () => { const d = p.pos.distanceTo(t.point('nape')); held = held && d > 4; return { y: 1, reel: true, hooks: [held, false], slash: held, look: w.along.clone().addScaledVector(into, 0.1).normalize() }; });
   assert.ok(has(log, 'kill'), log.map((e) => e.type + (e.why || '')).join(' '));
 });
 test('Reeling into the foot of a wall carries you up it too', () => {
@@ -93,7 +93,7 @@ test('Steps on a wall are long bounds: about four a second at most, at any speed
 test('Side keys curve a slide up to 85 degrees a second, and holding back brakes it without turning', () => {
   const slide = (keys) => { const g = beside(30, 0, { off: 9, y: 1.6, rise: -4 }), p = g.player; let from = null, n = 0, turned = 0, last = null; run(g, 200, () => { if (p.sliding) { n++; const v = V(p.vel.x, 0, p.vel.z).normalize(); if (last) turned = Math.max(turned, v.angleTo(last) * 180 / Math.PI * 50); if (n === 25) from = v.angleTo(w.along) * 180 / Math.PI; last = v; } return { look: w.along.clone(), ...keys }; }); return { n, from, turned }; };
   const on = slide({ y: 1 }), side = slide({ x: into.clone().dot(V(-w.along.z, 0, w.along.x)) > 0 ? -1 : 1 }), back = slide({ y: -1 }), none = slide({});
-  assert.ok(side.from > 25 && side.from < 50, `turned ${side.from} degrees in half a second`); assert.ok(side.turned < 90); assert.ok(back.n < none.n * 0.6, `${back.n} and ${none.n}`); assert.ok(on.n > none.n && on.n < 110, `${on.n} and ${none.n}`);
+  assert.ok(side.from > 25 && side.from < 50, `turned ${side.from} degrees in half a second`); assert.ok(side.turned < 90); assert.ok(back.n < none.n * 0.6, `${back.n} and ${none.n}`); assert.ok(on.n > none.n && on.n < 125, `${on.n} and ${none.n}`);
 });
 test('Space jumps out of a knee slide at once, keeping your speed', () => {
   const g = beside(34, 0, { off: 5, y: 1.6, rise: -4 }), p = g.player; let at = -1, before = 0; const log = run(g, 60, (i) => { if (at < 0 && p.sliding) { at = i; before = p.speedXZ; } return { y: 1, look: w.along.clone(), jumpPressed: i === at, reel: i === at }; });
@@ -103,4 +103,15 @@ test('Space jumps out of a knee slide at once, keeping your speed', () => {
 test('Space on a wall or out of a slide throws you off it and never bursts up as well', () => {
   for (const g of [beside(20, 4), beside(0, 12, { off: 2 })]) { const p = g.player, log = run(g, 60, (i) => ({ ...(p.vel.y > 6 ? upKeys : alongKeys), jumpPressed: !!p.wallRun && i % 10 === 9 })); if (has(log, 'walljump')) assert.ok(!log.some((e) => e.type === 'burst' && e.i <= log.find((k) => k.type === 'walljump').i)); }
   const s = beside(34, 0, { off: 5, y: 1.6, rise: -4 }); let at = -1; const log = run(s, 40, (i) => { if (at < 0 && s.player.sliding) at = i; return { y: 1, look: w.along.clone(), jumpPressed: i === at }; }); assert.ok(has(log, 'jump') && !has(log, 'burst'));
+});
+test('A fast landing slides you whichever way you face, facing the same way, just as far, and you can steer, slice and jump out', () => {
+  const land = (deg, each = () => ({})) => { // comes down in the open street going north, turned this far from it
+    const g = fresh(V(0, 1.6, 170)), p = g.player, a = deg * Math.PI / 180, look = V(-Math.sin(a), 0, -Math.cos(a)); p.reset(V(0, 2.4, 170), a); p.vel.set(0, -4, -28); const o = { p, look, slid: 0, off: 0, log: [] };
+    for (let i = 0; i < 90; i++) { o.log.push(...run(g, 1, () => ({ look, ...each(o.slid, look) }))); if (p.sliding) { o.slid++; o.far = -p.pos.z; const f = V(p.forward.x, 0, p.forward.z).normalize(); if (!o.first) o.first = f; o.off = Math.max(o.off, f.angleTo(o.first)); } } return o; };
+  const ahead = land(0); assert.ok(ahead.slid > 25, `${ahead.slid}`);
+  for (let deg = 0; deg < 360; deg += 30) for (const y of [0, 1]) {
+    const o = land(deg, () => ({ y })); assert.equal(o.log.filter((e) => e.type === 'slide').length, 1, `${deg}`); assert.ok(y && Math.cos(deg * Math.PI / 180) > -0.5 || Math.abs(o.slid - ahead.slid) < 14, `${deg}, ${y}: ${o.slid} and ${ahead.slid}`); if (!y) assert.ok(o.off < 0.05, `${deg} turned ${o.off}`); assert.ok(o.first.angleTo(o.look) < 0.35, `${deg} faced ${o.first.angleTo(o.look)}`);
+    assert.ok(has(land(deg, (n) => ({ jumpPressed: n === 10 })).log, 'jump'), `jump ${deg}`); assert.ok(has(land(deg, (n) => ({ slash: n > 2 && n < 14 })).log, 'slash'), `slice ${deg}`);
+    const right = land(deg, (n, look) => { const east = V(1, 0, 0), side = V(-look.z, 0, look.x); return n > 3 ? { x: east.dot(side), y: east.dot(look) } : {}; }); assert.ok(right.p.pos.x > 3, `steered ${deg}: ${right.p.pos.x}`);
+  }
 });

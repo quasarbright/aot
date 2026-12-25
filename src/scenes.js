@@ -31,10 +31,15 @@ function drill(g, id) {
 // One slice in each direction, over and over: a straight flight past a giant's neck, slash held on the way in and let go close by.
 // [from the neck to where it passes, how it flies, seconds of flight before that, which way the camera looks (turn, up)]
 const SLICE = { side: [V(-1.5, 0.2, 1.2), V(0, 1, -22), 0.9, [0, -0.08]], left: [V(1.5, 0.2, 1.2), V(0, 1, -22), 0.9, [0, -0.08]], slantup: [V(-1.3, 0, 1.4), V(3, 11, -15), 0.8, [0, 0.25]], slantdown: [V(-1.3, 0.4, 1.4), V(3, -13, -15), 0.9, [0, -0.5]], down: [V(0, 0.6, 1.7), V(0, -23, -3), 0.95, [0, -0.75]], up: [V(0, -0.4, 2), V(0, 15, -0.8), 0.72, [0, 0.35]] };
-function sliceRun(g, id) {
+function sliceRun(g, id, hold = 0.4) {
   const p = g.player, [by, vel, lead, [turn, up]] = SLICE[id], look = V(-Math.sin(turn) * Math.cos(up), Math.sin(up), -Math.cos(turn) * Math.cos(up)); let r = g.run;
   if (!r || g.time - r.at > 3) { g.titans.length = 0; const t = titan(g, 0, 4); t.roam = () => {}; r = g.run = { at: g.time, end: t.point('nape').clone().add(by) }; p.reset(r.end.clone().addScaledVector(vel, -lead)); }
-  const n = g.time - r.at; if (n < lead) { p.pos.copy(r.end).addScaledVector(vel, n - lead); p.vel.copy(vel); } return { look, slash: n > 0.1 && n < lead - 0.1 };
+  const n = g.time - r.at; if (n < lead) { p.pos.copy(r.end).addScaledVector(vel, n - lead); p.vel.copy(vel); } return { look, slash: n > lead - 0.1 - hold && n < lead - 0.1 };
+}
+// A knee slide past a giant's heels, over and over. `x` is how far to the side of its middle you go: between the legs, or past the outside of one.
+function slideRun(g, x) {
+  const p = g.player; let r = g.run; if (!r || g.time - r.at > 3.2) { g.titans.length = 0; const t = titan(g, 0, 4); t.roam = () => {}; r = g.run = { at: g.time, t }; p.reset(V(x, 2.2, 33)); p.vel.set(0, -5, -34); }
+  const near = p.pos.z - r.t.point('calfL').z; if (near < (x ? 0.4 : 1.8)) r.let = true; return { x: 0, y: 1, look: V(0, -0.1, -0.995), slash: !r.let && g.time - r.at > 0.25 };
 }
 
 // Drifting along over the street, one burst every two and a half seconds.
@@ -74,6 +79,8 @@ export const SCENES = [
   { id: 'gas', name: 'Over a street, to hook and gas', states: [], set(g, c) { spot(g, c, V(0, 22, 170), 0, 0.12); g.player.vel.set(0, 6, -12); } },
   { id: 'wall', name: 'Flying into a wall run', states: [], set(g, c) { atWall(g, c, 5, 5, 0.9); g.player.vel.addScaledVector(plain(g).along, 20).addScaledVector(plain(g).out, -8).setY(4); } },
   ...[['side', 'Slice: flying level, the neck on your right'], ['left', 'Slice: flying level, the neck on your left'], ['slantup', 'Slice: climbing at a slant'], ['slantdown', 'Slice: swooping down at a slant'], ['down', 'Slice: straight down, the overhead X'], ['up', 'Slice: straight up, the rising X']].map(([id, name]) => ({ id: `slice-${id}`, name, states: [], events: ['kill'], set(g, c) { spot(g, c, V(0, 14, 29), ...SLICE[id][3]); sliceRun(g, id); }, act(g) { return sliceRun(g, id); } })),
+  { id: 'slice-charged', name: 'Slice: fully charged, one glowing pulse and a bigger cut', states: [], events: ['charged', 'kill'], set(g, c) { spot(g, c, V(0, 14, 29), ...SLICE.side[3]); sliceRun(g, 'side', 0.7); }, act(g) { return sliceRun(g, 'side', 0.7); } },
+  ...[['cross', 'Slice: the cross slice in a knee slide', 0], ['beside', 'Slice: a side slice in a knee slide, the leg beside you', 3.1]].map(([id, name, x]) => ({ id: `slide-${id}`, name, states: [], events: ['slide', 'knee'], set(g, c) { spot(g, c, V(x, 2.2, 33), 0, -0.1); slideRun(g, x); }, act(g) { return slideRun(g, x); } })),
   { id: 'slice-hold', name: 'Slice: held through a dive and a climb', states: [], set(g, c) { spot(g, c, V(0, 60, 150), 0, -0.1); }, act(g) { const p = g.player, a = Math.sin(g.time * 1.4) * 1.45; p.vel.set(0, Math.sin(a) * 14, -Math.cos(a) * 14); if (p.pos.z < -60) p.pos.set(0, 60, 150); return { look: V(0, -0.1, -0.995), slash: g.time % 4.5 < 4 }; } },
   // Ymir's model on its own: nothing here can hurt you, and you can't hurt him yet.
   { id: 'ymir', name: 'Ymir: stands, walks, roars, grabs, kneels, falls', states: [], set(g, c) { spot(g, c, V(0, 1.03, 60), Math.PI, 0.35); g.boss = new YmirShow(V(0, 0, 125), 0, MOMENTS); }, act(g) { g.boss.tick(TICK); } },

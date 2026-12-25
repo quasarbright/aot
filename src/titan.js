@@ -25,8 +25,8 @@ const rotY = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return V(v.x * 
 const rotZ = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return V(v.x * c - v.y * s, v.x * s + v.y * c, v.z); };
 
 // Two-bone reach from a to target: returns the middle joint and where the end really gets to.
-export function reach(a, target, l1, l2, pole) {
-  const to = target.clone().sub(a), d = clamp(to.length(), Math.abs(l1 - l2) + 0.2, l1 + l2 - 0.02), u = dir(to);
+export function reach(a, target, l1, l2, pole, slack = 0.02) {
+  const to = target.clone().sub(a), d = clamp(to.length(), Math.abs(l1 - l2) + 0.2, l1 + l2 - slack), u = dir(to);
   const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
   const p = dir(pole.clone().addScaledVector(u, -pole.dot(u)));
   return { mid: a.clone().addScaledVector(u, x).addScaledVector(p, h), end: a.clone().addScaledVector(u, d) };
@@ -348,6 +348,8 @@ export class Titan {
   get reaching() { const a = this.attack; return this.activeHand || (this.handOut && (a.kind === 'back' ? this.backAt > 0.48 && this.backAt <= TITAN.backGrab[1] : this.t > TITAN.windup && this.swingTime <= 0.67) ? a.side : null); }
   get kicking() { return this.state === 'attack' && this.attack.kind === 'kick' && this.t >= TITAN.kickWindup && this.t <= TITAN.kickEnd ? this.attack.side : null; }
   get biting() { return this.state === 'attack' && this.attack.kind === 'bite' && this.t > TITAN.biteWindup + (this.attack.low ? 0 : 0.04) && this.t <= TITAN.biteWindup + 0.3; }
+  // Snapping down at someone in front, its chin covers the front of its neck.
+  covers(pos) { const a = this.attack; return this.state === 'attack' && !!a.low && this.t > TITAN.biteWindup - 0.1 && this.t <= TITAN.biteWindup + 0.3 && this.in(pos).z < this.local.nape.z; }
   get stomping() { return this.state === 'attack' && this.attack.kind === 'stomp' && this.swingTime >= 0.45 && this.swingTime < 0.75 ? this.attack.side : null; }
   tickAttack(player, dt) {
     const a = this.attack, end = a.kind === 'stomp' ? 1.5 : 1.208;

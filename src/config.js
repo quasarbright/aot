@@ -56,10 +56,18 @@ export const JUMP = { idleDelay: 0.327, runDelay: 0.308, idleTime: 0.42, runTime
 
 export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2 };
 
+// Each hand throws its own hook, and that hand's axe hangs at the hip until the hook is let go. One axe cuts eyes, legs and hands. A neck takes both.
+export const HANDS = {
+  late: 0.15,  // letting go of a hook this long (s) after the slash still counts: the axe jumps to the hand and joins the swing
+  busy: 0.12,  // a hand in mid-swing throws its hook this long after the swing began
+};
+
 export const SLASH = {
   releaseTime: 0.32,       // how long the cut itself lasts
-  late: 0.2, lateReach: 9, // a cut lands if you're in reach at any moment of it, or were this long before, and no further than this from it now
-  evadeFrames: 6, evadeGap: 0.5, // no hand cut if you slashed just before, so mashing doesn't work
+  windup: 0.18, charge: 0.5, bigger: 1.3, // no swing before this long a wind-up, and a tap finishes it by itself. Held this long it's charged, and reaches this much further
+  late: 0.2, lateReach: 12, // a cut lands if you're in reach at any moment of it, or were this long before, and no further than this from it now
+  evadeFrames: 6, evadeGap: 0.75, // no hand cut if you slashed just before (a wind-up and a swing take 0.5), so mashing doesn't work
+  slideTurn: 45, slideSide: 1.5, // sliding on your knees the body turns no further than this, and a target you'll pass this far to the side of (m) gets a side slice instead of the cross slice
   near: 12, turnIn: 0.2, swingIn: 0.45, yaw: 80, pitch: 55, free: 60, // with a target this close the body turns to it (share per step), never further than this from where you look
   lands: 0.04,             // what a cut hits is settled when you let go, and it breaks this much later, as the blades get there
   range: 30,

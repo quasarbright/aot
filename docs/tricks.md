@@ -8,6 +8,8 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Turn on the spot.** A burst wipes out speed against it and keeps the rest, so a backward burst stops a dive past a giant and sends you straight back at its neck.
 - **Spin through the other hand.** Breaking out of a fist, the spin cuts any hand that reaches for you.
 - **Cut the hand.** A slash released in the 6 frames before a hand closes cuts it, and you fly on.
+- **Swing one-handed.** With one hook out you can still cut eyes, legs and hands on the way past, without losing the rope.
+- **Let go and cut at once.** Drop both hooks as you release the slash. There's a 0.15 second grace, so the order doesn't matter.
 - **Sneak up.** Titans hardly notice anything behind them until you hook one.
 - **Pass and return.** An alert titan can only make a big turn every 2 seconds. Fly past it, then come back.
 - **Heel first.** A cut heel drops a titan for 5 seconds and puts its neck in reach from the ground, but the kill is worth less.
