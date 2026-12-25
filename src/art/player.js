@@ -202,7 +202,7 @@ export class PlayerArt {
     const cycle = (k, amp, lift) => { const a = this.phase + (k > 0 ? Math.PI : 0); return V(k * 0.09, -1 + Math.max(0, Math.cos(a)) * lift, -Math.sin(a) * amp); };
     const arms = (hand, blade) => { q.handL.set(-hand[0], hand[1], hand[2]); q.handR.set(...hand); q.bladeL.set(-blade[0], blade[1], blade[2]); q.bladeR.set(...blade); };
     if (p.grabbed) {
-      q.twist = 0; q.footL.set(-0.1, -0.9, 0.12 * Math.sin(t * 14)); q.footR.set(0.1, -0.9, -0.12 * Math.sin(t * 14)); arms([0.46, 0.34, -0.02], [0.45, 0.35, -0.8]); q.head = 0.3 * Math.sin(t * 9);
+      q.twist = 0; q.footL.set(-0.1, -0.9, 0.12 * Math.sin(t * 14)); q.footR.set(0.1, -0.9, -0.12 * Math.sin(t * 14)); arms([0.46, 0.4, -0.06], [0.42, 0.88, -0.2]); q.head = 0.3 * Math.sin(t * 9);
     } else if (p.wall === 1) {
       feet = 40; this.phase += dt * 16; q.twist = 0; q.footL = cycle(-1, 0.42, 0.42); q.footR = cycle(1, 0.42, 0.42); q.pitch = 0.35; arms([0.36, 0.0, -0.06], [0.4, 0.2, -0.9]); q.handL.z += 0.15 * Math.sin(this.phase); q.handR.z -= 0.15 * Math.sin(this.phase);
     } else if (p.perched || p.wall > 1) {
@@ -214,7 +214,7 @@ export class PlayerArt {
       } else {
         this.phase += dt * lerp(0, 15.5, run); const w = Math.sin(this.phase);
         if (run > 0.02) { // leaning into it, blades trailing low
-          const idle = rest(); q.footL.copy(idle.footL).lerp(cycle(-1, 0.5, 0.44), run * 3); q.footR.copy(idle.footR).lerp(cycle(1, 0.5, 0.44), run * 3); q.y = -0.03 + Math.abs(w) * 0.06 * run - 0.05 * run; q.pitch = 0.05 + 0.4 * run; q.twist = lerp(0.16, w * 0.24, run * 3); q.head = -0.12 * run;
+          const idle = rest(); q.footL.copy(idle.footL).lerp(cycle(-1, 0.5, 0.44), Math.min(1, run * 3)); q.footR.copy(idle.footR).lerp(cycle(1, 0.5, 0.44), Math.min(1, run * 3)); q.y = -0.03 + Math.abs(w) * 0.06 * run - 0.05 * run; q.pitch = 0.05 + 0.4 * run; q.twist = lerp(0.16, w * 0.24, run * 3); q.head = -0.12 * run;
           q.handL.lerp(V(-0.35, 0.0, 0.02 + 0.17 * w), run); q.handR.lerp(V(0.35, 0.0, 0.02 - 0.17 * w), run); q.bladeL.lerp(V(-0.42, -0.3 - 0.15 * w, -0.85), run); q.bladeR.lerp(V(0.42, -0.3 + 0.15 * w, -0.85), run);
         } else { q.y += Math.sin(t * 2) * 0.006; q.handL.y += Math.sin(t * 2) * 0.008; q.handR.y += Math.sin(t * 2) * 0.008; }
         if (p.jump && !p.jump.fired) { q.y = -0.34; q.pitch = 0.45; }
@@ -259,7 +259,7 @@ export class PlayerArt {
     });
     this.world = (v) => v.clone().applyQuaternion(rot).add(pos);
     this.reelPoint = [-1, 1].map((s) => this.world(j.pelvis.clone().add(V(s * 0.16, 0.05, 0.08)))); this.gasPoint = this.world(j.pelvis.clone().add(V(0, 0.0, 0.42)));
-    const tilt = p.grounded ? 0.72 : p.primed ? 0.2 : 0.3 + 0.3 * clamp01(p.speed / 30); for (const b of this.boxes) b.rotation.x = lerp(b.rotation.x, tilt, k(8));
+    const tilt = p.grounded ? 0.72 : p.primed ? 0.62 : 0.3 + 0.3 * clamp01(p.speed / 30); for (const b of this.boxes) b.rotation.x = lerp(b.rotation.x, tilt, k(8));
   }
   setVisible(v) { this.group.visible = v; }
 }

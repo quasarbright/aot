@@ -129,7 +129,7 @@ export class TitanArt {
     this.hole = strip(1, 0, dark); this.mouth.add(this.hole);
     this.rows = [1, -1].map((s) => {
       const g = new THREE.Group(), c = 10, r = rng(i * 7 + s + 2);
-      for (let t = 0; t < c; t++) { const d = ((t + 0.5) / c * 2 - 1) * W * 0.93, p = spot(d), small = 1 - (Math.abs(d) / W) ** 3 * 0.55, tooth = new THREE.Mesh(new THREE.BoxGeometry(W * 2 / c * 0.9, 0.155 * small * (0.96 + r() * 0.08), 0.07), white); tooth.position.set(p.x, rise(d), p.z - 0.01); tooth.rotation.y = -p.turn; tooth.rotation.z = (r() - 0.5) * 0.03; g.add(tooth); }
+      for (let t = 0; t < c; t++) { const d = ((t + 0.5) / c * 2 - 1) * W * 0.88, p = spot(d), small = 1 - (Math.abs(d) / W) ** 3 * 0.75, tooth = new THREE.Mesh(new THREE.BoxGeometry(W * 2 / c * 0.9, 0.155 * small * (0.96 + r() * 0.08), 0.07), white); tooth.position.set(p.x, rise(d), p.z - 0.01); tooth.rotation.y = -p.turn; tooth.rotation.z = (r() - 0.5) * 0.03; g.add(tooth); }
       this.mouth.add(g); return { g, s };
     });
     this.lips = [1, -1].map((s) => { const q = strip(0.05, 0.05, lip); this.mouth.add(q); return { q, s }; }); this.W = W; this.lids = this.addLids(m); this.shut = 0;

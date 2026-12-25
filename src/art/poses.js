@@ -7,15 +7,16 @@ const wobble = (t, a, b, c) => (Math.sin(t * a) + Math.sin(t * b + 1.7) + Math.s
 
 // q: this frame's target pose. rate: how fast each part gets there, per 60th of a second.
 export function injuryPose(titan, q, rate) {
+  if (titan.dead) return;
   const { state, t, local, injured, sway } = titan, k = (s) => (s === 'L' ? -1 : 1);
 
-  if (injured.knee > 0 && !titan.dead) { // the cut leg folds under it, the other foot is planted in front
+  if (titan.down) { // the cut leg folds under it, the other foot is planted in front
     const cut = titan.kneeSide === 'R' ? 'R' : 'L', good = cut === 'L' ? 'R' : 'L', x = k(good);
-    q.pelvisY = 4.75; q['foot' + cut].set(-x * 1.35, 0, 3.1); q['foot' + good].set(x * 1.6, 0, -2.5); q.pelvisX = -x * 0.25; rate.body = 0.1; rate.foot = 0.14;
+    q['foot' + cut].set(-x * 1.35, 0, 3.1); q['foot' + good].set(x * 1.6, 0, -2.5); q.pelvisX = -x * 0.25; rate.foot = 0.14;
     if (state === 'fall' || state === 'kneel') { // one hand on the good knee, the other holding the hurt leg
       const drop = state === 'fall' ? clamp01(t / 0.75) : 1, jolt = state === 'fall' ? Math.sin(drop * Math.PI) : 0;
       q.pitch = 0.32 + jolt * 0.35; q.roll = -x * (0.1 + jolt * 0.12); q.twist = x * 0.12; q.headPitch += 0.12 * (1 - jolt); q.jaw = Math.max(q.jaw, jolt * 0.7);
-      q['hand' + good] = local['knee' + good].clone().add(V(x * 0.1, 0.75, 0.5)); q['hand' + cut] = V(-x * 2.5, 3.2, -0.4); rate.hand[good] = rate.hand[cut] = 0.1;
+      q['hand' + good] = local['knee' + good].clone().add(V(x * 0.05, 0.4, 0.5)); q['hand' + cut] = V(-x * 2.5, 3.2, -0.4); rate.hand[good] = rate.hand[cut] = 0.1;
     }
   }
 
@@ -35,19 +36,13 @@ export function injuryPose(titan, q, rate) {
       if (sway > a.until || !a.at) { a.fast = r() < 0.55; a.until = sway + (a.fast ? 0.22 + r() * 0.25 : 0.5 + r() * 0.6); a.at = V(x * lerp(-1.6, 4.2, r()), lerp(5.5, 14.5, r()), -lerp(2.8, 5.4, r())); }
       q['hand' + s] = a.at.clone().add(V(wobble(sway + x, 7, 11, 5) * 0.7, wobble(sway - x, 9, 6, 13) * 0.7, 0)); rate.hand[s] = a.fast ? 0.27 : 0.1; if (injured[s] <= 0) lean += a.at.x * 0.045;
     }
-    const grab = titan.swipe, reach = grab && injured[grab.side] <= 0 ? k(grab.side) : 0; // the one real grab: drawn back, then thrown through the spot it heard you in
-    if (reach) {
-      const aim = grab.aim, back = V(aim.x + reach * 5.5, aim.y + 1.2, Math.min(aim.z + 4, -0.5)), past = V(aim.x - reach * 4.5, aim.y - 0.8, Math.min(aim.z + 1, -1.5)), u = clamp01((grab.t - 0.5) / 0.4);
-      q['hand' + grab.side] = grab.t < 0.5 ? back : u < 0.5 ? back.lerp(aim, u * 2) : aim.clone().lerp(past, u * 2 - 1); rate.hand[grab.side] = grab.t < 0.5 ? 0.16 : grab.t < 0.9 ? 0.55 : 0.12;
-      lean = grab.t < 0.5 ? reach * 0.35 : -reach * 0.45;
-    }
     q.twist = clamp(-lean, -0.5, 0.5) + 0.1 * wobble(sway, 3.1, 4.7, 2.3); q.pitch = Math.max(q.pitch, 0.2 + 0.12 * wobble(sway, 2.7, 4.1, 3.3)); q.roll = 0.12 * wobble(sway, 2.1, 3.7, 5.3);
     q.headYaw = arms.look; q.headPitch = 0.25 * wobble(sway, 3.9, 2.2, 6.1); q.headRoll = 0.3 * wobble(sway, 2.9, 5.1, 1.9); q.jaw = 0.35 + 0.4 * wobble(sway, 5.3, 8.1, 3.1); q.curl = 0.1 + 0.5 * wobble(sway, 6, 4, 9); rate.body = 0.15;
-    if (!(injured.knee > 0) && titan.speed < 1) for (const [s, x] of SIDES) { const step = Math.max(0, Math.sin(sway * 4.4 + x * 1.57)); q['foot' + s].y = step * 0.7; q['foot' + s].z += Math.sin(sway * 1.9 + x) * 0.7; q['foot' + s].x += x * 0.35; } // shuffles to keep its balance
+    if (!(titan.down) && titan.speed < 1) for (const [s, x] of SIDES) { const step = Math.max(0, Math.sin(sway * 4.4 + x * 1.57)); q['foot' + s].y = step * 0.7; q['foot' + s].z += Math.sin(sway * 1.9 + x) * 0.7; q['foot' + s].x += x * 0.35; } // shuffles to keep its balance
   } else if (titan.flail) titan.flail = null;
 
   for (const [s, x] of SIDES) if (injured[s] > 0) { // a dead weight hanging off the shoulder, half a beat behind the body
-    const lag = Math.sin(titan.phase * 6.283 - 1.1) * clamp01(titan.speed / 7), down = injured.knee > 0 ? 0.55 : 2.0;
+    const lag = Math.sin(titan.phase * 6.283 - 1.1) * clamp01(titan.speed / 7), down = titan.down ? 0.55 : 2.0;
     q['hand' + s] = V(x * 2.05 + q.roll * 3, Math.max(1.2, q.pelvisY - down), 0.35 - q.pitch * 2.4 + lag * 0.9); q.roll -= x * 0.07; rate.hand[s] = 0.07;
   }
 }

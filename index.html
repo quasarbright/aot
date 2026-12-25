@@ -31,19 +31,19 @@
 
 <main id="menus">
   <section class="sheet for-loading"><p>Loading</p></section>
-  <section class="sheet for-fail"><h1>Titan Slayer</h1><p id="failText"></p></section>
+  <section class="sheet for-fail"><h1>Titan Slayer</h1><p id="failText"></p><button class="go" id="reload" hidden>Reload</button></section>
   <section class="sheet for-menu">
     <h1>Titan Slayer</h1>
-    <p>Cut the red mark on a titan’s neck to kill it.</p>
+    <p>Cut the back of a titan’s neck to kill it.</p>
     <button class="go" id="play">Play</button>
+    <div class="settings"></div>
     <dl class="keys"></dl>
   </section>
   <section class="sheet for-pause">
     <h2>Paused</h2>
     <div class="row"><button class="go" id="resume">Resume</button><button id="restart">Restart</button><button id="menu1">Main Menu</button></div>
     <div class="row" id="devRow" hidden><button id="copyRun">Copy State and Moves</button></div>
-    <label>Mouse sensitivity <input type="range" id="sens" min="2" max="60"><output id="sensOut"></output></label>
-    <label>Volume <input type="range" id="volume" min="0" max="100"><output id="volumeOut"></output></label>
+    <div class="settings"></div>
     <dl class="keys"></dl>
   </section>
   <section class="sheet for-over">

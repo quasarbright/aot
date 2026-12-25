@@ -5,7 +5,7 @@ import { Player } from './player.js';
 import { Titan, sweepDistance } from './titan.js';
 import { closestOnSegment } from './world.js';
 
-export const REACH = { nape: 1.9, knee: 1.7, hand: 1.35, mouth: 1.25, foot: 1.9 };
+export const REACH = { nape: 1.9, calf: 1.6, eyes: 1.5, hand: 1.35, swipe: 1.9, mouth: 1.5, foot: 1.9 };
 const CUTS = [[0.82, 'Superb Cut!'], [0.6, 'Excellent Cut!'], [0.3, 'Great Cut!'], [0, 'Clean Cut!']];
 
 export class Game {
@@ -19,7 +19,7 @@ export class Game {
     this.player.reset(this.city.playerSpawn, 0); this.player.events.length = 0;
     this.titans = []; this.world.titans = this.titans; this.events = [];
     this.time = 0; this.kills = 0; this.score = 0; this.streak = 0; this.streakLeft = 0; this.bestStreak = 0; this.over = null;
-    this.spawned = 0; this.spawnIn = 0; this.lastSpawn = -1; this.lastEscape = -Infinity; this.escapes = 0; this.grabTime = 0; this.playerContact = 0; this.swing = null;
+    this.spawned = 0; this.spawnIn = 0; this.lastSpawn = -1; this.lastEscape = -Infinity; this.escapes = 0; this.grabTime = 0; this.eatAt = TITAN.eatTime; this.playerContact = 0; this.swing = null;
   }
   emit(type, data = {}) { this.events.push({ type, ...data }); }
 
@@ -70,15 +70,23 @@ export class Game {
       // The cut has to land from behind or beside the neck, never through the throat.
       if (by('nape') <= REACH.nape && Math.max(t.in(p.pos).z, t.in(p.prevPos).z) > t.local.nape.z - 0.6) {
         t.contact = 1; this.swing.hit = true;
-        if (speed < SLASH.napeSpeed) this.miss(t.bump > 0 ? 'Too Late' : 'Too Slow');
-        else if (frames > SLASH.napeFrames) this.miss('Too Late'); else this.killTitan(t, speed, frames);
+        if (speed < SLASH.napeSpeed) this.miss(t.bump > 0 ? 'You Hit Its Body First' : 'Too Slow');
+        else if (frames > SLASH.napeFrames) this.miss('Too Early'); else this.killTitan(t, speed, frames);
         return;
       }
-      for (const s of ['L', 'R']) if (by('knee' + s) <= REACH.knee && t.injured.knee <= 0) {
+      if (t.blind <= 0 && by('eyes') <= REACH.eyes && Math.min(t.in(p.pos).z, t.in(p.prevPos).z) < t.local.eyes.z + 0.2) {
         t.contact = 1; this.swing.hit = true;
         if (speed < SLASH.kneeSpeed) this.miss('Too Slow');
-        else if (frames > SLASH.kneeFrames) this.miss('Too Late');
-        else { t.hurtKnee(s); this.renew(5); this.emit('knee', { titan: t, point: t.point('knee' + s).clone(), dir: dir(p.vel) }); }
+        else if (frames > SLASH.eyeFrames) this.miss('Too Early');
+        else { t.hurtEyes(); this.renew(5); this.emit('eyes', { titan: t, point: t.point('eyes').clone(), dir: dir(p.vel) }); }
+        return;
+      }
+      // The back of the leg, from the knee down to the heel.
+      for (const s of ['L', 'R']) if (t.injured.knee <= 0 && !t.down && Math.max(t.in(p.pos).z, t.in(p.prevPos).z) > t.local['calf' + s].z - 1.2 && Math.min(by('knee' + s), by('calf' + s), by('heel' + s)) <= REACH.calf) {
+        t.contact = 1; this.swing.hit = true;
+        if (speed < SLASH.kneeSpeed) this.miss('Too Slow');
+        else if (frames > SLASH.kneeFrames) this.miss('Too Early');
+        else { t.hurtKnee(s); this.renew(5); this.emit('knee', { titan: t, point: t.point('calf' + s).clone(), dir: dir(p.vel) }); }
         return;
       }
     }
@@ -89,7 +97,7 @@ export class Game {
     const fast = 1 + 0.5 * ratio(speed, SLASH.napeSpeed, 0.8 * (Math.abs(p.vel.y) > p.speedXZ ? LIMIT.vertical : max));
     const strike = 1 + 0.5 * (1 - ratio(frames, 4, 15));
     const hands = (t.injured.L > 0) + (t.injured.R > 0), knee = t.injured.knee > 0;
-    const base = 600 + 150 * hands + (hands === 2 ? 100 : 0) + (knee ? 200 : 0) + (hands === 2 && knee ? 400 : 0);
+    const base = 600 + 150 * hands + (hands === 2 ? 100 : 0) + (knee ? 200 : 0) + (t.blind > 0 ? 200 : 0) + (hands === 2 && knee ? 400 : 0);
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const points = Math.round(base * fast * strike * clamp(1 + 0.1 * Math.sqrt(this.streak ** 3), 1, 1.5) / 10) * 10;
     this.score += points; this.renew(15);
@@ -110,10 +118,10 @@ export class Game {
       const s = t.stomping;
       if (s && p.pos.y < 2.2) { const f = closestOnSegment(p.pos, t.joints['heel' + s], t.joints['toe' + s]); if (Math.hypot(f.x - p.pos.x, f.z - p.pos.z) < REACH.foot && f.y < 1.6) return this.die('stomped', t); }
       const h = t.activeHand;
-      if (h && t.contact <= 0 && sweepDistance(p.prevPos, p.pos, t.hand(h)) < REACH.hand) {
-        if (p.slashFrames > 0 && p.slashFrames <= SLASH.evadeFrames) {
+      if (h && t.contact <= 0 && sweepDistance(p.prevPos, p.pos, t.hand(h)) < (t.swipe ? REACH.swipe : REACH.hand)) {
+        if (p.slashFrames > 0 && p.slashFrames <= SLASH.evadeFrames && p.slashGap >= SLASH.evadeGap) {
           t.hurtHand(h); t.contact = 1; if (this.swing) this.swing.hit = true; p.startEvade(); this.renew(5); this.emit('evade', { titan: t, point: t.hand(h), dir: dir(p.slashVel) });
-        } else { p.grab({ titan: t, side: h }); t.hold(p, h); this.grabTime = 0; this.planEscape(); }
+        } else { p.grab({ titan: t, side: h }); this.grabTime = 0; this.planEscape(); t.hold(p, h, this.eatAt); }
         return;
       }
       this.bumpInto(t);
@@ -138,13 +146,14 @@ export class Game {
   planEscape() {
     const r = this.escapes ? ratio(this.time - this.lastEscape, 30, 180) : 1;
     this.escapeAt = this.rand() <= r * r ? 1.5 + 1.5 * (1 - r) : Infinity;
+    this.eatAt = Number.isFinite(this.escapeAt) ? TITAN.eatTime : TITAN.eatFast;
   }
   checkGrab() {
     const p = this.player, g = p.grabbed;
     if (!g) return;
     this.grabTime += TICK;
     const { titan, side } = g, spot = titan.hand(side);
-    if (titan.dead) { p.letGo(); return; }
+    if (titan.dead || !titan.holding) { p.letGo(); return; } // killed, or hurt enough to drop you
     p.pos.copy(spot); p.next.copy(spot);
     if (this.grabTime >= this.escapeAt) {
       this.lastEscape = this.time; this.escapes++;
@@ -152,7 +161,7 @@ export class Game {
       p.letGo(); p.vel.copy(titan.forward.multiplyScalar(6).add(V(0, 7, 0)));
       this.emit('escape', { titan, point: spot.clone(), dir: UP.clone() }); return;
     }
-    if (this.grabTime >= TITAN.eatTime) this.die('eaten', titan);
+    if (this.grabTime >= this.eatAt) this.die('eaten', titan);
   }
   die(how, titan) { this.player.dead = true; this.player.grabbed = null; if (titan) titan.letGo(); this.player.dropHooks(); this.over = { how, time: this.time }; this.emit('dead', { how, point: this.player.pos.clone() }); }
   get escapeSoon() { return this.player.grabbed && Number.isFinite(this.escapeAt) ? clamp01(this.grabTime / this.escapeAt) : 0; }

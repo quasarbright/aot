@@ -31,7 +31,7 @@ export class Sound {
       case 'ready': this.puff({ from: 4200, to: 6500, time: 0.12, gain: 0.12, q: 5, attack: 0.03 }); break;
       case 'slash': this.puff({ from: 1500 * r, to: 5200, time: 0.17, gain: 0.55, q: 1.6, attack: 0.03 }); break;
       case 'kill': this.puff({ from: 1900, to: 260, time: 0.3, gain: 0.95, q: 0.8 }); this.tone({ from: 190, to: 62, time: 0.3, gain: 0.55, type: 'triangle' }); this.puff({ from: 5200, to: 2400, time: 0.5, gain: 0.22, q: 3, at: 0.02 }); break;
-      case 'knee': case 'evade': case 'escape': this.puff({ from: 1700, to: 400, time: 0.18, gain: 0.6, q: 1 }); break;
+      case 'knee': case 'eyes': case 'evade': case 'escape': this.puff({ from: 1700, to: 400, time: 0.18, gain: 0.6, q: 1 }); break;
       case 'miss': this.puff({ from: 800, to: 500, time: 0.09, gain: 0.25, q: 3 }); break;
       case 'nohook': this.tone({ from: 240, to: 170, time: 0.05, gain: 0.16, type: 'square' }); break;
       case 'noburst': case 'noslash': this.puff({ from: 900, to: 500, time: 0.08, gain: 0.2, q: 2 }); break;
@@ -40,7 +40,7 @@ export class Sound {
       case 'bump': this.puff({ from: 300, to: 120, time: 0.16, gain: 0.5, q: 0.8 }); break;
       case 'walljump': this.puff({ from: 600, to: 300, time: 0.1, gain: 0.25 }); break;
       case 'step': { const v = far(e.titan.pos, 75) * (e.heavy ? 1 : 0.55); if (v > 0.01) { this.tone({ from: 92 * r, to: 46, time: 0.24, gain: 0.6 * v }); this.puff({ from: 260, to: 110, time: 0.16, gain: 0.5 * v, q: 0.8 }); } break; }
-      case 'attack': { const v = far(e.titan.pos, 45); if (v > 0.01) this.puff({ from: 160, to: 420, time: 0.42, gain: 0.55 * v, q: 1.2, attack: 0.18 }); break; }
+      case 'attack': { const v = far(e.titan.pos, 45); if (e.kind === 'bite') { if (v > 0.01) { this.puff({ from: 240, to: 620, time: 0.5, gain: 0.5 * v, q: 1.4, attack: 0.35 }); this.tone({ from: 340, to: 120, time: 0.09, gain: 0.5 * v, type: 'triangle', at: 0.6 }); this.puff({ from: 2100, to: 700, time: 0.07, gain: 0.6 * v, q: 1.5, at: 0.6 }); } break; } if (v > 0.01) this.puff({ from: 160, to: 420, time: 0.42, gain: 0.55 * v, q: 1.2, attack: 0.18 }); break; }
       case 'grabbed': this.tone({ from: 130, to: 70, time: 0.35, gain: 0.55, type: 'triangle' }); this.puff({ from: 700, to: 200, time: 0.25, gain: 0.6 }); break;
       case 'dead': this.puff({ from: 900, to: 90, time: 0.6, gain: 0.9, q: 0.7 }); this.tone({ from: 120, to: 38, time: 0.7, gain: 0.6 }); break;
     }
@@ -56,7 +56,7 @@ export class Sound {
 const at = (x = 0, z = -8) => ({ pos: V(x, 0, z), forward: V(0, 0, -1) }), here = () => V(0, 0, -6);
 export const BOARD = [
   ['Hook Fires', { type: 'fire' }], ['Hook Bites a Wall', { type: 'attach', point: here() }], ['Hook Bites a Titan', { type: 'attach', point: here(), titan: at() }], ['Hook Lets Go', { type: 'release' }], ['Hook Out of Reach', { type: 'nohook' }],
-  ['Burst', { type: 'burst' }], ['Burst Is Empty', { type: 'noburst' }], ['Blades Ready', { type: 'ready' }], ['Slash', { type: 'slash' }], ['Slash on the Ground', { type: 'noslash' }], ['Kill', { type: 'kill' }], ['Knee Cut', { type: 'knee' }], ['Hand Cut', { type: 'evade' }], ['Break Free', { type: 'escape' }], ['Miss', { type: 'miss' }],
+  ['Burst', { type: 'burst' }], ['Burst Is Empty', { type: 'noburst' }], ['Blades Ready', { type: 'ready' }], ['Slash', { type: 'slash' }], ['Slash on the Ground', { type: 'noslash' }], ['Kill', { type: 'kill' }], ['Heel Cut', { type: 'knee' }], ['Eyes Cut', { type: 'eyes' }], ['Hand Cut', { type: 'evade' }], ['Break Free', { type: 'escape' }], ['Miss', { type: 'miss' }],
   ['Jump', { type: 'jump' }], ['Soft Landing', { type: 'land', fall: 4 }], ['Hard Landing', { type: 'land', fall: 30 }], ['Hit a Titan', { type: 'bump' }], ['Wall Jump', { type: 'walljump' }],
-  ['Titan Step, Near', { type: 'step', titan: at() }], ['Titan Step, Far', { type: 'step', titan: at(0, -45) }], ['Titan Falls', { type: 'step', titan: at(), heavy: true }], ['Titan Reaches', { type: 'attack', titan: at() }], ['Grabbed', { type: 'grabbed' }], ['Death', { type: 'dead' }],
+  ['Titan Step, Near', { type: 'step', titan: at() }], ['Titan Step, Far', { type: 'step', titan: at(0, -45) }], ['Titan Falls', { type: 'step', titan: at(), heavy: true }], ['Titan Reaches', { type: 'attack', kind: 'grab', titan: at() }], ['Titan Bites', { type: 'attack', kind: 'bite', titan: at() }], ['Grabbed', { type: 'grabbed' }], ['Death', { type: 'dead' }],
 ];
