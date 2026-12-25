@@ -2,14 +2,17 @@
 //   npx http-server or python3 -m http.server 8123   (from the repo root), then
 //   node tools/film.cjs slice-down /tmp/down 1280 720 '[[0,1.7,1],[0.55,1.2,5,1.9]]' [--graph]
 // Segments are [from, to, times slower, zoom], in game seconds; each one plays the scene from its start. The clip is 60 frames a
-// second: ffmpeg -framerate 60 -i /tmp/down/%04d.jpg -c:v libx264 -crf 20 -pix_fmt yuv420p -movflags +faststart down.mp4
+// second, and it's written next to the folder with the game's real sounds in it: /tmp/down.mp4 here. The parts are in the folder: the
+// pictures, sound.wav, and sounds.json with the second each sound starts, to check them against the picture. In slow motion a sound starts
+// on the frame that shows it, and runs longer and lower. The sounds come from tools/film-sound.js.
 // --graph skips the pictures and only writes motion.json, which takes seconds instead of minutes.
-const { chromium } = require('playwright'), fs = require('fs'); (async () => {
+const { chromium } = require('playwright'), fs = require('fs'), { spawnSync } = require('child_process'); (async () => {
   const [scene, out, W, H, segs] = process.argv.slice(2).filter((a) => !a.startsWith('--')), only = process.argv.includes('--graph'); fs.mkdirSync(out, { recursive: true });
-  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: +W, height: +H } }); p.on('pageerror', (e) => console.log('ERR', e.message));
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: +W, height: +H } }); p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => { if (m.text().startsWith('ERR')) console.log(m.text()); });
   await p.addInitScript(() => { const real = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => (window.aot ? 1 : real(f)); const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, o) { return g.call(this, t, { ...o, preserveDrawingBuffer: true }); }; });
   await p.goto('http://localhost:8123/index.html?drag&scene=' + scene); await p.waitForFunction(() => window.aot, null, { timeout: 60000, polling: 200 });
   await p.evaluate(() => document.getElementById('play').click()); await p.waitForTimeout(600); const screen = await p.evaluate(() => document.body.dataset.screen); if (screen !== 'play') console.log('screen', screen);
+  if (!only) await p.evaluate(async () => { window.film = (await import('/tools/film-sound.js')).film; film.start(); });
   let n = 0; const motion = [], t0 = Date.now();
   for (const [from, to, slow, zoom = 1] of JSON.parse(segs)) {
     await p.evaluate(async ([z, from, slow]) => {
@@ -20,8 +23,13 @@ const { chromium } = require('playwright'), fs = require('fs'); (async () => {
       for (let t = 0; t < from - 1e-6; t += 1 / 60) aot.step(1 / 60);
     }, [zoom, from, slow]);
     const N = Math.round((to - from) * 60 * slow), took = [];
-    for (let i = 0; i < N; i++) { const [m, u] = await p.evaluate(([dt, only]) => { aot.view.camera.clearViewOffset(); aot.step(dt); window.follow(); const m = window.note(); if (only) return [m]; aot.view.render(); return [m, aot.view.renderer.domElement.toDataURL('image/jpeg', 0.9)]; }, [1 / 60 / slow, only]); took.push(m); if (u) fs.writeFileSync(`${out}/${String(n).padStart(4, '0')}.jpg`, Buffer.from(u.split(',')[1], 'base64')); n++; }
+    for (let i = 0; i < N; i++) { const [m, u] = await p.evaluate(([dt, only]) => { aot.view.camera.clearViewOffset(); if (!only) film.open(1 / 60 / dt); aot.step(dt); if (!only) film.close(); window.follow(); const m = window.note(); if (only) return [m]; aot.view.render(); return [m, aot.view.renderer.domElement.toDataURL('image/jpeg', 0.9)]; }, [1 / 60 / slow, only]); took.push(m); if (u) fs.writeFileSync(`${out}/${String(n).padStart(4, '0')}.jpg`, Buffer.from(u.split(',')[1], 'base64')); n++; }
     const tracks = {}; for (const k in took[0]) tracks[k] = took.map((m) => m[k] ?? took[0][k]); motion.push({ from, to, slow, dt: 1 / 60 / slow, tracks }); fs.writeFileSync(`${out}/motion${motion.length}.json`, JSON.stringify(motion.at(-1)));
+  }
+  if (!only) {
+    const { wav, peak, seconds } = await p.evaluate(() => film.wav()), log = await p.evaluate(() => film.log()), mp4 = out.replace(/\/+$/, '') + '.mp4'; fs.writeFileSync(`${out}/sound.wav`, Buffer.from(wav, 'base64')); fs.writeFileSync(`${out}/sounds.json`, JSON.stringify(log));
+    console.log('sound', seconds.toFixed(2) + ' s', 'peak', peak.toFixed(2), log.map((e) => `${e.at} ${e.rank || e.type}`).join(', ')); if (peak < 0.01) console.log('ERR the clip is silent');
+    const made = spawnSync('ffmpeg', ['-v', 'error', '-y', '-framerate', '60', '-i', `${out}/%04d.jpg`, '-i', `${out}/sound.wav`, '-frames:v', String(n), '-c:v', 'libx264', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-movflags', '+faststart', mp4], { encoding: 'utf8' }); console.log(made.status === 0 ? mp4 : `ERR ffmpeg: ${made.error || made.stderr}`);
   }
   console.log(scene, n, 'frames', (Date.now() - t0) / 1000); await b.close();
 })();

@@ -5,6 +5,9 @@ import { city } from './help.js';
 import { SCENES } from '../src/scenes.js';
 import { GROUPS, ABOUT, listed } from '../src/moves.js';
 import { Stage } from '../src/stage.js';
+import { Orbit } from '../src/orbit.js';
+import { OBSTACLE } from '../src/world.js';
+import { V } from '../src/math.js';
 const src = (f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
 const scenes = listed(SCENES).flatMap((g) => g.scenes), played = scenes.filter((s) => !s.play), runs = new Map(played.map((s) => [s, Stage.log(city, s)]));
 const seen = (pick) => new Set(played.flatMap((s) => [...pick(runs.get(s))]));
@@ -28,4 +31,16 @@ test('Every attack a giant has is in the gym', () => {
 test('Everything that happens on screen is in the gym', () => {
   const all = new Set([...(src('render.js') + src('hud.js')).matchAll(/e\.type === '(\w+)'/g)].map((m) => m[1])), have = seen((r) => r.log.map((e) => e.type)); assert.ok(all.size >= 15, [...all].join());
   for (const e of all) assert.ok(have.has(e), `no scene has ${e}`);
+});
+
+test('The town never hides what a scene is about, from the angle it opens on', () => {
+  globalThis.innerHeight = 900; const cam = { position: V(), rotation: { set() {} }, updateProjectionMatrix() {} };
+  for (const scene of played.filter((s) => s.view !== 'game')) for (const aspect of scene.on === 'lineup' ? [1.6, 0.6] : [1.6]) {
+    const info = runs.get(scene), stage = new Stage(city, scene), orbit = new Orbit(); orbit.aim(stage, info, { on: scene.on, angle: 'Default', aspect }); let looks = 0, hidden = 0;
+    for (let i = 0; i < scene.time * 50; i++) {
+      stage.tick(); if (i % 5) continue; orbit.follow(Orbit.at(stage, info, scene.on), scene.on, 0.1); orbit.apply(cam); looks++;
+      const to = orbit.focus.clone().sub(orbit.position), far = to.length() - (scene.on === 'hero' ? 0.6 : 3), from = orbit.position.clone().addScaledVector(to.normalize(), Math.min(cam.near, far - 0.1)); if (stage.game.world.raycast(from, to, far - Math.min(cam.near, far - 0.1), OBSTACLE)) hidden++;
+    }
+    assert.ok(hidden <= looks * 0.05, `${scene.id} is behind something for ${Math.round(hidden / looks * 100)}% of the scene`);
+  }
 });
