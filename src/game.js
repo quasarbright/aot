@@ -70,14 +70,14 @@ export class Game {
       // The cut has to land from behind or beside the neck, never through the throat.
       if (by('nape') <= REACH.nape && Math.max(t.in(p.pos).z, t.in(p.prevPos).z) > t.local.nape.z - 0.6) {
         t.contact = 1; this.swing.hit = true;
-        if (speed < SLASH.napeSpeed) this.miss(t.bump > 0 ? 'Too Late' : 'Too Slow');
-        else if (frames > SLASH.napeFrames) this.miss('Too Late'); else this.killTitan(t, speed, frames);
+        if (speed < SLASH.napeSpeed) this.miss(t.bump > 0 ? 'You Hit Its Body First' : 'Too Slow');
+        else if (frames > SLASH.napeFrames) this.miss('Too Early'); else this.killTitan(t, speed, frames);
         return;
       }
       for (const s of ['L', 'R']) if (by('knee' + s) <= REACH.knee && t.injured.knee <= 0) {
         t.contact = 1; this.swing.hit = true;
         if (speed < SLASH.kneeSpeed) this.miss('Too Slow');
-        else if (frames > SLASH.kneeFrames) this.miss('Too Late');
+        else if (frames > SLASH.kneeFrames) this.miss('Too Early');
         else { t.hurtKnee(s); this.renew(5); this.emit('knee', { titan: t, point: t.point('knee' + s).clone(), dir: dir(p.vel) }); }
         return;
       }

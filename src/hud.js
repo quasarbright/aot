@@ -6,9 +6,9 @@ const $ = (id) => document.getElementById(id);
 const clock = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const HINTS = [
   { id: 'run', text: 'Hold <kbd>W</kbd> to run off the wall' },
-  { id: 'hook', text: 'Hold <kbd>Left Mouse</kbd> or <kbd>Right Mouse</kbd> to hook what you aim at' },
+  { id: 'hook', text: 'Aim at a nearby building and hold <kbd>Left Mouse</kbd> or <kbd>Right Mouse</kbd> to hook it' },
   { id: 'reel', text: 'Hold <kbd>Space</kbd> to reel in' },
-  { id: 'slash', text: 'Hold <kbd>F</kbd>, then let go to cut the red mark on its neck' },
+  { id: 'slash', text: 'Fly in fast from behind. Hold <kbd>F</kbd>, then let go as you reach its neck' },
 ];
 export { clock };
 
@@ -18,11 +18,11 @@ export class Hud {
   cls(id, name, on) { const k = id + name; if (this.last[k] !== on) { this.last[k] = on; $(id).classList.toggle(name, on); } }
   reset() { $('shout').className = ''; $('note').className = ''; $('tip').className = ''; this.reeled = 0; }
   shout(big, small, kind) { const e = $('shout'); e.innerHTML = ''; const b = document.createElement('b'); b.textContent = big; e.append(b); if (small) { const s = document.createElement('span'); s.textContent = small; e.append(s); } e.className = ''; void e.offsetWidth; e.className = 'on ' + kind; }
-  tip(t) { const e = $('tip'); e.textContent = t; e.className = ''; void e.offsetWidth; e.className = 'on'; }
+  tip(t) { const e = $('tip'); e.textContent = t; e.className = ''; void e.offsetWidth; e.className = 'on'; $('hint').classList.add('covered'); clearTimeout(this.tipTimer); this.tipTimer = setTimeout(() => $('hint').classList.remove('covered'), 1800); }
   note(t) { const e = $('note'); e.textContent = t; e.className = ''; void e.offsetWidth; e.className = 'on'; }
   flash(id) { const e = $(id); e.classList.remove('flash'); void e.getBoundingClientRect(); e.classList.add('flash'); }
   react(e, game) {
-    if (e.type === 'kill') this.shout(e.label, `+${e.points.toLocaleString('en-US')}`, 'good'); else if (e.type === 'miss') this.shout('Missed', e.why, 'bad'); else if (e.type === 'knee') this.shout('Knee Cut', 'It can’t walk', 'fine'); else if (e.type === 'evade') this.shout('Hand Cut', 'You slipped the grab', 'fine'); else if (e.type === 'escape') this.shout('You Broke Free', '', 'fine'); else if (e.type === 'grabbed') this.shout('Grabbed', Number.isFinite(game.escapeAt) ? 'You’re working loose' : 'You can’t get loose', 'bad'); else if (e.type === 'dead') this.shout(e.how === 'eaten' ? 'Eaten' : 'Crushed', '', 'bad');
+    if (e.type === 'kill') this.shout(e.label, `+${e.points.toLocaleString('en-US')}`, 'good'); else if (e.type === 'miss') this.shout('Missed', e.why, 'bad'); else if (e.type === 'knee') this.shout('Knee Cut', 'It can’t walk', 'fine'); else if (e.type === 'evade') this.shout('Hand Cut', 'You slipped the grab', 'fine'); else if (e.type === 'escape') this.shout('You Broke Free', '', 'fine'); else if (e.type === 'grabbed') this.shout('Grabbed', Number.isFinite(game.escapeAt) ? 'You’ll break free this time' : 'You can’t break free', 'bad'); else if (e.type === 'dead') this.shout(e.how === 'eaten' ? 'Eaten' : 'Crushed', '', 'bad');
     else if (e.type === 'nohook') this.flash(e.side ? 'markR' : 'markL'); else if (e.type === 'noburst') this.flash('burst'); else if (e.type === 'noslash' && !game.player.grabbed) this.tip('You can only slash in the air');
     if (e.type === 'attach' && this.hint === 1 && e.point.distanceTo(game.player.pos) > 8) this.nextHint(); if (e.type === 'slash' && this.hint === 3 && this.last.hint === 'slash') this.nextHint();
   }
@@ -42,7 +42,7 @@ export class Hud {
     this.finder(alive, p, cam, w, h, game); this.cls('grip', 'on', !!p.grabbed);
     if (p.gas && p.hooked) { this.reeled += dt; if (this.hint === 2 && this.reeled > 0.6) this.nextHint(); }
     if (this.hint === 0 && p.pos.y < 49) this.nextHint();
-    const reach = p.aim.some((a) => a.ok && a.inRange), ok = [true, reach && !p.hooked, p.hooked, near && !knee && !front && !p.grounded][this.hint];
+    const reach = p.aim.some((a) => a.ok && a.inRange), ok = [true, !p.hooked && !p.grounded || reach && !p.hooked, p.hooked, near && !knee && !front && !p.grounded][this.hint];
     const hint = HINTS[this.hint], want = hint && ok && !game.over && !p.grabbed ? hint.id : ''; if (this.last.hint !== want) { this.last.hint = want; if (want) $('hint').innerHTML = hint.text; $('hint').classList.toggle('on', !!want); }
   }
   // Points to the closest titan: above its head from a distance, at the edge of the screen when it's out of view.

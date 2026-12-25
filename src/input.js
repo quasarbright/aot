@@ -14,8 +14,9 @@ const USED = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyF', 'KeyC', 'S
 
 export class Input {
   constructor(el) {
-    this.el = el; this.active = false; this.drag = false; this.down = new Set(); this.taps = []; this.reelPressed = false; this.slashTap = false; this.slashFresh = false; this.mouse = [false, false]; this.dx = this.dy = 0;
+    this.el = el; this.active = false; this.held = new Set(); this.drag = false; this.down = new Set(); this.taps = []; this.reelPressed = false; this.slashTap = false; this.slashFresh = false; this.mouse = [false, false]; this.dx = this.dy = 0;
     addEventListener('keydown', (e) => {
+      this.held.add(e.code);
       if (!this.active) return;
       if (USED.includes(e.code) && !e.metaKey && !e.ctrlKey) e.preventDefault();
       if (e.metaKey) return;
@@ -25,7 +26,7 @@ export class Input {
       if (e.code === 'KeyF') this.slashFresh = true;
       const t = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd' }[e.code]; if (t) this.taps.push(t);
     });
-    addEventListener('keyup', (e) => { if (e.code === 'KeyF' && this.slashFresh && this.down.has('KeyF')) this.slashTap = true; this.down.delete(e.code); });
+    addEventListener('keyup', (e) => { if (e.code === 'KeyF' && this.slashFresh && this.down.has('KeyF')) this.slashTap = true; this.down.delete(e.code); this.held.delete(e.code); }); addEventListener('blur', () => this.held.clear());
     addEventListener('mousedown', (e) => { if (!this.active) return; if (e.button === 0) this.mouse[0] = true; if (e.button === 2) this.mouse[1] = true; e.preventDefault(); });
     addEventListener('mouseup', (e) => { if (e.button === 0) this.mouse[0] = false; if (e.button === 2) this.mouse[1] = false; });
     addEventListener('contextmenu', (e) => { if (this.active || e.target === el) e.preventDefault(); });
@@ -36,6 +37,8 @@ export class Input {
     });
   }
   clear() { this.down.clear(); this.taps = []; this.mouse = [false, false]; this.reelPressed = this.slashTap = this.slashFresh = false; this.dx = this.dy = 0; }
+  // Movement keys already held when play starts count from the first moment.
+  resume() { for (const k of this.held) if (/^Key[WASD]$/.test(k)) this.down.add(k); }
   turn() { const t = [this.dx, this.dy]; this.dx = this.dy = 0; return t; }
   // What the player is asking for this step. Presses count once.
   read(look, eye) {
