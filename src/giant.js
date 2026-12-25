@@ -472,6 +472,12 @@ export class Giant {
       const w = this.t, back = w < GIANT.biteWindup, snap = !back && w < GIANT.biteWindup + 0.3, high = 13.6 - (this.down ? 3.9 : 0); q.jaw = w < GIANT.biteWindup + 0.1 ? 1 : 0;
       setRate(back ? 0.2 : snap ? 0.42 : 0.12);
       q.pitch = back ? -0.2 : snap ? clamp(0.3 + (high - aim.y) * 0.17, 0, 0.95) : 0.1; q.pelvisZ = back ? 0.5 : snap ? clamp(aim.z + 1.9 + (high - aim.y) * 0.3, -1.9, 0.2) : 0; q.twist = back ? 0 : clamp(-aim.x * 0.22, -0.55, 0.55);
+      if (a.low) { // for you at the front of its neck: chin up and jaw wide first, arms drawn back, then chin to chest with its whole back behind it, and a shake of the head
+        const out = clamp01((w - GIANT.biteWindup - 0.3) / 0.45), e = 1 - out * out * (3 - 2 * out), tilt = clamp(-aim.x * 0.12, -0.35, 0.35), after = w - GIANT.biteWindup - 0.14; setRate(back ? 0.24 : snap ? 0.5 : 0.14);
+        q.pitch = back ? -0.26 : lerp(0.08, clamp(0.34 + (high - aim.y) * 0.05, 0.3, 0.55), e); q.headPitch = back ? -0.62 : 0.72 * e; q.pelvisZ = back ? 0.8 : -0.7 * e; q.pelvisY += back ? 0.25 : -0.7 * e; q.twist = back ? 0 : tilt * e; q.headYaw = after > 0 && !back ? Math.sin(after * 24) * 0.16 * Math.exp(-after * 5) : 0;
+        for (const [n, x] of [['L', -1], ['R', 1]]) if (this.injured[n] <= 0) { q['hand' + n] = back ? V(x * 4.4, 7.6, 2.4) : V(x * lerp(2.7, 2.9, e), lerp(7.3, 7.9, e), lerp(-0.7, -2.6, e)); handRate[n] = back ? 0.16 : 0.24; }
+        return;
+      }
       if (snap) q.pelvisY += clamp(aim.y - high, 0, 0.5);
       q.headPitch = back ? -0.3 : snap ? clamp((high - aim.y) * 0.1, -0.5, 0.4) : 0; return;
     }
