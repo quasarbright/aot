@@ -217,7 +217,7 @@ function flip(q) {
 
 // A burst: something yanks you that way by the body, and your arms and legs are left streaming behind.
 // `tip` is how the whole body turns for it [forward or back, sideways]. Up and down are the forward one, turned to face the sky or the ground.
-const DIVE = 1.0, TIP = { w: [-DIVE, 0], up: [1, 0], down: [-Math.PI / 2 - DIVE, 0], s: [0.3, 0], d: [-0.12, -0.42], a: [-0.12, 0.42] };
+const DIVE = 1.0, TIP = { w: [-DIVE, 0], up: [0.78, 0], down: [-Math.PI / 2 - DIVE, 0], s: [0.3, 0], d: [-0.12, -0.42], a: [-0.12, 0.42] };
 function burstPose(q, key, t) {
   const late = smooth(t / 0.16), whip = Math.sin(t * 34) * Math.exp(-t * 5), w2 = Math.sin(t * 34 + 2.1) * Math.exp(-t * 5); // they snap straight, then shudder
   q.twist = 0; q.roll = 0; q.toe = 1; q.hips = 0.3; q.y = 0;
@@ -230,7 +230,7 @@ function burstPose(q, key, t) {
     q.footL.set(-0.62, -0.72 + 0.05 * w2, 0.2); q.footR.set(-0.36, -0.88 + 0.05 * whip, -0.06); if (key === 'a') flip(q); return;
   }
   q.pitch = lerp(0.1, -0.26, late); q.head = -0.5; q.handL.set(-0.5, 0.02 + 0.06 * whip, 0.4); q.handR.set(0.5, 0.02 + 0.06 * w2, 0.4); q.bladeL.set(-0.42 + 0.1 * whip, -0.62, 0.78); q.bladeR.set(0.42 + 0.1 * w2, -0.62, 0.78);
-  if (key === 'up') { q.pitch = lerp(0.1, -0.34, late); q.head = -0.3; q.handL.set(-0.6, 0.12 + 0.06 * whip, 0.44); q.handR.set(0.6, 0.12 + 0.06 * w2, 0.44); q.bladeL.set(-0.5 + 0.1 * whip, -0.42, 0.9); q.bladeR.set(0.5 + 0.1 * w2, -0.42, 0.9); q.footL.set(-0.27 - 0.05 * whip, -0.5, 0.78); q.footR.set(0.25 + 0.05 * w2, -0.7, 0.62); return; }
+  if (key === 'up') { q.pitch = lerp(0.1, -0.24, late); q.head = 0; q.handL.set(-0.6, 0.02 + 0.06 * whip, 0.34); q.handR.set(0.6, 0.02 + 0.06 * w2, 0.34); q.bladeL.set(-0.5 + 0.1 * whip, -0.42, 0.9); q.bladeR.set(0.5 + 0.1 * w2, -0.42, 0.9); q.footL.set(-0.27 - 0.05 * whip, -0.5, 0.78); q.footR.set(0.25 + 0.05 * w2, -0.7, 0.62); return; }
   q.footL.set(-0.2 - 0.05 * whip, -0.72, 0.62 + 0.08 * w2); q.footR.set(0.19 + 0.05 * w2, -0.92, 0.36 + 0.08 * whip);
 }
 
