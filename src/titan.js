@@ -5,6 +5,7 @@ import { V, UP, clamp, clamp01, lerp, ratio, dir, flat, angle, THREE } from './m
 import { TICK, TITAN, SLASH } from './config.js';
 import { closestOnSegment } from './world.js';
 import { clear } from './city.js';
+import { injuryPose } from './art/poses.js';
 
 export const BODY = {
   hip: 0.95, thigh: 3.95, shin: 3.95, ankle: 0.55, spine: 3.9, shoulder: 1.6, shoulderDrop: 0.1,
@@ -300,7 +301,7 @@ export class Titan {
       const mouth = this.local.mouth, x = s === 'L' ? -1 : 1;
       q['hand' + s] = V(x * (m ? 0.35 : 0.9), mouth.y - (m ? 0.5 : 1.0), mouth.z - (m ? 0.9 : 2.6)); q.headPitch = 0.15; q.headYaw = 0; q.jaw = m || 0.25; handRate[s] = 0.06; q.curl = 1.1;
     }
-    for (const s of ['L', 'R']) if (this.injured[s] > 0 && !this.dead) { q['hand' + s] = V(s === 'L' ? -2.3 : 2.3, q.pelvisY - 1.9, 0.3); }
+    if (!this.dead) { const r = { body: rate, foot: footRate, hand: handRate }; injuryPose(this, q, r); rate = r.body; footRate = r.foot; }
     if (this.dead) {
       q.fall = clamp01((this.t - 0.25) / 1.35) ** 2; q.handL.set(-2.6, 7.5, 0.6); q.handR.set(2.6, 7.5, 0.6); q.headPitch = 0.4; q.jaw = 0.5; q.headYaw = 0;
       p.fall = q.fall * (this.wasKneeling ? 0.92 : 1); footRate = 0.05;
