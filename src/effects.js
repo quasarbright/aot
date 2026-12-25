@@ -44,7 +44,7 @@ export class Effects {
   // Thin streaks rushing outward once you're really moving. They fade in slowly, so they never flicker.
   update(speed, dt, on) {
     const c = this.canvas, want = on && !this.calm ? clamp01((speed - 34) / 22) : 0, was = this.fast; this.fast += (want - this.fast) * Math.min(1, dt * 3); if (this.fast < 0.01) { if (was >= 0.01) this.pen.clearRect(0, 0, c.width, c.height); return; }
-    const w = innerWidth, h = innerHeight; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const w = this.wide || innerWidth, h = innerHeight; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     const g = this.pen, far = Math.hypot(w, h) / 2; g.clearRect(0, 0, w, h); g.fillStyle = '#f4faff';
     for (const l of this.lines) {
       l.d += dt * l.v * (0.5 + speed / 60); if (l.d > 1) { l.d = 0; l.a = (l.a + 2.4) % 6.283; }
