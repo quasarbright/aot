@@ -1,4 +1,4 @@
-// What Ymir looks like: the first frost giant, pale and gaunt, under slabs of ice so old it has gone black.
+// What Ymir looks like: the first ice giant, pale and gaunt, under slabs of ice so old it has gone black.
 // His armor comes off a plate at a time, and each plate has one crack where the light inside leaks out.
 import { THREE, V, clamp01, lerp, rng, dir } from '../math.js';
 import { Skin, Body } from './body.js';
