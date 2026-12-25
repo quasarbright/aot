@@ -39,7 +39,7 @@ kbd { display: inline-block; min-width: 32px; padding: 2px 9px 3px; background: 
 #taps[data-state=late] kbd { animation: late .3s; } @keyframes late { 25%, 75% { transform: translateX(-5px); } 50% { transform: translateX(5px); } } body.calm #taps[data-state=late] kbd { animation: none; }
 body.teaching .tally, body.teaching #burst em { display: none; }
 #cross, .mark { --s: 40px; width: var(--s); height: var(--s); margin: calc(var(--s) / -2); }
-#cross { transform: translate(50vw, 50dvh); transition: opacity .1s; } #cross.under { opacity: 0; } #cross path { fill: #fff; } #cross path, #finder path { stroke: var(--navy); stroke-width: 3.5; paint-order: stroke; stroke-linejoin: round; }
+#cross { transform: translate(50vw, 50dvh); transition: opacity .1s .25s; } #cross.under { opacity: 0; transition-delay: 0s; } /* comes back a moment late, so it never flickers */ #cross path { fill: #fff; } #cross path, #finder path { stroke: var(--navy); stroke-width: 3.5; paint-order: stroke; stroke-linejoin: round; }
 .mark, #nape { filter: drop-shadow(1.2px 0 0 var(--navy)) drop-shadow(-1.2px 0 0 var(--navy)) drop-shadow(0 1.2px 0 var(--navy)) drop-shadow(0 -1.2px 0 var(--navy)); }
 .mark { visibility: hidden; } .mark.on { visibility: visible; } .mark path { fill: none; stroke-width: 3; } .mark .reach { stroke: #8ff0c0; } .mark.flesh .reach { stroke: #ffd257; } .mark .miss { stroke: #ff8f7a; visibility: hidden; }
 .mark.far .reach { visibility: hidden; } .mark.on.far .miss { visibility: visible; } .mark.flash.on { animation: miss .3s; } @keyframes miss { 0%, 60% { stroke-width: 6; } }
