@@ -78,6 +78,7 @@ export const SCENES = [
   // Ymir's model on its own: nothing here can hurt you, and you can't hurt him yet.
   { id: 'ymir', name: 'Ymir: stands, walks, roars, grabs, kneels, falls', states: [], set(g, c) { spot(g, c, V(0, 1.03, 60), Math.PI, 0.35); g.boss = new YmirShow(V(0, 0, 125), 0, MOMENTS); }, act(g) { g.boss.tick(TICK); } },
   { id: 'ymir-armor', name: 'Ymir: his armor comes off plate by plate', states: [], set(g, c) { spot(g, c, V(0, 1.03, 72), Math.PI, 0.35); g.boss = new YmirShow(V(0, 0, 105), 0, BREAKING); }, act(g) { g.boss.tick(TICK); } },
+  { id: 'victory', name: 'The win: standing on Ymir’s head', states: [], set(g) { g.score = 18450; g.kills = 26; }, act(g) { if (!g.won) { g.win(); g.won.time = 1122; } } },
   // These four play themselves, over and over.
   ...[['wallside', 'Wall run along a wall, then jump off'], ['wallup', 'Wall run straight up, then hop'], ['wallflip', 'Wall run straight up, then backflip'], ['knees', 'Knee slide from a fast landing']].map(([id, name]) => ({ id, name, states: [], set(g, c) { start(g, c, id); }, act(g) { return drill(g, id); } })),
   ...MOVES, // the rest of the gym: every move, pose and effect, in src/moves.js

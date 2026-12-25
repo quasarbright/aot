@@ -211,7 +211,7 @@ export class YmirArt {
     const X = V(1, 0, 0), hung = (n, from, parent, a) => this.body.bones[n].matrix.copy(parent).multiply(step.compose(B[n].clone().sub(B[from]), turn.setFromAxisAngle(X, a), one));
     hung('jaw', 'neck', head, -jaw); const nod = Math.asin(Math.max(-1, Math.min(1, V(0, 0, -1).transformDirection(this.body.bones.jaw.matrix).y))); hung('beardA', 'jaw', this.body.bones.jaw.matrix, this.lag[0] - nod + Math.sin(this.time * 0.9) * 0.015); hung('beardB', 'beardA', this.body.bones.beardA.matrix, this.lag[1] - this.lag[0] + Math.sin(this.time * 0.9 - 0.8) * 0.03);
     this.shut += ((y.blind > 0 ? 1 : 0) - this.shut) * (1 - Math.exp(-dt * 12)); this.lids.visible = this.shut > 0.4; this.eyes.visible = !this.lids.visible;
-    this.skin.userData.glow.value = y.dead ? Math.max(0, 1 - (y.t || 0) / 1.5) : 1; this.eyes.material.color.setScalar(0.12 + 0.88 * this.skin.userData.glow.value);
+    this.skin.userData.glow.value = y.dead ? Math.max(0, 1 - (y.t || 0) / 1.5) : 1; this.eyes.material.color.setScalar(y.cold ? 0.05 : 0.12 + 0.88 * this.skin.userData.glow.value);
     for (const n in this.plates) {
       const q = this.plates[n], hidden = (y.covered || []).includes(n), b = beatNow(), beat = 0.55 + 0.6 * b; q.lit += (((n === 'chest' ? CRACKS.chest : hidden ? CRACKS.dim : CRACKS.bright * beat) * this.skin.userData.glow.value) - q.lit) * (1 - Math.exp(-dt * 7)); let lit = q.lit;
       if (q.breaking) { q.breaking += dt; const u = clamp01(q.breaking / 0.22); lit = lerp(lit, 2.6, u); if (u >= 1 && q.on) { q.on = false; q.breaking = 0; if (q.burst) q.burst(this.parts(n), this.group.localToWorld(j[{ arm: 'crackArm', leg: 'crackLeg', nec: 'crackNeck' }[n.slice(0, 3)] + n.slice(-1)].clone())); } }

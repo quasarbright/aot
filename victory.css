@@ -1,0 +1,14 @@
+/* the screen after Ymir falls: words on the left once the camera has pulled back (src/victory-scene.js) */
+[data-screen=won] .for-won { display: flex; }
+[data-screen=won] #menus::before { content: ''; position: fixed; inset: 0; background: linear-gradient(90deg, #14263db3, #14263d66 30%, transparent 52%); }
+.for-won, [data-screen=won] #menus::before { visibility: hidden; opacity: 0; transition: opacity .5s; } .told .for-won, .told[data-screen=won] #menus::before { visibility: visible; opacity: 1; } .calm .for-won { transition: none; }
+.for-won h2 { margin-left: 62px; }
+.for-won dl { display: flex; gap: 40px; margin: 40px 0 0 62px; font-weight: 700; } .for-won dl div { display: flex; flex-direction: column; }
+.for-won dt { font-size: 18px; } .for-won dd { margin: 0; font-size: 34px; font-variant-numeric: tabular-nums; }
+.for-won dt, .for-won dd { white-space: nowrap; paint-order: stroke; -webkit-text-stroke: 6px var(--navy); stroke-linejoin: round; }
+.for-won .items { margin-top: 90px; }
+@media (max-aspect-ratio: 105/100) {
+  .for-won .items { position: fixed; bottom: 58px; margin: 0; }
+  [data-screen=won] #menus::before { background: linear-gradient(#14263d99, transparent 32%, transparent 66%, #14263d99); }
+}
+@media (max-aspect-ratio: 105/100) and (max-height: 600px) { .for-won h2 { zoom: .7; margin-left: 88px; } .for-won dl { margin-top: 24px; } .for-won .items { zoom: .84; bottom: 56px; } }

@@ -14,6 +14,7 @@ export const POSES = {
   'wound up': { ...air, primed: true }, 'wound up standing': { heldSlash: true }, 'wound up running': { heldSlash: true, runSpeed: 10 },
   'running along a wall on the right': { ...air, wall: 1, wallRun: { kind: 'side', side: 1, t: 0.5, steps: 0.5, n: V(-1, 0, 0) }, wallNormal: V(-1, 0, 0) }, 'running along a wall on the left': { ...air, wall: 1, wallRun: { kind: 'side', side: -1, t: 0.5, steps: 0.5, n: V(1, 0, 0) }, wallNormal: V(1, 0, 0) }, 'running up a wall': { ...air, speed: 12, wall: 1, wallRun: { kind: 'up', side: 1, t: 0.5, steps: 0.5, n: V(0, 0, 1) }, wallNormal: V(0, 0, 1) },
   'sliding on the knees': { sliding: true, speed: 18, runSpeed: 18 }, 'rising from the slide': { slideRise: 0.2, runSpeed: 11 },
+  victorious: { victor: true },
 };
 const tick = (p) => { p.time += 1 / 60; if (p.wallRun) p.wallRun.steps += pace(p.wallRun, p.speed) / 60; };
 const inner = (art, v) => { const o = art.pose, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-o.pitch, o.twist, o.roll, 'YXZ')); return v.clone().sub(art.joints.pelvis).applyQuaternion(q.invert()); };
@@ -25,7 +26,7 @@ const human = (art, name) => { const j = art.joints, skull = j.neck.clone().lerp
   if (b.y > a.y + 0.03) assert.ok(b.z < a.z + 0.17 - 0.5 * (b.y - a.y), `${say}: a raised elbow is behind the shoulder`);
   if (c.y > a.y + 0.22 && Math.abs(c.x) < 0.34 && c.z > -0.1) assert.ok(b.z < a.z + 0.02 && up.x * k < 0.62, `${say}: the hand is over the head with the elbow out to the side`);
   const { turn, bend } = shoulderTurn(k, up, fore); if (bend > 0.35) assert.ok(turn < 1.75 && turn > -1.95, `${say}: the upper arm is turned ${(turn * 57.3).toFixed(0)} degrees`);
-  const haft = V(0, 0, -1).applyQuaternion(art.blades[k < 0 ? 0 : 1].quaternion), wrist = j['wrist' + s].clone().sub(j['elbow' + s]).angleTo(haft); assert.ok(wrist < 1.76, `${say}: the wrist is bent ${(wrist * 57.3).toFixed(0)} degrees`);
+  const haft = V(0, 0, -1).applyQuaternion(art.blades[k < 0 ? 0 : 1].quaternion), wrist = j['wrist' + s].clone().sub(j['elbow' + s]).angleTo(haft); if (!name.includes('victorious')) /* hands rest on top of that axe, and the other hangs at the hip */ assert.ok(wrist < 1.76, `${say}: the wrist is bent ${(wrist * 57.3).toFixed(0)} degrees`);
   const un = (v) => v.applyAxisAngle(V(0, 1, 0), -art.pose.twist * art.pose.hips), t = un(j['knee' + s].clone().sub(j['hip' + s])).normalize(), shin = un(j['ankle' + s].clone().sub(j['knee' + s])).normalize();
   assert.ok(t.clone().cross(shin).x < 0.02, `${name}, ${s} knee bends the wrong way`); assert.ok(t.angleTo(shin) < LEG.fold + 0.02, `${name}, ${s} knee folded ${(t.angleTo(shin) * 57.3).toFixed(0)} degrees`); if (t.y < 0) assert.ok(Math.atan2(t.z, -t.y) < LEG.back + 0.02, `${name}, ${s} thigh too far back`); } };
 

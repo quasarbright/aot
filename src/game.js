@@ -36,7 +36,7 @@ export class Game {
     this.rand = rng(this.seed);
     this.player.reset(this.city.playerSpawn, 0); this.player.events.length = 0;
     this.titans = []; this.world.titans = this.titans; this.events = [];
-    this.time = 0; this.kills = 0; this.score = 0; this.streak = 0; this.streakLeft = 0; this.bestStreak = 0; this.over = null;
+    this.time = 0; this.kills = 0; this.score = 0; this.streak = 0; this.streakLeft = 0; this.bestStreak = 0; this.over = null; this.won = null;
     this.spawned = 0; this.look = null; this.spawnIn = 0; this.lastSpawn = -1; this.grip = 0; this.struggle = 0; this.grabTime = 0; this.heldF = false; this.dropAt = Infinity; this.playerContact = 0; this.swing = null; this.passes = []; this.lastSpeed = 0;
   }
   emit(type, data = {}) { this.events.push({ type, ...data }); }
@@ -238,5 +238,8 @@ export class Game {
     if (this.grabTime >= titan.eatAt) this.die('eaten', titan);
   }
   get grabLeft() { return this.player.grabbed ? clamp01(1 - this.grabTime / TITAN.eatTime) : 1; }
+  // The end of the fight with Ymir: call it once he's down. The page then shows the victory scene (src/victory-scene.js), and this
+  // game waits as it is, so you can keep going.
+  win() { if (this.over || this.won) return; this.won = { time: this.time }; this.emit('won', {}); }
   die(how, titan, by = how) { this.player.dead = true; this.player.prevPos.copy(this.player.pos); this.player.prevRot.copy(this.player.rot); this.player.grabbed = null; if (titan) titan.letGo(); this.player.dropHooks(); this.over = { how, by, time: this.time }; this.emit('dead', { how, point: this.player.pos.clone() }); }
 }

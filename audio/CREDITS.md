@@ -25,3 +25,12 @@ domain, https://creativecommons.org/publicdomain/zero/1.0/), checked on its page
 | bear.wav | Bear Angry Growl | celldroid | https://freesound.org/s/763026/ |
 | beast.wav | Roar (a person's growl, pitched) | waxsocks | https://freesound.org/s/410343/ |
 | camel.wav | G12-05-Camel Grunt | craigsmith | https://freesound.org/s/437937/ |
+
+# Music
+
+| File | Song | By |
+|---|---|---|
+| you-saved-the-kingdom.mp3 | you saved the kingdom | Mike (quasarbright) |
+
+It's Mike's own work and isn't Creative Commons Zero like the recordings above. The file is a smaller copy of the
+original, which isn't in this repo.

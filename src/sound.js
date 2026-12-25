@@ -6,13 +6,16 @@ const CLIPS = ['air', 'blast', 'snap', 'thump', 'line', 'drag', 'clank', 'clonk'
 const ICE = 'mix', VOICE = 'beast';
 // Only a giant that was sliced in two lands with a crash. A melted one sinks and a shattered one is already in pieces.
 export const quietFall = (e) => !!(e.heavy && e.titan.dead && e.titan.rank && e.titan.rank !== 'iced');
+// The song for beating Ymir, played once from its start.
+const SONG = 'you-saved-the-kingdom';
 const clampv = (x) => Math.max(0, Math.min(1, x));
 export class Sound {
-  constructor(volume = 0.7) { this.volume = volume; this.ctx = null; this.clips = {}; this.files = typeof fetch === 'function' && typeof window !== 'undefined' ? CLIPS.map((n) => [n, fetch(new URL(`../audio/${n}.wav`, import.meta.url)).then((q) => (q.ok ? q.arrayBuffer() : null)).catch(() => null)]) : []; }
+  constructor(volume = 0.7) { this.volume = volume; this.ctx = null; this.clips = {}; this.files = typeof fetch === 'function' && typeof window !== 'undefined' ? [...CLIPS.map((n) => [n, `${n}.wav`]), [SONG, `${SONG}.mp3`]].map(([n, file]) => [n, fetch(new URL(`../audio/${file}`, import.meta.url)).then((q) => (q.ok ? q.arrayBuffer() : null)).catch(() => null)]) : []; }
   start() {
     if (this.ctx) { this.ctx.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     const c = this.ctx = new C(); this.out = c.createGain(); this.out.gain.value = this.volume; const comp = c.createDynamicsCompressor(); this.out.connect(comp).connect(c.destination);
+    this.music = c.createGain(); this.music.gain.value = this.volume; this.music.connect(c.destination); // past the compressor, so a song sounds the way it was mixed
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const loop = (type, f, q) => { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(b).connect(g).connect(this.out); s.start(0, Math.random()); return { b, g }; };
     this.wind = loop('lowpass', 160, 0.6); this.gas = loop('bandpass', 2600, 0.5); this.scrape = loop('bandpass', 900, 0.7); // a hand along a wall, or knees through snow
@@ -24,9 +27,11 @@ export class Sound {
     // An echo off the houses, for voices and the biggest breaks.
     this.echo = c.createGain(); this.echo.gain.value = 0.32; const soft = c.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 1500; for (const [d, v] of [[0.17, 1], [0.33, 0.55], [0.52, 0.28]]) { const l = c.createDelay(1), g = c.createGain(); l.delayTime.value = d; g.gain.value = v; this.echo.connect(l).connect(g).connect(soft); } soft.connect(this.out);
   }
-  setVolume(v) { this.volume = v; if (this.ctx) this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02); }
+  setVolume(v) { this.volume = v; if (this.ctx) for (const o of [this.out, this.music]) o.gain.setTargetAtTime(v, this.ctx.currentTime, 0.02); }
   pause() { if (this.ctx) this.ctx.suspend(); }
-  hush() { if (this.ctx) for (const l of [this.wind, this.gas, this.scrape, this.rush, this.drum, { g: this.reel }]) l.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05); }
+  hush() { this.stopSong(); if (this.ctx) for (const l of [this.wind, this.gas, this.scrape, this.rush, this.drum, { g: this.reel }]) l.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05); }
+  playSong(name) { const buf = this.clips[name], c = this.ctx; if (!buf) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.connect(g).connect(this.music); s.start(); this.song = { s, g }; }
+  stopSong() { if (!this.song) return; const { s, g } = this.song, t = this.ctx.currentTime; g.gain.setTargetAtTime(0, t, 0.08); s.stop(t + 0.5); this.song = null; }
   // A burst of filtered noise that sweeps from one pitch to another.
   puff({ from, to = from, time, gain, q = 1, type = 'bandpass', at = 0, attack = 0.004 }) {
     const c = this.ctx, t = c.currentTime + at, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(from, t); b.frequency.exponentialRampToValueAtTime(to, t + time);
@@ -115,6 +120,7 @@ export class Sound {
       case 'grabbed': this.tone({ from: 120, to: 48, time: 0.4, gain: 1.26 }); this.clip('icecrunch', { gain: 0.9, rate: 0.6 * r, time: 0.8 }); this.clip('icecrack', { gain: 0.5, rate: 0.5, at: 0.12 }); this.puff({ from: 1300, to: 220, time: 0.22, gain: 1.54, q: 0.7 }); this.puff({ from: 420, to: 260, time: 0.5, gain: 0.49, q: 1.5, at: 0.12, attack: 0.1 }); break;
       case 'tug': this.clip('icecrunch', { gain: 0.5, rate: 1.15 * r, time: 0.16 }); this.puff({ from: 900 * r, to: 420, time: 0.07, gain: 1.1, q: 1.2 }); break;
       case 'stun': this.tone({ from: 130, to: 42, time: 0.4, gain: 1.2 }); this.puff({ from: 700, to: 120, time: 0.3, gain: 2.4, q: 0.6 }); if (e.kind === 'stomp') this.clip('thump', { gain: 1, rate: 0.6 * r }); break;
+      case 'won': this.hush(); this.playSong(SONG); break; // everything else goes quiet for it
       case 'dead': this.puff({ from: 900, to: 90, time: 0.6, gain: 0.9, q: 0.7 }); this.tone({ from: 120, to: 38, time: 0.7, gain: 0.6 }); break;
     }
   }
@@ -142,5 +148,5 @@ export const BOARD = [
   ['Left Hook Fires', { type: 'fire', side: 0 }], ['Right Hook Fires', { type: 'fire', side: 1 }], ['Hook Bites a Wall', { type: 'attach', side: 0, point: here() }], ['Hook Bites a Giant', { type: 'attach', point: here(), titan: at() }], ['Hook Lets Go', { type: 'release' }], ['Hook Out of Reach', { type: 'nohook' }],
   ['Burst', { type: 'burst' }], ['Spin Out of a Hand', { type: 'spin' }], ['Burst Is Empty', { type: 'noburst' }], ['Axes Ready', { type: 'ready' }], ['Slash', { type: 'slash' }], ['Kill: Melted', kill('melted')], ['Kill: Sliced and Iced', kill('iced')], ['Kill: Shattered', kill('shattered')], ['Heel Cut', { type: 'knee', ...hurt }], ['Eyes Cut', { type: 'eyes', ...hurt }], ['Hand Cut', { type: 'evade', ...hurt }], ['Break Free', { type: 'escape' }], ['Tug at the Hand', { type: 'tug' }], ['Kicked', { type: 'stun', kind: 'kick' }], ['Stomped', { type: 'stun', kind: 'stomp' }], ['Miss', { type: 'miss' }],
   ['Jump', { type: 'jump' }], ['Soft Landing', { type: 'land', fall: 4 }], ['Hard Landing', { type: 'land', fall: 30 }], ['Hit a Giant', { type: 'bump' }], ['Onto a Wall', { type: 'wallrun', kind: 'side' }], ['Step on a Wall', { type: 'wallstep' }], ['Wall Jump', { type: 'walljump', kind: 'side' }], ['Backflip off a Wall', { type: 'walljump', kind: 'flip' }], ['Knee Slide', { type: 'slide', speed: 30 }],
-  ['Giant Step, Near', { type: 'step', titan: at() }], ['Giant Step, Far', { type: 'step', titan: at(0, -45) }], ['Giant Falls to a Knee', { type: 'step', titan: at(), heavy: true }], ['Sliced Giant Lands', { type: 'step', titan: { ...at(), dead: true, rank: 'iced' }, heavy: true }], ['Giant Reaches', { type: 'attack', kind: 'grab', titan: at() }], ['Giant Reaches Behind It', { type: 'attack', kind: 'back', titan: { ...at(), point: () => here() } }], ['Giant Bites', { type: 'attack', kind: 'bite', titan: at() }], ['Grabbed', { type: 'grabbed' }], ['Death', { type: 'dead' }],
+  ['Giant Step, Near', { type: 'step', titan: at() }], ['Giant Step, Far', { type: 'step', titan: at(0, -45) }], ['Giant Falls to a Knee', { type: 'step', titan: at(), heavy: true }], ['Sliced Giant Lands', { type: 'step', titan: { ...at(), dead: true, rank: 'iced' }, heavy: true }], ['Giant Reaches', { type: 'attack', kind: 'grab', titan: at() }], ['Giant Reaches Behind It', { type: 'attack', kind: 'back', titan: { ...at(), point: () => here() } }], ['Giant Bites', { type: 'attack', kind: 'bite', titan: at() }], ['Grabbed', { type: 'grabbed' }], ['Death', { type: 'dead' }], ['Ymir Is Beaten (Song)', { type: 'won' }],
 ];

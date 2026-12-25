@@ -8,6 +8,7 @@
 - The movement rebuilt with our own code, playing the same.
 - Ymir, the boss, on the 25th kill, once the town works well.
 - A practice titan that doesn't fight back.
+- The Ymir fight calls `game.win()` when he falls. That plays the victory scene and Mike’s song; it’s in the gym as `victory`.
 
 ## Maybe
 - An ice level where you skate for extra speed.

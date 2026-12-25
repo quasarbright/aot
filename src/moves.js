@@ -148,7 +148,7 @@ export const MOVES = [
 const own = { group: 'Play It Yourself', play: true };
 export const ABOUT = {
   ymir: { group: 'Ymir', name: 'Everything Ymir does', time: 36, on: 'boss', cam: [0.15, -0.04, 50] }, 'ymir-armor': { group: 'Ymir', name: 'Ymir’s armor breaking, piece by piece', time: 28, on: 'boss', cam: [0.15, -0.04, 50] },
-  unaware: own, feel: own, street: own, gas: own, empty: own, wall: own, six: { ...own, name: 'Six giants at once' },
+  victory: { group: 'Ymir', name: 'You beat him: the victory scene', play: true }, unaware: own, feel: own, street: own, gas: own, empty: own, wall: own, six: { ...own, name: 'Six giants at once' },
   reach: { group: 'Getting Caught', time: 5, on: 'hero', cam: [2.3, 0.12, 15], view: 'game' }, turn: { group: 'Giants Moving', hide: true }, grab: { hide: true }, grab2: { hide: true }, grab3: { group: 'Getting Caught', name: 'Swallowed, as you see it', time: 6.5, on: 'hero', view: 'game', cam: [2.4, 0.1, 13] }, spin: { group: 'Getting Caught', name: 'Grabbed, then spinning free', time: 3.7, on: 'hero', cam: [2.4, 0.1, 12], shows: ['grabbed', 'spin'] },
   ...Object.fromEntries(['w', 's', 'a', 'd', 'up', 'down'].map((k) => [`burst-${k}`, { group: 'Bursts', time: 2.4, on: 'hero', cam: [2.2, 0.15, 5], shows: [`burst-${k}`] }])),
   stomp: { hide: true }, kick: { group: 'Getting Caught', time: 5, on: 'hero', cam: [2.2, 0.05, 7], shows: ['stunned'] }, crush: { group: 'Getting Caught', time: 6, on: 'hero', cam: [2.2, 0.1, 7], shows: ['stunned'] }, back: { group: 'Getting Caught', time: 10, on: 'hero', faces: 'body', cam: [-1.9, 0.2, 8] },
