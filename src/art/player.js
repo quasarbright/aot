@@ -238,6 +238,11 @@ export class PlayerArt {
       if (still) { q.footL.set(-0.24, -1, lerp(0.36, 0.3, e)); q.footR.set(0.22, -1, lerp(-0.34, -0.38, e)); } // a deep lunge
       else if (p.grounded) { q.footL.copy(legs[0]); q.footR.copy(legs[1]); } else { q.footL.set(-0.12, lerp(-0.68, -0.8, e), lerp(0.7, 0.42, e)); q.footR.set(0.14, lerp(-0.54, -0.7, e), lerp(-0.14, 0.3, e)); } // one knee driven up, the other leg stretched out behind
       if (!cutting) { const wide = 0.32 * Math.exp(-this.windup * 13); q.handL.add(V(-wide, 0, -wide * 0.7)); q.handR.add(V(wide, 0, -wide * 0.5)); } // the hands go up round the head
+      if (cutting) { // the hands are done early, then the weight keeps going: hips catch up, chest sinks past them, legs swing round last
+        const after = clamp01(((p.attacking ? p.slash : this.swing) - 0.1) / 0.16), carry = after * after * (3 - 2 * after);
+        q.hips = lerp(0.35, 0.62, carry); q.twist += 0.1 * carry; q.pitch += 0.12 * carry; q.roll -= 0.1 * carry; q.handL.y -= 0.03 * carry; q.handR.y -= 0.03 * carry;
+        if (!p.grounded) { q.footL.x -= 0.1 * carry; q.footL.z -= 0.25 * carry; q.footR.x += 0.14 * carry; q.footR.z += 0.2 * carry; }
+      } else { const breath = Math.sin(this.windup * 7.5) * clamp01(this.windup * 2 - 0.4); q.twist -= 0.035 * breath; q.pitch -= 0.02 * breath; q.handL.y += 0.008 * breath; q.handR.y += 0.008 * breath; } // held tight, never frozen
       if (cutting) { fast = 90; rate = 60; feet = 16; } else { fast = 20; rate = 16; }
     } else this.windup = 0;
     if (p.evade) { q.pitch = 0.4; q.twist = p.evade.t * 6.28; q.hips = 1; for (const n of ['handL', 'handR', 'bladeL', 'bladeR', 'footL', 'footR']) q[n].applyAxisAngle(V(0, 1, 0), q.twist); }
