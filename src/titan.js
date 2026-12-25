@@ -93,7 +93,7 @@ export class Titan {
   out(v) { return V(v.x * this.cos + v.z * this.sin + this.pos.x, v.y + this.pos.y, -v.x * this.sin + v.z * this.cos + this.pos.z); }
   in(p) { const x = p.x - this.pos.x, z = p.z - this.pos.z; return V(x * this.cos - z * this.sin, p.y - this.pos.y, x * this.sin + z * this.cos); }
   capsules() { return this.shape; }
-  point(part) { return part === 'nape' ? this.joints.nape : this.joints[part]; }
+  point(part) { return this.joints[part] && this.joints[part].clone(); } // a copy, so nobody can move the titan's own joint
   get forward() { return V(-this.sin, 0, -this.cos); }
   hand(s) { return this.joints['wrist' + s].clone().lerp(this.joints['fingers' + s], 0.6); }
   // A hook remembers where along a bone it bit, so it rides the bone as it moves.

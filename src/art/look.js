@@ -3,7 +3,7 @@
 import { THREE, V } from '../math.js';
 
 export const SUN = V(-0.72, 0.62, 0.3).normalize();
-export const LIGHT = { sun: 0xffd9a8, sunPower: 3.1, sky: 0xbdbdee, bounce: 0x7a5468, fill: 1.75, haze: 0xe9c7ad };
+export const LIGHT = { sun: 0xffdcb4, sunPower: 2.7, sky: 0xb9caf2, bounce: 0x8193bd, fill: 1.7, haze: 0xd6dcee };
 
 export function addLights(scene) {
   const fill = new THREE.HemisphereLight(LIGHT.sky, LIGHT.bounce, LIGHT.fill), sun = new THREE.DirectionalLight(LIGHT.sun, LIGHT.sunPower);
@@ -18,4 +18,28 @@ export function poly({ rim = 0.35, flat = true, ...o } = {}) {
     outgoingLight += edge * ${rim.toFixed(3)} * vec3(0.62, 0.72, 1.0) * (0.25 + diffuseColor.rgb);
     #include <opaque_fragment>`); };
   m.customProgramCacheKey = () => 'poly' + rim; return m;
+}
+
+// Cracks spread out from up to five wounds, along jagged lines fixed in the ice. Each is a center (as the
+// body stands at rest) and how far it has run.
+const CRACKS = `varying vec3 vRest; uniform vec4 uCracks[5]; uniform vec4 uRime;
+float zig(float x) { return abs(fract(x) - 0.5) * 2.0 - 0.5; }
+float vein(vec3 p, vec3 n, float k) { float d = dot(p, n) * k + 0.34 * zig(dot(p, n.zxy) * 0.62) + 0.13 * zig(dot(p, n.yzx) * 1.9); return abs(fract(d) - 0.5) / k; }
+float cracked(vec3 p) { float on = 0.0; for (int i = 0; i < 5; i++) { float r = uCracks[i].w; if (r <= 0.0) continue; float d = distance(p, uCracks[i].xyz) / r; if (d < 1.0) on = max(on, 1.0 - d * d); } if (on <= 0.0) return 0.0;
+  float v = min(vein(p, vec3(0.80, 0.52, 0.30), 0.62), min(vein(p, vec3(-0.48, 0.80, 0.36), 0.55), vein(p, vec3(0.22, -0.35, 0.91), 0.7))); return 1.0 - smoothstep(0.035, 0.05, v / (0.3 + on)); }
+`;
+
+// Ice: light comes through from behind, and any face colored brighter than white shines on its own.
+export function ice() {
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), glow = { value: 1 }, frost = { value: 0 }, cracks = { value: Array.from({ length: 5 }, () => new THREE.Vector4(0, 0, 0, 0)) }, rime = { value: new THREE.Vector4(0, 0, 0, 0) }; m.userData = { glow, frost, cracks, rime };
+  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uGlow: glow, uFrost: frost, uCracks: cracks, uRime: rime, uSun: { value: SUN } }); s.vertexShader = 'varying vec3 vRest;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position;'); s.fragmentShader = CRACKS + 'uniform float uGlow; uniform float uFrost; uniform vec3 uSun;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `
+    vec3 toEye = normalize(vViewPosition), sunV = normalize((viewMatrix * vec4(uSun, 0.0)).xyz);
+    float edge = pow(1.0 - clamp(dot(toEye, normal), 0.0, 1.0), 2.0), through = pow(clamp(dot(-toEye, sunV), 0.0, 1.0), 2.0);
+    float glint = pow(clamp(dot(reflect(-sunV, normal), toEye), 0.0, 1.0), 24.0);
+    if (max(vColor.r, max(vColor.g, vColor.b)) > 1.5) outgoingLight = mix(vec3(0.16, 0.28, 0.42), min(vColor.rgb * 0.3, vec3(1.0)), uGlow);
+    else { outgoingLight += diffuseColor.rgb * (edge * 0.55 + through * 0.9) * vec3(0.7, 1.0, 1.1) + glint * 0.35; outgoingLight = mix(outgoingLight, vec3(0.80, 0.86, 0.93) * (0.55 + 0.45 * dot(outgoingLight, vec3(0.33))), uFrost); }
+    if (uRime.w > 0.0) { float q = distance(vRest, uRime.xyz) + 0.9 * zig(dot(vRest, vec3(0.7, 0.4, 0.5))) + 0.5 * zig(dot(vRest, vec3(-0.9, 1.3, 0.6))); outgoingLight = mix(outgoingLight, outgoingLight * 0.45 + vec3(0.42, 0.5, 0.6), 0.8 * (1.0 - smoothstep(uRime.w - 0.5, uRime.w, q))); }
+    float split = cracked(vRest); outgoingLight *= mix(vec3(0.5, 0.56, 0.68), vec3(1.0), uGlow); outgoingLight = mix(outgoingLight, mix(vec3(0.24, 0.4, 0.6), vec3(0.62, 0.98, 1.0), uGlow), split);
+    #include <opaque_fragment>`); };
+  m.customProgramCacheKey = () => 'ice'; return m;
 }

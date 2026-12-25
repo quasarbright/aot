@@ -65,7 +65,7 @@ export class Body {
   // turns: how far each of the torso and head bones is twisted about the vertical
   pose(joints, turns = {}) {
     const q = new THREE.Quaternion(), y = new THREE.Quaternion(), up = V(0, 1, 0), one = V(1, 1, 1);
-    this.parts.forEach(([name, a, b], i) => {
+    this.parts.forEach(([name, a, b], i) => { if (!joints[b]) return; // posed by its owner
       const d = joints[b].clone().sub(joints[a]).normalize(), t = turns[name] || 0;
       y.setFromAxisAngle(up, t); d.applyQuaternion(y.clone().invert());
       if (this.hinge[i]) { const f = (along, h) => { const x = h.clone().addScaledVector(along, -h.dot(along)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, along, x.clone().cross(along))); }; q.copy(f(d, joints['hinge' + name.slice(-1)])).multiply(f(this.rest[i], this.hinge[i]).invert()); }
