@@ -35,8 +35,8 @@ const on = (test) => ({ start() {}, tick(t, g, input, events) { if (events.some(
 export const BUTTONS = { jump: 'Jump', burstDown: 'Down', slash: 'Slice' }; // what the on-screen buttons say
 // `thumb` is how a lesson goes on a touch screen, where it's different.
 export const STEPS = [
-  { id: 'left', thumb: { line: ['Drag to look at a house. When a green mark shows, tap to throw a hook there.'], ...hold() }, line: ['Look at a house until a green mark shows, then hold', k('hookL'), 'to hook it'], ...hold(0) },
-  { id: 'right', thumb: { line: ['Tap twice, fast, to throw both hooks'], ...hold('both') }, line: ['Now hold', k('hookR'), 'for your other hook'], ...hold(1) },
+  { id: 'left', thumb: { line: ['Drag to look at a house. When a green mark shows, tap to shoot a hook there.'], ...hold() }, line: ['Look at a house until a green mark shows, then hold', k('hookL'), 'to hook it'], ...hold(0) },
+  { id: 'right', thumb: { line: ['Tap twice, fast, to shoot both hooks'], ...hold('both') }, line: ['Now hold', k('hookR'), 'for your other hook'], ...hold(1) },
   { id: 'air', thumb: { line: ['Hook three houses without landing. The arrows steer you in the air.'] }, line: ['Hook three houses without landing.', k('forward'), k('left'), k('back'), k('right'), 'steer you in the air.'], of: HOOKS, count: 'hooks',
     start(t) { t.count = 0; t.last = null; },
     tick(t, g, input, events) { // each hook has to land somewhere new
