@@ -68,6 +68,13 @@ export function closestOnSegment(p, a, b) {
   return a.clone().addScaledVector(ab, l ? Math.min(1, Math.max(0, p.clone().sub(a).dot(ab) / l)) : 0);
 }
 
+// The spot on the segment a to b that comes closest to a ray, and the spot on the ray.
+export function nearestToRay(o, d, a, b) {
+  const u = b.clone().sub(a), w = a.clone().sub(o), uu = u.lengthSq(), ud = u.dot(d), wd = w.dot(d), wu = w.dot(u), k = uu - ud * ud;
+  let s = k > 1e-9 ? Math.min(1, Math.max(0, (ud * wd - wu) / k)) : 0; const t = Math.max(0, wd + s * ud); if (!t && uu) s = Math.min(1, Math.max(0, -wu / uu));
+  return { on: a.clone().addScaledVector(u, s), line: o.clone().addScaledVector(d, t) };
+}
+
 export class World {
   constructor(convexes = [], bounds = null) { this.convexes = convexes; this.bounds = bounds; this.titans = []; }
 

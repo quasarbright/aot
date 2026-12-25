@@ -2,8 +2,8 @@
 // The rules and their order follow the reference game step by step, because the order is part of
 // the feel. No drawing here.
 import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards, curve } from './math.js';
-import { TICK, GRAVITY, SPEED, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, CAMERA, FEEL, EASE, AIR, KNEE } from './config.js';
-import { SOLID, OBSTACLE, HOOKABLE, TITAN } from './world.js';
+import { TICK, GRAVITY, SPEED, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, CAMERA, FEEL, EASE, AIR, KNEE, SNAP } from './config.js';
+import { SOLID, OBSTACLE, HOOKABLE, TITAN, nearestToRay } from './world.js';
 import { tickWallRun } from './wallrun.js';
 
 const forceCurve = curve([[0, 1, 0, 0], [1, 0, -2.423, -2.423]]);
@@ -49,7 +49,7 @@ export class Player {
     this.axisX = 0; this.lowPass = 0; this.gasTime = 0;
     this.tank = BURST.tank; this.tankDrain = 0; this.tankWait = 0;
     this.burst = null; this.burstTurn = null; this.burstAnim = 0; this.burstAt = -9; this.tap = { key: null, at: -9 }; this.burstKind = 0;
-    this.wallRun = this.flip = this.kick = this.wallUsed = this.leftWall = null; this.slipped = [false, false]; this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
+    this.wallRun = this.flip = this.kick = this.wallUsed = this.leftWall = null; this.slipped = [false, false]; this.snappedTo = null; this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
     this.primed = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false, false]; this.heldSlash = false; this.slashDrops = false;
     this.gas = false; this.grabbed = null; this.dead = false; this.evade = null;
@@ -488,21 +488,40 @@ export class Player {
   }
 
   // --- hooks ----------------------------------------------------------------------------------
+  // A small help with aiming: close to a neck you can see, the hook goes for the neck, and just off a giant's body it goes for the body.
+  snapAim(range) {
+    const { eye, look } = this.input, deg = THREE.MathUtils.degToRad, straight = this.world.raycast(eye, look, range, HOOKABLE); let best = null;
+    const reach = (titan, spot, most, degrees) => { // the hook must really be able to land there
+      const to = spot.clone().sub(eye), d = to.length(), along = to.dot(look); if (along < 3 || d > range || straight && !straight.titan && straight.dist < d * 0.6) return null; // aiming at something much closer means that
+      const off = to.clone().addScaledVector(look, -along).length(); if (off > Math.min(most, Math.tan(deg(degrees)) * along) * (this.snappedTo === titan ? SNAP.keep : 1)) return null;
+      const hit = this.world.raycast(eye, dir(to), range, HOOKABLE); return hit && hit.titan === titan ? { hit, off } : null;
+    };
+    for (const titan of this.world.titans) {
+      if (titan.dead || titan.pos.distanceTo(eye) > range + 14) continue;
+      const neck = reach(titan, titan.point('nape'), SNAP.neckMost, SNAP.neck); if (neck && (!best || !best.neck || neck.off < best.off)) { best = { ...neck, neck: true }; continue; }
+      if (straight && straight.titan || best && best.neck) continue; // already on a giant
+      for (const c of titan.capsules()) { // the spot on this bone nearest the line you're aiming along, just inside its surface
+        const s = nearestToRay(eye, look, c.a, c.b), out = s.on.clone().sub(s.line), gap = out.length() - c.r; if (gap > SNAP.bodyMost * SNAP.keep) continue;
+        const body = reach(titan, s.on.clone().addScaledVector(dir(out), -c.r * 0.9), SNAP.bodyMost + c.r * 0.1, SNAP.body + 0.5); if (body && (!best || body.off < best.off)) best = body;
+      }
+    }
+    return best && best.hit;
+  }
   // Looks well past the hooks' reach, so you can be told when something is too far.
   aimHooks() {
     const { input } = this;
     const range = this.hookRange(input.look);
     const mask = input.lock ? TITAN : HOOKABLE;
     const camRight = rightOf(dir(flat(input.look)));
-    const f = dir(flat(this.forward));
+    const f = dir(flat(this.forward)), snapped = input.snap && !input.split ? this.snapAim(range) : null; this.snappedTo = snapped && snapped.titan;
     for (const i of [0, 1]) {
       const sign = i ? 1 : -1, aim = this.aim[i];
       let hit = null;
       if (input.split) {
         for (let k = 0, s = 0.05; k < 15 && !hit; k++, s += 0.025) hit = this.world.raycast(this.pos, dir(input.look.clone().addScaledVector(camRight, s * sign)), range, mask);
         if (!hit) hit = this.world.raycast(this.pos, dir(input.look.clone().addScaledVector(camRight, 0.2 * sign)), 500, mask);
-      } else hit = this.world.raycast(input.eye.clone().addScaledVector(camRight, 0.05 * sign), input.look, 500, mask);
-      aim.ok = !!hit;
+      } else hit = snapped || this.world.raycast(input.eye.clone().addScaledVector(camRight, 0.05 * sign), input.look, 500, mask);
+      aim.ok = !!hit; aim.snapped = !input.split && !!snapped;
       if (hit) { aim.point = hit.point; aim.titan = hit.titan || null; aim.bone = hit.bone; aim.normal = hit.normal; aim.kind = hit.kind; }
       aim.inRange = false;
       if (hit) {

@@ -37,10 +37,13 @@ function boot() {
     settings[key] = store.get(key, d); const all = []; const set = (v) => { settings[key] = +v; store.set(key, v); if (key === 'volume') sound.setVolume(v / 100); for (const [e, o] of all) { e.value = v; o.textContent = v; } };
     for (const box of document.querySelectorAll('.settings')) { const l = document.createElement('label'), e = document.createElement('input'), o = document.createElement('output'); Object.assign(e, { type: 'range', min, max, value: settings[key], className: key, oninput: () => set(e.value) }); o.textContent = settings[key]; l.append(name, e, o); box.append(l); all.push([e, o]); }
   }
-  // Less flashing and shaking: no flashes, shake or stopping. It starts on when the computer asks for less motion.
-  settings.calm = store.get('calm', matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0); const boxes = [], setCalm = (v) => { settings.calm = v ? 1 : 0; store.set('calm', settings.calm); view.calm = chase.calm = hud.effects.calm = !!v; for (const b of boxes) b.checked = !!v; };
-  for (const box of document.querySelectorAll('.settings')) { const l = document.createElement('label'), b = document.createElement('input'); l.className = 'tick'; b.type = 'checkbox'; b.onchange = () => setCalm(b.checked); l.append('Less flashing and shaking', b); box.append(l); boxes.push(b); }
-  setCalm(settings.calm); if (scene && scene.feel) feelPanel();
+  // Yes or no settings, on the start and pause screens. Less flashing and shaking means no flashes, shake or stopping, and starts on when the computer asks for less motion.
+  for (const [key, name, d, use] of [['snap', 'Snap hooks to giants', 1, (v) => { input.snap = v; }], ['calm', 'Less flashing and shaking', matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0, (v) => { view.calm = chase.calm = hud.effects.calm = v; }]]) {
+    const boxes = [], set = (v) => { settings[key] = v ? 1 : 0; store.set(key, settings[key]); use(!!v); for (const b of boxes) b.checked = !!v; };
+    for (const box of document.querySelectorAll('.settings')) { const l = document.createElement('label'), b = document.createElement('input'); l.className = 'tick'; b.type = 'checkbox'; b.onchange = () => set(b.checked); l.append(name, b); box.append(l); boxes.push(b); }
+    set(store.get(key, d));
+  }
+  if (scene && scene.feel) feelPanel();
   addEventListener('resize', resize); resize(); toMenu();
   $('play').onclick = $('again').onclick = $('restart').onclick = () => begin(); $('resume').onclick = () => capture(() => show('play')); $('menu1').onclick = $('menu2').onclick = toMenu;
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && screen === 'play' && !input.drag) pause(); });
