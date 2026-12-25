@@ -83,7 +83,7 @@ export const SCORE = {
   base: 100,
   speed: { from: 8, to: 45, top: 60, points: 600, bend: 1.2, extra: 150 }, // the speed you had: all the points at `to`, and `extra` on top at `top`
   accuracy: { points: 300, spacing: [0.4, 2.5], from: 8, to: 25 }, // for passing this close to the center of the neck, in meters. It grows with speed too, so hanging there slowly can't earn it
-  hook: { giant: 400, none: 1000, time: 5, air: 1 }, // `giant` for no hook on the one you kill for `time` seconds, `none` on top of that for no hook on anything. Both need at least `air` seconds since your feet touched something
+  hook: { giant: 400, none: 1000, time: 5 }, // `giant` for no hook on the one you kill for `time` seconds, `none` on top of that for no hook on anything. Both need you in the air for all of it, and walls count as air
   leg: 0.5, // a kneeling giant is easier, so it pays less. A blind one or a cut hand changes nothing
   cut: 30, // eyes, a leg and each hand, once each per giant
   show: 100, great: 900, // a bonus this big is named on screen, and a total this big, without the streak and `giant`, turns the number gold

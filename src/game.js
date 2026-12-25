@@ -58,13 +58,13 @@ export class Game {
     for (const t of this.titans) { this.events.push(...t.events); t.events.length = 0; }
   }
 
-  // When you last had a hook out, on anything and on each giant, and when your feet last had something under them.
+  // When you last had a hook out, on anything and on each giant, and when you last stood on something. Running on a wall or hanging from one is still in the air.
   noteHooks() {
     const p = this.player; for (const h of p.hooks) if (h.state !== 'idle') { this.hookAt = this.time; if (h.titan && h.state === 'attached') h.titan.hookAt = this.time; }
-    if (p.grounded || p.wall || p.wallRun || p.perched || p.grabbed || p.evade) this.footAt = this.time;
+    if (p.grounded || p.grabbed) this.footAt = this.time;
   }
-  // Whether this giant, and anything at all, has gone without a hook for a while. A hop off the ground doesn't count.
-  hookless(t) { const H = SCORE.hook, long = (at) => this.time - (at ?? -99) >= H.time - 1e-6; up = this.time - this.footAt >= H.air - 1e-6; return { giant: up && long(t.hookAt), none: up && long(this.hookAt) }; }
+  // Whether this giant, and anything at all, has gone without a hook for a while. It only counts if you were in the air all that time.
+  hookless(t) { const H = SCORE.hook, long = (at) => this.time - (at ?? -99) >= H.time - 1e-6, up = long(this.footAt); return { giant: up && long(t.hookAt), none: up && long(this.hookAt) }; }
 
   // --- arrivals --------------------------------------------------------------------------------
   spawn() {
