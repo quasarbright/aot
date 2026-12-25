@@ -1,6 +1,7 @@
 // Small staged moments in the real game, one link each. gym.html lists them, and a test opens every one.
 import { plainWall } from './wallrun.js';
 import { V } from './math.js';
+import { MOVES } from './moves.js';
 const spot = (g, chase, pos, look = 0, pitch = 0) => { g.spawning = false; g.titans.length = 0; g.player.reset(pos); if (chase) chase.reset(g.player.pos, look, pitch); };
 const titan = (g, x, z, yaw = 0, alert = 0) => { const t = g.addTitan(V(x, 0, z), yaw); t.alert = alert; return t; };
 // Where you float to watch each cut: behind the neck for kills, close to the wound for the rest.
@@ -21,7 +22,7 @@ function start(g, chase, id) {
   if (id === 'wallside') { atWall(g, chase, 2.4, 4, 0.98); p.vel.copy(w.along).multiplyScalar(19).addScaledVector(w.out, -5).setY(4); } else if (id === 'knees') { atWall(g, chase, 5, 7, 1); p.vel.copy(w.along).multiplyScalar(34).setY(-6); } else { atWall(g, chase, 6, 2.5, 0); if (chase) chase.yaw = chase.aimYaw += 0.7; p.vel.copy(w.out).multiplyScalar(-15).setY(4); }
 }
 function drill(g, id) {
-  const n = g.drill = (g.drill || 0) + 1; if (n > 210) start(g, null, id); const w = plain(g), jump = { wallside: 38, wallup: 34, wallflip: 34 }[id], look = id === 'wallside' || id === 'knees' ? w.along : w.out.clone().negate();
+  const n = g.drill = (g.drill || 0) + 1; if (n > 210) start(g, null, id); const w = plain(g), jump = { wallside: 38, wallup: 34, wallflip: 34 }[id], look = id === 'knees' ? w.along : id === 'wallside' ? w.along.clone().addScaledVector(w.out, -0.2).normalize() : w.out.clone().negate(); // a wall run needs a key held a little into the wall
   return { y: id === 'wallflip' && n >= jump ? -1 : 1, x: 0, look: look.clone(), jumpPressed: n === jump };
 }
 
@@ -74,4 +75,5 @@ export const SCENES = [
   { id: 'slice-hold', name: 'Slice: held through a dive and a climb', states: [], set(g, c) { spot(g, c, V(0, 60, 150), 0, -0.1); }, act(g) { const p = g.player, a = Math.sin(g.time * 1.4) * 1.45; p.vel.set(0, Math.sin(a) * 14, -Math.cos(a) * 14); p.pos.x = 0; p.pos.z = 150 + Math.sin(g.time) * 2; return { look: V(0, -0.1, -0.995), slash: g.time % 4.5 < 4 }; } },
   // These four play themselves, over and over.
   ...[['wallside', 'Wall run along a wall, then jump off'], ['wallup', 'Wall run straight up, then hop'], ['wallflip', 'Wall run straight up, then backflip'], ['knees', 'Knee slide from a fast landing']].map(([id, name]) => ({ id, name, states: [], set(g, c) { start(g, c, id); }, act(g) { return drill(g, id); } })),
+  ...MOVES, // the rest of the gym: every move, pose and effect, in src/moves.js
 ];
