@@ -446,7 +446,7 @@ export class Player {
     this.base = this.rot.clone(); const on = (this.primed || this.attacking) && !this.wallRun && !this.flip && !this.evade; if (!this.primed && !this.attacking) this.sliceGoal = null; if (!on && !this.turned) { this.sliced = false; return; }
     if (on) {
       const held = this.primed && !this.attacking, want = held || !this.sliced ? this.sliceNow() : this.sliceGoal; // a tap has had no wind-up, so it takes its direction at once
-      if (want) this.easeSlice(want, this.sliced ? SLASH.follow : 1); this.sliced = true;
+      if (want) this.easeSlice(want, this.sliced ? SLASH.follow : 1); if (!this.sliced) Object.assign(this.slice.was, { tilt: this.slice.tilt, pitch: this.slice.pitch, cross: this.slice.cross }); this.sliced = true; // a new one starts there instead of gliding over from the last
     } else this.sliced = false;
     this.rot.copy(this.prevRot).slerp(on ? new THREE.Quaternion().setFromAxisAngle(UP, this.sliding ? this.slideYaw(this.slice.yaw) : this.slice.yaw) : this.base, this.attacking ? SLASH.swingIn : SLASH.turnIn);
     if (!on && this.rot.angleTo(this.base) < 0.04) { this.rot.copy(this.base); this.turned = null; } else this.turned = this.rot.clone();

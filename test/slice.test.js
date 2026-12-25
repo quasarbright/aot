@@ -24,6 +24,10 @@ test('The swing uses the tilt you saw while holding, whatever happens after you 
 test('A quick tap takes its direction at once', () => {
   const g = high(), p = g.player; p.vel.set(0, -25, -2); run(g, 1); p.vel.set(0, -25, -2); run(g, 1, () => ({ slashTap: true })); assert.ok(p.primed); assert.ok(deg(p.slice.tilt) < -80, String(deg(p.slice.tilt)));
 });
+test('The wind-up for a dive starts as the overhead X, never as the level one', () => { // both arms go up together from the very first picture
+  const g = high(), p = g.player, art = new PlayerArt(new THREE.Scene()); p.vel.set(0, -25, -2); run(g, 1); art.update(p, 1, 1 / 60); p.vel.set(0, -25, -2); run(g, 1, () => ({ slash: true })); assert.ok(p.primed);
+  for (const alpha of [0, 0.3, 0.9]) { art.update(p, alpha, 1 / 180); assert.equal(art.steep, true, String(alpha)); assert.equal(art.steeped, 1); }
+});
 const at = (off, look = FORWARD, vel = V(0, 0, 0)) => { const g = fresh(), t = g.addTitan(V(0, 0, 85), 0), p = g.player, spot = t.point('nape').clone(); t.roam = () => {}; const pos = spot.clone().add(off); p.reset(pos); for (let i = 0; i < 25; i++) { p.pos.copy(pos); p.vel.copy(vel); run(g, 1, () => ({ slash: true, look: look.clone() })); } return { g, p, t, spot }; };
 test('The swing points at the target, up, down and to the side', () => {
   const low = at(V(0, -3, 4)), top = at(V(0, 3, 4)), left = at(V(4, 0, 4)); for (const { p } of [low, top, left]) assert.equal(p.slashTarget.part, 'nape'); assert.ok(deg(low.p.slice.pitch) > 25); assert.ok(deg(top.p.slice.pitch) < -25); assert.ok(left.p.forward.x < -0.5);
