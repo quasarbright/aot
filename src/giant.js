@@ -518,7 +518,7 @@ export class Giant {
     }
     const to = aim.clone().sub(shoulder), back = V(x * 2.4, 1.6, 1.6).add(shoulder);
     const through = aim.clone().add(dir(V(-x * 0.8, 0, -0.5)).multiplyScalar(t > 0.5 ? 1.2 : -0.2));
-    if (t < 0.15) { q['hand' + s] = back; handRate[s] = 0.2; } else if (t < 0.7) { q['hand' + s] = through.addScaledVector(dir(to), -0.7); handRate[s] = 0.3; } else handRate[s] = 0.1;
+    if (t < 0.23) { q['hand' + s] = back; handRate[s] = 0.2; } else if (t < 0.7) { q['hand' + s] = through.addScaledVector(dir(to), -0.7); handRate[s] = 0.3; } else handRate[s] = 0.1;
   }
 }
 
