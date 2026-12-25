@@ -93,7 +93,7 @@ export class Titan {
   out(v) { return V(v.x * this.cos + v.z * this.sin + this.pos.x, v.y + this.pos.y, -v.x * this.sin + v.z * this.cos + this.pos.z); }
   in(p) { const x = p.x - this.pos.x, z = p.z - this.pos.z; return V(x * this.cos - z * this.sin, p.y - this.pos.y, x * this.sin + z * this.cos); }
   capsules() { return this.shape; }
-  point(part) { return this.joints[part].clone(); }
+  point(part) { return this.joints[part] && this.joints[part].clone(); } // a copy, so nobody can move the titan's own joint
   get forward() { return V(-this.sin, 0, -this.cos); }
   hand(s) { return this.joints['wrist' + s].clone().lerp(this.joints['fingers' + s], 0.6); }
   // A hook remembers where along a bone it bit, so it rides the bone as it moves.
@@ -324,7 +324,7 @@ export class Titan {
     this.blind = TITAN.clutch + TITAN.flail; this.attack = null; this.swipe = null; this.holding = null; this.path = null; this.hurtAt = this.out(V(0, 0, -5)); if (this.state !== 'fall') this.go('clutch'); return true;
   }
   kill() { this.dead = true; this.holding = null; this.attack = null; this.swipe = null; this.wasKneeling = this.down; this.go('dead'); this.emit('death'); }
-  tickDead(dt) { this.speed = 0; this.deadFor += dt; if (this.deadFor > 9) this.gone = true; if (!this.thud && this.pose.fall > 0.93) { this.thud = true; this.emit('step', { heavy: true }); } }
+  tickDead(dt) { this.speed = 0; this.deadFor += dt; if (this.deadFor > 9) this.gone = true; if (!this.thud && this.pose.fall > 0.84) { this.thud = true; this.emit('step', { heavy: true }); } }
 
   // --- body ---------------------------------------------------------------------------------------
   animate(player, dt) {

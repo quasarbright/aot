@@ -18,7 +18,7 @@ test('A wall run needs a key held toward or along the wall, so you never stick b
   for (const keys of [{}, { y: -1, look: into.clone() }]) assert.ok(!has(run(beside(20, 4), 40, () => ({ look: w.along.clone(), ...keys })), 'wallrun'));
 });
 test('Reeling in on a hook past a wall never starts a wall run', () => {
-  const g = beside(20, 3, { off: 2.5 }), log = run(g, 60, () => ({ ...alongKeys, look: w.along.clone().add(V(0, 0.5, 0)).normalize(), hooks: [true, true], reel: true })), at = log.find((e) => e.type === 'attach'); assert.ok(at); assert.ok(!log.some((e) => e.type === 'wallrun' && e.i > at.i));
+  const g = beside(20, 3, { off: 2.5 }), log = run(g, 60, () => ({ ...alongKeys, look: w.along.clone().addScaledVector(into, 0.1).add(V(0, 0.2, 0)).normalize(), hooks: [true, true], reel: true })), at = log.find((e) => e.type === 'attach'); assert.ok(at); assert.ok(!log.some((e) => e.type === 'wallrun' && e.i > at.i));
 });
 test('A side run tires and lets you go, and you cannot start it again on the same wall without landing', () => {
   const g = beside(9, 2, { y: 7 }), log = run(g, 200, () => alongKeys); assert.ok(has(log, 'wallend')); const first = log.find((e) => e.type === 'wallrun').i, last = log.filter((e) => e.type === 'wallend').pop().i; assert.ok(last - first < R.time * 50 + 30);

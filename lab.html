@@ -4,7 +4,7 @@ import { buildCity } from './src/city.js'; import { Game } from './src/game.js';
 const city = buildCity(), game = new Game(city, { seed: 3, titans: false }), view = new View(document.getElementById('c'), city), cam = new ChaseCamera(city.world);
 cam.reset(game.player.pos); view.resize(innerWidth, innerHeight, 1);
 const input = (o = {}) => ({ x: 0, y: 0, reel: false, reelPressed: false, hooks: [false, false], split: false, vertical: 0, taps: [], slash: false, look: cam.look, eye: cam.eye || game.player.pos.clone(), ...o });
-window.lab = { game, view, cam, V, THREE, city, input, step(n, o = {}) { for (let i = 0; i < n; i++) { game.tick(input(typeof o === 'function' ? o(i) : o)); cam.update(game.player, game.player.pos, 0.02); for (const e of game.events) view.react(e, game); game.events.length = 0; view.update(game, cam, 1, 0.02); } view.render(); },
+window.lab = { game, view, cam, V, THREE, city, input, step(n, o = {}) { for (let i = 0; i < n; i++) { game.tick(input(typeof o === 'function' ? o(i) : o)); cam.tick(game.player); cam.draw(game.player, game.player.pos, 1, 0.02); for (const e of game.events) view.react(e, game); game.events.length = 0; view.update(game, cam, 1, 0.02); } view.render(); },
   look(from, to) { const c = view.camera; view.update(game, cam, 1, 0.001); c.position.set(...from); c.lookAt(...to); c.fov = 50; c.updateProjectionMatrix(); view.render(); } };
 lab.step(1); document.title = 'ready';
 </script>

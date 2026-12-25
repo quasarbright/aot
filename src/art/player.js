@@ -1,11 +1,13 @@
 // The player's figure: joints for each thing you can be doing, and the look on top of them.
 import { THREE, V, clamp, clamp01, lerp, dir, rng } from '../math.js';
 import { reach } from '../titan.js';
-import { SLASH } from '../config.js';
+import { SLASH, TICK } from '../config.js';
 import { Skin, Body, mirror, around } from './body.js';
 import { poly } from './look.js';
+import { stowed } from './hook.js';
 
-// About six heads tall, slim, in a cropped jacket, with the gear riding heavy on the hips.
+// About six heads tall, slim, in a short plum coat with white fur, an iron cap and an orange scarf, with a
+// hatchet in each hand and a rope winch at the small of the back.
 const B = { pelvis: -0.09, thigh: 0.41, shin: 0.41, upperArm: 0.285, foreArm: 0.262, spine: 0.44, neck: 0.075, head: 0.24, hip: 0.08, shoulder: 0.158 };
 export const PLAYER_PARTS = [['pelvis', 'pelvis', 'waist'], ['chest', 'waist', 'chest'], ['head', 'neck', 'headTop'],
   ...['L', 'R'].flatMap((s) => [['collar' + s, 'collar' + s, 'shoulder' + s], ['upperArm' + s, 'shoulder' + s, 'elbow' + s], ['foreArm' + s, 'elbow' + s, 'wrist' + s], ['thigh' + s, 'hip' + s, 'knee' + s], ['shin' + s, 'knee' + s, 'ankle' + s], ['foot' + s, 'ankle' + s, 'toe' + s]])];
@@ -53,7 +55,7 @@ export function joints(p) {
   return j;
 }
 
-const C = Object.fromEntries(Object.entries({ jacket: 0x875229, jacketDark: 0x5f3823, shirt: 0xe4dcc6, skin: 0xe3a882, hair: 0x231d28, pants: 0xece6da, cloth: 0x4e2a2b, sash: 0x8f8d50, strap: 0x6a3a28, boot: 0x47241f, bootTop: 0x5a2f26, box: 0xaaa58f, boxDark: 0x85806f, steel: 0xb4bfc6, steelDark: 0x7d8890, iron: 0x43434d, tank: 0xd9e6ec, blade: 0xe4ebf0, eye: 0x231a22, crest: 0xdfe3e2, crestEdge: 0x6f7f88 }).map(([k, v]) => [k, new THREE.Color(v)]));
+const C = Object.fromEntries(Object.entries({ jacket: 0x9d5cae, jacketDark: 0x74428a, shirt: 0xeadfca, skin: 0xffb48a, hair: 0xe0b65f, pants: 0x566386, cloth: 0x4a5676, belt: 0x6b4830, boot: 0x7a4e38, fur: 0xf3eee4, scarf: 0xff8a2a, wood: 0xb67c4a, steel: 0xc3d0dc, steelDark: 0x66748a, iron: 0x3b4152, edge: 0xffb14a, rope: 0xd8452c, eye: 0x2a2233, brow: 0xb98a3e }).map(([k, v]) => [k, new THREE.Color(v)]));
 
 // Half outlines around the body, by height above the hips: [side, front to back], front middle first.
 const HIPS = [
@@ -91,72 +93,66 @@ let shared = null;
 function build() {
   const j = joints({ ...rest(), y: 0, pitch: 0, twist: 0, handL: V(-0.7, -0.05, 0), handR: V(0.7, -0.05, 0), footL: V(-0.15, -1, 0), footR: V(0.15, -1, 0) }), skin = new Skin(PLAYER_PARTS.map((p) => p[0])), rand = rng(9);
   const vary = (c, k = 1) => c.clone().multiplyScalar(k * (0.94 + rand() * 0.12)), spine = (y) => (y < 0.09 ? { pelvis: 1 } : y < 0.2 ? { pelvis: 0.45, chest: 0.55 } : { chest: 1 }), P = (x, y, z) => j.pelvis.clone().add(V(x, y, z));
-  skin.loft(HIPS.map(([y, h]) => mirror(h, y, { pelvis: 1 }, 1, j.pelvis)), (i) => vary(i < 2 ? C.cloth : C.sash));
-  skin.loft([mirror(HIPS[2][1], 0.012, { pelvis: 1 }, 1.12, j.pelvis), mirror(HIPS[2][1], 0.05, { pelvis: 1 }, 1.12, j.pelvis)], () => C.strap); // belt
-  // The jacket hangs open over the shirt.
-  skin.loft(JACKET.map(([y, h]) => mirror(h, y, spine(y), 1, j.pelvis)), (i, k) => ((k === 0 || k === 7) && i < 4 ? vary(C.shirt, k ? 0.94 : 1) : i === 0 ? vary(C.jacketDark) : vary(C.jacket, i > 2 ? 1.08 : 1)));
-  for (const k of [-1, 1]) {
-    skin.spike([P(0.052 * k, 0.2, -0.1), P(0.05 * k, 0.45, -0.062), P(0.112 * k, 0.4, -0.078), P(0.1 * k, 0.28, -0.092)], P(0.076 * k, 0.36, -0.13), { chest: 1 }, C.jacketDark); // lapels
-    for (const [y0, z0, y1, z1] of [[0.12, -0.114, 0.28, -0.122], [0.28, -0.122, 0.42, -0.1]]) skin.patch([P(0.02 * k, y0, z0), P(0.036 * k, y0, z0), P(0.036 * k, y1, z1), P(0.02 * k, y1, z1)], { chest: 1 }, C.strap, P(0, 0.25, 0)); // harness
-  }
-  skin.loft([0.445, 0.505].map((y, i) => mirror(JACKET[4 + i][1].map(([x, z]) => [x * (i ? 1.12 : 0.76), z * (i ? 1.12 : 0.84)]), y + i * 0.02, { chest: 1 }, 1, j.pelvis)), () => vary(C.jacketDark), { capEnd: false }); // collar
-  { // The crest on the back: a pale shield quartered in two tones, with two crossed swords.
-    const back = (x, y, out = 0) => { const t = [[0.1, 0.088, 0.1], [0.135, 0.08, 0.094], [0.28, 0.09, 0.106], [0.385, 0.096, 0.104], [0.445, 0.088, 0.088]]; let i = 1; while (i < 4 && t[i][0] < y) i++; const u = (y - t[i - 1][0]) / (t[i][0] - t[i - 1][0]), at = (n) => lerp(t[i - 1][n], t[i][n], u); return P(x, y, lerp(at(1), at(2), Math.abs(x) / 0.09) + 0.006 + out); };
-    const inn = P(0, 0.3, 0), w = { chest: 1 }, shield = (k, y0, out) => [[0, 0.41], [0.07, 0.422], [0.074, 0.32], [0.048, 0.255], [0, 0.208], [-0.048, 0.255], [-0.074, 0.32], [-0.07, 0.422]].map(([x, y]) => back(x * k, y0 + (y - y0) * k, out)), rim = shield(1.1, 0.32, 0), face = shield(0.94, 0.32, 0.004), mid = back(0, 0.325, 0.006);
-    rim.forEach((a, i) => skin.patch([back(0, 0.325, 0.001), a, rim[(i + 1) % 8]], w, C.crestEdge, inn)); face.forEach((a, i) => skin.patch([mid, a, face[(i + 1) % 8]], w, C.crest.clone().multiplyScalar([1, 0.86, 0.94, 0.8, 0.88, 1, 0.84, 0.95][i]), inn));
-    for (const k of [-1, 1]) { const o = 0.011 + (k > 0 ? 0.002 : 0), bar = (x0, y0, x1, y1, t, c) => { const d = dir(V(x1 - x0, y1 - y0)), n = [-d.y * t, d.x * t]; skin.patch([back(k * (x0 + n[0]), y0 + n[1], o), back(k * (x1 + n[0]), y1 + n[1], o), back(k * (x1 - n[0]), y1 - n[1], o), back(k * (x0 - n[0]), y0 - n[1], o)], w, c, inn); }; bar(-0.03, 0.272, 0.048, 0.402, 0.0065, C.steelDark); bar(-0.052, 0.235, -0.03, 0.272, 0.007, C.cloth); bar(-0.045, 0.282, -0.015, 0.262, 0.006, C.cloth); }
-  }
-
+  skin.loft(HIPS.map(([y, h]) => mirror(h, y, { pelvis: 1 }, 1, j.pelvis)), () => vary(C.cloth));
+  skin.loft([mirror(HIPS[2][1], 0.012, { pelvis: 1 }, 1.12, j.pelvis), mirror(HIPS[2][1], 0.05, { pelvis: 1 }, 1.12, j.pelvis)], () => C.belt); // belt
+  // The coat is closed, with a flared skirt trimmed in fur.
+  skin.loft(JACKET.map(([y, h]) => mirror(h, y, spine(y), 1, j.pelvis)), (i, k) => vary(k === 0 || k === 7 ? C.jacketDark : C.jacket, i > 2 ? 1.08 : 1));
+  const flare = (y, g, follow = 0) => { const pts = ngon(12, 0.13 * g, 0.108 * g, 0, 0, 0.5).map(([x, z]) => P(x, y, z)); return { pts, mid: { pelvis: 1 }, w: pts.map((v) => (v.x < 0 ? { pelvis: 1 - follow, thighL: follow } : { pelvis: 1 - follow, thighR: follow })) }; }; // the hem swings with the legs
+  skin.loft([flare(0.12, 1.02), flare(-0.02, 1.24, 0.12), flare(-0.1, 1.4, 0.38)], () => vary(C.jacket)); skin.loft([flare(-0.085, 1.47, 0.38), flare(-0.15, 1.5, 0.45)], () => vary(C.fur)); skin.loft([flare(0.035, 1.22), flare(0.085, 1.17)], () => C.belt);
+  for (const y of [0.17, 0.25, 0.33]) skin.spike([P(-0.028, y + 0.012, -0.108), P(0.028, y + 0.012, -0.108), P(0.028, y - 0.012, -0.108), P(-0.028, y - 0.012, -0.108)], P(0, y, -0.128), { chest: 1 }, C.wood); // toggles
+  skin.loft([[0.415, 0.098, 0.092], [0.45, 0.118, 0.112], [0.5, 0.11, 0.106], [0.53, 0.086, 0.084]].map(([y, a, b]) => ({ w: { chest: 1 }, pts: ngon(9, a, b, 0, 0.004, 0.5).map(([x, z]) => P(x, y, z)) })), () => vary(C.scarf)); // scarf
   const N = j.neck, h = (x, y, z) => N.clone().add(V(x, y, z).multiplyScalar(SKULL)), W = { head: 1 }, deep = h(0, 0.14, 0.03);
   skin.loft(HEAD.map(([y, half]) => mirror(half, y * SKULL, y < 0 ? { chest: 0.6, head: 0.4 } : W, SKULL, N)), (i) => vary(C.skin, i < 2 ? 0.8 : i === 2 ? 0.94 : 1));
   skin.spike([h(-0.01, 0.155, -0.104), h(0.01, 0.155, -0.104), h(0.02, 0.105, -0.102), h(-0.02, 0.105, -0.102)], h(0, 0.108, -0.134), W, C.skin); // nose
   for (const k of [-1, 1]) { const e = (x, y, z) => h(x * k, y, z);
     skin.patch([e(0.022, 0.146, -0.1065), e(0.052, 0.151, -0.0945), e(0.054, 0.134, -0.0935), e(0.027, 0.13, -0.106)], W, C.eye, deep);
-    skin.spike([e(0.012, 0.165, -0.106), e(0.062, 0.178, -0.088), e(0.066, 0.168, -0.086), e(0.013, 0.154, -0.107)], e(0.036, 0.168, -0.112), W, C.hair);
+    skin.spike([e(0.014, 0.172, -0.106), e(0.062, 0.171, -0.09), e(0.066, 0.163, -0.088), e(0.015, 0.164, -0.107)], e(0.036, 0.17, -0.111), W, C.brow);
     skin.spike([e(0.076, 0.155, -0.012), e(0.076, 0.145, 0.022), e(0.07, 0.095, 0.002)], e(0.098, 0.14, 0.02), W, C.skin); }
-  skin.patch([h(-0.024, 0.077, -0.107), h(0.024, 0.077, -0.107), h(0.016, 0.07, -0.107), h(-0.016, 0.07, -0.107)], W, C.jacketDark, deep);
+  skin.patch([h(-0.024, 0.077, -0.107), h(0.024, 0.077, -0.107), h(0.016, 0.07, -0.107), h(-0.016, 0.07, -0.107)], W, C.belt, deep);
   // Hair: a few big wedges, all swept back the same way.
   const lock = (c, len, w, t, aim, tone) => skin.lock(h(...c), len * 0.8 * SKULL, w * 1.2 * SKULL, t * SKULL, aim, W, () => vary(C.hair, tone));
   skin.loft([[0.07, 0.82, 0.03], [0.14, 1.06, 0.022], [0.2, 1.1, 0.01], [0.25, 0.92, 0.01], [0.276, 0.46, 0.014]].map(([y, r, dz]) => ({ w: W, pts: ngon(8, 0.083 * r, 0.1 * r, 0, 0, 0.5).map(([x, z]) => h(x, z < -0.03 ? Math.max(y, 0.195) : z < 0.045 ? Math.max(y, 0.15) : y, z + dz)) })), () => vary(C.hair, 1.1));
-  // Short and messy: tufts laid like roof tiles from the nape up, kicking out at the ends.
-  for (const [a, y, len, w, down, tone] of [[-0.95, 0.135, 0.075, 0.045, -0.7, 0.95], [0.95, 0.135, 0.08, 0.045, -0.75, 1.05], [-0.32, 0.105, 0.07, 0.045, -1.3, 1.1], [0.32, 0.105, 0.075, 0.045, -1.2, 0.95], [-1.25, 0.2, 0.085, 0.05, -1.5, 1.25], [-0.55, 0.2, 0.1, 0.055, -1.5, 1.1], [0.1, 0.195, 0.1, 0.06, -1.7, 1.4], [0.7, 0.205, 0.105, 0.055, -1.3, 1.2], [1.35, 0.2, 0.08, 0.05, -1.4, 1.0]]) lock([Math.sin(a) * 0.06, y, Math.cos(a) * 0.06 + 0.01], len, w, 0.03, V(Math.sin(a), down, Math.cos(a)), tone);
-  for (const [x, z, len, w, side, up, tone] of [[0.01, 0.01, 0.075, 0.042, 0.5, 0.6, 1.55], [-0.02, 0.03, 0.06, 0.036, -0.35, 0.6, 1.4], [0.045, 0.04, 0.085, 0.046, 0.6, -0.1, 1.3], [-0.05, 0.05, 0.09, 0.046, -0.5, -0.1, 1.15]]) lock([x, 0.245, z], len, w, 0.032, V(side, up, 0.6), tone);
-  for (const [x, len, side, tone] of [[-0.045, 0.085, -0.35, 1.3], [-0.01, 0.075, 0.25, 1.15], [0.03, 0.09, 0.1, 1.4], [0.056, 0.08, 0.5, 1.2]]) lock([x, 0.24, -0.075], len, 0.028, 0.02, V(side, -1, -0.38), tone); // bangs
+  for (const [a, y, len, w, down, tone] of [[-0.95, 0.125, 0.075, 0.045, -0.9, 0.95], [0.95, 0.125, 0.08, 0.045, -0.9, 1.05], [-0.32, 0.105, 0.07, 0.045, -1.3, 1.1], [0.32, 0.105, 0.075, 0.045, -1.2, 0.95]]) lock([Math.sin(a) * 0.06, y, Math.cos(a) * 0.06 + 0.01], len, w, 0.03, V(Math.sin(a), down, Math.cos(a)), tone);
+  for (const [x, len, side, tone] of [[-0.05, 0.07, -0.4, 1], [0.0, 0.06, 0.25, 1.1], [0.045, 0.075, 0.4, 1.05]]) lock([x, 0.205, -0.082], len, 0.03, 0.02, V(side, -1, -0.3), tone); // a little hair under the hat
+  { // An iron cap with gilded ribs and a nose guard, and a thick braid down the back.
+    const ring = (y, a, b, dz = 0, c = W) => ({ w: c, pts: ngon(10, a, b, 0, dz, 0.5).map(([x, z]) => h(x, y, z)) }), dome = [[0.205, 0.106, 0.13, 0], [0.235, 0.108, 0.132, 0], [0.285, 0.1, 0.121, 0.004], [0.322, 0.066, 0.08, 0.01], [0.34, 0.022, 0.026, 0.012]];
+    skin.loft([ring(0.196, 0.108, 0.132), ring(0.222, 0.114, 0.138)], () => vary(C.edge, 0.95)); skin.loft([[0.215, 0.017, -0.139], [0.165, 0.013, -0.138], [0.118, 0.018, -0.146]].map(([y, a, z]) => ({ w: W, pts: [h(-a, y, z), h(a, y, z), h(a, y, z + 0.014), h(-a, y, z + 0.014)] })), () => C.edge); skin.loft(dome.map((r) => ring(...r)), (i, k) => vary(k % 2 ? C.steel : C.steelDark, k % 2 ? 0.9 : 1.15));
+    for (const turn of [0, 1]) for (const k of [-1, 1]) { const at = ([y, a, b, dz], o) => { const r = turn ? [k * (a + 0.006), 0] : [0, k * (b + 0.006)]; return { w: W, pts: [[-0.013, 0], [0.013, 0], [0.013, 0.014], [-0.013, 0.014]].map(([u, q]) => (turn ? h(r[0] * (1 + q * 2) , y + q, dz + u) : h(u, y + q, dz + r[1] * (1 + q * 2)))) }; }; skin.loft((k > 0) === !!turn ? dome.map(at) : dome.map((d) => { const l = at(d); l.pts.reverse(); return l; }), () => C.edge); }
+    skin.spike(ngon(6, 0.024, 0.024, 0, 0.012).map(([x, z]) => h(x, 0.336, z)), h(0, 0.385, 0.012), W, C.edge);
+    const knot = (t) => ({ w: t < 0.3 ? W : { head: 0.35, chest: 0.65 }, pts: ngon(6, t > 0.95 ? 0.014 : 0.034 - t * 0.008, t > 0.95 ? 0.012 : 0.026 - t * 0.006).map(([x, z]) => h(x, 0.13 - t * 0.3, 0.105 + 0.045 * Math.sin(t * 2.4) + z)) }); skin.loft([0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].map((t, i) => { const r = knot(t); if (i % 2) r.pts.forEach((v) => v.lerp(h(0, 0.13 - t * 0.3, 0.105 + 0.045 * Math.sin(t * 2.4)), 0.32)); return r; }), () => vary(C.hair, 1.05)); skin.loft([knot(0.7), knot(0.76)], () => C.scarf); skin.loft([knot(0.76), knot(0.86), knot(1)], () => vary(C.hair, 1.15));
+  }
   for (const s of ['L', 'R']) {
     const k = s === 'L' ? -1 : 1, J = (q) => j[q + s], limb = (a, b, t, pts, w) => around(a.clone().lerp(b, t), b.clone().sub(a).normalize(), k, pts, w), Q = 'collar' + s, U = 'upperArm' + s, F = 'foreArm' + s, T = 'thigh' + s, S = 'shin' + s, X = 'foot' + s, sh = J('shoulder'), el = J('elbow'), wr = J('wrist'), hip = J('hip'), kn = J('knee'), an = J('ankle');
-    // Slim sleeves to the wrist, with a small copy of the crest on the shoulder.
-    skin.loft([limb(sh, el, -0.34, hex(0.04, 0.05), { chest: 0.7, [Q]: 0.3 }), limb(sh, el, -0.12, hex(0.066, 0.074), { [Q]: 1 }), limb(sh, el, 0.1, hex(0.064, 0.068), { [Q]: 0.35, [U]: 0.65 }), limb(sh, el, 0.4, hex(0.054, 0.057), { [U]: 1 }), limb(sh, el, 0.97, hex(0.043, 0.045), { [U]: 0.5, [F]: 0.5 }), limb(el, wr, 0.35, hex(0.046, 0.047), { [F]: 1 }), limb(el, wr, 0.8, hex(0.038, 0.039), { [F]: 1 }), limb(el, wr, 0.81, hex(0.044, 0.045), { [F]: 1 }), limb(el, wr, 0.98, hex(0.043, 0.044), { [F]: 1 })], (i) => vary(i > 6 ? C.jacketDark : C.jacket, i < 3 ? 1.08 : 1));
-    { const q = (t, b, o) => limb(sh, el, t, [[o, b]], { [U]: 1 }).pts[0], inn = sh.clone().lerp(el, 0.4); skin.patch([q(0.16, 0.03, 0.064), q(0.16, -0.03, 0.064), q(0.42, -0.028, 0.06), q(0.56, 0, 0.06), q(0.42, 0.028, 0.06)], { [U]: 1 }, C.crest, inn); skin.patch([q(0.2, 0.004, 0.067), q(0.2, -0.004, 0.067), q(0.5, -0.004, 0.063), q(0.5, 0.004, 0.063)], { [U]: 1 }, C.crestEdge, inn); }
-    // A closed fist. The handle runs through it crosswise, so the blade leaves the front of the hand.
-    const d = dir(wr.clone().sub(el)), fist = (t, a, b) => around(wr.clone().addScaledVector(d, t), d, k, [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([x, y]) => [x * a, y * b]), { [F]: 1 }); skin.loft([fist(-0.035, 0.024, 0.027), fist(0.006, 0.032, 0.044), fist(0.076, 0.034, 0.048), fist(0.092, 0.025, 0.038)], () => vary(C.skin));
-    const thumb = (t, x, f0) => around(wr.clone().addScaledVector(d, t).add(V(0, 0, -f0)).addScaledVector(dir(d.clone().cross(V(0, 0, -1))), x), d, k, [[0.017, 0.017], [0.017, -0.017], [-0.017, -0.017], [-0.017, 0.017]], { [F]: 1 }); skin.loft([thumb(0.0, 0.034, 0.045), thumb(0.055, 0.034, 0.056)], () => vary(C.skin, 0.92));
-    // Dark cloth over the hips, white trousers with leather straps, boots to just below the knee.
+    // Sleeves to the wrist, ending in a cuff of fur.
+    skin.loft([limb(sh, el, -0.34, hex(0.04, 0.05), { chest: 0.7, [Q]: 0.3 }), limb(sh, el, -0.12, hex(0.066, 0.074), { [Q]: 1 }), limb(sh, el, 0.1, hex(0.064, 0.068), { [Q]: 0.35, [U]: 0.65 }), limb(sh, el, 0.4, hex(0.054, 0.057), { [U]: 1 }), limb(sh, el, 0.97, hex(0.043, 0.045), { [U]: 0.5, [F]: 0.5 }), limb(el, wr, 0.35, hex(0.046, 0.047), { [F]: 1 }), limb(el, wr, 0.8, hex(0.038, 0.039), { [F]: 1 }), limb(el, wr, 0.76, hex(0.054, 0.055), { [F]: 1 }), limb(el, wr, 0.97, hex(0.054, 0.055), { [F]: 1 })], (i) => vary(i > 6 ? C.fur : C.jacket, i < 3 ? 1.08 : 1));
+    // A closed fist in a leather glove. The handle runs through it crosswise, so the blade leaves the front of the hand.
+    const d = dir(wr.clone().sub(el)), fist = (t, a, b) => around(wr.clone().addScaledVector(d, t), d, k, [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([x, y]) => [x * a, y * b]), { [F]: 1 }); skin.loft([fist(-0.035, 0.024, 0.027), fist(0.006, 0.032, 0.044), fist(0.076, 0.034, 0.048), fist(0.092, 0.025, 0.038)], () => vary(C.belt, 1.25));
+    const thumb = (t, x, f0) => around(wr.clone().addScaledVector(d, t).add(V(0, 0, -f0)).addScaledVector(dir(d.clone().cross(V(0, 0, -1))), x), d, k, [[0.017, 0.017], [0.017, -0.017], [-0.017, -0.017], [-0.017, 0.017]], { [F]: 1 }); skin.loft([thumb(0.0, 0.034, 0.045), thumb(0.055, 0.034, 0.056)], () => vary(C.belt, 1.1));
+    // Warm trousers, and boots with a fur cuff just below the knee.
     skin.loft([limb(hip, kn, -0.08, hex(0.066, 0.078), { pelvis: 0.6, [T]: 0.4 }), limb(hip, kn, 0.12, hex(0.083, 0.092), { [T]: 1 }), limb(hip, kn, 0.3, hex(0.08, 0.088), { [T]: 1 }), limb(hip, kn, 0.34, hex(0.071, 0.078), { [T]: 1 }), limb(hip, kn, 0.98, hex(0.052, 0.057), { [T]: 0.5, [S]: 0.5 }), limb(kn, an, 0.16, hex(0.047, 0.05), { [S]: 1 })], (i) => vary(i < 3 ? C.cloth : C.pants));
-    for (const [t, q] of [[0.48, 0.071], [0.72, 0.064]]) skin.loft([limb(hip, kn, t, hex(q, q + 0.007), { [T]: 1 }), limb(hip, kn, t + 0.07, hex(q - 0.002, q + 0.005), { [T]: 1 })], () => C.strap);
-    { const q = (t, o) => [0.012, -0.012].map((b) => limb(hip, kn, t, [[o, b]], { [T]: 1 }).pts[0]), a = q(0.28, 0.083), b = q(0.78, 0.066); skin.patch([a[0], a[1], b[1], b[0]], { [T]: 1 }, C.strap, hip.clone().lerp(kn, 0.5)); }
-    skin.loft([limb(kn, an, 0.1, hex(0.064, 0.069), { [S]: 1 }), limb(kn, an, 0.2, hex(0.061, 0.066), { [S]: 1 }), limb(kn, an, 0.21, hex(0.055, 0.058), { [S]: 1 }), limb(kn, an, 0.45, hex(0.056, 0.06, -0.01), { [S]: 1 }), limb(kn, an, 1.02, hex(0.039, 0.046), { [S]: 0.5, [X]: 0.5 })], (i) => vary(i < 1 ? C.bootTop : C.boot));
+    skin.loft([limb(kn, an, 0.1, hex(0.068, 0.073), { [S]: 1 }), limb(kn, an, 0.24, hex(0.07, 0.075), { [S]: 1 }), limb(kn, an, 0.25, hex(0.055, 0.058), { [S]: 1 }), limb(kn, an, 0.45, hex(0.056, 0.06, -0.01), { [S]: 1 }), limb(kn, an, 1.02, hex(0.039, 0.046), { [S]: 0.5, [X]: 0.5 })], (i) => vary(i < 1 ? C.fur : C.boot));
     const foot = (z, w, top) => [[-w, -0.08], [-w * 0.7, top - 0.08], [w * 0.7, top - 0.08], [w, -0.08]].map(([x, y]) => an.clone().add(V(x * k, y, z))); skin.loft([[0.07, 0.034, 0.07], [0.025, 0.044, 0.12], [-0.06, 0.044, 0.1], [-0.14, 0.05, 0.055], [-0.215, 0.018, 0.026]].map((r) => ({ pts: foot(...r), w: { [X]: 1 } })), () => vary(C.boot, 0.92));
   }
   return { geometry: skin.geometry(), bind: j };
 }
 
-// A long straight blade, scored in segments, with a slanted tip and a boxy guard.
-function sword() {
+// A long-hafted hatchet: a dark steel head with a bright ground edge and a spike behind it.
+function hatchet() {
   return solid((s, w) => {
-    const cut = (z, wd, t, y = 0) => ({ w, pts: [V(0, y + wd, z), V(t, y, z), V(0, y - wd, z), V(-t, y, z)] });
-    s.loft([cut(-0.1, 0.027, 0.01), cut(-0.88, 0.027, 0.008), cut(-0.98, 0.003, 0.002, -0.022)], (i, k) => C.blade.clone().multiplyScalar(k === 0 || k === 3 ? 1.06 : 0.84));
-    for (let i = 1; i < 6; i++) for (const k of [-1, 1]) { const z = -0.1 - i * 0.135; s.patch([V(k * 0.0112, 0, z), V(k * 0.0112, 0, z - 0.006), V(k * 0.0012, 0.026, z - 0.022), V(k * 0.0012, 0.026, z - 0.016)], w, C.steelDark, V(0, 0, z)); s.patch([V(k * 0.0112, 0, z), V(k * 0.0112, 0, z - 0.006), V(k * 0.0012, -0.026, z + 0.01), V(k * 0.0012, -0.026, z + 0.016)], w, C.steelDark, V(0, 0, z)); }
-    const block = (z0, z1, x, y0, y1, c) => s.loft([z0, z1].map((z) => ringAt(z, [[-x, y0], [x, y0], [x, y1], [-x, y1]], w)), () => c); block(-0.12, -0.07, 0.02, -0.045, 0.04, C.iron); block(-0.07, 0.09, 0.016, -0.02, 0.02, C.cloth); block(0.09, 0.105, 0.019, -0.026, 0.026, C.iron);
+    const bar = (z0, z1, x, y, c, dy = 0) => s.loft([z0, z1].map((z) => ringAt(z, [[-x, -y + dy], [x, -y + dy], [x, y + dy], [-x, y + dy]], w)), () => c), slab = (y, t, z0, z1) => ({ w, pts: [V(-t, y, z0), V(t, y, z0), V(t, y, z1), V(-t, y, z1)] });
+    bar(-0.9, -0.08, 0.013, 0.019, C.wood); bar(-0.07, 0.1, 0.018, 0.022, C.belt); bar(0.1, 0.125, 0.024, 0.03, C.iron); for (const z of [-0.2, -0.24]) bar(z - 0.018, z, 0.016, 0.022, C.scarf);
+    bar(-0.86, -0.72, 0.026, 0.04, C.iron);
+    s.loft([slab(-0.03, 0.02, -0.85, -0.73), slab(-0.12, 0.014, -0.89, -0.69), slab(-0.19, 0.009, -0.95, -0.62)], (i, k) => C.steelDark.clone().multiplyScalar(k % 2 ? 1.12 : 0.92)); s.loft([slab(-0.19, 0.009, -0.95, -0.62), slab(-0.235, 0.001, -0.98, -0.585)], () => C.edge);
+    s.spike([V(-0.016, 0.035, -0.83), V(0.016, 0.035, -0.83), V(0.016, 0.035, -0.75), V(-0.016, 0.035, -0.75)], V(0, 0.17, -0.77), w, C.steel);
   });
 }
-// The box of spare blades with a gas canister strapped on top, one for each hip.
-function caseAndBottle() {
+// The winch that throws and reels the ropes: a drum of red rope on each side of a gas flask.
+function winch() {
   return solid((s, w) => {
-    const box = (z, x, y0, y1) => ringAt(z, [[-x, y0], [x, y0], [x, y1], [-x, y1]], w), tube = (z, r, cy = 0.095) => ringAt(z, ngon(8, r, r, 0, cy, 0.5), w);
-    s.loft([box(-0.12, 0.05, -0.1, 0.045), box(-0.1, 0.06, -0.115, 0.05), box(0.4, 0.06, -0.115, 0.05), box(0.42, 0.05, -0.1, 0.042)], (i, k) => (i !== 1 ? C.boxDark : k === 0 ? C.boxDark : C.box));
-    for (let i = 0; i < 4; i++) { const x = -0.033 + i * 0.022; s.patch([V(x - 0.005, -0.085, 0.4215), V(x + 0.005, -0.085, 0.4215), V(x + 0.005, 0.03, 0.4215), V(x - 0.005, 0.03, 0.4215)], w, C.iron, V(0, 0, 0)); } // slots for the blades
-    s.loft([tube(-0.13, 0.03), tube(-0.1, 0.05), tube(0.38, 0.05), tube(0.41, 0.03)], (i, k) => C.tank.clone().multiplyScalar(k % 2 ? 1 : 0.93)); s.loft([tube(0.4, 0.016), tube(0.45, 0.02)], () => C.iron);
-    for (const z of [-0.02, 0.25]) s.loft([z, z + 0.055].map((q) => ringAt(q, [[-0.067, -0.122], [0.067, -0.122], [0.067, 0.09], [0.04, 0.148], [-0.04, 0.148], [-0.067, 0.09]], w)), () => C.iron);
+    const disc = (x, r, n = 9) => ({ w, pts: ngon(n, r, r, 0, 0, 0.5).map(([a, b]) => V(x, b, a)) });
+    for (const k of [-1, 1]) { for (const x of [0.07, 0.165]) s.loft([disc(k * x - 0.009, 0.088), disc(k * x + 0.009, 0.088)], () => C.iron); s.loft([disc(k * 0.117 - 0.043, 0.066), disc(k * 0.117, 0.072), disc(k * 0.117 + 0.043, 0.066)], () => C.rope); s.loft([disc(k * 0.175, 0.03, 6), disc(k * 0.2, 0.024, 6)], () => C.edge); }
+    const pack = (z, a, b) => ringAt(z, [[-a, -b], [a, -b], [a, b - 0.01], [-a, b - 0.01]], w); s.loft([pack(-0.09, 0.06, 0.06), pack(0.05, 0.055, 0.055)], () => C.belt);
+    const flask = [[-0.1, 0.03], [-0.07, 0.048], [0.1, 0.048], [0.135, 0.024], [0.165, 0.024]]; s.loft(flask.map(([y, r]) => ({ w, pts: ngon(8, r, r, 0, 0.075, 0.5).map(([x, z]) => V(x, y, z)) })), (i) => (i === 1 ? C.wood : C.iron));
   });
 }
 // A smooth path through evenly spaced points, from 0 to 1.
@@ -188,34 +184,53 @@ export class PlayerArt {
   constructor(scene) {
     shared = shared || build(); this.scene = scene; this.pose = rest(); this.phase = 0; this.windup = 0; this.ready = false; this.swing = -1; this.turn = 1;
     this.body = new Body(shared.geometry, poly({ rim: 0.5 }), PLAYER_PARTS, shared.bind); this.group = this.body.group; scene.add(this.group);
-    const c = shared.bind; this.blades = [sword(), sword()]; this.group.add(...this.blades);
-    this.boxes = [-1, 1].map((k) => { const g = new THREE.Group(); g.add(caseAndBottle()); g.rotation.order = 'YXZ'; g.rotation.y = k * 0.16; return this.body.attach('pelvis', g, c.pelvis.clone().add(V(k * 0.195, -0.02, 0.02))); });
-    // The cable drum at the small of the back, with its winch beside it and a rod to each box.
-    const drum = solid((s, w) => {
-      const disc = (x, y, z, r) => ({ w, pts: ngon(8, r, r, x, y, 0.5).map(([a, b]) => V(a, b, z)) });
-      s.loft([disc(0.035, 0, -0.02, 0.066), disc(0.035, 0, 0.035, 0.066), disc(0.035, 0, 0.05, 0.05)], (i, k) => (i ? C.steel : C.steelDark)); s.loft([disc(0.035, 0, 0.045, 0.02), disc(0.035, 0, 0.062, 0.016)], () => C.iron);
-      s.loft([disc(-0.07, -0.004, -0.02, 0.04), disc(-0.07, -0.004, 0.03, 0.036)], (i, k) => C.steelDark);
-      for (const k of [-1, 1]) s.loft([0.05, 0.19].map((x) => ({ w, pts: ngon(4, 0.011).map(([a, b]) => V(k * x, a - 0.012, b)) })), () => C.iron);
+    const c = shared.bind; this.blades = [hatchet(), hatchet()]; this.group.add(...this.blades);
+    this.winch = this.body.attach('pelvis', winch(), c.pelvis.clone().add(V(0, 0.08, 0.17)));
+    this.stowed = [-1, 1].map((k) => { const h = stowed(); h.rotation.set(-1.15, k * 0.5, 0, 'YXZ'); return this.body.attach('pelvis', h, c.pelvis.clone().add(V(k * 0.117, 0.2, 0.2))); }); // the picks, waiting on their drums
+    this.tails = [-1, 1].map((k) => { // the loose ends of the scarf
+      const g = new THREE.Group(), n = 3; let on = g; const links = Array.from({ length: n }, (_, i) => { const m = solid((s, w) => { const a = 0.036 + i * 0.004, end = [[-a, -0.008], [a, -0.008], [a, 0.008], [-a, 0.008]]; s.loft([ringAt(0, end, w), ringAt(0.115, end.map(([x, y]) => [x * 1.1, y]), w)], () => C.scarf.clone().multiplyScalar(i === n - 1 ? 1.25 : i % 2 ? 0.92 : 1)); }); m.position.z = i ? 0.112 : 0; on.add(m); on = m; return m; });
+      this.body.attach('chest', g, c.pelvis.clone().add(V(k * 0.045, 0.47, 0.105))); return { g, links, k };
     });
-    this.body.attach('pelvis', drum, c.pelvis.clone().add(V(0, 0.05, 0.105)));
-    this.tips = [V(), V()]; this.hands = [V(), V()];
+    this.lean = V(); this.tips = [V(), V()]; this.hands = [V(), V()];
   }
 
   update(p, alpha, dt) {
     const pos = p.prevPos.clone().lerp(p.pos, alpha), rot = p.prevRot.clone().slerp(p.rot, alpha);
-    this.group.position.copy(pos); this.group.quaternion.copy(rot);
+    // The whole body tips on walls and turns over in a backflip. The poses below are drawn inside that.
+    const wr = !p.grabbed && !p.grounded && p.wallRun, side = wr && wr.kind === 'side' ? wr.side : 0, climb = wr && wr.kind === 'up' ? 1 : 0, flipping = !p.grabbed && p.flip ? clamp01((p.flip.t + (alpha - 1) * TICK) / p.flip.time) : -1, kick = !p.grabbed && !p.flip && p.kick ? clamp01(p.kick.t / p.kick.time) : -1;
+    const lean = this.lean, ease = 1 - Math.exp(-13 * dt); lean.z = lerp(lean.z, side * 0.46, ease); lean.x = lerp(lean.x, climb * 0.3, ease); const over = flipping < 0 ? 0 : (flipping * 0.45 + 0.55 * flipping * flipping * (3 - 2 * flipping)) * Math.PI * 2;
+    rot.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(lean.x + over, 0, lean.z, 'XYZ')));
+    this.group.position.copy(pos); this.group.quaternion.copy(rot); const tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(lean.x, 0, lean.z, 'XYZ')).invert(), wallAt = (x, y, z) => { const v = V(x, y, z).applyQuaternion(tilt); return v.set(v.x / 0.88, v.y + 0.08, v.z / 0.9); }, wallDir = (x, y, z) => V(x, y, z).applyQuaternion(tilt);
     const q = rest(), t = p.time, run = clamp01(p.runSpeed / 10); let rate = 14, fast = 14, feet = 10;
     const cycle = (k, amp, lift) => { const a = this.phase + (k > 0 ? Math.PI : 0); return V(k * 0.09, -1 + Math.max(0, Math.cos(a)) * lift, -Math.sin(a) * amp); };
     const arms = (hand, blade) => { q.handL.set(-hand[0], hand[1], hand[2]); q.handR.set(...hand); q.bladeL.set(-blade[0], blade[1], blade[2]); q.bladeR.set(...blade); };
     if (p.grabbed) {
-      q.twist = 0; q.footL.set(-0.1, -0.9, 0.12 * Math.sin(t * 14)); q.footR.set(0.1, -0.9, -0.12 * Math.sin(t * 14)); arms([0.46, 0.4, -0.06], [0.42, 0.88, -0.2]); q.head = 0.3 * Math.sin(t * 9);
+      q.twist = 0; q.footL.set(-0.1, -0.9, 0.12 * Math.sin(t * 14)); q.footR.set(0.1, -0.9, -0.12 * Math.sin(t * 14)); arms([0.42, 0.74 + 0.05 * Math.sin(t * 14), -0.2], [0.5, 0.8, -0.35]); q.head = 0.3 * Math.sin(t * 9);
+    } else if (side) { // along a wall: feet planting on it, the near hand dragging behind you with its axe
+      feet = 45; this.phase += dt * clamp(p.speed / 1.7, 5, 9) * Math.PI; const w = Math.sin(this.phase), near = side > 0 ? 'R' : 'L', far = side > 0 ? 'L' : 'R';
+      q.footL = cycle(-1, 0.52, 0.42); q.footR = cycle(1, 0.52, 0.42); for (const n of ['footL', 'footR']) { q[n].x = q[n].x * 0.5 - side * 0.3 * Math.max(0, q[n].y + 1); } q.y = -0.05 + 0.05 * Math.abs(w); q.pitch = 0.3; q.twist = -side * 0.22 + 0.16 * w; q.hips = 0.2; q.head = 0.06; q.look = side * 0.12;
+      q['hand' + near].copy(wallAt(side * 0.43, 0.3 + 0.03 * w, 0.02)); q['blade' + near].copy(wallDir(-side * 0.32, -0.1, 1)); q['elbow' + near].set(0, 0.2, 0.5);
+      q['hand' + far].set(-side * 0.4, 0.06, 0.02 - side * 0.2 * w); q['blade' + far].set(-side * 0.62, -0.25, -0.72);
+    } else if (climb) { // straight up: high steps that slow as you tire, arms low and trailing
+      feet = 45; this.phase += dt * clamp(p.speed / 1.7, 3.2, 8) * Math.PI; const w = Math.sin(this.phase), step = (k) => { const a = this.phase + (k > 0 ? Math.PI : 0), up = Math.sin(a), off = Math.max(0, Math.cos(a)); return wallAt(k * 0.1, -0.68 + 0.27 * up, -0.44 + 0.17 * off); };
+      q.footL = step(-1); q.footR = step(1); for (const n of ['footL', 'footR']) q[n].set(q[n].x * 0.88, q[n].y - 0.16, q[n].z * 0.9); q.toe = -0.5; q.y = 0.03 * Math.abs(w); q.pitch = 0.42; q.twist = 0.14 * w; q.hips = 0.3; q.head = 0.42;
+      q.handL.set(-0.36, -0.06, 0.3 + 0.1 * w); q.handR.set(0.36, -0.06, 0.3 - 0.1 * w); q.bladeL.set(-0.3, -0.72, 0.62); q.bladeR.set(0.3, -0.72, 0.62);
+    } else if (flipping >= 0) { // a backflip: thrown open off the wall, tucked over the top, open again to land
+      feet = 22; fast = 20; const tuck = Math.sin(clamp01((flipping - 0.06) / 0.8) * Math.PI) ** 0.7; q.twist = 0; q.pitch = lerp(-0.25, 0.75, tuck); q.head = lerp(0.5, -0.1, tuck); q.toe = 0.7;
+      q.footL.set(-0.12, lerp(-0.96, -0.38, tuck), lerp(-0.12, -0.3, tuck)); q.footR.set(0.13, lerp(-0.9, -0.44, tuck), lerp(0.2, -0.24, tuck)); arms([lerp(0.5, 0.36, tuck), lerp(0.5, -0.02, tuck), lerp(-0.2, -0.24, tuck)], [0.85, lerp(0.3, -0.25, tuck), lerp(-0.4, 0.45, tuck)]);
+    } else if (kick >= 0 && p.wall === 0) { // off a side run: the wall-side leg drives straight, the other knee comes up and the arms open
+      const s = p.kick.side > 0 ? 'R' : 'L', o = s === 'R' ? 'L' : 'R', k = p.kick.side > 0 ? 1 : -1, out = clamp01(kick * 3.5) * (1 - clamp01((kick - 0.65) / 0.35)); feet = 26; fast = 22; q.twist = -k * 0.35 * out; q.roll = k * 0.3 * out; q.pitch = 0.3; q.toe = 0.9; q.head = 0.05;
+      q['foot' + s].set(k * lerp(0.14, 0.42, out), -0.95, 0.28); q['foot' + o].set(-k * 0.14, lerp(-0.7, -0.42, out), -0.22); q['hand' + s].set(k * lerp(0.4, 0.5, out), lerp(0, 0.24, out), 0.1); q['hand' + o].set(-k * lerp(0.4, 0.46, out), lerp(0, 0.34, out), -0.24); q['blade' + s].set(k * 0.75, 0.05, 0.6); q['blade' + o].set(-k * 0.75, 0.35, -0.5);
     } else if (p.wall === 1) {
       feet = 40; this.phase += dt * 16; q.twist = 0; q.footL = cycle(-1, 0.42, 0.42); q.footR = cycle(1, 0.42, 0.42); q.pitch = 0.35; arms([0.36, 0.0, -0.06], [0.4, 0.2, -0.9]); q.handL.z += 0.15 * Math.sin(this.phase); q.handR.z -= 0.15 * Math.sin(this.phase);
     } else if (p.perched || p.wall > 1) {
       q.twist = 0; q.footL.set(-0.16, -0.66, -0.32); q.footR.set(0.14, -0.86, -0.34); q.pitch = 0.12; arms([0.38, -0.04, -0.1], [0.55, -0.4, -0.7]);
     } else if (p.grounded) {
       feet = 40;
-      if (p.sliding) { q.y = -0.42; q.pitch = 0.42; q.footL.set(-0.26, -1, -0.42); q.footR.set(0.2, -1, 0.42); arms([0.42, -0.2, 0.1], [0.6, 0.05, -0.8]); q.handR.set(0.42, -0.72, 0.04); q.bladeR.set(0.95, 0.12, -0.3); } else if (p.landing) {
+      if (p.sliding) { // on one knee, the other foot out in front, leaning back with an axe dragging behind
+        const shake = Math.sin(t * 41) * 0.006; feet = 20; fast = 18; q.y = -0.44 + shake; q.pitch = -0.3; q.twist = -0.38; q.hips = 0.5; q.head = -0.2; q.look = 0.3; q.toe = 0; q.footL.set(-0.2, -0.99, -0.66); q.footR.set(0.17, -0.95, 0.52);
+        q.handR.set(0.5, -0.62 + shake, 0.42); q.bladeR.set(0.42, -0.2, 0.88); q.handL.set(-0.52, 0.06, -0.24); q.bladeL.set(-0.6, -0.12, -0.78);
+      } else if (p.landing) {
         const k = p.landing.kind === 'soft' ? 0.32 : 0.54; q.y = -k; q.pitch = 0.55; q.footL.set(-0.2, -1, -0.2); q.footR.set(0.2, -1, 0.24); arms([0.42, -0.3, 0.04], [0.6, 0.0, -0.8]); if (k > 0.4) { q.handL.set(-0.3, -0.84, -0.32); q.bladeL.set(-0.95, 0.12, -0.3); }
       } else {
         this.phase += dt * lerp(0, 15.5, run); const w = Math.sin(this.phase);
@@ -223,6 +238,7 @@ export class PlayerArt {
           const idle = rest(); q.footL.copy(idle.footL).lerp(cycle(-1, 0.5, 0.44), Math.min(1, run * 3)); q.footR.copy(idle.footR).lerp(cycle(1, 0.5, 0.44), Math.min(1, run * 3)); q.y = -0.03 + Math.abs(w) * 0.06 * run - 0.05 * run; q.pitch = 0.05 + 0.4 * run; q.twist = lerp(0.16, w * 0.24, run * 3); q.head = -0.12 * run;
           q.handL.lerp(V(-0.35, 0.0, 0.02 + 0.17 * w), run); q.handR.lerp(V(0.35, 0.0, 0.02 - 0.17 * w), run); q.bladeL.lerp(V(-0.42, -0.3 - 0.15 * w, -0.85), run); q.bladeR.lerp(V(0.42, -0.3 + 0.15 * w, -0.85), run);
         } else { q.y += Math.sin(t * 2) * 0.006; q.handL.y += Math.sin(t * 2) * 0.008; q.handR.y += Math.sin(t * 2) * 0.008; }
+        if (p.slideRise > 0) { rate = 7; fast = 8; feet = 12; } // up off the knee and into the run
         if (p.jump && !p.jump.fired) { q.y = -0.34; q.pitch = 0.45; }
       }
     } else {
@@ -265,9 +281,13 @@ export class PlayerArt {
       const s = i ? 'R' : 'L', w = j['wrist' + s], d = dir(o['blade' + s]); g.position.copy(w).addScaledVector(dir(w.clone().sub(j['elbow' + s])), 0.05);
       g.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(V(), d, V(0, 1, 0).lerp(V(0, 1, 0).cross(d).normalize(), o.flat).add(V(0.001, 0.002, 0.003)))); this.tips[i].copy(g.position).addScaledVector(d, 0.98).applyQuaternion(rot).add(pos); this.hands[i].copy(g.position).addScaledVector(d, 0.35).applyQuaternion(rot).add(pos);
     });
+    { // The scarf's ends stream out behind you, and hang when you stand still.
+      const back = this.body.bones.chest.matrix, turn = new THREE.Quaternion().setFromRotationMatrix(back), air = p.vel.clone().multiplyScalar(-1).add(V(0, -5, 0)).applyQuaternion(rot.clone().multiply(turn).invert()), speed = clamp01(p.vel.length() / 30);
+      this.wind = (this.wind || V(0, -1, 0.3)).lerp(dir(air), k(9)); const d = this.wind.clone(); d.z = Math.max(d.z, 0.3); d.normalize();
+      for (const t of this.tails) { t.g.rotation.set(-Math.asin(d.y), Math.atan2(d.x, d.z) + t.k * 0.12, 0, 'YXZ'); t.links.forEach((m, i) => { const a = p.time * (5 + 13 * speed) - i * 1.1 + t.k; m.rotation.set(Math.sin(a) * (0.05 + 0.24 * speed), Math.sin(a * 0.7) * 0.16 * speed, 0); }); }
+    }
     this.world = (v) => v.clone().applyQuaternion(rot).add(pos);
-    this.reelPoint = [-1, 1].map((s) => this.world(j.pelvis.clone().add(V(s * 0.16, 0.05, 0.08)))); this.gasPoint = this.world(j.pelvis.clone().add(V(0, 0.0, 0.42)));
-    const tilt = p.grounded ? 0.72 : p.primed ? 0.62 : 0.3 + 0.3 * clamp01(p.speed / 30); for (const b of this.boxes) b.rotation.x = lerp(b.rotation.x, tilt, k(8));
+    this.reelPoint = [-1, 1].map((s) => this.world(j.pelvis.clone().add(V(s * 0.117, 0.13, 0.2)))); this.gasPoint = this.world(j.pelvis.clone().add(V(0, 0.0, 0.42)));
   }
   setVisible(v) { this.group.visible = v; }
 }

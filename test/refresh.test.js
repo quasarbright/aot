@@ -21,7 +21,7 @@ const script = () => {
 function play(gaps, { neck = false } = {}) {
   for (const k of Object.keys(heard)) heard[k].length = 0;
   const g = new Game(city, { seed: 5, titans: false }), input = new Input({}), cam = new ChaseCamera(city.world), clock = new Clock(), p = g.player, path = [], log = []; input.drag = input.active = true;
-  p.reset(V(0, neck ? 13.4 : 1.03, neck ? 122 : 120)); g.addTitan(V(0, 0, 85), 0); if (neck) p.vel.set(0, 4, -33); cam.reset(p.pos, 0, neck ? 0 : 0.45); g.events.length = 0;
+  p.reset(V(0, neck ? 13.4 : 1.03, neck ? 122 : 126)); g.addTitan(V(0, 0, 85), 0); if (neck) p.vel.set(0, 4, -33); cam.reset(p.pos, 0, neck ? 0 : 0.45); g.events.length = 0;
   const all = neck ? [key(0.1037, 'KeyF', 1), key(neck, 'KeyF', 0)] : script(); let now = 0, n = 0;
   while (now < (neck ? 2 : 8)) {
     const dt = gaps(n++); now += dt; while (all.length && all[0][0] <= now) { const [t, type, o] = all.shift(); send(type, t, o); }

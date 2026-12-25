@@ -1,9 +1,10 @@
 // Draws a game: town, titans, player, cables, gas, blade trails and dust.
-import { THREE, V, clamp01, dir, flat, lerp, rng } from './math.js';
-import { closestOnSegment } from './world.js';
+import { THREE, V, UP, clamp01, dir, flat, lerp, rng } from './math.js';
+import { Hook } from './art/hook.js';
 import { buildTown } from './art/town.js';
 import { TitanArt } from './art/titan.js';
 import { PlayerArt } from './art/player.js';
+import { Wounds, Snowfall } from './art/effects.js';
 import { SUN, LIGHT, addLights } from './art/look.js';
 
 const SKY = LIGHT.haze;
@@ -28,7 +29,7 @@ class Puffs {
   update(dt, eye) {
     this.list.forEach((o, i) => {
       if (o.life > 0) { o.life -= dt; o.v.multiplyScalar(Math.exp(-o.drag * dt)); o.v.y -= o.drop * dt; o.p.addScaledVector(o.v, dt); if (o.p.y < 0.05) { o.p.y = 0.05; o.v.set(0, 0, 0); } }
-      const t = o.life > 0 ? 1 - o.life / o.max : 1, near = o.life > 0 ? clamp01((o.p.distanceTo(eye) - 1.5) / 6) : 1, s = o.life > 0 ? near * (o.puff ? (o.size + o.grow * Math.min(1, t * 4)) * (1 - t) ** 0.7 : o.size + o.grow * t) : 0;
+      const t = o.life > 0 ? 1 - o.life / o.max : 1, near = o.life > 0 ? clamp01((o.p.distanceTo(eye) - 1.5) / 6) : 1, s = o.life <= 0 ? 0 : Math.min(o.p.distanceTo(eye) * 0.075, near * (o.puff ? (o.size + o.grow * Math.min(1, t * 4)) * (1 - t) ** 0.7 : o.size + o.grow * t)); // small enough on screen never to hide the view
       this.q.setFromAxisAngle(V(0.6, 0.8, 0), (o.spin || 0) + t); this.m.compose(o.p || V(), this.q, V(s, s, s)); this.mesh.setMatrixAt(i, this.m); this.fade.array[i] = o.life > 0 ? (o.puff ? o.alpha : o.alpha * (1 - t)) : 0; if (o.color !== undefined) this.mesh.setColorAt(i, this.c.set(o.color));
     });
     this.mesh.instanceMatrix.needsUpdate = this.fade.needsUpdate = this.mesh.instanceColor.needsUpdate = true;
@@ -61,50 +62,90 @@ export class View {
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(60, 1, 0.2, 1100); this.scene.fog = new THREE.Fog(SKY, 60, 900); this.scene.background = new THREE.Color(SKY);
     this.sun = addLights(this.scene).sun; this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0008; this.sun.shadow.normalBias = 0.12;
     const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 1; c.far = 330; 
-    this.scene.add(sky(), buildTown(city)); this.player = new PlayerArt(this.scene); this.titans = new Map(); this.puffs = new Puffs(this.scene); this.trails = [0xfff4dd, 0xd6ecff].map((c) => new Ribbon(this.scene, 26, c, 0.15));
-    this.cables = [0, 1].map(() => { const g = new THREE.CylinderGeometry(1, 1, 1, 5, 14, true).translate(0, 0.5, 0); g.userData = { base: g.attributes.position.array.slice() }; const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x111214 })); m.frustumCulled = false; const tip = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.32, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x55595c })); this.scene.add(m, tip); return { m, tip, slack: 0 }; });
-    this.gasLeft = 0;
+    this.scene.add(sky(), buildTown(city)); this.player = new PlayerArt(this.scene); this.titans = new Map(); this.puffs = new Puffs(this.scene); this.wounds = new Wounds(this.scene, this.puffs); this.trails = [0xff7a1f, 0xffb52e].map((c) => new Ribbon(this.scene, 26, c, 0.15));
+    this.cables = [0, 1].map(() => { const g = new THREE.CylinderGeometry(1, 1, 1, 5, 14, true).translate(0, 0.5, 0); g.userData = { base: g.attributes.position.array.slice() }; const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xc8321e })); m.frustumCulled = false; this.scene.add(m); return { m, hook: new Hook(this.scene) }; });
+    this.gasLeft = 0; this.snowfall = new Snowfall(this.scene);
   }
   resize(w, h, ratio) { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
-  reset() { this.puffs.clear(); this.trails.forEach((t) => { t.points = []; }); for (const a of this.titans.values()) a.dispose(); this.titans.clear(); }
+  // Fewer pieces and no flash, for people who want it calmer.
+  set calm(on) { this.wounds.few = on ? 0.3 : 1; }
+  reset() { this.puffs.clear(); this.wounds.clear(); this.trails.forEach((t) => { t.points = []; }); for (const a of this.titans.values()) a.dispose(); this.titans.clear(); }
 
   // What just happened, as things to see.
   react(e, game) {
     const rand = () => V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), p = game.player;
-    const spray = (at, along, n, k = 1) => { for (let i = 0; i < n; i++) this.puffs.add(at.clone().addScaledVector(rand(), 0.8 * k), along.clone().multiplyScalar(4 + Math.random() * 12).addScaledVector(rand(), 10 * k).add(V(0, 4, 0)), { size: 0.09 + Math.random() * 0.2 * k, grow: -0.08, life: 0.5 + Math.random() * 0.7, color: i % 3 ? 0x9d1a14 : 0xc22a1c, alpha: 1.6, drop: 13, drag: 0.6 }); };
-    const dust = (at, n, r) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28; this.puffs.add(at.clone().add(V(Math.cos(a) * r * 0.4, 0.2, Math.sin(a) * r * 0.4)), V(Math.cos(a) * r * 2, 0.6 + Math.random(), Math.sin(a) * r * 2), { size: 0.2, grow: 0.35 * r, life: 0.5 + Math.random() * 0.5, color: 0xc9c0ae, alpha: 0.5 }); } };
-    if (e.type === 'kill') spray(e.point, e.dir, 46, 1.4); else if (e.type === 'knee' || e.type === 'eyes' || e.type === 'evade' || e.type === 'escape') spray(e.point, e.dir, 22);
-    else if (e.type === 'dead') spray(e.point, V(0, 1, 0), 24, 0.7);
-    else if (e.type === 'step') { const t = e.titan; if (e.heavy) dust(t.pos.clone().add(t.forward.multiplyScalar(t.dead ? 7 : 3)), 18, 2.4); else dust(t.pos, 4, 1); } else if (e.type === 'land' && e.fall > 6) dust(p.pos.clone().add(V(0, -1, 0)), 9, 0.9);
-    else if (e.type === 'attach' && !e.titan) for (let i = 0; i < 6; i++) this.puffs.add(e.point, e.normal.clone().multiplyScalar(2 + Math.random() * 3).addScaledVector(rand(), 3), { size: 0.05 + Math.random() * 0.06, grow: 0.12, life: 0.35, color: 0xd8d2c4, alpha: 0.9, drop: 8 });
+    const art = e.titan && this.titans.get(e.titan), w = this.wounds, right = V(1, 0, 0).applyQuaternion(p.rot).setY(0).normalize(), sweep = right.multiplyScalar(-(p.slashSide || 1)), way = e.dir ? dir(e.dir.clone().multiplyScalar(0.45).addScaledVector(sweep, 0.9).add(V(0, 0.2, 0))) : UP; // forward, and the way the blades went
+    const dust = (at, n, r) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28; this.puffs.add(at.clone().add(V(Math.cos(a) * r * 0.4, 0.2, Math.sin(a) * r * 0.4)), V(Math.cos(a) * r * 2, 0.6 + Math.random(), Math.sin(a) * r * 2), { size: 0.2, grow: 0.35 * r, life: 0.5 + Math.random() * 0.5, color: i % 2 ? 0xffffff : 0xd3e2f4, alpha: 0.75, puff: true }); } };
+    if (e.type === 'kill') { // the neck bursts, a crack runs through the body and the light goes out
+      const t = e.titan, rank = e.rank || 'iced', spurt = (time) => w.jet(() => (t.gone || (art && art.broken) ? null : { at: t.point('nape'), way: dir(t.point('nape').sub(t.point('chest')).normalize().add(V(0, 0.5, 0))) }), time); if (art) art.die(rank, t);
+      w.slice(e.point, sweep, { melted: 2.5, iced: 6, shattered: 11 }[rank]);
+      if (rank === 'melted') { w.cut(e.point, way, { k: 0.9, chips: 4, drops: 40, up: 4, speed: 8 }); w.rush(e.point, p.vel, 34, { size: 0.2, spread: 5, wet: true, steam: 26 }); w.puddle(t.pos.clone().addScaledVector(t.forward, 1.5), 5.4); }
+      else if (rank === 'iced') { w.cut(e.point, way, { k: 1.35, chips: 30, drops: 26, up: 7, speed: 17 }); w.rush(e.point, p.vel, 34, { size: 0.36, steam: 30 }); w.rush(e.point, p.vel, 9, { size: 1.1, spread: 6 }); w.bloom(e.point, 22, 2.8); spurt(0.5); }
+      else { w.cut(e.point, way, { k: 1.6, chips: 40, drops: 80, up: 8, speed: 18 }); w.rush(e.point, p.vel, 60, { size: 0.5, spread: 9, steam: 30 }); w.bloom(e.point, 14, 3.4); }
+    } else if (e.type === 'eyes') { w.cut(e.point, dir(way.clone().add(e.titan.forward)), { k: 0.7, chips: 12, drops: 56, up: 4, speed: 17 }); w.slice(e.point, sweep, 3); if (art) { art.crack(1, 'eyes', 1.9, 0.25); art.roar(); }
+    } else if (e.type === 'knee') { w.cut(e.point, way, { k: 1.25, chips: 30, drops: 26, up: 6, speed: 9 }); w.slice(e.point, sweep, 3); if (art) { art.crack(2, 'calf' + e.titan.kneeSide, 3.2, 0.3); art.roar(); }
+    } else if (e.type === 'evade') { w.cut(e.point, way, { k: 0.9, chips: 22, drops: 34, speed: 12 }); w.slice(e.point, sweep, 3); if (art) { for (const [i, s] of [[3, 'L'], [4, 'R']]) if (e.titan.injured[s] > 0) art.crack(i, 'wrist' + s, 2, 0.25); art.roar(); }
+    } else if (e.type === 'escape') { w.cut(e.point, e.dir, { k: 0.8, chips: 18, drops: 20 }); if (art) art.letGo(e.side || (e.titan.hand('L').distanceTo(e.point) < e.titan.hand('R').distanceTo(e.point) ? 'L' : 'R')); }
+    else if (e.type === 'dead') this.wounds.snow(e.point, 10, 1);
+    else if (e.type === 'step') { const t = e.titan; if (t.dead && art && (art.broken || art.rank === 'melted')) {} else if (e.heavy && t.dead && art) this.smash(art, t); else if (e.heavy) dust(t.pos.clone().add(t.forward.multiplyScalar(3)), 18, 2.4); else dust(t.pos, 4, 1); } else if (e.type === 'land' && e.fall > 6) dust(p.pos.clone().add(V(0, -1, 0)), 9, 0.9);
+    else if (e.type === 'attach') { // the picks bite: ice out of a giant, splinters out of timber, and snow off anything flat
+      const n = e.normal || UP, tones = e.titan || (n.y > 0.9 && e.point.y < 0.5) ? [0x8fd0ea, 0xdff2fb, 0x4c9bcd] : [0xd9a56b, 0xb67c4a, 0x8a5a36];
+      for (let i = 0; i < 11 * w.few; i++) w.chip(e.point.clone().addScaledVector(n, 0.1), n.clone().multiplyScalar(3 + Math.random() * 5).addScaledVector(rand(), 7).add(V(0, 2, 0)), 0.07 + Math.random() * 0.13, { color: tones[i % tones.length], life: 0.7 + Math.random() * 0.6 });
+      for (let i = 0; i < (n.y > 0.4 ? 9 : 4); i++) this.puffs.add(e.point, n.clone().multiplyScalar(2 + Math.random() * 2).addScaledVector(rand(), 4), { size: 0.08, grow: 0.3, life: 0.45, color: n.y > 0.4 || e.titan ? 0xffffff : 0xe2d3c0, alpha: 0.8, puff: true });
+    }
+    else if (e.type === 'wallstep' || e.type === 'walljump' || e.type === 'wallrun') { // a boot against timber
+      const n = p.wallNormal || UP, hard = e.type === 'wallstep' ? 1 : 3, at = p.pos.clone().addScaledVector(n, -0.42).add(V(0, -0.85, 0));
+      for (let i = 0; i < 3 * hard * w.few; i++) w.chip(at, n.clone().multiplyScalar(1.5 + Math.random() * 3).addScaledVector(rand(), 4), 0.04 + Math.random() * 0.08, { color: [0xd9a56b, 0xf4faff, 0x8a5a36][i % 3], life: 0.6 }); for (let i = 0; i < 2 * hard; i++) this.puffs.add(at, n.clone().multiplyScalar(1.5).addScaledVector(rand(), 2.4), { size: 0.08, grow: 0.3, life: 0.4, color: 0xffffff, alpha: 0.8, puff: true });
+    }
     else if (e.type === 'burst') for (let i = 0; i < 12; i++) this.puffs.add(this.player.gasPoint || p.pos, p.vel.clone().multiplyScalar(0.2).addScaledVector(rand(), 6), { size: 0.08, grow: 0.32, life: 0.45, color: 0xffffff, alpha: 0.92, puff: true });
   }
+
+  // The frozen body hits something and goes to pieces.
+  smash(art, t) { art.broken = true; this.wounds.shatter(art.slabs(), t.pos.clone().addScaledVector(t.forward, 6 * t.pose.fall), { out: 5, lift: 4 }); this.wounds.ring(t.pos.clone().addScaledVector(t.forward, 7), 9, 0.5); }
 
   update(game, chase, alpha, dt) {
     const p = game.player, dead = !!game.over;
     this.player.setVisible(!dead); this.player.update(p, alpha, dt);
-    for (const t of game.titans) { let a = this.titans.get(t); if (!a) this.titans.set(t, a = new TitanArt(this.scene, t.id)); a.update(t, alpha); if (t.dead && t.deadFor > 0.8 && Math.random() < dt * 26) { const c = t.capsules()[Math.floor(Math.random() * t.capsules().length)]; this.puffs.add(c.a.clone().lerp(c.b, Math.random()), V(0, 3 + Math.random() * 2, 0), { size: 0.4, grow: 2.2, life: 1.8, color: 0xf2f2ee, alpha: 0.35, drag: 0.3 }); }
+    for (const t of game.titans) { let a = this.titans.get(t); if (!a) { this.titans.set(t, a = new TitanArt(this.scene, t.id)); if (game.time > 1) this.wounds.snow(t.pos.clone().addScaledVector(t.forward, 4), 26, 2.8); } a.update(t, alpha, dt);
+      if (a.rank === 'shattered' && !a.broken && t.deadFor > 0.22) { a.broken = true; const w = this.wounds, mid = t.point('chest'); w.shatter(a.slabs(), mid, { out: 12, lift: 9, push: p.vel, spin: 5 }); w.snow(t.pos, 30, 3.4); w.ring(t.pos, 24, 0.6); for (const c of t.capsules()) w.cut(c.a, UP, { k: 1, chips: 2, drops: 6, up: 9, speed: 6 }); }
+      if (a.rank === 'iced' && !a.broken && t.pose.fall > 0.12 && game.world.raycast(t.point('chest'), dir(t.point('headTop').sub(t.point('chest'))), 2.6)) this.smash(a, t); // toppled into a house
+      if (a.rank === 'melted' && a.melt < 0.97) { const c = t.capsules(), at = c[Math.floor(Math.random() * c.length)].a.clone(); at.y *= 1 - a.melt; if (Math.random() < dt * 46) this.wounds.water.add(at.addScaledVector(V(Math.random() - 0.5, 0, Math.random() - 0.5), 2.2), V(0, -1, 0), { size: V(0.2, 0.3, 0.2), life: 2, color: Math.random() < 0.5 ? 0x19c8f2 : 0x7ff3ff, drop: 14 }); if (Math.random() < dt * 14) this.puffs.add(at, V(0, 3, 0), { size: 0.3, grow: 1.1, life: 1.2, color: 0xf4faff, alpha: 0.6, puff: true, drag: 0.4 }); }
+      if (a.roaring > 0.4 && Math.random() < dt * 40) this.wounds.breath(t.point('mouth'), a.face.clone()); if (a.kneeling === false && (t.state === 'kneel' || (t.state === 'fall' && t.t > 0.55))) { a.kneeling = true; this.wounds.snow(t.point('knee' + t.kneeSide), 16, 1.6); } else if (t.state !== 'kneel' && t.state !== 'fall') a.kneeling = false; if (t.dead && !a.broken && a.rank !== 'melted' && t.deadFor > 0.8 && Math.random() < dt * 10) { const c = t.capsules()[Math.floor(Math.random() * t.capsules().length)]; this.puffs.add(c.a.clone().lerp(c.b, Math.random()), V(0, 3 + Math.random() * 2, 0), { size: 0.2, grow: 1, life: 1.4, color: 0xf4faff, alpha: 0.6, drag: 0.3, puff: true }); }
       for (const s of ['L', 'R']) if (t.injured[s] > 0 && Math.random() < dt * 9) this.puffs.add(t.hand(s), V(0, 2.5, 0), { size: 0.15, grow: 0.8, life: 1, color: 0xf2f2ee, alpha: 0.4, drag: 0.3 }); if (t.injured.knee > 0 && !t.dead && Math.random() < dt * 12) this.puffs.add(t.point('calf' + t.kneeSide), V(0, 2.5, 0), { size: 0.2, grow: 1, life: 1, color: 0xf2f2ee, alpha: 0.4, drag: 0.3 }); }
     for (const [t, a] of this.titans) if (!game.titans.includes(t)) { a.dispose(); this.titans.delete(t); }
     if (!dead && (p.gas || p.burst)) { this.gasLeft += dt * (p.burst ? 80 : 32); while (this.gasLeft > 1) { this.gasLeft--; const k = Math.random(); this.puffs.add(this.player.gasPoint.clone().addScaledVector(p.vel, -dt * k), p.vel.clone().multiplyScalar(0.25).addScaledVector(V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), 1.4), { size: 0.04, grow: p.burst ? 0.28 : 0.16, life: p.burst ? 0.75 : 0.5, color: 0xffffff, alpha: 0.92, puff: true }); } }
+    if (!dead) this.scuff(p, dt);
     const spot = this.player.group.position, carry = spot.clone().sub(this.spot || spot); this.spot = spot.clone(); if (carry.length() > 5) carry.set(0, 0, 0);
     this.trails.forEach((t, i) => { const on = !dead && (this.player.cutting || p.evade); t.update(dt, on ? this.player.hands[i].clone().lerp(this.player.tips[i], 0.25) : null, this.player.tips[i], carry); });
-    this.cables.forEach((c, i) => this.cable(c, p.hooks[i], this.player.reelPoint[i], p, dead));
+    this.cables.forEach((c, i) => this.cable(c, p.hooks[i], this.player.reelPoint[i], p, dead, dt, p.hooks[1 - i], i ? 1 : -1)); this.player.stowed.forEach((s, i) => { s.visible = p.hooks[i].state === 'idle'; });
     chase.apply(this.camera);
-    // Don't draw a titan while the camera is passing through it.
-    for (const [t, a] of this.titans) a.group.visible = !!t.holding || !t.capsules().some((c) => closestOnSegment(this.camera.position, c.a, c.b).distanceTo(this.camera.position) < c.r + 0.55);
-    this.puffs.update(dt, this.camera.position);
+    for (const [t, a] of this.titans) { a.group.visible = !a.broken && !(a.melt > 0.995); a.material.userData.near.value = t.holding ? 0.3 : 1.7 + (t.dead ? 7 * clamp01(t.deadFor / 0.3) : 0); } // near the lens a giant dissolves, so it never blocks the view
+    this.wounds.update(dt, this.camera.position); this.puffs.update(dt, this.camera.position); this.snowfall.update(this.camera.position, dt);
     const f = this.camera.position, snap = 150 / 2048 * 8, x = Math.round((f.x + chase.look.x * 32) / snap) * snap, z = Math.round((f.z + chase.look.z * 32) / snap) * snap;
     this.sun.target.position.set(x, 0, z); this.sun.position.set(x, 0, z).addScaledVector(SUN, 170);
   }
+  // What your feet, hands and knees throw up: chips and snow off a wall, and a fan of snow from a knee slide.
+  scuff(p, dt) {
+    const w = this.wounds, few = w.few, rand = (k) => V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(k), r = p.wallRun, often = (rate) => Math.random() < rate * few * dt;
+    if (r && r.kind === 'side') {
+      const hand = this.player.hands[r.side > 0 ? 1 : 0].clone(); hand.addScaledVector(r.n, -hand.clone().sub(p.pos).dot(r.n) - 0.46);
+      if (often(34)) w.chip(hand, r.n.clone().multiplyScalar(1.5 + Math.random() * 2.5).addScaledVector(p.vel, 0.35).add(rand(3)).add(V(0, 1.5, 0)), 0.04 + Math.random() * 0.07, { color: [0xd9a56b, 0xb67c4a, 0xf4faff][Math.floor(Math.random() * 3)], life: 0.5 + Math.random() * 0.5 });
+      if (often(16)) this.puffs.add(hand, r.n.clone().multiplyScalar(1.2).addScaledVector(p.vel, 0.25).add(rand(1.5)), { size: 0.05, grow: 0.24, life: 0.45, color: 0xffffff, alpha: 0.75, puff: true });
+    }
+    if (p.grounded && p.sliding) {
+      const d = dir(flat(p.vel)), s = V(-d.z, 0, d.x), at = p.pos.clone().add(V(0, -0.92, 0)), k = clamp01(p.runSpeed / 24); let n = 90 * few * dt; for (n += Math.random(); n > 1; n--) { const e = Math.random() < 0.5 ? 1 : -1, u = Math.random(); this.puffs.add(at.clone().addScaledVector(s, e * 0.2).addScaledVector(d, 0.5 * u - 0.1), s.clone().multiplyScalar(e * (2 + 4 * Math.random()) * k).addScaledVector(d, p.runSpeed * (0.25 + 0.2 * u)).add(V(0, 1.5 + 3 * Math.random() * k, 0)), { size: 0.07, grow: 0.42, life: 0.4 + Math.random() * 0.4, color: Math.random() < 0.6 ? 0xffffff : 0xd3e2f4, alpha: 0.85, puff: true }); }
+      if (often(26)) w.chip(at.clone().addScaledVector(s, Math.random() - 0.5), d.clone().multiplyScalar(p.runSpeed * 0.5).addScaledVector(s, (Math.random() - 0.5) * 8).add(V(0, 3 + Math.random() * 3, 0)), 0.05 + Math.random() * 0.08, { color: 0xf4faff, life: 0.6 });
+    }
+  }
   render() { this.renderer.render(this.scene, this.camera); }
-  // A dark cord with a slight sag that goes straight under load.
-  cable({ m, tip }, h, from, p, dead) {
-    const on = !dead && h.state !== 'idle'; m.visible = tip.visible = on; if (!on) return;
-    const to = h.target.clone().sub(from), L = to.length() || 1, k = h.state === 'attached' ? 1 : clamp01(h.length / L), end = from.clone().addScaledVector(to, k), sag = (h.state === 'returning' ? 0.09 : p.input && p.input.reel ? 0 : 0.012) * L * k, a = m.geometry.attributes.position, b = m.geometry.userData.base;
-    const d = to.clone().normalize(), x = d.clone().cross(V(0, 1, 0.001)).normalize(), y = x.clone().cross(d);
+  // A red rope with a slight sag that goes straight under load, and the picks at its end.
+  cable({ m, hook }, h, from, p, dead, dt, other, side) {
+    const on = !dead && h.state !== 'idle'; m.visible = on; if (!on) return hook.hide();
+    const goal = h.target.clone(), apart = other.state === 'idle' ? 1 : goal.distanceTo(other.target); if (apart < 0.7) goal.addScaledVector(dir(goal.clone().sub(from).cross(UP)), side * 0.32); // two picks in one spot sit side by side
+    const to = goal.sub(from), L = to.length() || 1, k = h.state === 'attached' ? 1 : clamp01(h.length / L), d = dir(to), end = hook.place(from.clone().addScaledVector(to, k), d, h.normal, h.state === 'attached', this.camera.position, dt), sag = (h.state === 'returning' ? 0.09 : p.input && p.input.reel ? 0 : 0.012) * L * k, a = m.geometry.attributes.position, b = m.geometry.userData.base;
+    const x = d.clone().cross(V(0, 1, 0.001)).normalize(), y = x.clone().cross(d);
     for (let i = 0; i < a.count; i++) { const t = b[i * 3 + 1], r = 0.02 + 0.0011 * L * k * t, q = from.clone().lerp(end, t).addScaledVector(x, b[i * 3] * r).addScaledVector(y, b[i * 3 + 2] * r); q.y -= Math.sin(t * Math.PI) * sag; a.setXYZ(i, q.x, q.y, q.z); }
-    a.needsUpdate = true; tip.position.copy(end); tip.lookAt(end.clone().sub(d)); 
+    a.needsUpdate = true;
   }
 }
 
