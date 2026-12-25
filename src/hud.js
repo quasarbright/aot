@@ -3,6 +3,8 @@ import { V, clamp } from './math.js';
 import { SLASH, BURST } from './config.js';
 import { REACH, Game } from './game.js';
 import { Effects } from './effects.js';
+import { SLIPS } from './tutorial.js';
+import { label, codeOf } from './keys.js';
 
 const $ = (id) => document.getElementById(id);
 const clock = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -32,9 +34,24 @@ export class Hud {
     const cut = { knee: 'It can’t walk', eyes: 'It can’t see you', evade: 'It can’t use that hand' }[e.type]; if (cut || e.type === 'kill') { $('shout').className = ''; if (cut) this.effects.hit(e.type, 'cut', cut); else this.effects.hit(e.rank, e.rank, `+${e.points.toLocaleString('en-US')}`, e.streak); } else if (e.type === 'miss') this.shout('Missed', e.why, 'bad quiet'); else if (e.type === 'escape') this.shout('You Broke Free', '', 'fine'); else if (e.type === 'grabbed') this.shout('Grabbed', Number.isFinite(game.escapeAt) ? 'You’ll break free this time' : 'You can’t break free', 'bad'); else if (e.type === 'dead') this.shout(e.how === 'eaten' ? 'Eaten' : 'Crushed', '', 'bad');
     else if (e.type === 'nohook') this.flash(e.side ? 'markR' : 'markL'); else if (e.type === 'noburst') { if (e.ground) this.tip('You can only burst in the air'); else this.flash('burst'); } else if (e.type === 'noslash' && !game.player.grabbed) this.tip('You can only slash in the air');
     if (e.type === 'burst' && !this.quiet) { $('burst').classList.add('known'); try { localStorage.setItem('aot.burst', 1); } catch { /* private mode */ } } // its keys show until you've used it
+    if (this.lesson) return;
     if (e.type === 'attach' && this.hint === 1 && e.point.distanceTo(game.player.pos) > 3) this.nextHint(); if (e.type === 'slash' && this.hint === 3 && this.last.hint === 'slash') this.nextHint();
   }
   nextHint() { this.hint++; if (this.remember) try { localStorage.setItem('aot.hint', this.hint); } catch { /* private mode */ } }
+  learned() { this.hint = HINTS.length; if (this.remember) try { localStorage.setItem('aot.hint', this.hint); } catch { /* private mode */ } } // the tutorial covers these
+  // The tutorial's line, and its two keys for a double tap. They play the rhythm by themselves until the player tries.
+  teach(lesson) { this.lesson = lesson; this.shown = this.last.hint = this.slip = null; $('hint').classList.remove('on'); $('taps').hidden = true; }
+  lessonLine() {
+    const l = this.lesson, s = l.step, more = s.of ? `${l.count} of ${s.of}` : '', id = [s.id, more, l.stuck].join(); if (id === this.shown) return; this.shown = id;
+    const e = $('hint'); e.textContent = ''; s.line.forEach((part) => { if (part.key) { const b = document.createElement('kbd'); b.textContent = label(codeOf(part.key)); e.append(b); } else e.append(part); }); if (more) e.append(` ${more}`);
+    if (l.stuck) { const b = document.createElement('kbd'); b.textContent = 'Enter'; e.append(document.createElement('br'), 'Press', b, 'to skip this'); } e.classList.add('on');
+  }
+  lessonKeys() {
+    const l = this.lesson, e = $('taps'), key = l.step.tap; e.hidden = !key; if (!key) return; const [a, b, say] = e.children, name = label(codeOf(key)); a.textContent = b.textContent = name;
+    const beat = (l.now - l.since) % 1.4, demo = beat < 0.12 ? 'one' : beat > 0.17 && beat < 0.45 ? 'done' : 'waiting';
+    const state = l.taps === 2 ? 'done' : !l.tried ? demo : l.slip && l.now - l.slipAt < 0.5 ? 'late' : l.taps === 1 ? 'one' : 'waiting';
+    if (e.dataset.state !== state) e.dataset.state = state; const text = l.slip ? SLIPS[l.slip] : `Burst ${key}`; if (say.textContent !== text) say.textContent = text;
+  }
   place(el, p, cam, w, h) { const v = this.v.copy(p).project(cam); const on = v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1; el.style.transform = `translate(${((v.x + 1) * w / 2).toFixed(1)}px,${((1 - v.y) * h / 2).toFixed(1)}px)`; return on; }
   update(game, view, dt) {
     const p = game.player, cam = view.camera, w = innerWidth, h = innerHeight, alive = game.titans.filter((t) => !t.dead);
@@ -49,7 +66,8 @@ export class Hud {
     let near = game.over || p.grabbed || p.attacking ? null : p.nearestTitan(); if (near && near.part !== 'nape' && !p.primed) near = { ...near, part: 'nape' }; const knee = near && near.part !== 'nape';
     const front = near && !knee && (near.titan.in(p.pos).z < near.titan.local.nape.z - 0.6 || Game.faceOn(near.titan, p.vel)), spot = near && near.titan.point(near.part), show = near && !game.city.world.blocked(cam.position, spot) && this.place($('nape'), spot, cam, w, h); this.cls('nape', 'on', !!show); if (show) { this.cls('nape', 'front', !!front); this.cls('nape', 'knee', !!knee); } if (show) { const fast = !front && p.speed >= (near.part === 'nape' ? SLASH.napeSpeed : SLASH.kneeSpeed); this.cls('nape', 'fast', fast); this.cls('nape', 'now', fast && !p.attacking && cutsNow(near, p)); }
     this.finder(alive, p, cam, w, h, game); this.cls('grip', 'on', !!p.grabbed);
-    if (p.gas && p.hooked) { this.reeled += dt; if (this.hint === 2 && this.reeled > 0.6) this.nextHint(); }
+    if (p.gas && p.hooked && !this.lesson) { this.reeled += dt; if (this.hint === 2 && this.reeled > 0.6) this.nextHint(); }
+    if (this.lesson) { this.lessonLine(); this.lessonKeys(); return; }
     if (this.hint === 0 && p.pos.y < 49) this.nextHint();
     const reach = p.aim.some((a) => a.ok && a.inRange), ok = [true, !p.hooked && !p.grounded || reach && !p.hooked, p.hooked, !p.grounded && alive.length > 0][this.hint];
     const hint = HINTS[this.hint], want = hint && ok && !game.over && !p.grabbed ? hint.id : ''; if (this.last.hint !== want) { this.last.hint = want; if (want) $('hint').innerHTML = hint.text; $('hint').classList.toggle('on', !!want); }

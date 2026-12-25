@@ -25,7 +25,7 @@ test('A double tap in the air passes the burst lesson', () => { const { g, t, go
 test('One tap lights the first key, then it goes out', () => { const { g, t, go } = lesson('burst-d'); air(g); go(4, taps(2)); assert.equal(t.taps, 1); go(20); assert.equal(t.taps, 0); assert.equal(t.slip, null); });
 test('Tapping too slowly says so, and the late tap still starts a new pair', () => { const { g, t, go } = lesson('burst-d'); air(g); go(23, taps(2, 22)); assert.equal(t.slip, 'slow'); assert.equal(t.taps, 1); go(6, taps(4)); assert.equal(t.taps, 2); });
 test('A double tap on the ground says to hook something first', () => { const { t, go } = lesson('burst-d'); go(30); go(8, taps(1, 5)); assert.equal(t.slip, 'ground'); assert.equal(t.ending, null); });
-test('A double tap with no stamina says so', () => { const { g, t, go } = lesson('burst-d'); air(g); g.player.tank = 0; go(8, taps(1, 5)); assert.equal(t.slip, 'empty'); });
+test('A double tap with no gas says so', () => { const { g, t, go } = lesson('burst-d'); air(g); g.player.tank = 0; go(8, taps(1, 5)); assert.equal(t.slip, 'empty'); });
 test('Hooking three times only counts if you never touch the ground', () => {
   const { g, t } = lesson('chain'), at = (grounded, n) => { g.player.grounded = grounded; t.step.tick(t, g, {}, Array(n).fill({ type: 'attach' })); };
   at(false, 2); assert.equal(t.count, 2); at(true, 0); assert.equal(t.count, 0); at(false, 3); assert.ok(t.ending !== null);

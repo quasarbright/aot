@@ -13,6 +13,7 @@ import { Recorder } from './record.js';
 import { SCENES } from './scenes.js';
 import { MenuScene } from './menu-scene.js';
 import { EndScene } from './end-scene.js';
+import { Tutorial, DONE } from './tutorial.js';
 import { startMenus, title } from '../ui/menus.js';
 import { keysScreen } from '../ui/keys-screen.js';
 keysScreen(); startMenus();
@@ -24,7 +25,7 @@ let stale = new Set(); // keys held since before this menu opened, which must no
 const steps = new Clock();
 let screen = 'loading', last = 0, ratio = Math.min(devicePixelRatio || 1, 2), slow = 0;
 const settings = {};
-let city, game, view, chase, input, sound, hud, tape, front, end; // front and end are the pictures behind the main menu and the death screen
+let city, game, view, chase, input, sound, hud, tape, front, end, lesson = null; // `lesson` is the tutorial while it's running, front and end are the pictures behind the main menu and the death screen
 const show = (name) => { screen = name; document.body.dataset.screen = name; if (input) { input.active = name === 'play'; if (input.active) input.resume(); } stale = new Set(input ? input.held : []); const go = document.querySelector(`.for-${name} .go`); if (go) go.focus({ preventScroll: true }); };
 const fail = (msg, reload = false) => { $('failText').textContent = msg; $('reload').hidden = !reload; show('fail'); };
 
@@ -45,7 +46,8 @@ function boot() {
   }
   if (scene && scene.feel) feelPanel();
   addEventListener('resize', resize); resize(); toMenu();
-  $('play').onclick = $('again').onclick = $('restart').onclick = () => begin(); $('resume').onclick = () => capture(() => show('play')); $('menu1').onclick = $('menu2').onclick = toMenu;
+  $('play').onclick = $('again').onclick = $('taughtPlay').onclick = () => begin(); $('tutorial').onclick = () => begin(true); $('restart').onclick = () => begin(!!lesson); $('resume').onclick = () => capture(() => show('play')); $('menu1').onclick = $('menu2').onclick = $('taughtMenu').onclick = toMenu; $('taughtText').textContent = DONE;
+  addEventListener('keydown', (e) => { if (e.code === 'Enter' && screen === 'play' && lesson && lesson.stuck) lesson.skip(); });
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && screen === 'play' && !input.drag) pause(); });
   addEventListener('blur', () => { if (screen === 'play') pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') pause(); });
   $('reload').onclick = () => location.reload();
@@ -75,10 +77,10 @@ function feelPanel() {
   }
   addEventListener('keydown', (e) => { const f = FEELS[{ Digit1: 0, Digit2: 1, Digit3: 2 }[e.code]]; if (f && screen === 'play') { set(f); hud.tip(f.name); } }); set({});
 }
-function resize() { view.resize(innerWidth, innerHeight, ratio); if (screen === 'pause') view.render(); }
+function resize() { view.resize(innerWidth, innerHeight, ratio); if (screen === 'pause' || screen === 'taught') view.render(); }
 
 function toMenu() {
-  if (document.pointerLockElement) document.exitPointerLock(); end.leave(); game.reset(); view.reset(); hud.reset(); sound.hush(); show('menu');
+  if (document.pointerLockElement) document.exitPointerLock(); teach(null); end.leave(); game.reset(); view.reset(); hud.reset(); sound.hush(); show('menu');
 }
 // The browser can refuse the mouse for a second after Esc, so keep asking for a moment.
 function capture(then, orStay = false) {
@@ -86,11 +88,13 @@ function capture(then, orStay = false) {
   let tries = 0; const ask = () => { let r; try { r = canvas.requestPointerLock({ unadjustedMovement: true }); } catch { r = null; } Promise.resolve(r).then(() => new Promise((ok, no) => setTimeout(() => (document.pointerLockElement ? ok() : no()), 60))).then(then).catch(() => { if (document.pointerLockElement) return then(); if (++tries < 7) setTimeout(() => { let q; try { q = canvas.requestPointerLock(); } catch { q = null; } Promise.resolve(q).then(() => setTimeout(() => (document.pointerLockElement ? then() : tries < 7 ? ask() : give()), 60)).catch(() => (tries < 7 ? setTimeout(ask, 200) : give())); }, 120); else give(); }); };
   const give = () => { if (orStay) { $('stuck').hidden = false; return; } input.drag = true; then(); hud.note('Your browser won’t hold the mouse, so turning stops at the window’s edge'); }; ask();
 }
-function begin() { capture(() => { bestBefore = store.get('best', 0); end.leave(); front.leave(view.camera); game = new Game(city); view.reset(); hud.reset(); chase.reset(game.player.pos, 0, -0.16); steps.reset(); tape = dev ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
+function teach(l) { lesson = l; hud.teach(l); document.body.classList.toggle('teaching', !!l); }
+function taught() { input.clear(); sound.hush(); if (!lesson.skipped) { store.set('taught', 1); hud.learned(); } teach(null); show('taught'); if (document.pointerLockElement) document.exitPointerLock(); }
+function begin(tutorial = false) { capture(() => { bestBefore = store.get('best', 0); end.leave(); front.leave(view.camera); game = new Game(city); view.reset(); hud.reset(); teach(tutorial ? new Tutorial(game) : null); chase.reset(game.player.pos, 0, tutorial ? 0.1 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
 let pausedAt = 0, bestBefore = 0, overAt = 0;
 function pause() { if (screen !== 'play') return; pausedAt = performance.now(); keepBest(); input.clear(); game.player.primed = false; sound.pause(); if (document.pointerLockElement) document.exitPointerLock(); $('stuck').hidden = true; show(game.over ? 'over' : 'pause'); if (game.over) finish(); }
 // Runs only end when you die, so a best score counts however you stop.
-function keepBest() { const best = store.get('best', 0); if (game.score > best) store.set('best', game.score); return best; }
+function keepBest() { const best = store.get('best', 0); if (!lesson && game.score > best) store.set('best', game.score); return best; }
 function finish() {
   input.clear(); sound.hush(); title($('overTitle'), { eaten: 'A Giant|Ate You', stomped: 'A Giant|Stepped on You' }[game.over.how]); const near = game.titans.reduce((a, t) => (!a || t.pos.distanceTo(game.player.pos) < a.pos.distanceTo(game.player.pos) ? t : a), null); end.enter(view, near ? near.id % 3 : 2); overAt = performance.now();
   $('overTip').textContent = { bitten: 'It bites when you fly close to its mouth.', eaten: 'Cut the hand as it reaches for you. You’re only sure to break free once per run.', stomped: 'Stay away from its feet.' }[game.over.by || game.over.how];
@@ -116,17 +120,17 @@ function frame(raw, now = Infinity) {
     steps.advance(dt, now, (at) => {
       let i = quiet;
       if (screen === 'play') { const [x, y] = input.turn(at), look = chase.turn(x * k, y * k); i = input.read(look, chase.eye || p.pos.clone(), at); if (scene && scene.act) Object.assign(i, scene.act(game, i)); if (tape) i = tape.keep(i); }
-      game.tick(i); chase.tick(p, i.look); for (const e of game.events.splice(0)) happened(e);
+      game.tick(i); if (lesson && screen === 'play') lesson.tick(game, i, game.events); chase.tick(p, i.look); for (const e of game.events.splice(0)) happened(e);
     });
     if (screen === 'play') { const [x, y] = input.ahead(); chase.peek(x * k, y * k); }
     const a = steps.part; chase.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.update(game, chase, a, dt); hud.update(game, view, dt); sound.update(p, !!game.over);
-    if (game.over && screen === 'play' && game.time - game.over.time > 1) finish();
+    if (lesson && lesson.finished) taught(); else if (game.over && screen === 'play' && game.time - game.over.time > 1) finish();
   } else if (screen === 'over') end.frame(view, dt, calm());
   else if (screen === 'menu') front.frame(view, dt, calm());
 }
 function loop(now) {
   requestAnimationFrame(loop); const raw = (now - last) / 1000 || 0; last = now; if (document.hidden) return;
-  if (screen !== 'pause' && screen !== 'fail') { frame(raw, now / 1000); view.render(); }
+  if (!['pause', 'fail', 'taught'].includes(screen)) { frame(raw, now / 1000); view.render(); }
   // Draw fewer pixels on a machine that can't keep up, and give them back when it can.
   if (screen === 'play' && raw < 0.5 && !dev) { slow = lerp(slow, raw > 1 / 48 ? 1 : 0, 0.02); if (slow > 0.6 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.8); slow = 0; resize(); } }
 }

@@ -12,7 +12,7 @@ const k = (key) => ({ key });
 export const SLIPS = {
   slow: 'Too slow. Tap twice, fast.',
   ground: 'You can only burst in the air. Hook something first.',
-  empty: 'Out of stamina. Wait a moment.',
+  empty: 'Out of gas. Wait a moment.',
 };
 
 const pull = (side) => ({
@@ -25,16 +25,17 @@ const pull = (side) => ({
 const burst = (key, name) => ({
   id: `burst-${key}`, tap: name,
   line: ['In the air, tap', k(name), `twice, fast, to burst ${name}`],
-  start(t) { t.taps = 0; t.tapAt = -9; t.slip = null; t.tried = false; },
+  start(t) { t.taps = 0; t.tapAt = -9; t.slip = t.slipAt = null; t.tried = false; },
   tick(t, g, input, events) {
     const now = g.time, late = BURST.doubleTap + 0.01;
     if (events.some((e) => e.type === 'burst' && e.key === key)) { t.taps = 2; t.slip = null; t.done(); return; }
     for (const tap of input.taps || []) if (tap === key) {
       t.tried = true; // until then the keys play the rhythm by themselves
-      const gap = now - t.tapAt; t.tapAt = now;
+      const gap = now - t.tapAt; t.tapAt = now; t.slipAt = null;
       if (gap > late) { t.taps = 1; t.slip = gap < 1 ? 'slow' : null; } // late, but it still counts as a first tap
       else { t.taps = 0; t.slip = g.player.grounded ? 'ground' : g.player.tank <= 1 ? 'empty' : null; }
     }
+    if (t.slip) t.slipAt ??= now; else t.slipAt = null;
     if (t.taps === 1 && now - t.tapAt > late) t.taps = 0;
   },
 });
@@ -53,7 +54,7 @@ export const STEPS = [
     tick(t, g, input) { const p = g.player; if (p.hooked && !p.grounded && !p.perched && t.stopped(input) && (t.coast += t.dt) > COAST) t.done(); } },
   burst('d', 'right'),
   burst('a', 'left'),
-  { id: 'stamina', bar: true, line: ['Bursts use stamina. It refills by itself.'], start() {}, tick(t, g) { if (g.time - t.since > 3.5) t.done(0); } },
+  { id: 'gas', line: ['Bursts use gas. It refills by itself.'], start() {}, tick(t, g) { if (g.time - t.since > 3.5) t.done(0); } },
   { id: 'kill', giant: true, line: ['Come in from behind. Hold', k('slash'), 'and let go when the ring on its neck turns red.'],
     start() {}, tick(t, g, input, events) { if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
 ];
