@@ -1,5 +1,5 @@
 // The menus' behavior: draws the carved titles, buttons, hooks and boards, moves the choice with the mouse or arrow keys,
-// opens Controls and Settings from the main menu and from Pause, and fits each screen to the window.
+// opens the gym's page, opens Controls and Settings from the main menu and from Pause, and fits each screen to the window.
 import { carve, hook, board, shard } from './carve.js';
 
 const body = document.body, $$ = (q, at = document) => [...at.querySelectorAll(q)], shown = (e) => e.offsetParent !== null;
@@ -16,7 +16,7 @@ function hang(el, to, size, right) {
 }
 function item(b) {
   const text = b.textContent.trim(), cap = 48; b.setAttribute('aria-label', text); b.innerHTML = `${carve(text, cap)}${carve(text, cap, 'ember')}`; b.children[0].classList.add('ice'); b.children[1].classList.add('ember');
-  const w = parseFloat(b.children[0].getAttribute('width')); b.style.width = `${w + 62 + 104}px`; hang(b, 62 + w + 90, 0.24);
+  const w = parseFloat(b.children[0].getAttribute('width')); b.style.width = `${w + 62 + 116}px`; hang(b, 62 + w + 102, 0.29);
 }
 const rows = () => $$('.settings label, .key:not(.fixed)').forEach((r) => { if (!r.querySelector('.rope')) hang(r, -10, 0.125, !narrow && r.dataset.side === 'right'); });
 // A slider's track is a splinter of ice that fills up.
@@ -39,7 +39,7 @@ function fit() {
   const s = current(); if (!s) return; const H = innerHeight, W = innerWidth, thin = W <= 760; s.style.zoom = 1;
   if (thin !== narrow) { narrow = thin; for (const k of $$('.key:not(.fixed)')) { const r = k.querySelector('.rope'); if (r) k.removeChild(r); } } tracks(); // one column of keys: every hook comes from the left
   for (const p of $$('.panel', s)) { const old = p.querySelector('.slab'); if (old) old.remove(); board(p); }
-  const top = s.offsetTop, h = top + s.scrollHeight, w = s.offsetLeft + Math.max(...[...s.children].map((e) => e.offsetWidth)); s.style.zoom = Math.min(Math.max(1, Math.min(H / 900, W / 1440)), (H - 50) / h, W / (w + 24), body.dataset.screen === 'pause' || body.dataset.panel ? 9 : Math.max(0.68, W * 0.47 / 648)); s.style.setProperty('--zoom', s.style.zoom);
+  const top = s.offsetTop, h = top + s.scrollHeight, w = s.offsetLeft + Math.max(...[...s.children].map((e) => (e.matches('h1, h2') ? e.offsetLeft + e.scrollWidth : e.offsetWidth))); s.style.zoom = Math.min(Math.max(1, Math.min(H / 900, W / 1440)), (H - 50) / h, W / (w + 24), body.dataset.screen === 'pause' || body.dataset.panel ? 9 : Math.max(0.68, W * 0.47 / 648)); s.style.setProperty('--zoom', s.style.zoom);
 }
 
 // Someone who has never played or finished the tutorial starts on it.
@@ -51,7 +51,7 @@ function first() {
 }
 export function startMenus() {
   first();
-  $$('[data-carve]').forEach((e) => { if (e.textContent.trim()) title(e); }); $$('.item').forEach(item);
+  $$('[data-carve]').forEach((e) => { if (e.textContent.trim()) title(e); }); $$('.item').forEach(item); hang(document.getElementById('resetKeys'), -12, 0.125, true);
   for (const s of $$('.screen')) { const first = s.querySelector('.item.go') || s.querySelector('.item'); if (first) first.classList.add('on'); }
   document.addEventListener('focusin', (e) => pick(e.target));
   // Only a mouse that moves chooses. One that was already resting there when a screen opened doesn't.
@@ -61,12 +61,12 @@ export function startMenus() {
     const b = r && (r.matches('button') ? r : r.querySelector('input, button')); if (b && document.activeElement !== b && !body.dataset.asking) b.focus({ preventScroll: true });
   });
   document.addEventListener('mousedown', (e) => { if (body.dataset.screen !== 'play' && !e.target.closest('button, input, label, a')) e.preventDefault(); }); // a click on nothing keeps your place
-  document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.open) open(b.dataset.open, b); else if (b.classList.contains('back')) close(); tracks(); });
+  document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.page) location.href = b.dataset.page; else if (b.dataset.open) open(b.dataset.open, b); else if (b.classList.contains('back')) close(); tracks(); });
   document.addEventListener('input', tracks);
   // Esc goes back one screen before it does anything else.
   addEventListener('keydown', (e) => {
     if (body.dataset.panel && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) close(); return; }
-    if (body.dataset.screen === 'play') return; const here = document.activeElement;
+    if (body.dataset.screen === 'play') return; if (/^Arrow/.test(e.code)) over = null; const here = document.activeElement;
     if (e.code === 'Enter' && here.type === 'checkbox') { e.preventDefault(); if (!e.repeat) here.click(); return; }
     if (/^Arrow(Left|Right)$/.test(e.code) && here.matches('.key') && !narrow) { // across to the other column
       const y = here.offsetTop, side = (k) => k.dataset.side || 'left', to = $$('.key:not(.fixed)').filter((k) => shown(k) && side(k) !== side(here)).sort((a, b) => Math.abs(a.offsetTop - y) - Math.abs(b.offsetTop - y))[0]; e.preventDefault(); to.focus({ preventScroll: true }); return;
@@ -77,5 +77,5 @@ export function startMenus() {
   }, true);
   new MutationObserver(() => { over = null; first(); if (body.dataset.panel && !['menu', 'pause'].includes(body.dataset.screen)) delete body.dataset.panel; fit(); }).observe(body, { attributes: true, attributeFilter: ['data-screen', 'data-panel'] });
   for (const box of $$('.settings')) new MutationObserver(() => { if (box.querySelector('input[type=range]:not(.track input)')) fit(); }).observe(box, { childList: true });
-  addEventListener('resize', fit); if (document.fonts) document.fonts.ready.then(fit); fit();
+  let still = 0; addEventListener('resize', () => { body.classList.add('fitting'); clearTimeout(still); still = setTimeout(() => body.classList.remove('fitting'), 60); fit(); }); addEventListener('refit', fit); if (document.fonts) document.fonts.ready.then(fit); fit();
 }

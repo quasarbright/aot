@@ -9,11 +9,13 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Cut the hand.** A slash released in the 6 frames before a hand closes cuts it, and you fly on.
 - **Sneak up.** Titans hardly notice anything behind them until you hook one.
 - **Pass and return.** An alert titan can only make a big turn every 2 seconds. Fly past it, then come back.
-- **Heel first.** A cut heel drops a titan for 30 seconds, and the kill is worth more.
-- **Blind it, then circle.** Cutting its eyes from the front gives you 8 seconds to get behind it. It swings wide without aiming, so stay out from in front of it. Only the fast arm can catch you, and it has to notice you again.
+- **Heel first.** A cut heel drops a titan for 5 seconds and puts its neck in reach from the ground, but the kill is worth less.
+- **Blind it, then circle.** Cutting its eyes from the front gives you about 6 seconds to get behind it. It swings wild without aiming, so stay out from in front of it. Only the fast arm can catch you, and it has to notice you again.
 - **Cut your way out of a bite.** The eyes are right above the mouth, and cutting them stops the bite.
 - **Hook the titan itself.** Hooks ride along with whatever they bit.
 - **Carry a readied slash.** Holding it costs nothing, so ready it early.
+- **Hang and pick your moment.** Holding C stops the reel, so you swing instead of being pulled in. Let go of it to be pulled again.
+- **Skip the lazy kill.** Reeling straight to a neck works, but a fast pass close to it scores far more.
 - **Hook reach grows with speed.** Half of your forward speed is added to the 70 meters.
 - **Run the wall.** Hold a key toward a wall as you skim it and you run along it, keeping your speed. Space throws you off, with a little more.
 - **Climb, then backflip.** Hit a wall head-on with W held and you run up it. Pull back and press Space to flip away over whatever was behind you. You get one climb of a wall until you land, hook on, or use another one.

@@ -44,9 +44,11 @@ export class ChaseCamera {
     // It tips away from a wall you run along, sinks as you slide on your knees, and opens up a little for both.
     const lean = this.calm ? 0 : wallLean(player); now.roll = lerp(was.roll, lean * 0.12, lerpPerFrame(0.09, dt)); now.low = lerp(was.low, player.grounded && player.sliding ? 0.45 : 0, lerpPerFrame(0.12, dt)); target.y -= now.low; if (!this.calm && (lean || player.sliding && player.grounded)) now.fov = Math.min(CAMERA.fov + CAMERA.fovExtra + 4, now.fov + 0.35);
     // Pulls in quickly but never in one jump, and drifts back out. Aiming always starts from open air.
-    const open = this.clear(target, look, Math.max(d, was.dist)), room = player.grabbed ? open : Math.max(CLOSEST, open), want2 = Math.min(d, room);
+    const open = this.clear(target, look, Math.max(d, was.dist)), room = player.grabbed || open < CLOSEST && this.underRoof(target.clone().addScaledVector(look, -CLOSEST)) ? open : Math.max(CLOSEST, open), want2 = Math.min(d, room);
     now.dist = lerp(was.dist, want2, lerpPerFrame(want2 < was.dist && room < was.dist ? 0.28 : player.dash && want2 > was.dist ? 0.035 : 0.08, dt)); this.eye = this.place(player, target, look, Math.min(now.dist, open));
   }
+  // Walls can be seen through from inside, but roofs can't, so the camera never goes up under one.
+  underRoof(at) { return this.world.convexes.some((c) => c.roof && at.x > c.min.x - 1.2 && at.x < c.max.x + 1.2 && at.z > c.min.z - 1.2 && at.z < c.max.z + 1.2 && at.y > c.y1 - 1.6 && at.y < c.max.y && c.planes.every((p) => p.n.dot(at) - p.d < (Math.abs(p.n.y) < 0.1 ? 1.2 : 0.3))); }
   clear(target, look, dist) { const hit = this.world.raycast(target, look.clone().negate(), dist + 0.3, this.mask ?? HOOKABLE, slim); return hit ? Math.max(0.35, Math.min(dist, hit.dist - 0.3)) : dist; }
   place(player, target, look, dist) {
     const back = look.clone().negate(), at = target.clone().addScaledVector(back, dist); at.y = Math.max(0.25, at.y);

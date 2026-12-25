@@ -9,9 +9,14 @@ body.teaching #hint .together { white-space: nowrap; }
 #taps.demo[data-state=one] kbd:first-child, #taps.demo[data-state=done] kbd { background: #8fd3ff; box-shadow: 0 0 0 3px var(--navy), 0 5px 0 2px #4d8fc0; } /* showing you the rhythm, in ice: ember is for when you do it */
 
 /* by thumb: skip sits where the score was */
-#touch .extra { display: none; position: absolute; left: calc(14px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); min-width: 72px; min-height: 44px; border: 0; border-radius: 4px; background: #f4faff; color: var(--navy); font: 700 18px var(--font-ui); }
+#touch .extra { display: none; position: absolute; left: calc(14px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); padding: 0 14px; min-height: 44px; border: 2px solid var(--rim); border-radius: 4px; background: #14263d8c; color: var(--rim); font: 700 17px var(--font-ui); }
 .teaching #touch .extra { display: block; }
 #touch .show .rim { fill: #8fd3ff; fill-opacity: 1; } #touch .show .tip { fill: var(--navy); }
 .touch.teaching #burst { top: 20px; } .touch.teaching #hint { top: 66px; max-width: min(620px, 92vw); font-size: 17px; }
 .touch.teaching #hint { left: 0; right: 0; margin: 0 auto; transform: none; }
 @media (max-width: 760px) and (max-aspect-ratio: 1) { .touch.teaching #burst { top: 86px; } .touch.teaching #hint { top: 112px; max-width: 98vw; padding-left: 12px; padding-right: 12px; } }
+body.teaching #hint p { margin: 4px 0 0; color: var(--text); font-size: 21px; } #taps .slip { color: var(--ember); }
+.touch.teaching #hint kbd { background: #14263d; color: var(--rim); box-shadow: 0 0 0 2px var(--rim); border-radius: 6px; } /* like the buttons they name, and not like something to press here */
+#touch .extra.on { background: var(--ember); color: var(--navy); }
+@media (max-height: 560px) and (min-aspect-ratio: 1) { .touch.teaching #hint { top: 56px; max-width: calc(100vw - 40px); font-size: 16px; } .touch.teaching #hint div, .touch.teaching #hint > b { display: inline; } .touch.teaching #hint > b { margin-left: 10px; } .touch.teaching #hint.passed div { display: block; } }
+@media (max-width: 760px) and (max-aspect-ratio: 1) { .touch .for-taught h2 { margin-left: 0; zoom: .84; } .touch .for-taught p { margin-left: 0; } } .touch .for-taught p { font-size: max(21px, 16px / var(--zoom, 1)); }

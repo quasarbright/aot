@@ -6,13 +6,27 @@
 #touch svg:not(.carve) { display: block; width: 100%; height: 100%; }
 #touch .pad { left: calc(var(--in) + env(safe-area-inset-left)); bottom: calc(var(--in) + env(safe-area-inset-bottom)); width: var(--pad); height: var(--pad); }
 #touch .jump { width: 64px; height: 64px; left: calc(var(--in) + var(--pad) / 2 - 32px + env(safe-area-inset-left)); bottom: calc(var(--in) + var(--pad) / 2 - 32px + env(safe-area-inset-bottom)); }
-#touch .drop { width: 60px; height: 60px; left: calc(var(--in) + var(--pad) - 4px + env(safe-area-inset-left)); bottom: calc(var(--in) - 4px + env(safe-area-inset-bottom)); }
+#touch .drop { width: 64px; height: 64px; left: calc(var(--in) + var(--pad) - 4px + env(safe-area-inset-left)); bottom: calc(var(--in) - 4px + env(safe-area-inset-bottom)); }
 #touch .slice { width: 104px; height: 104px; right: calc(var(--in) + env(safe-area-inset-right)); bottom: calc(var(--in) + 12px + env(safe-area-inset-bottom)); }
 #touch .stop { width: 48px; height: 48px; padding: 0; border: 0; background: none; right: calc(10px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); }
 #touch .carve { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
-#touch .rim { fill: var(--navy); fill-opacity: .55; stroke: var(--rim); stroke-width: 6; stroke-linejoin: round; } #touch .well { fill: none; stroke: var(--navy); stroke-width: 2.5; stroke-linejoin: round; }
+#touch .rim { fill: var(--navy); fill-opacity: .74; stroke: var(--rim); stroke-width: 6; stroke-linejoin: round; } #touch .well { fill: none; stroke: var(--navy); stroke-width: 2.5; stroke-linejoin: round; }
 #touch .tip, #touch .bars { fill: #f4faff; }
 #touch .on .rim { fill: var(--ember); fill-opacity: .9; } #touch .on .tip, #touch .on .bars { fill: var(--navy); }
 #fps { position: fixed; left: 50%; top: calc(4px + env(safe-area-inset-top)); transform: translateX(-50%); padding: 2px 8px; background: var(--navy); font-size: 13px; white-space: nowrap; pointer-events: none; }
 #touch .pad, #touch .jump, #touch .drop { transition: opacity .15s; } #touch.held :is(.pad, .jump, .drop) { opacity: .3; }
 #touch.held .slice { animation: call .24s infinite alternate; } #touch.held .slice .rim { fill: var(--ember); fill-opacity: .9; } @keyframes call { to { transform: scale(1.08); } } body.calm #touch.held .slice { animation: none; }
+#touch.held .slice.on { animation: none; transform: scale(.9); } #touch.held .slice.on .rim { fill: #fff1c9; }
+/* a tap with nothing in reach */
+#cross.nothing path { animation: nothing .3s; } @keyframes nothing { 0%, 70% { fill: #ff8f7a; } 25% { transform: translateX(-4px); } 60% { transform: translateX(4px); } }
+.touch #hint { text-wrap: balance; } @media (max-width: 760px) and (max-aspect-ratio: 1) { .touch #hint { padding: 8px 20px; } }
+/* Breaking free, low enough to keep the hero in the giant's hand in sight: above the arrows, or between Down and Slice when the phone is sideways */
+.touch #grip p { margin-bottom: 8px; white-space: nowrap; }
+@media (max-width: 760px) and (max-aspect-ratio: 1) { .touch #grip div { width: min(340px, 88vw); margin-left: max(-170px, -44vw); bottom: calc(204px + env(safe-area-inset-bottom)); font-size: 21px; } .touch #grip kbd { padding: 2px 10px 3px; font-size: 19px; } }
+@media (max-height: 560px) and (min-aspect-ratio: 1) { .touch #grip div { --w: min(340px, 100vw - 410px); width: var(--w); left: calc(50% + 68px); margin-left: calc(var(--w) / -2); bottom: calc(22px + env(safe-area-inset-bottom)); font-size: 21px; } .touch #grip kbd { padding: 2px 10px 3px; font-size: 19px; } }
+@media (max-width: 380px) { #touch { --in: 10px; --pad: 174px; } #touch .slice { width: 96px; height: 96px; bottom: calc(34px + env(safe-area-inset-bottom)); } .touch .tally { width: 164px; } .touch .top-right { width: 140px; } }
+@media (max-width: 374px) { .touch .tally { width: 158px; } .touch .top-right { width: 132px; } }
+@media (max-width: 345px) { #touch .slice { bottom: calc(96px + env(safe-area-inset-bottom)); } .touch #hud .tally { zoom: .7; } .touch #hud .top-right { right: calc(86px + env(safe-area-inset-right)); } .touch #burst { zoom: .7; } }
+/* The words on a hit stay clear of the gas bar, which is at the top here. */
+@media (max-width: 760px) and (max-aspect-ratio: 1) { .touch #shout { top: 190px; } .touch #cutword { top: 180px; --u: clamp(.5px, .18vw, 1.1px); } }
+@media (max-height: 560px) and (min-aspect-ratio: 1) { .touch #cutword, .touch #shout { top: 46px; } }
