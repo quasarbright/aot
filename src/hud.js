@@ -104,6 +104,7 @@ export class Hud {
     if (seen) { e.classList.remove('on'); return; }
     if (thumbs() && ((x + 1) * w / 2 < 280 || (1 - x) * w / 2 < 140)) y = Math.max(y, 1 - 2 * (h - 225) / h); // above the on-screen buttons
     const low = 1 - 2 * (h - 120) / h, high = 1 - 2 * 170 / h; if (y < low && Math.abs(x) * w < 330) y = low; if (y > high && (this.lesson || Math.abs(x) * w > w - 480)) y = high; // clear of the panels
+    const room = 42 * (w >= 1800 && h >= 1100 ? 1.4 : 1); if (Math.abs(x) * w / 2 < room && Math.abs(y) * h / 2 < room) y = (y < 0 ? -1 : 1) * room * 2 / h; // never on top of the crosshair and hook marks
     e.style.transform = `translate(${((x + 1) * w / 2).toFixed(1)}px,${((1 - y) * h / 2).toFixed(1)}px) rotate(${off ? Math.atan2(x * w, y * h) + Math.PI : 0}rad)`; e.classList.add('on');
   }
 }
