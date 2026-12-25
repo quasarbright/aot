@@ -59,7 +59,8 @@ export class Game {
     for (const t of this.titans) {
       if (t.dead || t.contact > 0) continue;
       const by = (part) => sweepDistance(p.prevPos, p.pos, t.point(part));
-      if (by('nape') <= REACH.nape) {
+      // The cut has to land from behind or beside the neck, never through the throat.
+      if (by('nape') <= REACH.nape && Math.max(t.in(p.pos).z, t.in(p.prevPos).z) > t.local.nape.z - 0.6) {
         t.contact = 1;
         if (speed < SLASH.napeSpeed) this.miss(t.bump > 0 ? 'Too Late' : 'Too Slow');
         else if (frames > SLASH.napeFrames) this.miss('Too Late'); else this.killTitan(t, speed, frames);

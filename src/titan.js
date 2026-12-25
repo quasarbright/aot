@@ -74,7 +74,7 @@ export class Titan {
     this.pos = pos.clone(); this.yaw = yaw; this.prevPos = pos.clone(); this.prevYaw = yaw;
     this.pose = restPose(); this.local = solvePose(this.pose); this.prevLocal = this.local;
     this.state = 'idle'; this.t = 0; this.speed = 0; this.phase = 0; this.walkRatio = 0.7 + 0.3 * rand();
-    this.clock = { attack: 0, turn: 0, walk: 0.5 }; this.aggro = false; this.blockedFor = 0;
+    this.clock = { attack: 0, turn: 0, walk: 0.5 }; this.alert = 0; this.hiddenFor = 0; this.blockedFor = 0;
     this.injured = { L: 0, R: 0, knee: 0 }; this.dead = false; this.gone = false; this.deadFor = 0;
     this.attack = null; this.path = null; this.holding = null; this.bump = 0; this.contact = 0;
     this.events = []; this.sway = rand() * 9; this.refresh();
@@ -124,7 +124,7 @@ export class Titan {
         case 'rise': if (this.t > 1.5) this.go('idle'); break;
         case 'attack': this.speed = lerp(this.speed, 0, 0.1); this.tickAttack(player, dt); break;
         case 'eat': this.speed = 0; if (this.t > 5.417 || !this.holding) { this.holding = null; this.clock.attack = TITAN.attackCooldown * 1.5; this.go('idle'); } break;
-        case 'turn': this.yaw += this.turnBy * dt / 0.87; this.speed = 0; if (this.t >= 0.87) { this.clock.turn = 0.4; this.go('idle'); } break;
+        case 'turn': this.yaw += this.turnBy * dt / 0.87; this.speed = 0; if (this.t >= 0.87) { if (this.aggro) this.clock.turn = TITAN.turnCooldown; this.go('idle'); } break;
         default: this.roam(alive ? player : null, others, dt);
       }
     }
@@ -134,13 +134,23 @@ export class Titan {
 
   facing(p) { const v = this.in(p); return Math.atan2(-v.x, -v.z); } // signed, + is to its left
 
+  get aggro() { return this.alert >= TITAN.alertLimit; }
+  // It takes a titan a few seconds to notice you: sooner when you are close, in front of it or hooked
+  // to it, and hardly ever from behind. Losing sight of you for a while makes it forget.
+  notice(player, dt) {
+    const d = Math.hypot(player.pos.x - this.joints.headTop.x, player.pos.z - this.joints.headTop.z), front = Math.cos(this.facing(player.pos));
+    const near = d < 6 ? 5 : d < 12 ? 3 - d / 12 : d < 54 ? 1 - (d - 12) / 42 : -ratio(d, 54, 60);
+    const side = front < -0.5 ? -(1 - ratio(front, -1, -0.5)) : ratio(front, -0.5, 0.5);
+    const hooked = player.hooks.some((h) => h.state === 'attached' && h.titan === this);
+    this.hiddenFor = this.world.blocked(this.joints.headTop, player.pos) ? this.hiddenFor + dt : 0;
+    if (this.hiddenFor > TITAN.forgetHidden || (this.aggro && this.blockedFor > TITAN.forgetBlocked)) { this.alert = 0; this.hiddenFor = 0; this.blockedFor = 0; this.clock.walk = 1; }
+    else if (!this.hiddenFor || this.aggro) this.alert = clamp(this.alert + 1.2 * (20 * near + 10 * side + 15 * hooked) * dt, 0, 100);
+  }
+
   roam(player, others, dt) {
     let goal = null, chase = false;
     if (player) {
-      const d = Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z);
-      const seen = d < TITAN.aggroLimit && !this.world.blocked(this.joints.headTop, player.pos);
-      if (seen) { this.aggro = true; this.lostFor = 0; } else if (this.aggro) { this.lostFor = (this.lostFor || 0) + dt; if (this.lostFor > 4 || d > TITAN.aggroMax) this.aggro = false; }
-      if (this.aggro && this.blockedFor > 5) { this.aggro = false; this.blockedFor = 0; this.clock.walk = 1; }
+      this.notice(player, dt);
       if (this.aggro) {
         chase = true; if (this.tryAttack(player)) return;
         goal = flat(player.pos).setY(0);
@@ -154,10 +164,10 @@ export class Titan {
     let a = this.facing(goal);
     const near = chase && dist < 4.5;
     if (Math.abs(a) > THREE.MathUtils.degToRad(this.speed > 1 ? 100 : 75) && this.clock.turn <= 0 && dist > 1.5) {
-      this.turnBy = clamp(a, -Math.PI, Math.PI); this.clock.turn = 0.6; this.go('turn'); return;
+      this.turnBy = clamp(a, -Math.PI, Math.PI); this.clock.turn = chase ? TITAN.turnCooldown : 0.6; this.go('turn'); return;
     }
     if (near) a = this.facing(player.pos);
-    const rate = Math.abs(THREE.MathUtils.radToDeg(a)) / 90 * 1.22 + 0.349;
+    const deg = Math.abs(THREE.MathUtils.radToDeg(a)), rate = (deg > 90 ? deg - 90 : deg) / 90 * 1.22 + 0.349; // past a right angle it has to stop and turn round
     this.yaw += clamp(a, -rate * dt, rate * dt);
     const want = near ? 0 : (chase ? TITAN.chaseSpeed : TITAN.wanderSpeed * this.walkRatio) * clamp01(1.25 - Math.abs(a) / 1.6);
     this.speed += clamp(want - this.speed, -6 * dt, 4 * dt);
@@ -236,7 +246,7 @@ export class Titan {
       }
     } else if (p.distanceTo(hips) <= R && p.y <= hips.y - R * 0.2 && p.y >= hips.y - R * 0.5) {
       if (front ? now.z < 0 : Math.abs(p.x) >= R * 0.35 && Math.abs(p.x) <= R * 0.8) kind = both ? null : 'low';
-    } else if (p.length() <= R * 1.05 && p.y <= 2 && front) kind = !kneeling && Math.hypot(p.x, p.z) < R * 0.715 ? 'stomp' : both ? null : 'low';
+    } else if (p.length() <= R * 1.05 && p.y <= 2 && front) kind = !kneeling && Math.hypot(p.x, p.z) < 3.4 ? 'stomp' : both ? null : 'low';
     if (!kind) return false;
     let side = p.x < 0 ? 'L' : 'R';
     if (kind !== 'bite' && kind !== 'stomp' && this.injured[side] > 0) { if (Math.abs(p.x) > 2) return false; side = side === 'L' ? 'R' : 'L'; }
@@ -249,10 +259,10 @@ export class Titan {
   get stomping() { return this.state === 'attack' && this.attack.kind === 'stomp' && this.t >= 0.35 && this.t < 0.75 ? this.attack.side : null; }
   tickAttack(player, dt) {
     const a = this.attack, end = a.kind === 'stomp' ? 1.5 : 1.208;
-    if (player && !player.dead && !player.grabbed && this.t < (a.kind === 'stomp' ? 0.35 : 0.45)) { // follows you until it commits
+    if (player && !player.dead && !player.grabbed && this.t < (a.kind === 'stomp' ? 0.35 : TITAN.commit)) { // follows you until it commits
       const want = this.in(player.pos.clone().addScaledVector(player.vel, 0.1));
-      a.aim.lerp(want, 1 - Math.pow(0.9, dt * 60));
-    }
+      a.aim.lerp(want, 1 - Math.pow(0.9, dt * 60)); a.spot = this.out(a.aim);
+    } else if (a.spot) a.aim.copy(this.in(a.spot)); // then goes for that place, even while the body still slides
     if (a.kind === 'stomp' && this.t >= 0.6 && !a.hit) { a.hit = true; this.emit('step', { heavy: true }); }
     if (this.t >= end) { this.clock.attack = TITAN.attackCooldown; const k = a.kneeling; this.attack = null; this.go(k && this.injured.knee > 0 ? 'kneel' : 'idle'); }
   }
@@ -316,9 +326,10 @@ export class Titan {
       q.pitch = 0.3; q.headPitch = 0.4; return;
     }
     // Hands: draw back where you can see it, sweep through where you'll be, then return.
-    const shoulder = this.local['shoulder' + s], low = clamp01((9.5 - aim.y) / 8);
+    const shoulder = this.local['shoulder' + s], low = clamp01((9.5 - aim.y) / 8), far = clamp01((Math.hypot(aim.x, aim.z) - 3.5) / 3);
     setRate(0.17);
-    if (t < 0.8) { q.pitch = 0.1 + low * 1.0; q.pelvisY -= a.kneeling ? 0.8 : low * 2.6; q.pelvisZ = low * 0.9; q.twist = clamp(-aim.x * 0.09 * (aim.z < 0 ? 1 : 2.4), -0.8, 0.8); if (low > 0.4) q['foot' + s].z += 1.4; }
+    if (t < 0.8) { q.pitch = 0.1 + low * (1 + 0.22 * far); q.pelvisY -= a.kneeling ? 0.8 : low * (2.6 + 0.9 * far); q.pelvisZ = low * (0.9 - 1.7 * far); q.twist = clamp(-aim.x * 0.09 * (aim.z < 0 ? 1 : 2.4), -0.8, 0.8); if (low > 0.4) q['foot' + s].z += 1.4;
+      const o = s === 'L' ? 'R' : 'L'; if (this.injured[o] <= 0) { q['hand' + o] = V(-x * 2.7, lerp(7.3, 3.6, low), -0.7 - 1.6 * low); handRate[o] = 0.2; } } // the other arm hangs down as it bends
     q.curl = t < 0.5 ? -0.25 : 1.0;
     if (a.kind === 'nape') { // slaps at the back of its own neck
       q['hand' + s] = t < 0.25 ? V(x * 3.4, 13.5, -0.5) : t < 0.7 ? this.local.nape.clone().add(V(-x * 0.5, 0.2, 0.7)) : q['hand' + s]; handRate[s] = 0.32; return;

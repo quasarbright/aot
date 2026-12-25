@@ -54,6 +54,11 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Chase speed / wander speed | 8 / 6.7 | 8 / 6.7 | |
 | Reach | 7.1 | 7.1 | |
 | Grab can catch you for | 0 to 0.67 | 0.3 to 0.67 | It no longer grabs before the hand moves |
+| Noticing you | builds up over a few seconds, slower from behind | same | |
+| Big turn on the spot | at most every 2 seconds | same | |
+| Hand follows you for | the whole swing | the first 0.36 | A late change of direction at speed should beat it |
+| Rest between grabs | 1.5 | 1.5 | |
+| Cutting the nape from the front | the head blocks it | not allowed | |
 | Time held before being eaten | 4.6 | 4.6 | |
 | First grab of a run | can be broken after 1.5 | same | |
 | Hitting a titan's body | halves your speed | halves your speed | |
