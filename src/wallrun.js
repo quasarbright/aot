@@ -56,7 +56,7 @@ export function tickWallRun(p) {
       p.vel.copy(dir(along)).multiplyScalar(Math.min(v.length() * R.keep, 55)).setY(clamp(p.vel.y * 0.5, -1, 4) + R.pop);
     }
     const heading = up ? t.n.clone().negate() : dir(along);
-    w = p.wallRun = { kind: up ? 'up' : 'side', n: t.n, into, t: 0, tired: !up && same ? same.t : 0, stride: 0, heading, side: Math.sign(rightOf(heading).dot(t.n)) * -1 || 1 }; // side 1: the wall is on your right
+    w = p.wallRun = { kind: up ? 'up' : 'side', n: t.n, into, t: 0, tired: !up && same ? same.t : 0, steps: 0.5, heading, side: Math.sign(rightOf(heading).dot(t.n)) * -1 || 1 }; // side 1: the wall is on your right
     p.emit('wallrun', { kind: w.kind });
   }
   const tow = towed(p) ? p.hookDirection() : null, pull = tow ? Math.max(0, tow.dot(w.kind === 'up' ? UP : w.heading)) * R.tow : 0; // the cable helps while it's ahead of you, and never drags you back
@@ -76,10 +76,12 @@ export function tickWallRun(p) {
     w.n = n; w.heading = n.clone().negate(); p.vel.set(0, p.vel.y + (p.vel.y < R.towClimb ? pull * TICK : 0) - GRAVITY * R.climbGravity * TICK, 0); if (p.vel.y < 0.5) { leave(p); return false; }
   }
   const at = hit.point.clone().addScaledVector(n, R.gap), k = lerpPerFrame(0.25, TICK); p.pos.x = lerp(p.pos.x, at.x, k); p.pos.z = lerp(p.pos.z, at.z, k);
-  if ((w.stride += p.speed * TICK) > R.stride) { w.stride = 0; p.emit('wallstep'); }
+  const was = Math.floor(w.steps); w.steps += pace(w, p.speed) * TICK; if (Math.floor(w.steps) > was) p.emit('wallstep'); // art/player.js moves the legs by the same count
   p.face(w.heading, 12); p.wallNormal = n;
   return true;
 }
+// Steps a second on a wall: long bounds, not a patter.
+export const pace = (w, speed) => { const [long, least, most] = R.pace[w.kind]; return clamp(speed / long, least, most); };
 // The cables you've already run past.
 const passed = (p, w) => [0, 1].filter((i) => p.hooks[i].state === 'attached' && p.hooks[i].target.clone().sub(p.pos).dot(w.kind === 'up' ? UP : w.heading) < 0);
 const letGo = (p, w) => { for (const i of passed(p, w)) { p.releaseHook(i); p.slipped[i] = w.kind === 'up' ? UP : w.heading.clone(); } };

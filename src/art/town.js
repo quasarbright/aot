@@ -5,6 +5,7 @@ import { WALL_HEIGHT, WALL_THICK } from '../city.js';
 import { RING, STREETS, SQUARE, CAVE, CRAGS } from '../layout.js';
 import { poly } from './look.js';
 import { pineTrees } from './pine.js';
+import { RoofSnow, ROOF_DEEP } from './snow.js';
 
 const C = (h) => new THREE.Color(h), hex = (...c) => c.map(C);
 const IRON = new THREE.Color(0x3b4152), ROPE2 = new THREE.Color(0xc9b48a), STAKE = hex(0x8a5f45, 0x76503f, 0x9a6d4c, 0x694638, 0x835742, 0x5f4a44);
@@ -34,7 +35,7 @@ function flames(spots) {
 }
 
 export function buildTown(city) {
-  const rand = rng(11), pick = (a, b) => a + (b - a) * rand(), any = (l) => l[Math.floor(rand() * l.length)], UP = V(0, 1, 0), group = new THREE.Group(), p = new Pile(), fine = new Pile(), fires = [];
+  const rand = rng(11), pick = (a, b) => a + (b - a) * rand(), any = (l) => l[Math.floor(rand() * l.length)], UP = V(0, 1, 0), group = new THREE.Group(), p = new Pile(), fine = new Pile(), fires = [], deep = new RoofSnow();
   const frame = (c) => (u, y, v) => V(c.x + c.ax.x * u + c.az.x * v, y, c.z + c.ax.z * u + c.az.z * v);
   const sides = (c, grow = 0) => { const f = frame(c), w = c.w / 2 + grow, d = c.d / 2 + grow, q = [f(-w, 0, d), f(w, 0, d), f(w, 0, -d), f(-w, 0, -d)], n = [c.az, c.ax, c.az.clone().negate(), c.ax.clone().negate()]; return q.map((a, i) => ({ a, b: q[(i + 1) % 4], n: n[i], w: (i % 2 ? c.d : c.w) + grow * 2 })); };
   const at = (s, t, y, out = 0) => s.a.clone().lerp(s.b, t).addScaledVector(s.n, out).setY(y);
@@ -77,15 +78,15 @@ export function buildTown(city) {
       const a = f(-s * hw, y - drop, s * (hd + over)), b = f(s * hw, y - drop, s * (hd + over)), d = f(s * hw, top, 0), g = f(-s * hw, top, 0), n = dir(b.clone().sub(a).cross(g.clone().sub(a)));
       for (let i = 0; i < 5; i++) p.face([a.clone().lerp(g, i / 9), b.clone().lerp(d, i / 9), b.clone().lerp(d, (i + 1) / 9), a.clone().lerp(g, (i + 1) / 9)], n, tile, i % 2 ? 0.86 : 1.08);
       p.face([a, g, d, b], n.clone().negate(), DARK, 1.2);
-      const m = Math.max(3, Math.round(c.w / 3.4)), lift = n.clone().multiplyScalar(0.42), cut = Array.from({ length: m + 1 }, (_, i) => pick(0.1, i % 2 ? 0.26 : 0.5));
-      for (let i = 0; i < m; i++) { const lo = (j) => a.clone().lerp(b, j / m).lerp(g.clone().lerp(d, j / m), cut[j]), hi = (j) => g.clone().lerp(d, j / m), L = lo(i), R = lo(i + 1); p.face([L.clone().add(lift), R.clone().add(lift), hi(i + 1).add(lift), hi(i).add(lift)], n, SNOW, i % 2 ? 1 : 1.04, true); p.auto([L, R, R.clone().add(lift), L.clone().add(lift)], BANK, 0.86, true); }
+      const m = Math.max(3, Math.round(c.w / 3.4)), lift = n.clone().multiplyScalar(ROOF_DEEP), cut = Array.from({ length: m + 1 }, (_, i) => pick(0.1, i % 2 ? 0.26 : 0.5));
+      for (let i = 0; i < m; i++) { const lo = (j) => a.clone().lerp(b, j / m).lerp(g.clone().lerp(d, j / m), cut[j]), hi = (j) => g.clone().lerp(d, j / m), L = lo(i), R = lo(i + 1); deep.sheet(L.clone().add(lift), R.clone().add(lift), hi(i + 1).add(lift), hi(i).add(lift), n, SNOW, i % 2 ? 1 : 1.04, Math.ceil(a.distanceTo(g) / 0.36)); p.auto([L, R, R.clone().add(lift), L.clone().add(lift)], BANK, 0.86, true); }
       for (const e of [-1, 1]) { // the snow's thickness at the gable, and the boards along its edge
         const E = e * s > 0 ? 1 : 0, L = E ? b.clone().lerp(d, cut[m]) : a.clone().lerp(g, cut[0]), T = E ? d : g, q = [L, L.clone().add(lift), T.clone().add(lift), T.clone()]; p.face(E ? [q[0], q[3], q[2], q[1]] : q, c.ax.clone().multiplyScalar(e), BANK, 0.93, true);
         const x = heads ? 0 : 1.5; beam(f(e * (hw + 0.06), y - drop - 0.05, s * (hd + over)), f(e * (hw + 0.06), top + x, -s * x * hd / c.roof), 0.2, TRIM);
       }
       icicles(f(-hw, y - drop, s * (hd + over)), f(hw, y - drop, s * (hd + over)), Math.round(c.w * 0.45));
     }
-    beam(f(-hw, top + 0.42, 0), f(hw, top + 0.42, 0), 0.24, SNOW);
+    beam(f(-hw, top + 0.1, 0), f(hw, top + 0.1, 0), 0.46, SNOW);
     if (heads) for (const e of [-1, 1]) beast(f(e * (hw - 0.3), top - 0.1, 0), c.ax.clone().multiplyScalar(e), heads);
   };
   // A four-sided roof, its lower part bare shingles.
@@ -234,7 +235,6 @@ export function buildTown(city) {
   }
   // Snow on the ground, trodden darker along the streets, with banks shoveled to the sides.
   const flat = (pts, y, c, k = 1) => p.face(pts.map(([x, z]) => V(x, y, z)), V(0, 1, 0), c, k, true), field = new THREE.Shape(RING.map(([x, z]) => new THREE.Vector2(x, -z)));
-  const ground = new THREE.Mesh(new THREE.ShapeGeometry(field).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xe4ebf7 })); ground.receiveShadow = true; group.add(ground);
   const road = new Pile(), lay = (x0, z0, x1, z1, w, y, c, k, wob) => { const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l / 7)), dx = (x1 - x0) / l, dz = (z1 - z0) / l, e = Array.from({ length: n + 1 }, (_, i) => [w + (rand() - 0.5) * wob, w + (rand() - 0.5) * wob]); for (let i = 0; i < n; i++) { const P = (j, s) => V(x0 + dx * l * j / n - dz * s * e[j][s > 0 ? 0 : 1], y, z0 + dz * l * j / n + dx * s * e[j][s > 0 ? 0 : 1]); road.face([P(i, 1), P(i + 1, 1), P(i + 1, -1), P(i, -1)], V(0, 1, 0), c, k * (i % 2 ? 1 : 1.012), true); } };
   const toLine = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
   const sliver = ([x0, z0], [x1, z1], w, y) => { const l = Math.hypot(x1 - x0, z1 - z0), dx = (x1 - x0) / l, dz = (z1 - z0) / l, P = (u, s) => V(x0 + dx * u - dz * s, y, z0 + dz * u + dx * s); return [P(0, 0), P(1.2, w), P(l - 1.2, w), P(l, 0), P(l - 1.2, -w), P(1.2, -w)]; };
@@ -243,7 +243,6 @@ export function buildTown(city) {
   STREETS.forEach(([w, line], s) => { const y = 0.03 + s * 0.004; for (let i = 1; i < line.length; i++) { const [a, b] = [line[i - 1], line[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l; lay(...a, ...b, w * 0.78, y, PATH, 1, 2.4); disc(...b, w * 0.8, y + 0.002, PATH);
     const from = s && meets(...a, s) ? 15 : 0, to = l - (s && meets(...b, s) ? 15 : 0); for (const o of [-1.5, 1.5]) for (let q = from; q < to; q += 11) { const e = Math.min(to, q + pick(6, 10.4)), P = (u) => [a[0] + dx * u - dz * o, a[1] + dz * u + dx * o]; road.face(sliver(P(q), P(e), 0.4, y + 0.05), UP, RUT, 1, true); } } }); // sled tracks, in broken strokes that stop short of a crossing
   disc(SQUARE.x, SQUARE.z, 29, 0.026, PATH, 18); disc(SQUARE.x, SQUARE.z, 12, 0.09, RUT, 14); disc(SQUARE.x, SQUARE.z, 10.6, 0.1, PATH, 14);
-  const lane = road.mesh(false); group.add(lane);
   for (const c of [...city.houses, ...city.pines, ...city.extras.filter((c) => c.kind === 'pillar' || c.kind === 'stone')]) for (const q of c.kind === 'pine' ? [null] : sides(c, 0.1)) { // drifts against every wall and trunk
     const n = q ? Math.round(q.w / 5) : 1; for (let i = 0; i < n; i++) { if (q && rand() < 0.35) continue; const o = q ? at(q, (i + rand()) / n, 0, 0.2) : V(c.x, 0, c.z), r = q ? pick(1.2, 2.6) : pick(1.6, 2.6), h = pick(0.4, 1.1), m = 6, turn = rand() * 6, tip = o.clone().setY(h); for (let k = 0; k < m; k++) { const P = (j) => V(o.x + Math.cos(turn - j / m * 6.283) * r, 0, o.z + Math.sin(turn - j / m * 6.283) * r); p.auto([P(k), P(k + 1), tip], BANK, 1, true); } }
   }
@@ -255,5 +254,6 @@ export function buildTown(city) {
   const woods = []; for (let i = 0; i < 420; i++) { const a = rand() * 6.283, d = 235 + rand() ** 1.6 * 260; woods.push({ x: Math.cos(a) * d, y: -0.4, z: Math.sin(a) * d, h: pick(24, 46), turn: rand() * 6 }); } group.add(pineTrees(woods, false));
   const peaks = new Pile(); for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283 + rand() * 0.1, d = pick(520, 760), x = Math.cos(a) * d, z = Math.sin(a) * d, r = pick(80, 150), h = pick(70, 190) + H * 0.6, m = 7, turn = rand() * 6, tip = V(x + pick(-15, 15), h + 20, z + pick(-15, 15)), P = Array.from({ length: m }, (_, k) => V(x + Math.cos(turn - k / m * 6.283) * r * pick(0.8, 1.1), -4, z + Math.sin(turn - k / m * 6.283) * r * pick(0.8, 1.1))); for (let k = 0; k < m; k++) { const A = P[k], B = P[(k + 1) % m], s = pick(0.35, 0.6), t = pick(0.35, 0.6), A1 = A.clone().lerp(tip, s), B1 = B.clone().lerp(tip, t); peaks.auto([A, B, B1, A1], C(0x8fa3c8), k % 2 ? 1 : 1.08, true); peaks.auto([A1, B1, tip], SNOW, k % 2 ? 0.96 : 1.02, true); } }
   const ridge = peaks.mesh(false); ridge.receiveShadow = false; ridge.frustumCulled = false; group.add(ridge);
+  group.userData.snow = { field: new THREE.ShapeGeometry(field).rotateX(-Math.PI / 2), lane: road.mesh(false).geometry, roofs: deep.geometry() }; // drawn by snow.js
   return group;
 }
