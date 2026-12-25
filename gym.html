@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Gym</title>
+<link rel="icon" type="image/png" sizes="512x512" href="favicon.png"><link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://quasarbright.github.io/sketches/shared/cohesion.css"><link rel="stylesheet" href="dev.css"><script type="module" src="https://quasarbright.github.io/sketches/shared/cohesion.js"></script></head>
 <body><main class="bench"><h1>Gym</h1><p>Each link opens the real game at one staged moment. Press Play to start it, and Restart to see it again. Nothing here touches your saved settings or best score.</p><div class="grid" id="all"></div><p><a href="sounds.html">Sound Board</a></p></main><mike-footer></mike-footer>
 <script type="module">import { SCENES } from './src/scenes.js'; for (const s of SCENES) { const a = document.createElement('a'); a.className = 'card'; a.href = `index.html?scene=${s.id}`; a.textContent = s.name; document.getElementById('all').append(a); }</script></body></html>
