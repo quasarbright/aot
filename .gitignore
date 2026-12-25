@@ -1,3 +1,4 @@
 *.tar.gz
 *.whl
 *.wav
+!audio/*.wav

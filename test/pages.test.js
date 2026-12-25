@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { city, run, input, V } from './help.js';
 import { Game } from '../src/game.js';
 import { SCENES } from '../src/scenes.js';
@@ -12,6 +12,7 @@ const src = (f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')
 test('Every gym scene reaches the titan states it promises', () => { for (const s of SCENES) { const g = new Game(city, { seed: 3 }); s.set(g); const seen = new Set(g.titans.map((t) => t.state)); for (let i = 0; i < 420; i++) { run(g, 1); g.titans.forEach((t) => seen.add(t.state)); } for (const w of s.states) assert.ok(seen.has(w), `${s.id} never reaches ${w}`); } });
 test('Every titan state has a gym scene', () => { const all = new Set([...src('titan.js').matchAll(/this\.go\((?:[^()]*\? )?'(\w+)'(?: : '(\w+)')?/g)].flatMap((m) => [m[1], m[2]]).filter(Boolean)), have = new Set(SCENES.flatMap((s) => s.states)); assert.ok(all.size >= 8, [...all].join()); for (const s of all) assert.ok(have.has(s), `no scene for ${s}`); });
 test('Every sound is on the sound board', () => { const all = [...src('sound.js').split('// The steady sounds')[0].matchAll(/case '(\w+)'/g)].map((m) => m[1]), have = new Set(BOARD.map(([, e]) => e.type)); for (const s of all) assert.ok(have.has(s), `no button for ${s}`); });
+test('Every recording is there and credited', () => { const names = src('sound.js').match(/const CLIPS = \[(.*?)\]/)[1].match(/\w+/g), credits = readFileSync(new URL('../audio/CREDITS.md', import.meta.url), 'utf8'), files = readdirSync(new URL('../audio/', import.meta.url)).filter((f) => f.endsWith('.wav')); assert.deepEqual(files.sort(), names.map((n) => n + '.wav').sort()); for (const n of names) assert.match(credits, new RegExp(`\\| ${n}\\.wav \\|.*freesound\\.org/s/\\d+`)); });
 test('A copied run replays to the same end', () => {
   const g = new Game(city, { seed: 11 }), tape = new Recorder(11); g.player.reset(city.playerSpawn);
   for (let i = 0; i < 700; i++) { g.tick(tape.keep(input(g.player, { y: 1, reel: i % 90 > 30, reelPressed: i % 90 === 31, hooks: [i % 90 < 60 && i > 150, i % 120 > 60 && i > 150], look: V(Math.sin(i / 40) * 0.5, 0.2, -1).normalize(), slash: i % 70 > 40 }))); g.events.length = 0; }
