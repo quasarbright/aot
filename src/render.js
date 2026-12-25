@@ -4,6 +4,7 @@ import { Hook } from './art/hook.js';
 import { buildTown } from './art/town.js';
 import { TitanArt } from './art/titan.js';
 import { PlayerArt } from './art/player.js';
+import { YmirArt } from './art/ymir.js';
 import { Wounds, Snowfall } from './art/effects.js';
 import { EAT } from './titan.js';
 import { closestOnSegment } from './world.js';
@@ -110,6 +111,15 @@ export class View {
     }
   }
 
+  // Ymir, so far only in the gym. `y` is a YmirShow (art/ymirpose.js) or anything with the same fields.
+  king(y, alpha, dt) {
+    if (this.ymir && this.ymir.of !== y) { this.ymir.art.dispose(); this.ymir = null; } if (!y) return; const k = this.ymir || (this.ymir = { of: y, art: new YmirArt(this.scene), fresh: y.fresh, seen: 0, down: {} });
+    if (k.fresh !== y.fresh) { k.fresh = y.fresh; k.seen = 0; k.art.restore(); }
+    while (k.seen < y.broken.length) k.art.crackOpen(y.broken[k.seen++], (parts, at) => { this.wounds.shatter(parts, at, { out: 7, lift: 6 }); this.wounds.snow(at, 24, 2.4); this.wounds.ring(at, 9, 0.5); });
+    k.art.update(y, alpha, dt); const out = (v) => v.clone().applyAxisAngle(UP, y.yaw).add(y.pos);
+    for (const s of ['L', 'R']) { const heel = out(y.local['heel' + s]), toe = out(y.local['toe' + s]), on = Math.min(y.local['heel' + s].y, y.local['toe' + s].y) < 1; if (on) this.snow.stamp(heel, toe, 2.1); if (on && k.down[s] === false) { this.wounds.snow(toe, 14, 2.4); } k.down[s] = on; }
+  }
+
   // Will the camera be at this body within the next few frames?
   reaches(t, eye, vel) { const soon = eye.clone().addScaledVector(vel, 0.07); return t.capsules().some((c) => { const d = c.b.clone().sub(c.a), k = clamp01(eye.clone().lerp(soon, 0.5).sub(c.a).dot(d) / Math.max(d.lengthSq(), 1e-6)), at = c.a.clone().addScaledVector(d, k); return Math.min(at.distanceTo(eye), at.distanceTo(soon)) < c.r + 2.4; }); }
 
@@ -127,6 +137,7 @@ export class View {
       if (a.roaring > 0.4 && !(t.blind > 0) && Math.random() < dt * 40) this.wounds.breath(t.point('mouth'), a.face.clone()); if (a.kneeling === false && (t.state === 'kneel' || (t.state === 'fall' && t.t > 0.55))) { a.kneeling = true; this.wounds.snow(t.point('knee' + t.kneeSide), 16, 1.6); } else if (t.state !== 'kneel' && t.state !== 'fall') a.kneeling = false; if (t.dead && !a.broken && a.rank !== 'melted' && t.deadFor > 0.8 && Math.random() < dt * 10) { const c = t.capsules()[Math.floor(Math.random() * t.capsules().length)]; this.puffs.add(c.a.clone().lerp(c.b, Math.random()), V(0, 3 + Math.random() * 2, 0), { size: 0.2, grow: 1, life: 1.4, color: 0xf4faff, alpha: 0.6, drag: 0.3, puff: true }); }
       if (!t.dead) this.weep(t, a, dt); }
     for (const [t, a] of this.titans) if (!game.titans.includes(t)) { a.dispose(); this.titans.delete(t); }
+    this.king(game.boss, alpha, dt);
     if (!dead && (p.gas || p.burst)) { this.gasLeft += dt * (p.burst ? 240 : 32); while (this.gasLeft > 1) { this.gasLeft--; const k = Math.random(); this.puffs.add(this.player.gasPoint.clone().addScaledVector(p.vel, -dt * k), p.vel.clone().multiplyScalar(0.25).addScaledVector(V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), 1.4), { size: 0.04, grow: p.burst ? 0.22 : 0.16, life: p.burst ? 0.4 + Math.random() * 0.3 : 0.5, color: 0xffffff, alpha: 0.92, puff: true }); } }
     if (!dead) this.scuff(p, dt);
     this.tread(game, p, dead);

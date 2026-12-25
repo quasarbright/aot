@@ -1,7 +1,9 @@
 // Small staged moments in the real game, one link each. gym.html lists them, and a test opens every one.
 import { plainWall } from './wallrun.js';
 import { V } from './math.js';
-const spot = (g, chase, pos, look = 0, pitch = 0) => { g.spawning = false; g.titans.length = 0; g.player.reset(pos); if (chase) chase.reset(g.player.pos, look, pitch); };
+import { TICK } from './config.js';
+import { YmirShow, MOMENTS, BREAKING } from './art/ymirpose.js';
+const spot = (g, chase, pos, look = 0, pitch = 0) => { g.spawning = false; g.titans.length = 0; g.boss = null; g.player.reset(pos); if (chase) chase.reset(g.player.pos, look, pitch); };
 const titan = (g, x, z, yaw = 0, alert = 0) => { const t = g.addTitan(V(x, 0, z), yaw); t.alert = alert; return t; };
 // Where you float to watch each cut: behind the neck for kills, close to the wound for the rest.
 const SEAT = { eyes: [V(1.6, 15, 76), Math.PI], knee: [V(-2.6, 4.5, 93), 0], evade: [V(0, 8.5, 94), 0] }, seat = (k) => SEAT[k] || [V(0, 14, 97), 0];
@@ -72,6 +74,9 @@ export const SCENES = [
   { id: 'wall', name: 'Flying into a wall run', states: [], set(g, c) { atWall(g, c, 5, 5, 0.9); g.player.vel.addScaledVector(plain(g).along, 20).addScaledVector(plain(g).out, -8).setY(4); } },
   ...[['side', 'Slice: flying level, the neck on your right'], ['left', 'Slice: flying level, the neck on your left'], ['slantup', 'Slice: climbing at a slant'], ['slantdown', 'Slice: swooping down at a slant'], ['down', 'Slice: straight down, the overhead X'], ['up', 'Slice: straight up, the rising X']].map(([id, name]) => ({ id: `slice-${id}`, name, states: [], events: ['kill'], set(g, c) { spot(g, c, V(0, 14, 110), ...SLICE[id][3]); sliceRun(g, id); }, act(g) { return sliceRun(g, id); } })),
   { id: 'slice-hold', name: 'Slice: held through a dive and a climb', states: [], set(g, c) { spot(g, c, V(0, 60, 150), 0, -0.1); }, act(g) { const p = g.player, a = Math.sin(g.time * 1.4) * 1.45; p.vel.set(0, Math.sin(a) * 14, -Math.cos(a) * 14); p.pos.x = 0; p.pos.z = 150 + Math.sin(g.time) * 2; return { look: V(0, -0.1, -0.995), slash: g.time % 4.5 < 4 }; } },
+  // Ymir's model on its own: nothing here can hurt you, and you can't hurt him yet.
+  { id: 'ymir', name: 'Ymir: stands, walks, roars, grabs, kneels, falls', states: [], set(g, c) { spot(g, c, V(0, 1.03, 60), Math.PI, 0.35); g.boss = new YmirShow(V(0, 0, 125), 0, MOMENTS); }, act(g) { g.boss.tick(TICK); } },
+  { id: 'ymir-armor', name: 'Ymir: his armor comes off plate by plate', states: [], set(g, c) { spot(g, c, V(0, 1.03, 72), Math.PI, 0.35); g.boss = new YmirShow(V(0, 0, 105), 0, BREAKING); }, act(g) { g.boss.tick(TICK); } },
   // These four play themselves, over and over.
   ...[['wallside', 'Wall run along a wall, then jump off'], ['wallup', 'Wall run straight up, then hop'], ['wallflip', 'Wall run straight up, then backflip'], ['knees', 'Knee slide from a fast landing']].map(([id, name]) => ({ id, name, states: [], set(g, c) { start(g, c, id); }, act(g) { return drill(g, id); } })),
 ];
