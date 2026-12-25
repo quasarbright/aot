@@ -91,7 +91,7 @@ test('Hanging still gets you caught, then let go with both its hands good for an
   assert.equal(t.step.id, 'dodge'); assert.equal(t.ending, null); assert.equal(t.giant.injured.L + t.giant.injured.R, 0);
 });
 test('Hang too high and it still reaches for you', () => { const { t } = reach(10, 'dodge', 24); assert.ok(t.ending !== null); });
-test('Caught on purpose, tapping the slash key cuts you free and passes', () => { const { g, t, go } = reach(-9, 'hand'); assert.ok(g.player.grabbed); let n = 0; while (t.ending === null && n++ < 200) go(1, (i) => ({ slashTap: n % 8 === 0 })); assert.ok(n < 100, String(n)); assert.ok(!g.player.grabbed); });
+test('Caught on purpose, tapping the slash key cuts you free and passes', () => { const { g, t, go } = reach(-9, 'hand'); assert.ok(g.player.grabbed); let n = 0; while (t.ending === null && n++ < 200) go(1, (i) => ({ slashTap: n % 8 === 0 })); assert.ok(n < 100, String(n)); go(10); assert.ok(!g.player.grabbed); });
 test('Breaking free during the dodge lesson means you are not caught again just to practice it', () => {
   const { g, t, go } = reach(-9); for (let n = 0; g.player.grabbed && n < 200; n++) go(1, () => ({ slashTap: n % 8 === 0 })); assert.ok(t.broke); assert.equal(t.step.id, 'dodge'); t.done(0); go(2); assert.equal(t.step.id, 'legs');
 });
