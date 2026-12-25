@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { V, fresh, run, has } from './help.js';
+import { V, fresh, run, has, input as inputOf } from './help.js';
 import { rng } from '../src/math.js';
-import { gradeKill } from '../src/game.js';
+import { gradeKill, cutsNow } from '../src/game.js';
 
 // Flies level past the neck and lets go `off` seconds after the closest point (before it when negative).
 const past = (speed, off, dx = 0.9, dy = 0.4) => { const g = fresh(), t = g.addTitan(V(0, 0, 85), 0), n = t.point('nape').clone(), p = g.player; t.roam = () => {}; p.reset(V(n.x + dx, n.y + dy, n.z + speed * 0.7)); p.vel.set(0, 0, -speed); g.events.length = 0; const when = Math.round((0.7 + off) * 50), log = []; for (let i = 0; i < 80; i++) { if (p.pos.z > n.z - 1) p.vel.y = 0.26; log.push(...run(g, 1, () => ({ slash: i < when }))); } return log; };
@@ -32,4 +32,11 @@ test('Speed and spacing make a kill worth more, and set its rank', () => {
 test('Cutting its legs, eyes or hands first makes the kill pay less, whatever you cut', () => {
   const full = gradeKill({ speed: 40, off: 0.5 }).points; for (const o of [{ knee: true }, { blind: true }, { hands: 1 }, { hands: 2 }]) { const k = gradeKill({ speed: 40, off: 0.5, ...o }); assert.ok(k.points < full * 0.9, JSON.stringify(o)); assert.equal(k.rank, gradeKill({ speed: 40, off: 0.5 }).rank); }
   assert.ok(gradeKill({ speed: 40, off: 0.5, knee: true, blind: true, hands: 2 }).points >= full * 0.349);
+});
+test('Letting go on a red ring always cuts, even if the giant shifts aside or its arm knocks you away just before', () => {
+  for (const shift of [0, 1.2]) for (const hit of [false, true]) {
+    const g = fresh(V(0, 60, 200)), t = g.addTitan(V(0, 0, 85), 0), p = g.player; t.roam = () => {}; t.tryAttack = t.tryBite = () => false; t.alert = 0; g.tick(inputOf(p)); const nape = t.point('nape'); p.reset(V(nape.x, nape.y, nape.z + 9)); p.vel.set(0, 0, -20);
+    let go = -1; const log = run(g, 60, (i) => { if (go < 0 && i > 4 && cutsNow({ part: 'nape', point: t.point('nape') }, p) && (!hit || t.point('nape').distanceTo(p.pos) < 3.6)) go = i; if (go >= 0 && i === go + 1) { t.pos.x += shift * 2; if (hit) g.knock('kick', t, V(1, 0, 1)); } return { slash: go < 0 }; });
+    assert.ok(go > 0 && log.some((e) => e.type === 'kill'), `moved ${shift}, knocked ${hit}: ${log.map((e) => e.type + (e.why || '')).join(' ')}`);
+  }
 });
