@@ -118,7 +118,7 @@ export class Sound {
   // The steady sounds follow what the player is doing.
   update(p, dead) {
     if (!this.ctx) return; const t = this.ctx.currentTime, set = (n, v, k = 0.06) => n.setTargetAtTime(v, t, k), s = dead ? 0 : clampv((p.speed - 9) / 42);
-    const fast = clampv((p.speed - 20) / 40), reel = !dead && p.gas && p.hooked;
+    const fast = clampv((p.speed - 20) / 40), reel = !dead && p.reeling;
     set(this.wind.g.gain, 0.5 * s ** 1.3, 0.12); set(this.wind.b.frequency, 170 + 620 * fast, 0.12); set(this.gas.g.gain, dead || !p.gas ? 0 : 0.1); set(this.gas.b.frequency, 2300 + 900 * fast);
     const drag = !dead && p.wallRun && p.wallRun.kind === 'side', knees = !dead && p.grounded && p.sliding; set(this.scrape.g.gain, drag ? 0.1 + 0.08 * fast : knees ? 0.2 + 0.22 * fast : 0, 0.04); set(this.scrape.b.frequency, drag ? 1500 + 900 * fast : 520 + 900 * fast, 0.08);
     // It stops the moment you let go.

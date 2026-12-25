@@ -37,9 +37,9 @@ export function tickWallRun(p) {
   if (p.flip && (p.flip.t += TICK) > p.flip.time || p.flip && (p.grounded || p.hooked)) p.flip = null;
   if (p.kick && (p.kick.t += TICK) > p.kick.time || p.kick && (p.grounded || p.hooked)) p.kick = null;
   let w = p.wallRun;
-  // Space on the wall jumps, and still does for a moment after it runs out. With a hook ahead of you it reels as always.
-  if (w && input.reelPressed && (!p.hooked || passed(p, w).length === p.hooks.filter((h) => h.state === 'attached').length)) { jumpOff(p, w); return false; }
-  if (!w && p.leftWall && !p.grounded) { if (p.time - p.leftWall.at > R.grace) p.leftWall = null; else if (input.reelPressed && !p.hooked) { jumpOff(p, p.leftWall); return false; } }
+  // A jump off the wall, which still counts for a moment after it runs out. It lets go of your hooks, or they'd pull you straight back.
+  if (w && input.jumpPressed) { jumpOff(p, w); return false; }
+  if (!w && p.leftWall && !p.grounded) { if (p.time - p.leftWall.at > R.grace) p.leftWall = null; else if (input.jumpPressed && !p.hooked) { jumpOff(p, p.leftWall); return false; } }
   if (!free(p) || p.kick && p.kick.t < 0.2 || p.flip) { if (w) leave(p); return false; }
   if (!w) {
     stepOver(p); const t = touch(p); if (!t) return false;
@@ -91,9 +91,13 @@ function leave(p, over = false) {
   // A cable you've run past lets go, or it would yank you to a stop. Still holding the button, you hook whatever you aim at next.
   letGo(p, w);
   p.wallRun = null; if (!over) p.leftWall = { ...w, at: p.time }; p.emit('wallend'); }
+// Hooks still out when you jump let go too. With the button still held, one only fires again at something out ahead of the jump.
+const drop = (p, w) => { p.hooks.forEach((h, i) => { if (h.state === 'attached' || h.state === 'flying') { p.releaseHook(i); p.slipped[i] = w.n.clone(); } }); };
+// Hanging still at the end of a cable, a jump goes off the wall the same way.
+export function pushOff(p) { const hit = p.world.raycast(V(p.pos.x, p.pos.y - 0.4, p.pos.z), dir(flat(p.forward)), 1.5, OBSTACLE); if (steep(hit)) jumpOff(p, { kind: 'up', n: dir(flat(hit.normal)) }); }
 // Off a side run: up and away, keeping your speed. Off a climb: aim or steer away from the wall for a backflip, or hop higher.
 function jumpOff(p, w) {
-  const want = wish(p), look = flat(p.input.look), away = w.kind === 'up' && (want ? want.dot(w.n) > -0.2 : look.dot(w.n) > -0.2); if (p.wallRun) { used(p, w); letGo(p, w); } p.wallRun = p.leftWall = null;
+  const want = wish(p), look = flat(p.input.look), away = w.kind === 'up' && (want ? want.dot(w.n) > -0.2 : look.dot(w.n) > -0.2); if (p.wallRun) { used(p, w); letGo(p, w); } drop(p, w); p.wallRun = p.leftWall = null;
   if (w.kind === 'side') { const s = Math.max(p.speedXZ, R.start), most = Math.min(Math.hypot(s + R.push, R.off), Math.max(s, R.topJump)); p.vel.copy(w.heading).multiplyScalar(Math.sqrt(most ** 2 - R.off ** 2)).addScaledVector(w.n, R.off).setY(Math.max(p.vel.y, 0) + R.up); p.kick = { t: 0, time: 0.45, side: w.side }; } else if (away) { p.vel.copy(w.n).multiplyScalar(R.flipOut).setY(R.flipUp); p.flip = { t: 0, time: R.flipTime, n: w.n.clone() }; } else { p.vel.copy(w.n).multiplyScalar(R.hopOut).setY(Math.max(p.vel.y * 0.5, 0) + R.hopUp); p.kick = { t: 0, time: 0.45, side: 0 }; }
   p.emit('walljump', { kind: w.kind === 'side' ? 'side' : away ? 'flip' : 'hop' });
 }
