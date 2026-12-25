@@ -97,10 +97,11 @@ function pause() { if (screen !== 'play') return; pausedAt = performance.now(); 
 // Runs only end when you die, so a best score counts however you stop.
 function keepBest() { const best = store.get('best2', 0); if (!lesson && game.score > best) store.set('best2', game.score); return best; }
 function finish() {
-  input.clear(); sound.hush(); title($('overTitle'), 'A Giant|Ate You'); const near = game.titans.reduce((a, t) => (!a || t.pos.distanceTo(game.player.pos) < a.pos.distanceTo(game.player.pos) ? t : a), null); end.enter(view, near ? near.id % 3 : 2); overAt = performance.now();
+  input.clear(); sound.hush(); title($('overTitle'), 'A Giant|Ate You'); overAt = performance.now();
   $('overTip').textContent = { bitten: 'It bites when you fly close to its mouth.', eaten: `Tap ${keyName('slash')} fast to break free, or cut the hand before it grabs you.` }[game.over.by || game.over.how];
-  for (const [id, v] of [['endScore', game.score.toLocaleString('en-US')], ['endKills', game.kills], ['endStreak', game.bestStreak], ['endTime', clock(game.over.time)]]) $(id).textContent = v;
-  const best = bestBefore; keepBest(); const fresh = game.score > best; $('endBest').textContent = best.toLocaleString('en-US'); $('newBest').hidden = !fresh; $('bestRow').hidden = fresh || !best; show('over'); if (document.pointerLockElement) document.exitPointerLock();
+  for (const [id, v] of [['endScore', game.score.toLocaleString('en-US')], ['endKills', game.kills], ['endTime', clock(game.over.time)]]) $(id).textContent = v;
+  const best = bestBefore; keepBest(); const fresh = game.score > best; $('endBest').textContent = best.toLocaleString('en-US'); $('bestRow').hidden = !best; $('bestName').textContent = fresh ? 'Old best' : 'Best score'; $('scoreName').textContent = fresh ? 'New best score' : 'Score';
+  end.enter(view, [...document.querySelectorAll('#sums > div:not([hidden])')].map((d) => [d.firstElementChild.textContent, d.lastElementChild.textContent])); show('over'); if (document.pointerLockElement) document.exitPointerLock();
 }
 
 const quiet = { x: 0, y: 0, stop: false, reel: true, jumpPressed: false, hooks: [false, false], vertical: 0, taps: [], slash: false };

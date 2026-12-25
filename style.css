@@ -10,7 +10,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--navy);
 [data-screen=play] { cursor: none; }
 svg { overflow: visible; }
 /* Words over the picture get a navy outline instead of a box behind them. */
-#hud .tally, #burst, #hint, #tip, #note, .goal, #overTip, .score, .for-over .sums, #stuck, .screen > p { paint-order: stroke; -webkit-text-stroke: 6px var(--navy); stroke-linejoin: round; word-spacing: .14em; }
+#hud .tally, #burst, #hint, #tip, #note, .goal, #overTip, #stuck, .screen > p { paint-order: stroke; -webkit-text-stroke: 6px var(--navy); stroke-linejoin: round; word-spacing: .14em; }
 kbd { display: inline-block; min-width: 32px; padding: 2px 9px 3px; background: #f4faff; color: var(--navy); font: 700 16px/22px var(--font-ui); text-align: center; white-space: nowrap; box-shadow: 0 3px 0 #8fb2d2; -webkit-text-stroke: 0; word-spacing: 0; }
 
 /* --- in play ------------------------------------------------------------------------------- */
@@ -72,7 +72,8 @@ body.calm #grip kbd { animation: none; }
 .item { position: relative; height: 82px; padding: 0; border: 0; background: none; cursor: pointer; } .item:focus { outline: none; }
 .item .carve { position: absolute; left: 62px; top: 17px; } .item .ember, .item.on .ice { visibility: hidden; } .item.on .ember { visibility: visible; } .item:active .carve { transform: translateY(2px); }
 /* The hook reels back in from the old choice, then shoots out at the new one. */
-.rope { position: absolute; top: 50%; pointer-events: none; transform: translate(var(--away), -50%); transition: transform .12s cubic-bezier(.6, 0, 1, .7); } .rope svg { display: block; } .rope.right svg { transform: scaleX(-1); }
+.rope { position: absolute; top: 50%; pointer-events: none; transform: translate(var(--away), -50%); transition: transform .12s cubic-bezier(.6, 0, 1, .7); } .rope svg { display: block; } .rope.right { rotate: y 180deg; } .hook-head { position: absolute; top: 0; background: url(ui/hook.webp) 0 0 / 1200% 100%; animation: unroll .16s steps(12); } .on > .rope .hook-head { animation: roll .3s steps(12) .09s; }
+@keyframes roll { from { background-position-x: 0; } to { background-position-x: 109.0909%; } } @keyframes unroll { from { background-position-x: 100%; } to { background-position-x: -9.0909%; } }
 .on > .rope { transform: translate(0, -50%); transition: transform .19s cubic-bezier(.15, .8, .3, 1.12) .09s; } @starting-style { .on > .rope { transform: translate(var(--away), -50%); } }
 .item.on .ember { animation: struck .16s .2s; } @keyframes struck { 40% { transform: translateX(6px); } }
 .panel { position: relative; width: 620px; padding: 30px 40px 28px 62px; } .panel > :not(.slab) { position: relative; } .slab { position: absolute; inset: 0; } .panel h2 { margin-bottom: 24px; } .back { margin-top: 20px; }
@@ -86,17 +87,16 @@ body.calm #grip kbd { animation: none; }
 .track input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 34px; border: 0; background: var(--thumb); } .track input::-moz-range-thumb { width: 24px; height: 34px; border: 0; border-radius: 0; background: var(--thumb); }
 .track { --thumb: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-2 -2 28 38'%3E%3Cpath d='M12 0L24 12L18 34H6L0 12Z' fill='%2314263d' stroke='%23dcecff' stroke-width='3'/%3E%3Cpath d='M12 5L19 13L15 28H9L5 13Z' fill='%23ffb52e'/%3E%3Cpath d='M12 5L19 13H5Z' fill='%23fff1c9'/%3E%3C/svg%3E") center / contain no-repeat; }
 .track input:focus { outline: none; }
-@media (prefers-reduced-motion: reduce) { .rope, .on > .rope { transition: none; } .item.on .ember { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .rope, .on > .rope { transition: none; } .rope .hook-head, .on > .rope .hook-head { animation: none; } .item.on .ember { animation: none; } }
 .settings .tick { grid-template-columns: 206px 224px 44px; } .tick input { width: 30px; height: 30px; margin: 0; -webkit-appearance: none; appearance: none; background: var(--navy); box-shadow: 0 0 0 3px var(--rim); cursor: pointer; }
 .tick input:checked { background: var(--navy) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cpath d='M4 15L9 10L13 15L22 4L27 8L14 25Z' fill='%23ffb52e'/%3E%3C/svg%3E"); } .tick input:focus { outline: none; }
 .for-pause, .for-taught { top: 56px; } .for-taught h2 { margin-left: 62px; } .for-taught p { margin: 40px 0 0 62px; max-width: 560px; font-size: 21px; font-weight: 700; text-wrap: balance; } .for-pause h2 { margin-left: 62px; } .for-pause .items { margin-top: 38px; } #stuck { margin: 18px 0 0 62px; font-size: 20px; } #devRow { margin: 12px 0 0 62px; }
 .plain, .feels button { height: 40px; padding: 0 16px; border: 0; background: #8a5a40; color: #fff; font: 700 16px var(--font-ui); white-space: nowrap; cursor: pointer; } .plain:disabled { opacity: .55; cursor: default; } .plain:not(:disabled):hover, .feels button:hover { background: #a46e4f; } .plain:focus { outline: none; } .plain.on:not(:disabled) { background: var(--ember); color: var(--navy); }
 .feels { display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 10px; margin: 12px 0 6px; } .feels .picked { box-shadow: inset 0 0 0 3px var(--ember); } .feels button { padding: 0 8px; } .feels kbd { min-width: 22px; padding: 0 5px; }
 
-/* the death screen: words on the left, the giants on the right */
+/* the death screen: words on the left; the tally is painted on the runestone (src/end-scene.js), and .unseen is the same thing for screen readers */
 .for-over h2 { margin-left: 62px; } #overTip { min-height: 57px; max-width: 520px; margin: 40px 0 0 62px; font-size: 21px; font-weight: 700; text-wrap: balance; }
-.score { display: flex; align-items: baseline; gap: 16px; margin: 30px 0 0 62px; font-size: 21px; font-weight: 700; } .score b { font: 400 80px/80px Cut, Barlow; color: var(--ember); -webkit-text-stroke-width: 10px; } #bestRow b { margin-left: 6px; font: 400 32px/40px Cut, Barlow; color: #fff; -webkit-text-stroke-width: 7px; } .score em { padding: 2px 10px 3px; background: var(--ember); color: var(--navy); font-style: normal; font-size: 17px; -webkit-text-stroke: 0; align-self: center; }
-.for-over .sums { display: flex; gap: 44px; margin: 14px 0 0 62px; font-weight: 700; } .sums dd { margin: 0; font: 400 38px/46px Cut, Barlow; } .for-over .items { margin-top: 16px; }
+.for-over .items { margin-top: 90px; } @media (max-aspect-ratio: 105/100) { .for-over .items { position: fixed; bottom: 58px; margin: 0; } } .unseen { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* loading, and anything that stops the game from starting */
 [data-screen=loading] #menus, [data-screen=fail]:not(.lost) #menus { background: var(--navy) url(town.jpg) 72% center / cover; } .for-loading p, .for-fail p { margin: 22px 0 0 62px; font-size: 21px; font-weight: 700; } #failText { font-size: max(21px, 17.5px / var(--zoom, 1)); white-space: pre-line; } #menuBest { display: block; color: var(--accent); }
