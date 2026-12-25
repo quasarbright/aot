@@ -1,0 +1,64 @@
+# How the movement compares with the reference
+
+The reference is Roark's Attack on Titan Fan Game, v0.2.0. Its movement values and the order of its
+physics step were read from the game itself. This table is what the game is tuned to. None of its
+files or code are in this repository.
+
+A changed value always has a reason. Units are meters, seconds and degrees.
+
+## Movement
+
+| What | Reference | Here | Why it's different |
+|---|---|---|---|
+| Physics step | 0.02 | 0.02 | |
+| Gravity | 13 | 13 | |
+| Top speed, level / vertical | 60 / 50 | 60 / 50 | |
+| Run speed | 10 | 10 | |
+| Jump speed, standing / running | 7 / 8 | 7 / 8 | |
+| Jump windup, standing / running | 0.33 / 0.31 | 0.327 / 0.308 | |
+| Hook range | 70, plus half your forward speed | same | |
+| Hook flight speed | 250 | 250 | |
+| Reel pull from a standstill | 45 | 45 | |
+| Reel multiplier, two hooks / one | 3.15 / 2.7 | 3.15 / 2.7 | |
+| Downward pull while reeling, two hooks / one | 4 / 6 | 4 / 6 | |
+| Downward pull while hooked, not reeling | 15 | 15 | |
+| Sideways speed kept each step while reeling, two hooks / one | 0.92 / 0.97 | 0.92 / 0.97 | |
+| Letting go of a hook | keeps your speed | keeps your speed | |
+| Air gas push | 25 | 25 | |
+| Main gas tank | 1,000 units, no gauge, running out does nothing | none | It never mattered in play |
+| Burst push | 35 | 35 | |
+| Burst tank, drain, refill, wait | 100, 110, 75, 1.5 | same | |
+| Time between bursts | 0.75 | 0.75 | |
+| Double tap window | 0.2 | 0.2 | |
+| Hard landing starts at | 20 | 20 | |
+| Field of view, slow to fast | 60 to 70 | 60 to 70 | |
+| Camera distance, slow to fast | 3 to 8 | 3 to 8 | |
+
+## Slash
+
+| What | Reference | Here | Why it's different |
+|---|---|---|---|
+| Control | press to slash | hold to ready, release to slash | My choice, from the reference's mod |
+| Hooks or bursts while readied | cancel it | keep it ready | Readying should never cost you movement |
+| Tapping | slashes | slashes | |
+| Hooks on release | let go | let go only if a titan is near | A stray slash shouldn't drop you |
+| Cut window on the nape | 14 frames | 14 frames | |
+| Slowest speed that cuts, nape / knee | 20 / 15 | 20 / 15 | |
+| Nape test | when you enter a trigger zone | swept path within 1.9 m, every step | The zone could be skipped at high speed |
+
+## Titans
+
+| What | Reference | Here | Why it's different |
+|---|---|---|---|
+| Height | about 15 | about 15 | |
+| Chase speed / wander speed | 8 / 6.7 | 8 / 6.7 | |
+| Reach | 7.1 | 7.1 | |
+| Grab can catch you for | 0 to 0.67 | 0.3 to 0.67 | It no longer grabs before the hand moves |
+| Time held before being eaten | 4.6 | 4.6 | |
+| First grab of a run | can be broken after 1.5 | same | |
+| Hitting a titan's body | halves your speed | halves your speed | |
+
+## Controls
+
+Same keys as the reference: WASD, left and right mouse for the hooks, Space to jump and reel, left Shift
+to split the hooks, Q and E for down and up bursts, F to attack. C, for hooking only titans, is new here.

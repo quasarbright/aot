@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { V, fresh, run, has, pass, city } from './help.js';
+import { Game } from '../src/game.js';
+import { input } from './help.js';
+
+const facing = (t, p) => t.forward.angleTo(p.pos.clone().sub(t.pos).setY(0)) * 180 / Math.PI;
+test('Cutting the nape kills, from a quick release to a slightly early one', () => { for (const speed of [25, 40, 60]) for (const frames of [1, 4, 8, 12]) { const r = pass({ speed, frames }); assert.ok(has(r.log, 'kill'), `${speed} m/s, ${frames} frames early`); assert.equal(r.g.kills, 1); } });
+test('Passing a little beside the nape still counts', () => { for (const [dx, dy] of [[1.4, 0], [-1.4, 0], [0, 1.4], [1, 1]]) assert.ok(has(pass({ dx, dy }).log, 'kill'), `${dx},${dy}`); });
+test('A release far too early misses, and so does never letting go', () => { assert.ok(!has(pass({ frames: 24 }).log, 'kill')); assert.ok(!has(pass({ frames: -60 }).log, 'kill')); });
+test('A quick tap of slash cuts too', () => assert.ok(has(pass({ tap: true }).log, 'kill')));
+test('Too slow a cut says so and does not kill', () => { const { log } = pass({ speed: 14, frames: 3 }); assert.ok(!has(log, 'kill')); assert.equal(log.find((e) => e.type === 'miss')?.why, 'Too Slow'); });
+test('One cut never kills the same titan twice', () => assert.equal(pass({}).log.filter((e) => e.type === 'kill').length, 1));
+test('Cutting a knee drops the titan without killing it', () => { const { log, t } = pass({ part: 'kneeL', speed: 35 }); assert.ok(has(log, 'knee')); assert.ok(!t.dead); assert.ok(t.injured.knee > 0); });
+test('A titan turns to face you wherever you stand near it', () => {
+  for (const [x, z] of [[9, 0], [-9, 0], [0, 10], [6, 7]]) { const g = fresh(V(x, 1.03, 85 + z)), t = g.addTitan(V(0, 0, 85), 0); let best = 180; for (let i = 0; i < 400 && !g.player.grabbed && !g.over; i++) { run(g, 1); if (!g.player.grabbed) best = Math.min(best, facing(t, g.player)); } assert.ok(best < 30, `standing at ${x},${z}: ${best.toFixed(0)} degrees off`); }
+});
+test('A titan grabs you when you stand in front of it, and the first grab can be broken', () => { const g = fresh(V(0, 1.03, 77)); g.addTitan(V(0, 0, 85), 0); const log = run(g, 600); assert.ok(has(log, 'grabbed')); assert.ok(has(log, 'escape')); });
+test('A titan reaches for you in the air in front of its face', () => { let grabs = 0; for (let k = 0; k < 6; k++) { const g = fresh(V(0, 10, 78)); g.addTitan(V(0, 0, 85), 0); for (let i = 0; i < 300 && !g.player.grabbed && !g.over; i++) { g.player.vel.set(0, 0, 0); g.player.pos.y = 9 + k * 0.6; run(g, 1); } if (g.player.grabbed || g.over) grabs++; } assert.ok(grabs >= 5, `${grabs} of 6`); });
+test('Standing still is not a way to win', () => { const g = new Game(city, { seed: 5 }); g.player.reset(V(0, 1.03, 60)); for (let i = 0; i < 50 * 300 && !g.over; i++) { g.tick(input(g.player, { slash: i % 20 < 10 })); g.events.length = 0; } assert.ok(g.over, 'survived five minutes'); assert.equal(g.kills, 0); });
+test('Titans keep coming, never more than six at once', () => { const g = new Game(city, { seed: 2 }); g.player.reset(V(0, 1.03, 200)); let most = 0; for (let i = 0; i < 50 * 400; i++) { g.player.dead = false; g.over = null; g.player.grabbed = null; g.player.pos.set(0, 60, 200); g.player.vel.set(0, 0, 0); g.tick(input(g.player)); g.events.length = 0; most = Math.max(most, g.titans.filter((t) => !t.dead).length); } assert.ok(most >= 4 && most <= 6, String(most)); });
