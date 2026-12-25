@@ -47,14 +47,14 @@ export class Pieces {
 // The body's own slabs, once it has come apart: rigid pieces that fly, land and sink into the snow.
 export class Slabs {
   constructor(scene, landed) { this.scene = scene; this.landed = landed; this.list = []; }
-  add({ geometry, material, matrix, center, r }, v, spin, life = 4.6) {
+  add({ geometry, material, matrix, center, r }, v, spin, life = 4.6, more = {}) {
     const g = new THREE.Group(), m = new THREE.Mesh(geometry, material); g.position.copy(center); m.matrixAutoUpdate = false; m.matrix.makeTranslation(-center.x, -center.y, -center.z).multiply(matrix); m.castShadow = m.receiveShadow = true; g.add(m); this.scene.add(g);
-    this.list.push({ g, v, r, life, axis: jit().normalize(), spin, down: false }); if (this.list.length > 60) this.scene.remove(this.list.shift().g);
+    this.list.push({ g, v, r, life, axis: jit().normalize(), spin, down: false, age: 0, ...more }); if (this.list.length > 60) this.scene.remove(this.list.shift().g);
   }
   update(dt, eye) {
     for (const o of this.list) {
-      o.life -= dt; const p = o.g.position, rest = o.r * 0.5;
-      if (!o.down) { o.v.y -= 22 * dt; p.addScaledVector(o.v, dt); o.g.rotateOnWorldAxis(o.axis, o.spin * dt); if (p.y < rest) { p.y = rest; if (o.v.y < -6) this.landed(p, o.r); if (Math.abs(o.v.y) < 5) o.down = true; o.v.set(o.v.x * 0.4, -o.v.y * 0.16, o.v.z * 0.4); o.spin *= 0.35; } }
+      o.life -= dt; o.age += dt; if (o.pop && o.age > o.pop) { o.life = 0; this.scene.remove(o.g); o.then(o.g.position.clone(), o.v); continue; } if (o.melt) { const k = clamp01(1 - (o.age - 0.5) / o.melt); o.g.scale.set(1.25 - 0.25 * k, Math.max(0.02, k), 1.25 - 0.25 * k); } const p = o.g.position, rest = o.r * 0.5;
+      if (!o.down) { o.v.y -= (o.drop || 22) * dt; p.addScaledVector(o.v, dt); o.g.rotateOnWorldAxis(o.axis, o.spin * dt); if (p.y < rest) { p.y = rest; if (o.v.y < -6) this.landed(p, o.r); if (Math.abs(o.v.y) < 5) o.down = true; o.v.set(o.v.x * 0.4, -o.v.y * 0.16, o.v.z * 0.4); o.spin *= 0.35; } }
       if (o.life < 1.3) p.y -= o.r * 1.5 * dt; o.g.visible = p.distanceTo(eye) > o.r + 0.7; if (o.life <= 0) this.scene.remove(o.g);
     }
     this.list = this.list.filter((o) => o.life > 0);
@@ -112,6 +112,14 @@ export class Wounds {
       } else { if (out < 6) o.y = 0; v = o.normalize().multiplyScalar(out * (0.5 + Math.random() * 0.8)).add(V(0, lift * (0.4 + Math.random()), 0)); }
       this.slabs.add(p, v, (0.5 + Math.random()) * spin); for (let i = 0; i < 4 * this.few; i++) this.chip(p.center.clone().addScaledVector(jit(), p.r * 1.5), jit().multiplyScalar(out * 2.6).add(V(0, lift, 0)), 0.3 + Math.random() * 0.5);
     }
+  }
+  // The head comes off whole and turns over in the air. Melted: it slides off and melts where it lands. Iced: it flies and
+  // lies there frozen. Shattered: it flies out ahead of the shards and bursts.
+  behead(head, rank, way, vel) {
+    const go = V(way.x, 0, way.z); if (go.length() > 0.01) go.normalize(); const on = V(vel.x, 0, vel.z).multiplyScalar(0.22), turn = { axis: dir(V(go.z, 0.25, -go.x)), drop: 15 };
+    if (rank === 'melted') this.slabs.add(head, go.multiplyScalar(3.4).addScaledVector(on, 0.4).add(V(0, 3.5, 0)), 1.6, 3.4, { ...turn, melt: 2.6 });
+    else if (rank === 'iced') this.slabs.add(head, go.multiplyScalar(7).add(on).add(V(0, 10, 0)), 4, 6.5, turn);
+    else this.slabs.add(head, go.multiplyScalar(11).add(on).add(V(0, 9, 0)), 7, 4, { ...turn, pop: 0.8, then: (at, v) => { this.cut(at, UP, { k: 1.7, chips: 46, chunks: 6, drops: 70, up: 7, speed: 9 }); this.bloom(at, 18, 3); for (let i = 0; i < 16 * this.few; i++) this.puffs.add(at, jit().multiplyScalar(22), { size: 0.3, grow: 1.1, life: 0.7, color: i % 2 ? 0xffffff : 0xd3e8f4, alpha: 0.8, puff: true, drag: 3 }); } });
   }
   flat(geometry, material, at, y, life, size) { const m = new THREE.Mesh(geometry, material); m.receiveShadow = true; m.position.set(at.x, at.y + y, at.z); m.rotation.y = Math.random() * 6; this.scene.add(m); this.flats.push({ m, life, size, age: 0 }); }
   puddle(at, r) { const s = (k) => (a) => { const g = r * k * (1 - (1 - clamp01(a / 2.2)) ** 2) * clamp01((7 - a) / 1.5); return [g, 1, g * 0.8]; }; const turn = this.flats.length; this.flat(BLOT, this.rim, at, 0.05, 7, s(1.13)); this.flat(BLOT, this.pool, at, 0.08, 7, s(1)); this.flats[turn + 1].m.rotation.y = this.flats[turn].m.rotation.y; }
