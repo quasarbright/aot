@@ -45,11 +45,11 @@ body.gym { background: #a9b9d4; color: #fff; font: 600 16px/1.3 Barlow, system-u
   :root { --side: 0px; }
   #list { width: 100%; visibility: hidden; transform: translateY(100%); transition: transform .2s, visibility .2s; z-index: 4; background: var(--navy); } .listing #list { visibility: visible; transform: none; }
   #top { left: 8px; right: 8px; top: 8px; gap: 8px; } #title { display: none; } #open { display: flex; } .gym #open { width: 100%; height: 48px; justify-content: space-between; background: var(--glass); font-weight: 700; font-size: 17px; } #open span { overflow: hidden; text-overflow: ellipsis; }
-  #angles { width: 100%; gap: 8px; justify-content: space-between; } #views { flex: 1 1 100%; } .gym #views button { flex: 1; padding: 0 4px; min-width: 0; font-size: 15px; } #own { display: none !important; }
+  #angles { width: 100%; gap: 8px; justify-content: space-between; } #views { flex: 1 1 100%; } .gym #views button { flex: 1; padding: 0 4px; min-width: 0; font-size: 15px; }
   #under { left: 8px; right: 8px; } .gym #groups :is(button, a) { min-height: 44px; font-size: 16px; } #groups summary { height: 48px; } #tell { bottom: 164px; left: 16px; }
   #run { justify-content: space-between; gap: 6px; } #run .bar button { min-width: 0; padding: 0 9px; } #speed { width: 44px; } .gym #burst { bottom: 212px; }
 }
-@media (max-width: 899px) and (min-width: 600px) { #run { justify-content: center; } #views { flex: 0 1 auto; } .gym #views button { padding: 0 12px; } #angles { justify-content: flex-start; } #top { flex-wrap: nowrap; } .gym #open { flex: 1 1 0; min-width: 0; height: 40px; font-size: 16px; } #angles { width: auto; flex-wrap: nowrap; } #tell { top: 60px; } }
+@media (max-width: 899px) and (min-width: 600px) { #run { justify-content: center; } #views { flex: 0 1 auto; } .gym #views button { padding: 0 12px; } #angles { justify-content: flex-start; } #top { flex-wrap: nowrap; } .gym #open { flex: 1 1 0; min-width: 0; height: 40px; font-size: 16px; } #angles { width: 410px; flex: none; } }
 @media (max-width: 419px) { #run .bar button { padding: 0 6px; } #speed { width: 38px; font-size: 15px; } #run { gap: 4px; } #run #go { width: 50px; } }
 @media (hover: none) { #list header button { display: none; } }
 @media (max-height: 520px) { #line { height: 48px; } #tell { display: none; } .gym #burst { display: none; } }
@@ -58,4 +58,6 @@ body.gym { background: #a9b9d4; color: #fff; font: 600 16px/1.3 Barlow, system-u
 
 /* A hint about dragging would sit on the game's own words. Once you're eaten there's nothing to tap for. */
 .gym.ingame #tell, .gym.over #grip { display: none; }
+.gym #own { background: var(--glass); } .gym #own:hover { background: #33506f; }
+.gym #grip div { bottom: 252px; }
 @media (hover: none) { .gym #burst em { display: none; } }
