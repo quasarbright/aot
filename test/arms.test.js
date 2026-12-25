@@ -1,3 +1,4 @@
+import { pace } from '../src/wallrun.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { THREE, V } from '../src/math.js';
@@ -11,24 +12,25 @@ export const POSES = {
   standing: {}, running: { runSpeed: 10 }, sliding: { sliding: true }, crouching: { jump: { fired: false } }, 'soft landing': { landing: { kind: 'soft' } }, 'hard landing': { landing: { kind: 'hard' } },
   falling: air, swinging: { ...air, hooked: true }, reeling: { ...air, hooked: true, gas: true }, bursting: { ...air, burst: true }, dodging: { ...air, evade: { t: 0.3 } }, 'wall running': { grounded: false, wall: 1 }, perched: { perched: true }, grabbed: { grabbed: true },
   'wound up': { ...air, primed: true }, 'wound up standing': { heldSlash: true }, 'wound up running': { heldSlash: true, runSpeed: 10 },
-  'running along a wall on the right': { ...air, wall: 1, wallRun: { kind: 'side', side: 1, t: 0.5, n: V(-1, 0, 0) }, wallNormal: V(-1, 0, 0) }, 'running along a wall on the left': { ...air, wall: 1, wallRun: { kind: 'side', side: -1, t: 0.5, n: V(1, 0, 0) }, wallNormal: V(1, 0, 0) }, 'running up a wall': { ...air, speed: 12, wall: 1, wallRun: { kind: 'up', side: 1, t: 0.5, n: V(0, 0, 1) }, wallNormal: V(0, 0, 1) },
+  'running along a wall on the right': { ...air, wall: 1, wallRun: { kind: 'side', side: 1, t: 0.5, steps: 0.5, n: V(-1, 0, 0) }, wallNormal: V(-1, 0, 0) }, 'running along a wall on the left': { ...air, wall: 1, wallRun: { kind: 'side', side: -1, t: 0.5, steps: 0.5, n: V(1, 0, 0) }, wallNormal: V(1, 0, 0) }, 'running up a wall': { ...air, speed: 12, wall: 1, wallRun: { kind: 'up', side: 1, t: 0.5, steps: 0.5, n: V(0, 0, 1) }, wallNormal: V(0, 0, 1) },
   'sliding on the knees': { sliding: true, speed: 18, runSpeed: 18 }, 'rising from the slide': { slideRise: 0.2, runSpeed: 11 },
 };
+const tick = (p) => { p.time += 1 / 60; if (p.wallRun) p.wallRun.steps += pace(p.wallRun, p.speed) / 60; };
 const inner = (art, v) => { const o = art.pose, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-o.pitch, o.twist, o.roll, 'YXZ')); return v.clone().sub(art.joints.pelvis).applyQuaternion(q.invert()); };
 const check = (art, name) => { for (const s of ['L', 'R']) { const [a, b, c] = ['shoulder', 'elbow', 'wrist'].map((n) => inner(art, art.joints[n + s])), f = armFaults(a, b, c, art.joints.skull); assert.ok(f.head < 0.02 && f.chest < 0.03 && f.limit < 0.1, `${name}, ${s} arm: ${JSON.stringify(f)} ${[a, b, c].map((v) => v.toArray().map((n) => n.toFixed(2)))}`); } };
 
 test('Arms never pass through the head or chest, or bend where a person’s can’t', () => {
-  for (const [name, set] of Object.entries(POSES)) { const art = new PlayerArt(new THREE.Scene()), p = { ...base(), slashSide: 1 }; for (let i = 0; i < 20; i++) art.update(p, 1, 1 / 60); Object.assign(p, set); for (let i = 0; i < 150; i++) { p.time += 1 / 60; if (i === 60) p.slashSide = -1; if (i === 108) p.slashSide = 1; art.update(p, 1, 1 / 60); check(art, `${name} frame ${i}`); } }
+  for (const [name, set] of Object.entries(POSES)) { const art = new PlayerArt(new THREE.Scene()), p = { ...base(), slashSide: 1 }; for (let i = 0; i < 20; i++) art.update(p, 1, 1 / 60); Object.assign(p, set); for (let i = 0; i < 150; i++) { tick(p); if (i === 60) p.slashSide = -1; if (i === 108) p.slashSide = 1; art.update(p, 1, 1 / 60); check(art, `${name} frame ${i}`); } }
 });
 test('Arms stay sound through a backflip and a jump off a side run', () => {
   for (const [name, start, move] of [['backflip', 'running up a wall', { flip: { t: 0, time: 0.7, n: V(0, 0, 1) } }], ['jump off the right', 'running along a wall on the right', { kick: { t: 0, time: 0.45, side: 1 } }], ['jump off the left', 'running along a wall on the left', { kick: { t: 0, time: 0.45, side: -1 } }]]) {
-    const art = new PlayerArt(new THREE.Scene()), p = { ...base(), ...POSES[start] }; for (let i = 0; i < 60; i++) { p.time += 1 / 60; art.update(p, 1, 1 / 60); }
-    Object.assign(p, { wall: 0, wallRun: null }, move); for (let i = 0; i < 80; i++) { for (const k of ['flip', 'kick']) if (p[k] && (p[k].t += 1 / 60) >= p[k].time) p[k] = null; p.time += 1 / 60; art.update(p, 1, 1 / 60); check(art, `${name} frame ${i}`); }
+    const art = new PlayerArt(new THREE.Scene()), p = { ...base(), ...POSES[start] }; for (let i = 0; i < 60; i++) { tick(p); art.update(p, 1, 1 / 60); }
+    Object.assign(p, { wall: 0, wallRun: null }, move); for (let i = 0; i < 80; i++) { for (const k of ['flip', 'kick']) if (p[k] && (p[k].t += 1 / 60) >= p[k].time) p[k] = null; tick(p); art.update(p, 1, 1 / 60); check(art, `${name} frame ${i}`); }
   }
 });
 test('Running on a wall keeps hands, feet and hatchets out of it', () => {
   for (const [name, to] of [['running along a wall on the right', V(1, 0, 0)], ['running along a wall on the left', V(-1, 0, 0)], ['running up a wall', V(0, 0, -1)]]) {
-    const art = new PlayerArt(new THREE.Scene()), p = { ...base(), ...POSES[name] }, v = V(); for (let i = 0; i < 120; i++) { p.time += 1 / 60; art.update(p, 1, 1 / 60); if (i < 30) continue; art.group.updateMatrixWorld(true);
+    const art = new PlayerArt(new THREE.Scene()), p = { ...base(), ...POSES[name] }, v = V(); for (let i = 0; i < 120; i++) { tick(p); art.update(p, 1, 1 / 60); if (i < 30) continue; art.group.updateMatrixWorld(true);
       for (const n of ['wristL', 'wristR', 'ankleL', 'ankleR']) { art.group.localToWorld(v.copy(art.joints[n])); assert.ok(v.dot(to) < RUNWALL.gap, `${name} frame ${i}: ${n} ${v.dot(to).toFixed(2)}`); }
       art.blades.forEach((b, k) => { for (let u = 0; u <= 1; u += 0.1) { b.localToWorld(v.set(0, 0, -u)); assert.ok(v.dot(to) < RUNWALL.gap, `${name} frame ${i}: hatchet ${k} ${v.dot(to).toFixed(2)}`); } }); }
   }
@@ -56,7 +58,7 @@ test('Changing sides never puts a blade through the head or snaps a wrist back',
 
 const grounded = ['standing', 'running', 'crouching', 'soft landing', 'hard landing', 'wound up standing', 'wound up running'];
 test('On the ground a foot stays near the ground, and no foot goes above the hips', () => {
-  for (const name of grounded) { const art = new PlayerArt(new THREE.Scene()), p = { ...base(), ...POSES[name] }; for (let i = 0; i < 120; i++) { p.time += 1 / 60; art.update(p, 1, 1 / 60); if (i < 30) continue; const j = art.joints, low = Math.min(j.ankleL.y, j.ankleR.y); for (const s of ['L', 'R']) assert.ok(j['ankle' + s].y < j['hip' + s].y - 0.15, `${name}: foot ${s} at ${j['ankle' + s].y.toFixed(2)}`); assert.ok(low < -0.6, `${name}: both feet up at ${low.toFixed(2)}`); } }
+  for (const name of grounded) { const art = new PlayerArt(new THREE.Scene()), p = { ...base(), ...POSES[name] }; for (let i = 0; i < 120; i++) { tick(p); art.update(p, 1, 1 / 60); if (i < 30) continue; const j = art.joints, low = Math.min(j.ankleL.y, j.ankleR.y); for (const s of ['L', 'R']) assert.ok(j['ankle' + s].y < j['hip' + s].y - 0.15, `${name}: foot ${s} at ${j['ankle' + s].y.toFixed(2)}`); assert.ok(low < -0.6, `${name}: both feet up at ${low.toFixed(2)}`); } }
 });
 // The first moments of the wind-up are let off: the hatchets whip past it there too fast to see.
 test('The hatchets stay out of the rope winch', () => {

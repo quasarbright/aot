@@ -1,10 +1,10 @@
 // What a titan looks like: a giant of glacier ice. Heavy cut slabs with cold light in the gaps between
 // them, snow lying on whatever faces up, and icicles off whatever hangs.
 // The rules only know the joints, so this file can change freely.
-import { THREE, V, clamp01, lerp, rng, dir } from '../math.js';
+import { THREE, V, UP, clamp01, lerp, rng, dir } from '../math.js';
 import { PARTS, restPose, solvePose } from '../titan.js';
 import { Skin, Body } from './body.js';
-import { ice } from './look.js';
+import { ice, spotColor, Halos, SPOTS } from './look.js';
 
 const bindPose = () => ({ ...restPose(), pitch: 0, handL: V(-4.9, 8.3, 0), handR: V(4.9, 8.3, 0), footL: V(-1.3, 0, 0), footR: V(1.3, 0, 0), curl: 0 });
 const C = Object.fromEntries(Object.entries({ deep: 0x24609c, mid: 0x4c9bcd, pale: 0xa6dbec, snow: 0xf1f6fb, glow: 0x7ff3ff, dark: 0x0d2140 }).map(([k, v]) => [k, new THREE.Color(v)]));
@@ -32,13 +32,20 @@ function maker(skin, rand) {
   };
   const shard = (o, aim, len, wd, w, color = null) => { const d = dir(aim), s = dir(d.clone().cross(V(0.31, 0.17, 0.93))), u = s.clone().cross(d), n = 5, base = Array.from({ length: n }, (_, i) => { const q = i / n * 6.283; return o.clone().addScaledVector(s, Math.cos(q) * wd * (0.8 + rand() * 0.4)).addScaledVector(u, Math.sin(q) * wd * (0.8 + rand() * 0.4)).addScaledVector(d, -wd * 0.5); }); const mid = base.map((p) => p.clone().addScaledVector(d, len * 0.62).lerp(o.clone().addScaledVector(d, len * 0.6), 0.22)); skin.loft([{ w, pts: base }, { w, pts: mid }], () => color || C.mid, { capEnd: false }); skin.spike(mid, o.clone().addScaledVector(d, len), w, color || C.mid); };
   const icicles = (a, b, n, len, w) => { for (let i = 0; i < n; i++) { const p = a.clone().lerp(b, (i + 0.5) / n); shard(p, V((rand() - 0.5) * 0.1, -1, (rand() - 0.5) * 0.1), len * (0.5 + rand() * 0.7), 0.09 + len * 0.05, w, C.pale); } };
-  return { slab, shard, icicles };
+  // A weak spot: a cut window of clear ice in a dark socket, with short cracks running out of it. w and h are half its size.
+  const spot = (name, at, out, up, w, h, W, rays = 6) => {
+    const f = dir(out), u = dir(up.clone().addScaledVector(f, -up.dot(f))), s = u.clone().cross(f), n = 6, ring = (k, d) => ({ w: W, pts: Array.from({ length: n }, (_, i) => { const q = (i + 0.5) / n * 6.283; return at.clone().addScaledVector(s, Math.cos(q) * w * k).addScaledVector(u, Math.sin(q) * h * k).addScaledVector(f, d); }) });
+    skin.loft([ring(1.3, -0.4), ring(1.24, 0.03)], () => C.dark); skin.loft([ring(1.02, -0.1), ring(0.98, 0.07), ring(0.5, 0.17)], (i, k) => spotColor(name, i ? 1 : 0.55 + 0.4 * ((k * 5) % 6) / 5));
+    for (let i = 0; i < rays; i++) { const q = (i + 0.2 + rand() * 0.5) / rays * 6.283, p = (k, d, side) => at.clone().addScaledVector(s, Math.cos(q) * w * k - Math.sin(q) * side).addScaledVector(u, Math.sin(q) * h * k + Math.cos(q) * side).addScaledVector(f, d), l = 1.75 + rand() * 0.45; skin.patch([p(1.1, 0.06, 0.055), p(1.1, 0.06, -0.055), p(l, 0.0, rand() * 0.1 - 0.05)], W, spotColor(name, 0.8), at.clone().addScaledVector(f, -2)); }
+  };
+  return { slab, shard, icicles, spot };
 }
 
 // Colors every face by the way it points: snow on top, pale where it is thin, deep blue underneath.
 function frost(skin, look, rand, bare) {
   const P = skin.pos, K = skin.col, a = V(), b = V(), c = V(), n = V(), k = new THREE.Color();
   for (let i = 0; i < P.length; i += 9) {
+    if (K[i + 2] > 6) continue; // weak spots color themselves
     if (K[i + 2] > 1.5) { const q = 0.35 + rand() * 0.65; for (let m = 0; m < 9; m += 3) { K[i + m] *= q * q; K[i + m + 1] *= q; } continue; } // the light inside is never even
     if ( K[i] + K[i + 1] + K[i + 2] < C.dark.r + C.dark.g + C.dark.b + 0.01) continue;
     a.fromArray(P, i); b.fromArray(P, i + 3); c.fromArray(P, i + 6); n.copy(b).sub(a).cross(c.clone().sub(a)).normalize(); const y = (a.y + b.y + c.y) / 3, thin = K[i] > 0.2;
@@ -50,7 +57,7 @@ function frost(skin, look, rand, bare) {
 
 const cache = [];
 function build(look) {
-  const j = solvePose(bindPose()), skin = new Skin(BONES.map((q) => q[0])), rand = rng(look.seed), { slab, shard, icicles } = maker(skin, rand);
+  const j = solvePose(bindPose()), skin = new Skin(BONES.map((q) => q[0])), rand = rng(look.seed), { slab, shard, icicles, spot } = maker(skin, rand);
   const P = (x, y, z) => j.pelvis.clone().add(V(x, y, z)), hips = { pelvis: 1 }, chest = { chest: 1 }, mid = { pelvis: 0.5, chest: 0.5 }, [cw, cd] = look.chest, [bw, bd] = look.belly, [hw, hd] = look.hips;
   // The light inside, seen wherever two slabs don't quite meet.
   const core = (cuts) => slab(cuts, { rough: 0.05, color: GLOW });
@@ -67,8 +74,7 @@ function build(look) {
   for (let i = 0; i < 3; i++) for (const k of [-1, 1]) shard(P(k * (0.35 + rand() * 0.5) * cw * 0.6, 1.2 + i * 0.75, cd * 0.62), V(k * 0.45, 0.75, 1), 0.7 + rand() * 0.5, 0.3, i < 1 ? mid : chest);
   const neckW = { chest: 0.4, neck: 0.6 }; core([[P(0, 4.0, 0.12), look.neck * 0.8, look.neck * 0.8, chest], [P(0, 5.3, 0.02), look.neck * 0.8, look.neck * 0.8, { neck: 0.6, head: 0.4 }]]);
   slab([[P(0, 4.05, 0.1), look.neck * 1.25, look.neck * 1.2, chest], [P(0, 4.6, 0.12), look.neck * 1.05, look.neck * 1.06, neckW], [P(0, 5.02, 0.06), look.neck, look.neck, { neck: 1 }]], { n: 6, rough: 0.05, turn: 0.5, color: null });
-  const nz = 0.14 + look.neck * 1.03; // three fine cracks run out from the nape
-  for (const [x, y] of [[-0.3, 0.26], [0.32, 0.2], [0.02, -0.36]]) skin.patch([P(-0.05, 4.66, nz), P(0.05, 4.72, nz), P(x, 4.69 + y, nz - 0.05), P(x * 0.9, 4.64 + y, nz - 0.05)], neckW, GLOW, P(0, 4.6, 0));
+  spot('nape', P(0, 4.62, 0.16 + look.neck * 1.0), V(0, 0.12, 1), UP, 0.3 + look.neck * 0.42, 0.5, neckW, 8); // the biggest: this is the one that kills
 
   // Head: a block with a heavy brow, two slots of light and a jaw that drops (the jaw hangs separately).
   const N = j.neck, [fw, fd, fh] = look.head, h = (x, y, z) => N.clone().add(V(x, y, z)), W = { head: 1 };
@@ -100,18 +106,20 @@ function build(look) {
     for (let i = 0; i < 3; i++) { const c = (0.35 - i * 0.35) * g, len = (i === 1 ? 0.56 : 0.5) * g; digit(i, q(0.8 * g, 0, c), q(0.8 * g + len, 0, c * 1.1), q(0.8 * g + len * 1.95, 0, c * 1.12), 0.165 * g); }
     digit(3, q(0.2 * g, -0.03, 0.34 * g), q(0.52 * g, -0.1, 0.72 * g), q(0.95 * g, -0.12, 0.92 * g), 0.175 * g);
     j['palm' + s] = { d, out, g };
+    for (const e of [1, -1]) spot('hand' + s, at(el, wr, 0.84).addScaledVector(out, e * look.fist * 0.86), out.clone().multiplyScalar(e), d.clone().negate(), look.fist * 0.42, 0.52, { [F]: 1 }, 6); // on both sides of the wrist, so a reaching hand shows one too
 
     const hip = J('hip'), kn = J('knee'), an = J('ankle'), l = look.leg;
     core([[at(hip, kn, 0.8), l * 0.5, l * 0.5, { [T]: 1 }], [at(kn, an, 0.2), l * 0.5, l * 0.5, { [S]: 1 }]]); core([[at(hip, kn, -0.05), l * 0.6, l * 0.6, { pelvis: 0.7, [T]: 0.3 }], [at(hip, kn, 0.2), l * 0.6, l * 0.6, { [T]: 1 }]]);
     slab([[at(hip, kn, 0.04), l * 0.95, l, { pelvis: 0.35, [T]: 0.65 }], [at(hip, kn, 0.36), l * 1.18, l * 1.22, { [T]: 1 }], [at(hip, kn, 0.95), l * 0.82, l * 0.86, { [T]: 1 }]], { n: 6 });
     slab([[at(kn, an, -0.09).add(V(0, 0, -l * 0.5)), l * 0.5, l * 0.42, { [T]: 0.4, [S]: 0.6 }], [at(kn, an, 0.12).add(V(0, 0, -l * 0.55)), l * 0.42, l * 0.4, { [S]: 1 }]], { n: 5 }); // knee cap
     slab([[at(kn, an, 0.03), l * 0.84, l * 0.9, { [S]: 1 }], [at(kn, an, 0.4), l * 1.0, l * 1.04, { [S]: 1 }], [at(kn, an, 0.94), l * 0.72, l * 0.78, { [S]: 0.7, [X]: 0.3 }]], { n: 6 });
+    spot('calf' + s, at(kn, an, 0.6).add(V(0, 0, l * 0.93)), V(0, 0, 1), UP, l * 0.42, 0.78, { [S]: 1 }, 7);
     const f = (x, y, z) => an.clone().add(V(x * k, y, z)), wf = { [X]: 1 }, foot = (z, w, t) => ({ w: wf, pts: [[-w, -0.53], [-w * 0.85, t - 0.53], [w * 0.75, t - 0.53], [w, -0.53]].map(([x, y]) => f(x + 0.05, y, z)) });
     skin.loft([foot(0.72, l * 0.62, 0.5), foot(0, l * 0.8, 0.95), foot(-0.9, l * 0.95, 0.62)], () => C.mid);
     for (let i = 0; i < 3; i++) { const x = (i - 1) * l * 0.6, c = (z, w, t) => ({ w: wf, pts: [[-w, -0.53], [-w, t - 0.53], [w, t - 0.53], [w, -0.53]].map(([a, y]) => f(a + x + 0.05, y, z)) }); skin.loft([c(-0.8, l * 0.29, 0.5), c(-1.65 + Math.abs(i - 1) * 0.15, l * 0.2, 0.26)], () => C.mid); }
   }
   const nape = j.nape; frost(skin, look, rng(look.seed + 1), (a, b, c) => a.distanceTo(nape) < 1 || b.distanceTo(nape) < 1 || c.distanceTo(nape) < 1); // no snow over the nape
-  return { look, geometry: skin.geometry(), bind: j, jaw: jaw(look), eyes: eyes(look), lids: eyes(look, true) };
+  return { look, geometry: skin.geometry(), bind: j, at: { nape: P(0, 4.62, 0.3 + look.neck), ...Object.fromEntries(['L', 'R'].map((s) => ['calf' + s, j['knee' + s].clone().lerp(j['ankle' + s], 0.6).add(V(0, 0, look.leg + 0.15))])) }, jaw: jaw(look), eyes: eyes(look), lids: eyes(look, true) };
 }
 
 // The lower jaw, its mouth of light and both rows of icicle teeth, each built round the neck joint.
@@ -121,13 +129,16 @@ function jaw(look) {
   frost(low, look, rng(3), () => true); frost(up, look, rng(4), () => true);
   const teeth = (k, y, dy, n) => { for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n - 0.5) * 2.1; k.shard(V(Math.sin(a) * fw * 0.86, y, -Math.cos(a) * fd * 0.86), V(0, dy, 0), 0.24 + (i % 2) * 0.12, 0.085, w, C.snow.clone().multiplyScalar(1.05)); } };
   teeth(L, 0.4, 1, 7); teeth(U, 0.56, -1, 8);
-  const hole = new Skin(['a']); maker(hole, rand).slab([[V(0, 0, 0), fw * 0.84, fd * 0.84, w], [V(0, 1, 0), fw * 0.84, fd * 0.84, w]], { n: 8, turn: 0.5, rough: 0, color: C.glow.clone().multiplyScalar(2.4) });
+  const hole = new Skin(['a']); maker(hole, rand).slab([[V(0, 0, -fd * 0.2), fw * 0.84, fd * 0.64, w], [V(0, 1, -fd * 0.2), fw * 0.84, fd * 0.64, w]], { n: 8, turn: 0.5, rough: 0, color: C.glow.clone().multiplyScalar(2.4) });
   return { low: low.geometry(), up: up.geometry(), hole: hole.geometry() };
 }
-// Two slots of light under the brow, or the plates of frost that shut over them.
-function eyes(look, shut) {
-  const [fw, fd] = look.head, s = new Skin(['a']), w = { a: 1 }, z = shut ? -fd * 1.04 : -fd * 0.99;
-  for (const k of [-1, 1]) { const p = (x, y, dz = 0) => V(k * x * fw, y, z + dz + x * 0.16); if (shut) { s.patch([p(0.12, 0.72), p(0.12, 1.02), p(0.98, 1.08, 0.03), p(0.98, 0.7, 0.03)], w, C.snow, V(k * 0.4, 0.9, 0)); s.patch([p(0.16, 0.8, -0.02), p(0.5, 0.9, -0.03), p(0.92, 0.82, 0), p(0.5, 0.84, -0.03)], w, C.dark, V(k * 0.4, 0.9, 0)); } else { s.patch([p(0.14, 0.74, 0.02), p(0.16, 0.9, 0.02), p(0.86, 1.06, 0.03), p(0.94, 0.8, 0.03)], w, C.dark, V(k * 0.4, 0.9, 0)); s.patch([p(0.24, 0.79), p(0.25, 0.87), p(0.78, 0.99, 0.01), p(0.82, 0.83, 0.01)], w, GLOW, V(k * 0.4, 0.9, 0)); } }
+// Two big slots of light under the brow. Once cut they're dark, with a gash across both and tears frozen down the cheeks.
+function eyes(look, cut) {
+  const [fw, fd] = look.head, s = new Skin(['a']), w = { a: 1 }, z = -fd * 1.0, back = (k) => V(k * 0.4, 0.8, 0.4), tear = new THREE.Color(0x19c8f2), pale = C.snow.clone().multiplyScalar(1.05);
+  for (const k of [-1, 1]) { const p = (x, y, dz = 0) => V(k * x * fw, y, z + dz + x * 0.16); s.patch([p(0.08, 0.5, 0.02), p(0.1, 0.96, 0.02), p(0.98, 1.12, 0.03), p(1.06, 0.6, 0.03)], w, C.dark, back(k));
+    if (!cut) s.patch([p(0.19, 0.6), p(0.2, 0.88), p(0.9, 1.03, 0.01), p(0.94, 0.68, 0.01)], w, spotColor('eyes'), back(k));
+    else for (const [x, r, end] of [[0.32, 0.075, 0.02], [0.62, 0.11, -0.2], [0.86, 0.06, 0.14]]) s.patch([p(x - r, 0.66, -0.05), p(x + r, 0.7, -0.05), p(x + r * 0.8, end + 0.16, -0.09), p(x, end, -0.08), p(x - r * 0.8, end + 0.2, -0.09)], w, tear, back(k)); }
+  if (cut) { const g = (x, y, dz) => V(x * fw, y, z + dz + Math.abs(x) * 0.16), line = [[-1.12, 1.06], [-0.7, 0.86], [-0.42, 0.9], [0, 0.76], [0.36, 0.8], [0.72, 0.64], [1.12, 0.62]], band = (h, dz, c) => { for (let i = 1; i < line.length; i++) { const [a, b] = [line[i - 1], line[i]], e = (q, j) => h * (j === 0 || j === line.length - 1 ? 0.15 : 1); s.patch([g(a[0], a[1] - e(a, i - 1), dz), g(a[0], a[1] + e(a, i - 1), dz), g(b[0], b[1] + e(b, i), dz), g(b[0], b[1] - e(b, i), dz)], w, c, V(0, 0.8, 0.4)); } }; band(0.12, -0.1, pale); band(0.055, -0.13, C.dark); }
   return s.geometry();
 }
 
@@ -146,7 +157,7 @@ export class TitanArt {
     const i = id % LOOKS.length, m = cache[i] || (cache[i] = build(LOOKS[i])); this.scene = scene; this.model = m;
     this.material = ice(); this.body = new Body(m.geometry, this.material, BONES, m.bind); this.group = this.body.group; scene.add(this.group);
     const on = (g) => { const q = new THREE.Mesh(g, this.material); q.castShadow = q.receiveShadow = true; return this.body.attach('head', q, m.bind.neck); };
-    this.low = on(m.jaw.low); this.up = on(m.jaw.up); this.hole = on(m.jaw.hole); this.eyes = on(m.eyes); this.lids = on(m.lids); this.roared = 9; this.cracks = []; this.lit = 1; this.shut = 0; this.bind = m.bind; this.fingers = { L: { grip: 0, open: 0, curl: 0.4 }, R: { grip: 0, open: 0, curl: 0.4 } };
+    this.low = on(m.jaw.low); this.up = on(m.jaw.up); this.hole = on(m.jaw.hole); this.eyes = on(m.eyes); this.lids = on(m.lids); this.roared = 9; this.cracks = []; this.lit = 1; this.shut = 0; this.bind = m.bind; this.halos = new Halos(); this.spots = SPOTS.map(() => 1); scene.add(this.halos.points); this.fingers = { L: { grip: 0, open: 0, curl: 0.4 }, R: { grip: 0, open: 0, curl: 0.4 } };
   }
 
   // Turns a hand and folds its fingers: open and spread as it reaches, shut round you when it has you.
@@ -197,17 +208,31 @@ export class TitanArt {
     if (roar) for (const n of ['chest', 'shoulderL', 'shoulderR']) j[n].y += 0.16 * roar;
     this.body.pose(j, { pelvis: p.twist * 0.4, chest: p.twist, neck: p.twist + p.headYaw * 0.4 + this.gaze * 0.5, head: face }); const gape = Math.max(p.jaw, roar); this.roaring = roar;
     for (const s of ['L', 'R']) this.hand(t, s, j);
-    this.low.rotation.x = -0.42 * gape; this.low.position.y = -0.4 * this.model.look.head[1] * gape; // hinged at the back this.hole.position.y = 0.3 - 0.5 * gape; this.hole.scale.y = 0.26 + 0.5 * gape;
+    this.low.rotation.x = -0.42 * gape; this.low.position.y = -0.4 * this.model.look.head[1] * gape; // hinged at the back
+    this.hole.position.y = 0.3 - 0.5 * gape; this.hole.scale.y = 0.26 + 0.5 * gape;
     this.shut += ((t.blind > 0 ? clamp01(t.blind / 0.5) : 0) - this.shut) * 0.3; // frost shuts over cut eyes, and thaws as sight comes back
-    this.lids.visible = this.shut > 0.03; this.lids.scale.y = 0.6 + 0.4 * this.shut; this.eyes.visible = this.shut < 0.5;
+    this.lids.visible = this.shut > 0.5; this.eyes.visible = !this.lids.visible;
     if (t.dead) { // the light flickers out as the crack runs through it
       const k = clamp01((t.deadFor - 0.5) / 0.6); this.lit = (1 - k) * (k > 0 && k < 1 ? 0.55 + 0.45 * Math.sin(t.deadFor * 70) : 1); this.material.userData.frost.value = clamp01((t.deadFor - 0.8) / 2) * 0.12;
     } else this.lit = 1 - 0.35 * this.shut;
     if (t.dead && this.rank === 'shattered') this.lit = 1 + 2.2 * clamp01(t.deadFor / 0.2); else if (this.rank === 'melted') this.lit = 1 - 0.6 * sag;
     if (t.dead && this.rank === 'iced') this.material.userData.rime.value.set(this.bind.nape.x, this.bind.nape.y, this.bind.nape.z, 24 * clamp01(t.deadFor / 0.7));
-    this.material.userData.glow.value = this.lit;
+    this.material.userData.glow.value = this.lit; const back = V(Math.sin(this.group.rotation.y + p.twist), 0, Math.cos(this.group.rotation.y + p.twist)), look = this.face.clone().setY(0).applyAxisAngle(UP, this.group.rotation.y);
+    this.group.updateWorldMatrix(false, false);
+    SPOTS.forEach((name, i) => { // a wounded spot goes dark until it heals
+      const s = name.slice(-1), hurt = t.dead || (name === 'eyes' ? t.blind > 0 : /^calf/.test(name) ? t.injured.knee > 0 && t.kneeSide === s : /^hand/.test(name) && t.injured[s] > 0), on = this.spots[i] += ((hurt ? 0 : 1) - this.spots[i]) * Math.min(1, dt * (hurt ? 14 : 2.5)); this.material.userData.weak.value[i] = on;
+      const wrist = /^hand/.test(name), at = name === 'eyes' ? this.on('head', this.bind.neck.clone().add(V(0, 0.85, -this.model.look.head[1] * 1.15))) : wrist ? this.on('foreArm' + s, this.bind['elbow' + s].clone().lerp(this.bind['wrist' + s], 0.84)) : this.on(name === 'nape' ? 'neck' : 'shin' + s, this.model.at[name]), out = name === 'eyes' ? look : wrist ? null : back;
+      this.halos.set(name, at, out, { nape: 5.2, eyes: 1.9, calf: 3, hand: 2.4 }[name.replace(/[LR]$/, '')], { nape: 0.85, eyes: 0.4, calf: 0.6, hand: 0.55 }[name.replace(/[LR]$/, '')] * on * this.lit); });
     const live = [t.dead, t.blind > 0, t.injured.knee > 0, t.injured.L > 0, t.injured.R > 0]; // cracks heal with the wound
     for (let i = 0; i < 5; i++) { const c = this.cracks[i], u = this.material.userData.cracks.value[i]; if (!c) continue; c.age += dt; const r = live[i] || t.dead ? c.reach * clamp01(c.age / c.time) ** 0.7 : u.w - dt * 2.5; u.set(c.at.x, c.at.y, c.at.z, Math.max(0, r)); if (r <= 0) this.cracks[i] = null; }
   }
-  dispose() { this.scene.remove(this.group); this.material.dispose(); this.body.mesh.skeleton.dispose(); }
+  // A direction in the giant's own space, out in the world.
+  world(v) { return v.clone().applyAxisAngle(UP, this.group.rotation.y); }
+  // Where a point of the body, as it stands at rest, is now.
+  on(bone, rest) { return rest.clone().sub(this.bind[BONES.find(([n]) => n === bone)[1]]).applyMatrix4(this.body.bones[bone].matrix).applyMatrix4(this.group.matrixWorld); }
+  // Where each eye is, and which way is outward from it.
+  eyeSpots() {
+    const [fw, fd] = this.model.look.head, N = this.bind.neck, mid = this.on('head', N.clone().add(V(0, 0.85, -fd * 1.1))); return [-1, 1].map((k) => { const at = this.on('head', N.clone().add(V(k * fw * 0.55, 0.85, -fd * 1.1))); return { at, side: dir(at.clone().sub(mid)) }; });
+  }
+  dispose() { this.scene.remove(this.group, this.halos.points); this.halos.dispose(); this.material.dispose(); this.body.mesh.skeleton.dispose(); }
 }
