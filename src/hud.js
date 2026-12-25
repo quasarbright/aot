@@ -66,7 +66,7 @@ export class Hud {
   }
   place(el, p, cam, w, h) { const v = this.v.copy(p).project(cam); const on = v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1; el.style.transform = `translate(${((v.x + 1) * w / 2).toFixed(1)}px,${((1 - v.y) * h / 2).toFixed(1)}px)`; return on; }
   update(game, view, dt) {
-    const p = game.player, cam = view.camera, w = innerWidth, h = innerHeight, alive = game.titans.filter((t) => !t.dead);
+    const p = game.player, cam = view.camera, w = this.wide || innerWidth, h = innerHeight, alive = game.titans.filter((t) => !t.dead);
     this.text('time', clock(game.time)); this.text('titans', String(alive.length)); this.text('kills', String(game.kills)); this.text('score', game.score.toLocaleString('en-US')); this.text('streak', String(game.streak));
     this.cls('streakLine', 'on', game.streak > 0); $('streakBar').style.transform = `scaleX(${game.streak ? clamp(game.streakLeft / 30, 0, 1) : 0})`;
     $('burstFill').style.transform = `scaleX(${p.tank / BURST.tank})`; this.cls('burst', 'low', p.tank < BURST.cost - 0.01);
