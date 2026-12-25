@@ -9,10 +9,10 @@ export const controls = () => {
     { keys: move, does: 'Move, on the ground or in the air' },
     { keys: [keyName('hookL'), keyName('hookR')], does: 'Left and right hooks (hold). They reel you in' },
     { keys: [keyName('stop')], does: 'Stop reeling and swing (hold)' },
-    { keys: [keyName('jump')], does: 'Jump' },
+    { keys: [keyName('jump')], does: 'Jump. Press it again in the air to burst up' },
     { keys: [keyName('slash')], does: 'Hold to ready, release to slash' },
     { keys: move, does: 'In the air, tap the same key twice, fast, to burst that way. Bursts use gas' },
-    { keys: [keyName('burstUp'), keyName('burstDown')], does: 'In the air, burst up or down' },
+    { keys: [keyName('burstDown')], does: 'In the air, burst down' },
     { keys: [keyName('giants')], does: 'Aim hooks at giants only (hold)' },
     { keys: ['Esc'], does: 'Pause or resume' },
   ];
@@ -66,7 +66,7 @@ export class Input {
   read(look, eye, at = Infinity) {
     while (this.line.length && this.line[0].t <= at) this.apply(this.line.shift());
     const k = (id) => this.down.has(codeOf(id)), stop = k('stop');
-    const i = { x: k('right') - k('left'), y: k('forward') - k('back'), stop, reel: !stop, jumpPressed: this.jumpPressed, hooks: [k('hookL'), k('hookR')], lock: k('giants'), snap: this.snap, vertical: k('burstUp') - k('burstDown'), taps: this.taps, slash: k('slash'), slashTap: this.slashTap, look, eye };
+    const i = { x: k('right') - k('left'), y: k('forward') - k('back'), stop, reel: !stop, jumpPressed: this.jumpPressed, hooks: [k('hookL'), k('hookR')], lock: k('giants'), snap: this.snap, vertical: -k('burstDown'), taps: this.taps, slash: k('slash'), slashTap: this.slashTap, look, eye };
     this.jumpPressed = false; this.slashTap = false; this.slashFresh = false; this.taps = []; return i;
   }
 }

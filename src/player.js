@@ -2,7 +2,7 @@
 // The rules and their order follow the reference game step by step, because the order is part of
 // the feel. No drawing here.
 import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards, curve } from './math.js';
-import { TICK, GRAVITY, SPEED, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, STUN, CAMERA, FEEL, EASE, AIR, KNEE, SNAP } from './config.js';
+import { STRUGGLE, TICK, GRAVITY, SPEED, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, STUN, CAMERA, FEEL, EASE, AIR, KNEE, SNAP } from './config.js';
 import { SOLID, OBSTACLE, HOOKABLE, TITAN, nearestToRay } from './world.js';
 import { pushOff, tickWallRun } from './wallrun.js';
 
@@ -50,7 +50,7 @@ export class Player {
     this.tank = BURST.tank; this.tankDrain = 0; this.tankWait = 0;
     this.burst = null; this.burstTurn = null; this.burstAnim = 0; this.burstAt = -9; this.tap = { key: null, at: -9 }; this.burstKind = 0;
     this.wallRun = this.flip = this.kick = this.wallUsed = this.leftWall = null; this.slipped = [false, false]; this.snappedTo = null; this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
-    this.primed = false; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
+    this.primed = false; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = -9; this.jumpUsed = this.jumpAgain = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false, false]; this.heldSlash = false; this.slashDrops = false;
     this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
@@ -92,7 +92,7 @@ export class Player {
     if (this.grabbed) { this.prevPos.copy(this.pos); return; }
     if (this.turned && this.rot.equals(this.turned)) this.rot.copy(this.base); // see faceCut
     if (this.stun) input = this.tickStun(input);
-    this.input = input; this.dt = dt;
+    this.input = input; this.dt = dt; this.jumpUsed = false;
     if (this.evade) { this.tickEvade(); return; }
 
     const target = input.x;
@@ -100,7 +100,7 @@ export class Player {
       : (this.axisX * target < 0 ? 0 : clamp(this.axisX + target * 3 * dt, -1, 1));
 
     this.checkGround(); this.checkStill(); this.checkJump(); this.checkLanding();
-    this.checkWall(); this.checkAir(); this.checkBurstKeys(); this.checkSlash();
+    this.checkWall(); this.checkAir(); this.checkDoubleJump(); this.checkBurstKeys(); this.checkSlash();
     this.aimHooks(); this.controlHooks();
     this.turn();
 
@@ -155,6 +155,7 @@ export class Player {
   checkJump() {
     const { input, dt } = this;
     if (input.jumpPressed && this.grounded && !this.jump && !(this.hooked && input.reel) && !this.landing) {
+      this.jumpUsed = true;
       const run = input.x !== 0 || input.y !== 0;
       // Out of a knee slide you're in the air at once, with no windup.
       if (this.sliding || this.slideRise > 0) { this.jump = { t: 0, run: true, at: 0, leave: 0, end: 0.3, fired: false }; this.sliding = false; this.slideRise = 0; }
@@ -264,7 +265,7 @@ export class Player {
       const touching = this.world.raycast(V(this.pos.x, this.pos.y - 0.7, this.pos.z), f, 1, OBSTACLE);
       if (touching && !this.takeOff) { if (++this.perchTicks > (this.both ? 9 : 0) && (!input.reel || !this.moving)) this.perched = true; }
     } else { this.perchTicks = 0; this.perched = false; }
-    if (this.perched && input.jumpPressed) { this.perched = false; pushOff(this); }
+    if (this.perched && input.jumpPressed) { this.perched = false; this.jumpUsed = true; pushOff(this); }
     if (input.reel && this.moving) this.perched = false; // a key held carries on along the wall
   }
   wallState() {
@@ -283,7 +284,7 @@ export class Player {
     if (this.wallStop) {
       const s = this.wallStop;
       if (this.hooked) { this.wallStop = null; return WALL.none; }
-      if (input.jumpPressed) { this.wallStop = null; this.wallJump = { ticks: 0, wait: 16, up: 1 }; return WALL.jump; }
+      if (input.jumpPressed) { this.jumpUsed = true; this.wallStop = null; this.wallJump = { ticks: 0, wait: 16, up: 1 }; return WALL.jump; }
       this.vel.copy(s.from.clone().lerp(V(), clamp01(wallStopCurve(s.ticks / 28))));
       this.face(s.normal.clone().negate(), 5);
       if (s.ticks++ >= 28) { this.wallStop = null; return WALL.none; }
@@ -308,6 +309,14 @@ export class Player {
     this.steering = this.moving && !this.hooked && !this.grounded && !this.perched && this.wall === WALL.none;
   }
 
+  // Jump again in the air and you burst up, unless that press already threw you off a wall or out of a slide.
+  // A second press while you're still crouching to jump waits until your feet leave the ground.
+  checkDoubleJump() {
+    const { input } = this, crouching = !!this.jump && !this.jump.fired; if (!this.jump && this.grounded) this.jumpAgain = false;
+    if (input.jumpPressed && !this.jumpUsed && crouching) this.jumpAgain = true;
+    const again = this.jumpAgain && !this.grounded && !crouching; if (again) this.jumpAgain = false;
+    if (again || input.jumpPressed && !this.jumpUsed && !this.grounded && !crouching && this.wall !== WALL.jump) this.input = { ...input, vertical: 1 };
+  }
   checkBurstKeys() {
     const { input, time } = this;
     const empty = !this.grounded && this.tank <= 1 && !this.burst;
@@ -441,7 +450,7 @@ export class Player {
   // --- slash: hold to ready, release to cut ---------------------------------------------------
   checkSlash() {
     const { input, dt } = this;
-    if (!input.slash) this.waitSlash = false; const can = this.wall !== WALL.stop && !this.stun && !this.waitSlash; // the last tap out of a giant's hand doesn't ready a cut
+    if (!input.slash && this.time > this.freedAt + STRUGGLE.after) this.waitSlash = false; const can = this.wall !== WALL.stop && !this.stun && !this.waitSlash; // taps left over from breaking out of a giant's hand don't cut
     this.heldSlash = input.slash;
     if (this.slash >= 0) { this.slash += dt; if (this.slash > SLASH.releaseTime) { this.slash = -1; } else return; }
     if (input.slash && can) {
@@ -782,6 +791,6 @@ export class Player {
     this.wallRun = this.flip = this.kick = null; this.burst = this.burstTurn = this.jump = this.landing = this.wallStop = this.wallJump = null; this.wall = WALL.none; this.primed = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.reeling = this.steering = false; this.tankDrain = 0;
     this.emit('grabbed');
   }
-  letGo() { this.waitSlash = true; this.grabbed = null; this.grounded = false; this.vel.set(0, 0, 0); this.next.copy(this.pos); this.emit('freed'); }
+  letGo() { this.waitSlash = true; this.freedAt = this.time; this.grabbed = null; this.grounded = false; this.vel.set(0, 0, 0); this.next.copy(this.pos); this.emit('freed'); }
 }
 export { CAMERA };

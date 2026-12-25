@@ -54,7 +54,7 @@ export const STEPS = [
     tick(t, g, input) { const p = g.player; if (p.hooked && !p.grounded && !p.perched && t.stopped(input) && (t.coast += t.dt) > COAST) t.done(); } },
   burst('d', 'right'),
   burst('a', 'left'),
-  { id: 'gas', line: ['A full gas bar is three bursts, and it refills by itself.', k('burstUp'), 'and', k('burstDown'), 'burst up and down.'], start() {}, tick(t, g) { if (g.time - t.since > 5) t.done(0); } },
+  { id: 'gas', line: ['A full gas bar is three bursts, and it refills by itself.', k('jump'), 'and', k('burstDown'), 'burst up and down.'], start() {}, tick(t, g) { if (g.time - t.since > 5) t.done(0); } },
   { id: 'dodge', giant: true, line: ['That giant has seen you. Stay in the air, and burst away when it reaches for you.'],
     start(t) { t.wake(); t.dodged = false; },
     tick(t, g, input, events) { // a burst while it reaches, and then it closes its hand on air

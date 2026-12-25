@@ -73,7 +73,7 @@ export const SCORE = {
 };
 export const RANK = { iced: 0.4, shattered: 0.88, hold: { melted: 0.04, iced: 0.07, shattered: 0.12, cut: 0.025 } };
 // Breaking out of a hand: taps of the slash key, more with each time you've done it. That fades a level in `fade` seconds.
-export const STRUGGLE = { taps: (level) => 8 + 12 * level + 2 * level * level, fade: 60 };
+export const STRUGGLE = { after: 0.5, taps: (level) => 8 + 12 * level + 2 * level * level, fade: 60 };
 
 export const CAMERA = {
   fov: 60, fovExtra: 10, near: 3, far: 8, trail: 0.58, offsetX: 0.55, offsetY: 0.4, pitchMax: 80,

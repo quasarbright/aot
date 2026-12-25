@@ -8,7 +8,7 @@ import { LIMIT, FEEL, FEELS, BURST } from '../src/config.js';
 
 const street = () => fresh(V(0, 1.03, 120));
 const up = V(-0.45, 0.45, -1).normalize();
-const swing = (reel) => (i) => ({ look: up, hooks: [i > 5, false], reel: reel && i > 25, jumpPressed: reel && i === 26 });
+const swing = (reel) => (i) => ({ look: up, hooks: [i > 5, false], reel: reel && i > 25 });
 
 test('Running reaches 10 m/s and stays there', () => { const g = street(); run(g, 100, () => ({ y: 1 })); assert.ok(Math.abs(g.player.speedXZ - 10) < 0.05, String(g.player.speedXZ)); });
 test('A standing jump leaves the ground and comes back', () => { const g = street(), log = run(g, 120, (i) => ({ jumpPressed: i === 0 })); assert.ok(has(log, 'jump')); assert.ok(g.player.grounded); });
@@ -58,4 +58,9 @@ test('The reel starts gently, and W and S speed it up and slow it down', () => {
 test('The camera hangs back when you gas hard, and catches up on the ground', () => {
   const gap = (speed, grounded) => { const c = new ChaseCamera({ raycast: () => null }), v = V(0, 0, -speed), pos = V(0, 40, 0); c.reset(pos.clone(), 0, 0); for (let i = 0; i < 180; i++) { pos.addScaledVector(v, 1 / 50); c.tick({ pos, speed, speedXZ: speed, vel: v, grounded, grabbed: null }); } c.draw({ grabbed: null }, pos, 1, 0); return pos.distanceTo(c.position); };
   assert.ok(gap(45) > 11.4 && gap(45) < 12.4, String(gap(45))); assert.ok(gap(15) < 6); assert.ok(gap(45, true) < gap(45) - 1.5);
+});
+test('Space in the air bursts up once, and a press that jumps or leaves the ground does not', () => {
+  const g = fresh(V(0, 40, 180)), log = run(g, 30, (i) => ({ jumpPressed: i === 3 })); const b = log.filter((e) => e.type === 'burst'); assert.equal(b.length, 1); assert.equal(b[0].key, 'up'); assert.ok(g.player.pos.y > 38);
+  assert.ok(!has(run(street(), 60, (i) => ({ jumpPressed: i === 0 })), 'burst'));
+  for (const second of [6, 25, 40]) { const l = run(street(), 90, (i) => ({ jumpPressed: i === 0 || i === second })), jump = l.find((e) => e.type === 'jump'), burst = l.filter((e) => e.type === 'burst'); assert.ok(jump && burst.length === 1 && burst[0].i >= jump.i, `second press at ${second}`); }
 });
