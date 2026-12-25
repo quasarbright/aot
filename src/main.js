@@ -39,7 +39,7 @@ function boot() {
   chase = new ChaseCamera(city.world); front = new MenuScene(city); end = new EndScene(city); input = new Input(canvas); sound = new Sound(store.get('volume', 70) / 100); hud = new Hud(!scene); input.drag = params.has('drag'); touch = new Touch(input, () => pause());
   // Thumbs or a mouse: whichever you last used on a menu. A phone starts with thumbs.
   const useTouch = (on) => { if (on === touch.on) return; touch.use(on); input.drag = on || params.has('drag'); }; useTouch(matchMedia('(pointer: coarse)').matches);
-  touch.button('Skip', () => { if (lesson && screen === 'play') lesson.skip(); });
+  touch.button('Skip Lesson', () => { if (lesson && screen === 'play') lesson.skip(); });
   addEventListener('pointerdown', (e) => { if (screen !== 'play') useTouch(e.pointerType !== 'mouse'); }, true);
   for (const [key, name, min, max, d] of [['sens', 'Aiming speed', 2, 60, 20], ['volume', 'Volume', 0, 100, 70]]) { // the same two sliders on the start and pause screens
     settings[key] = store.get(key, d); const all = []; const set = (v) => { settings[key] = +v; store.set(key, v); if (key === 'volume') sound.setVolume(v / 100); for (const [e, o] of all) { e.value = v; o.textContent = v; } };

@@ -4,15 +4,15 @@ import { V } from './math.js';
 import { BURST } from './config.js';
 
 const START = V(0, 1.03, 184), PLACES = [V(0, 0, 70), V(0, 0, 112), V(0, 0, 28)]; // the giant stands down the street with its back to you, and another takes a free place if you kill it early
-export const DONE = 'Giants never stop coming, so score all you can. Faster, cleaner cuts score more. Stay behind them, and burst away from their hands.';
-const HOLD = 1, HOOKS = 3, APART = 8, COAST = 0.6, RUN = 0.35, CHEER = 2.3, LINGER = 1.1, REST = 1.6; // `REST` outlasts the wait between bursts, so the next lesson's first try always counts
+export const DONE = 'Giants never stop coming, so score all you can. Faster, cleaner cuts score more, and so do kills without cutting the legs or eyes first. Stay behind them, and burst away from their hands.';
+const HOLD = 1, HOOKS = 3, APART = 8, COAST = 0.6, RUN = 0.35, CHEER = 2.8, LINGER = 1.1, REST = 1.6; // `REST` outlasts the wait between bursts, so the next lesson's first try always counts
 const k = (key) => ({ key });
 
 // Why a double tap didn't become a burst.
 export const SLIPS = {
   slow: 'Too slow. Tap twice, fast.',
   ground: 'You can only burst in the air. Jump or hook something first.',
-  empty: 'Out of gas. Wait a moment.',
+  empty: 'Out of gas. Land or hook something.',
 };
 
 const hold = (side) => ({ start(t) { t.held = 0; }, tick(t, g) { const on = g.player.hooks.map((h) => h.state === 'attached'); t.held = (side === undefined ? on[0] || on[1] : side === 'both' ? on[0] && on[1] : on[side]) ? t.held + t.dt : 0; if (t.held > (side === 'both' ? HOLD / 2 : HOLD)) t.done(); } });
@@ -27,6 +27,8 @@ const slash = (part, killed) => ({
     if (t.swungAt !== null && g.time - t.swungAt > 0.6) { t.swungAt = null; t.tell('Missed. Let go closer to it'); }
   },
 });
+// Says what to do when it hasn't reached for you in a while: you're behind it, or behind a house.
+const waiting = (t, g, time, words) => { t.quiet = t.giant.state === 'attack' || g.player.grabbed ? 0 : t.quiet + t.dt; if (t.quiet > time) { t.quiet = time - 5; t.tell(words, 4); } };
 const on = (test) => ({ start() {}, tick(t, g, input, events) { if (events.some((e) => test(e, t))) t.done(); } });
 
 export const BUTTONS = { jump: 'Jump', burstDown: 'Down', slash: 'Slice' }; // what the on-screen buttons say
@@ -34,7 +36,7 @@ export const BUTTONS = { jump: 'Jump', burstDown: 'Down', slash: 'Slice' }; // w
 export const STEPS = [
   { id: 'left', thumb: { line: ['Drag to look at a house. When a green mark shows, tap to throw a hook there.'], ...hold() }, line: ['Look at a house until a green mark shows, then hold', k('hookL'), 'to hook it'], ...hold(0) },
   { id: 'right', thumb: { line: ['Tap twice, fast, to throw both hooks'], ...hold('both') }, line: ['Now hold', k('hookR'), 'for your other hook'], ...hold(1) },
-  { id: 'air', thumb: { line: ['Hook three houses without landing. Look at the next one and tap to swing to it. The arrows steer you in the air.'] }, line: ['Hook three houses without landing. You keep your speed when you let go, and', k('forward'), k('left'), k('back'), k('right'), 'steer you in the air.'], of: HOOKS, count: 'hooks',
+  { id: 'air', thumb: { line: ['Hook three houses without landing. The arrows steer you in the air.'] }, line: ['Hook three houses without landing.', k('forward'), k('left'), k('back'), k('right'), 'steer you in the air.'], of: HOOKS, count: 'hooks',
     start(t) { t.count = 0; t.last = null; },
     tick(t, g, input, events) { // each hook has to land somewhere new
       if (g.player.grounded) { if (t.count) t.tell('You landed, so start again'); t.count = 0; t.last = null; }
@@ -70,22 +72,26 @@ export const STEPS = [
       if (t.slip) t.slipAt ??= now; else t.slipAt = null;
       if (t.taps === 1 && now - t.tapAt > late) t.taps = 0;
     } },
-  { id: 'gas', thumb: { line: ['In the air, tap', k('jump'), 'again to burst up, and', k('burstDown'), 'to burst down. A full gas bar is three bursts, and it refills by itself.'] }, line: ['In the air, press', k('jump'), 'again to burst up, and', k('burstDown'), 'to burst down. A full gas bar is three bursts, and it refills by itself.'], of: 2, count: 'bursts',
+  { id: 'gas', thumb: { line: ['In the air, tap', k('jump'), 'again to burst up, and', k('burstDown'), 'to burst down. Bursts use gas, which refills on a hook, a wall or the ground.'] }, line: ['In the air, press', k('jump'), 'again to burst up, and', k('burstDown'), 'to burst down. Bursts use gas, which refills on a hook, a wall or the ground.'], of: 2, count: 'bursts',
     start(t) { t.count = 0; t.last = null; },
-    tick(t, g, input, events) { for (const e of events) if (e.type === 'burst' && ['up', 'down'].includes(e.key) && e.key !== t.last && t.count < 2) { t.last = e.key; if (++t.count === 2) t.done(REST); } } },
+    tick(t, g, input, events) { for (const e of events) if (e.type === 'burst' && e.key === 's' && t.touch) t.tell('That arrow goes back. Use the Down button'); else if (e.type === 'burst' && ['up', 'down'].includes(e.key) && e.key !== t.last && t.count < 2) { t.last = e.key; if (++t.count === 2) t.done(REST); } } },
   { id: 'dodge', giant: true, awake: true, line: ['A giant has seen you. Fly up to it, and burst away when it reaches for you.'],
     start(t) { t.dodged = false; t.quiet = 0; },
     tick(t, g, input, events) { // a burst while it reaches, and then its hand closes on air
-      const G = t.giant; t.quiet = G.state === 'attack' || g.player.grabbed ? 0 : t.quiet + t.dt; if (t.quiet > 10) { t.quiet = 5; t.tell('Fly in front of it, over the street', 4); }
+      const G = t.giant; waiting(t, g, 10, 'Fly in front of it, over the street');
       const reaching = G.state === 'attack' && G.swingTime <= 0.67; if (reaching && events.some((e) => e.type === 'burst')) t.dodged = true;
       if (g.player.grabbed) t.dodged = false; else if (t.dodged && !reaching) t.done();
       if (events.some((e) => e.type === 'escape')) t.tell('It caught you. Burst as its hand comes');
     } },
-  { id: 'hand', giant: true, awake: true, line: ['Let it catch you this once, then tap', k('slash'), 'fast to break free before it eats you. That cuts its hand, so it can’t grab for a while.'], start() {},
-    tick(t, g, input, events) { for (const e of events) if (e.type === 'evade' || e.type === 'escape' && !e.dropped) t.done(); else if (e.type === 'escape') t.tell('It let you go this time. Tap faster'); } },
-  { id: 'legs', giant: true, line: ['Now it has lost you. Get behind its legs and hold', k('slash'), 'to get ready. Let go when the ring on its leg turns red, and it drops to a knee.'], ...slash('knee', 'That killed it. Slash the back of a leg this time') },
-  { id: 'eyes', giant: true, line: ['Now slash its eyes, from the front. That blinds it.'], ...slash('eyes', 'That killed it. Slash its eyes this time') },
-  { id: 'neck', giant: true, line: ['Only the back of the neck kills it. Come in from behind, hold', k('slash'), 'and let go when the ring turns red.'], start() {}, tick(t, g, input, events) { if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
+  { id: 'hand', giant: true, awake: true, line: ['Let it catch you this once, then tap', k('slash'), 'fast to break free'], fact: 'That hand can’t grab for a while, but the other one can',
+    start(t) { t.quiet = 0; },
+    tick(t, g, input, events) {
+      waiting(t, g, 6, 'Let go, and get right in front of it');
+      for (const e of events) if (e.type === 'evade' || e.type === 'escape' && !e.dropped) t.done(CHEER); else if (e.type === 'escape') t.tell('In a real run, it would have eaten you. Tap faster.', 4);
+    } },
+  { id: 'legs', giant: true, line: ['Now it has lost you. Get behind its legs and hold', k('slash'), 'until the ring on a leg turns red, then let go.'], fact: 'It’s down on one knee for a few seconds', ...slash('knee', 'That killed it. Cut the back of a leg this time') },
+  { id: 'eyes', giant: true, line: ['Now cut its eyes the same way, from the front'], fact: 'It’s blind. In a real run it goes wild, so get clear.', ...slash('eyes', 'That killed it. Cut its eyes this time') },
+  { id: 'neck', giant: true, line: ['Only the back of the neck kills it, and you can go straight for it. Come in from behind, hold', k('slash'), 'and let go when the ring turns red.'], start() {}, tick(t, g, input, events) { if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
 ];
 
 export class Tutorial {
