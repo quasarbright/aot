@@ -409,7 +409,7 @@ export class Player {
   // Which side the blades wind up on: 1 is your right, -1 your left. It's the side the target will be on
   // as you pass it, and it only changes when the target is clearly across, so it doesn't flicker.
   pickSide(fresh = false) {
-    const hand = this.reachingHand(), t = hand ? { point: hand } : this.slashTarget, one = this.freeHands === 1; if (fresh && (one || !t)) this.slashSide = 1; if (!t) return; // nothing near: right to left, which is outward in for the right hand on its own
+    const hand = this.reachingHand(), t = hand ? { point: hand } : this.wood || this.slashTarget, one = this.freeHands === 1; if (fresh && (one || !t)) this.slashSide = 1; if (!t) return; // nothing near: right to left, which is outward in for the right hand on its own
     const to = flat(t.point.clone().sub(this.pos)), v = dir(flat(this.vel)), dist = to.length();
     if (!hand && this.speedXZ > 5 && to.dot(v) > 0) to.addScaledVector(v, -to.dot(v)); // where it is at the closest point
     const across = to.dot(rightOf(dir(flat(this.input.look)))); // left or right as you see it
@@ -421,6 +421,8 @@ export class Player {
     for (const giant of this.world.giants) { const h = giant.reaching; if (!h) continue; const p = giant.hand(h), d = p.distanceTo(this.pos); if (d < near) { near = d; best = p; } }
     return best;
   }
+  // A tree close by, when no giant is near enough to be what you're after.
+  get wood() { const t = this.slashTarget; return this.world.trees && !(t && t.dist < Math.max(SLASH.near, this.speed * 0.45)) ? this.world.trees.near(this, 3.2) : null; }
   releaseSlash() {
     this.heavy = this.charged; this.cutHands = [this.free(0), true];
     this.slashTarget = this.nearestGiant(); this.pickSide(!this.primed); // fixed from here until the cut is over
@@ -435,7 +437,7 @@ export class Player {
   // cross: 1 for the cross slice of a knee slide, where each arm cuts across to the other side. A target beside you gets a side slice.
   // It follows you and the target while you hold, and stays as it is from the moment you let go.
   sliceNow() {
-    const hand = this.reachingHand(), t = this.slashTarget, soon = Math.max(SLASH.near, this.speed * 0.45), spot = hand || (t && t.dist < soon ? t.point : null);
+    const hand = this.reachingHand(), t = this.slashTarget, soon = Math.max(SLASH.near, this.speed * 0.45), spot = hand || (t && t.dist < soon ? t.point : this.wood ? this.wood.point : null);
     const at = this.pointAt(spot), climb = this.grounded ? 0 : ratio(this.speed, ...SLASH.tiltSpeed);
     // How steeply you fly decides the tilt. The slower you go, the more the target's height does.
     const steep = lerp(spot ? at.rise : 0, Math.atan2(this.vel.y, this.speedXZ), climb), tilt = Math.sign(steep) * Math.PI / 2 * ratio(Math.abs(steep), ...SLASH.tilt.map(THREE.MathUtils.degToRad));
@@ -517,7 +519,7 @@ export class Player {
     for (const aim of this.aim) {
       const hit = snapped || this.world.raycast(input.eye, input.look, 500, HOOKABLE);
       aim.ok = !!hit; aim.snapped = !!snapped;
-      if (hit) { aim.point = hit.point; aim.giant = hit.giant || null; aim.bone = hit.bone; aim.normal = hit.normal; aim.kind = hit.kind; }
+      if (hit) { aim.point = hit.point; aim.giant = hit.giant || null; aim.bone = hit.bone; aim.normal = hit.normal; aim.kind = hit.kind; aim.convex = hit.convex; }
       aim.inRange = false;
       if (hit) {
         aim.inRange = hit.point.distanceTo(this.pos) <= range && hit.dist <= range; // only distance matters, whichever way she's facing
@@ -534,7 +536,7 @@ export class Player {
       const aim = this.aim[i]; if (!input.hooks[i] || !this.heldHooks[i]) this.slipped[i] = null;
       if (this.slipped[i] && !(aim.ok && aim.dist > 6 && dir(aim.point.clone().sub(this.pos)).dot(this.slipped[i]) > 0.3)) return; // a wall run let this cable go for you, so it only fires again ahead of you
       if (input.hooks[i] && h.state === 'idle' && aim.ok && aim.inRange) {
-        Object.assign(h, { state: 'flying', target: aim.point.clone(), length: 0, giant: aim.giant, bone: aim.bone, normal: aim.normal, kind: aim.kind });
+        Object.assign(h, { state: 'flying', target: aim.point.clone(), length: 0, giant: aim.giant, bone: aim.bone, normal: aim.normal, kind: aim.kind, convex: aim.convex });
         h.drift.set(0, 0, 0); h.local = aim.giant ? aim.giant.toLocal(aim.bone, aim.point) : null; h.localOut = aim.giant ? aim.giant.toLocal(aim.bone, aim.point.clone().add(aim.normal)) : null;
         if (this.attacking) this.cutHands[i] = false; this.emit('fire', { side: i });
       } else if (!input.hooks[i] && h.state === 'attached') this.releaseHook(i);

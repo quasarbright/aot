@@ -11,7 +11,7 @@
 import { plainWall } from './wallrun.js';
 import { V, dir, rightOf } from './math.js';
 
-export const GROUPS = ['New', 'Running and Jumping', 'Hooks and Flying', 'Gas Bursts', 'Walls', 'Slices', 'Kills and Cuts', 'Getting Caught', 'Giants Moving', 'Giants Attacking', 'Hurt and Dying Giants', 'Ymir, Not in the Game Yet', 'Tracks in the Snow', 'Play It Yourself'];
+export const GROUPS = ['New', 'Running and Jumping', 'Hooks and Flying', 'Gas Bursts', 'Walls', 'Slices', 'Kills and Cuts', 'Trees', 'Getting Caught', 'Giants Moving', 'Giants Attacking', 'Hurt and Dying Giants', 'Ymir, Not in the Game Yet', 'Tracks in the Snow', 'Play It Yourself'];
 
 const NORTH = V(0, 0, -1), TURN = Math.PI, facing = (d) => Math.atan2(-d.x, -d.z), pointing = (yaw, pitch = 0) => V(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
 // What the hero is doing right now, in the words that `shows` uses.
@@ -62,6 +62,9 @@ const bracing = (id, name, spot, slash = () => false) => ({ id, name, group: 'Wa
 const throwing = (side, up = 0.05) => ({ on: 'hero', set(g, c) { hero(g, c, STREET(165, 14), dir(V(side, up, -1)), V(0, 8, -10)); }, look: dir(V(side, up, -1)) });
 // Hanging in the air with your axes, over the square.
 const swing = (id, name, side, shows, slash, time = 2.6) => ({ id, name, group: 'Slices', time, on: 'hero', cam: [0.5, 0.1, 4.5], shows, set(g, c) { hero(g, c, SQUARE(4, 12)); g.player.slashSide = side; }, act(g) { hover(g.player, SQUARE(4, 12)); g.player.slashSide = typeof side === 'function' ? side(g.time) : side; return keys(NORTH, { slash: slash(g.time) }); } });
+// Next to a pine on the ground, facing it. `from` is the side of it she stands on.
+const TREE_A = 78, LEAN = [17, V(-1, 0, 0)], atPine = (g, c, i, from, gap = 1.3) => { const q = g.city.pines[i], look = dir(from).negate(); hero(g, c, V(q.x, 1.03, q.z).addScaledVector(look, -(0.021 * q.h + gap)), look); g.facing = look; return q; };
+const chops = (...when) => (g) => keys(g.facing, { slash: when.some(([a, b]) => between(g.time, a, b)) });
 // Flying along on ropes of the scene's choosing, which come along with her. `ropes(t)` gives the way each one goes, or null for a free hand.
 const hang = (p, v) => { const h = p.hooks[0]; if (!v) return; if (h.state === 'idle' || !h.scene || !h.scene.equals(v)) { Object.assign(h, { state: 'flying', giant: null, target: p.pos.clone(), normal: V(0, -1, 0), length: 0, scene: v.clone() }); p.emit('fire', { side: 0 }); } h.target.copy(p.pos).addScaledVector(dir(v.clone()), 22); };
 const hanging = (id, name, time, shows, rope, more = () => ({}), extra = {}) => ({ id, name, group: id.startsWith('rope') ? 'Hooks and Flying' : 'Slices', time, on: 'hero', cam: [2.5, 0.05, 5], shows, set(g, c) { hero(g, c, STREET(176, 34)); }, act(g) { const p = g.player, now = rope(g.time); p.vel.set(0, 0.26, -9); hang(p, now); const input = more(g.time, p); return keys(NORTH, { hooks: [!!now], ...input }); }, ...extra });
@@ -154,6 +157,12 @@ export const MOVES = [
   dies('die-house', 'Dying: falling against a house', 'iced', () => {}, { set(g, c) { watch(g, c, V(-6, 1.03, 118)); giant(g, 4, 85, { yaw: -TURN / 2 }); }, cam: [2.3, 0.15, 26], time: 5 }),
 
   // --- snow, ice and water ----------------------------------------------------------------------
+  { id: 'tree-chop', name: 'Chopping a tree down with two slashes', group: 'Trees', time: 7, on: 'hero', cam: [1.3, 0.12, 20], shows: ['stand', 'cut-right'], events: ['treehit', 'treegoes', 'treelands'], set(g, c) { atPine(g, c, TREE_A, V(0, 0, 1)); }, act: chops([0.5, 0.75], [1.5, 1.75]) },
+  { id: 'tree-notch', name: 'The first cut in a trunk', group: 'Trees', time: 3, on: 'hero', cam: [2.5, 0.05, 5], events: ['treehit'], set(g, c) { atPine(g, c, TREE_A, V(0, 0, 1)); }, act: chops([0.5, 0.75]) },
+  { id: 'tree-charged', name: 'One charged slash fells it', group: 'Trees', time: 6.5, on: 'hero', view: 'game', cam: [1.3, 0.12, 20], events: ['charged', 'treegoes', 'treelands'], set(g, c) { atPine(g, c, TREE_A, V(0.4, 0, 1)); }, act: chops([0.4, 1.1]) },
+  { id: 'tree-pass', name: 'Chopping a tree as you fly by', group: 'Trees', time: 6, on: 'hero', view: 'game', cam: [2.2, 0.15, 14], events: ['treegoes'], set(g, c) { const q = g.city.pines[TREE_A]; g.facing = NORTH; hero(g, c, V(q.x + 1.7, 2.6, q.z + 24), NORTH, V(0, 4.4, -26)); }, act: chops([0.2, 0.92]) },
+  { id: 'tree-lean', name: 'A tree that comes to rest on a roof', group: 'Trees', time: 6, on: 'hero', cam: [1.3, 0.15, 24], events: ['treegoes', 'treelands'], set(g, c) { atPine(g, c, LEAN[0], LEAN[1]); }, act: chops([0.3, 1]) },
+  { id: 'tree-giant', name: 'A tree falling on a giant', group: 'Trees', time: 6, on: 'hero', cam: [1.3, 0.12, 30], events: ['treegoes', 'treebreaks'], set(g, c) { const q = atPine(g, c, TREE_A, V(0, 0, 1)); giant(g, q.x - 9, q.z - 12, { yaw: Math.PI }); g.trees.careless = true; }, act: chops([0.3, 1]) },
   { id: 'tracks', name: 'Your tracks in the snow', group: 'Tracks in the Snow', time: 7, on: 'hero', cam: [2.8, 0.7, 10], shows: ['run'], set(g, c) { hero(g, c, SQUARE(4)); }, act: (g) => keys(pointing(Math.sin(g.time * 0.9) * 2.4), { y: 1 }) },
   { id: 'g-tracks', name: 'A giant’s tracks in the snow', group: 'Tracks in the Snow', time: 9, on: 'giant', cam: [2.9, 0.6, 34], events: ['step'], set(g, c) { watch(g, c, V(0, 1.03, 192)); giant(g, 0, 140, { still: false }); }, act: rest },
   { id: 'snow-wall', name: 'Deep snow on top of the wall', group: 'Tracks in the Snow', time: 6, on: 'hero', cam: [2.6, 0.45, 8], shows: ['run'], set(g, c) { hero(g, c, V(-60, 51.03, 210), V(1, 0, 0)); g.player.grounded = true; }, act: (g) => keys(pointing(-TURN / 2 + Math.sin(g.time * 1.4) * 0.35), { y: 1 }) },
