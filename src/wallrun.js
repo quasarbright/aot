@@ -73,9 +73,9 @@ function jumpOff(p, w) {
   if (w.kind === 'side') { const s = Math.max(p.speedXZ, R.start); p.vel.copy(w.heading).multiplyScalar(s + R.push).addScaledVector(w.n, R.off).setY(Math.max(p.vel.y, 0) + R.up); p.kick = { t: 0, time: 0.45, side: w.side }; } else if (away) { p.vel.copy(w.n).multiplyScalar(R.flipOut).setY(R.flipUp); p.flip = { t: 0, time: R.flipTime, n: w.n.clone() }; } else { p.vel.copy(w.n).multiplyScalar(R.hopOut).setY(Math.max(p.vel.y * 0.5, 0) + R.hopUp); p.kick = { t: 0, time: 0.45, side: 0 }; }
   p.emit('walljump', { kind: w.kind === 'side' ? 'side' : away ? 'flip' : 'hop' });
 }
-// A long, tall, flat wall in this town, for the gym and the tests: a point at its foot, the way out from it, and the way along it.
+// A long, tall, flat wall in this town, for the gym and the tests (not the gate, which has beams across it): a point at its foot, the way out from it, and the way along it.
 export function plainWall(city, half = 9, tall = 13) {
-  for (const n of city.nodes) for (const out of [V(1, 0, 0), V(-1, 0, 0), V(0, 0, 1), V(0, 0, -1)]) {
+  for (const n of city.nodes.filter((n) => Math.abs(n.z) < 170)) for (const out of [V(1, 0, 0), V(-1, 0, 0), V(0, 0, 1), V(0, 0, -1)]) {
     const along = rightOf(out), into = out.clone().negate(), far = (s, y) => { const h = city.world.raycast(V(n.x, y, n.z).addScaledVector(along, s), into, 22, OBSTACLE); return h && Math.abs(h.normal.dot(out)) > 0.99 ? h.dist : -1; }, d = far(0, 3); if (d < 6) continue;
     if ([-1, -0.5, 0.5, 1].every((s) => [1.2, tall / 2, tall].every((y) => Math.abs(far(s * half, y) - d) < 0.15))) return { foot: V(n.x, 0, n.z).addScaledVector(into, d), out, along };
   }

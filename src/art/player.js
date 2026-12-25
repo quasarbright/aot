@@ -1,7 +1,7 @@
 // The player's figure: joints for each thing you can be doing, and the look on top of them.
 import { THREE, V, clamp, clamp01, lerp, dir, rng } from '../math.js';
 import { reach } from '../titan.js';
-import { SLASH } from '../config.js';
+import { SLASH, TICK } from '../config.js';
 import { Skin, Body, mirror, around } from './body.js';
 import { poly } from './look.js';
 import { stowed } from './hook.js';
@@ -191,24 +191,46 @@ export class PlayerArt {
       const g = new THREE.Group(), n = 3; let on = g; const links = Array.from({ length: n }, (_, i) => { const m = solid((s, w) => { const a = 0.036 + i * 0.004, end = [[-a, -0.008], [a, -0.008], [a, 0.008], [-a, 0.008]]; s.loft([ringAt(0, end, w), ringAt(0.115, end.map(([x, y]) => [x * 1.1, y]), w)], () => C.scarf.clone().multiplyScalar(i === n - 1 ? 1.25 : i % 2 ? 0.92 : 1)); }); m.position.z = i ? 0.112 : 0; on.add(m); on = m; return m; });
       this.body.attach('chest', g, c.pelvis.clone().add(V(k * 0.045, 0.47, 0.105))); return { g, links, k };
     });
-    this.tips = [V(), V()]; this.hands = [V(), V()];
+    this.lean = V(); this.tips = [V(), V()]; this.hands = [V(), V()];
   }
 
   update(p, alpha, dt) {
     const pos = p.prevPos.clone().lerp(p.pos, alpha), rot = p.prevRot.clone().slerp(p.rot, alpha);
-    this.group.position.copy(pos); this.group.quaternion.copy(rot);
+    // The whole body tips on walls and turns over in a backflip. The poses below are drawn inside that.
+    const wr = !p.grabbed && !p.grounded && p.wallRun, side = wr && wr.kind === 'side' ? wr.side : 0, climb = wr && wr.kind === 'up' ? 1 : 0, flipping = !p.grabbed && p.flip ? clamp01((p.flip.t + (alpha - 1) * TICK) / p.flip.time) : -1, kick = !p.grabbed && !p.flip && p.kick ? clamp01(p.kick.t / p.kick.time) : -1;
+    const lean = this.lean, ease = 1 - Math.exp(-13 * dt); lean.z = lerp(lean.z, side * 0.46, ease); lean.x = lerp(lean.x, climb * 0.3, ease); const over = flipping < 0 ? 0 : (flipping * 0.45 + 0.55 * flipping * flipping * (3 - 2 * flipping)) * Math.PI * 2;
+    rot.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(lean.x + over, 0, lean.z, 'XYZ')));
+    this.group.position.copy(pos); this.group.quaternion.copy(rot); const tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(lean.x, 0, lean.z, 'XYZ')).invert(), wallAt = (x, y, z) => { const v = V(x, y, z).applyQuaternion(tilt); return v.set(v.x / 0.88, v.y + 0.08, v.z / 0.9); }, wallDir = (x, y, z) => V(x, y, z).applyQuaternion(tilt);
     const q = rest(), t = p.time, run = clamp01(p.runSpeed / 10); let rate = 14, fast = 14, feet = 10;
     const cycle = (k, amp, lift) => { const a = this.phase + (k > 0 ? Math.PI : 0); return V(k * 0.09, -1 + Math.max(0, Math.cos(a)) * lift, -Math.sin(a) * amp); };
     const arms = (hand, blade) => { q.handL.set(-hand[0], hand[1], hand[2]); q.handR.set(...hand); q.bladeL.set(-blade[0], blade[1], blade[2]); q.bladeR.set(...blade); };
     if (p.grabbed) {
       q.twist = 0; q.footL.set(-0.1, -0.9, 0.12 * Math.sin(t * 14)); q.footR.set(0.1, -0.9, -0.12 * Math.sin(t * 14)); arms([0.42, 0.74 + 0.05 * Math.sin(t * 14), -0.2], [0.5, 0.8, -0.35]); q.head = 0.3 * Math.sin(t * 9);
+    } else if (side) { // along a wall: feet planting on it, the near hand dragging behind you with its axe
+      feet = 45; this.phase += dt * clamp(p.speed / 1.7, 5, 9) * Math.PI; const w = Math.sin(this.phase), near = side > 0 ? 'R' : 'L', far = side > 0 ? 'L' : 'R';
+      q.footL = cycle(-1, 0.52, 0.42); q.footR = cycle(1, 0.52, 0.42); for (const n of ['footL', 'footR']) { q[n].x = q[n].x * 0.5 - side * 0.3 * Math.max(0, q[n].y + 1); } q.y = -0.05 + 0.05 * Math.abs(w); q.pitch = 0.3; q.twist = -side * 0.22 + 0.16 * w; q.hips = 0.2; q.head = 0.06; q.look = side * 0.12;
+      q['hand' + near].copy(wallAt(side * 0.43, 0.3 + 0.03 * w, 0.02)); q['blade' + near].copy(wallDir(-side * 0.16, -0.1, 1)); q['elbow' + near].set(0, 0.2, 0.5);
+      q['hand' + far].set(-side * 0.4, 0.06, 0.02 - side * 0.2 * w); q['blade' + far].set(-side * 0.62, -0.25, -0.72);
+    } else if (climb) { // straight up: high steps that slow as you tire, arms low and trailing
+      feet = 45; this.phase += dt * clamp(p.speed / 1.7, 3.2, 8) * Math.PI; const w = Math.sin(this.phase), step = (k) => { const a = this.phase + (k > 0 ? Math.PI : 0), up = Math.sin(a), off = Math.max(0, Math.cos(a)); return wallAt(k * 0.1, -0.68 + 0.27 * up, -0.44 + 0.17 * off); };
+      q.footL = step(-1); q.footR = step(1); for (const n of ['footL', 'footR']) q[n].set(q[n].x * 0.88, q[n].y - 0.16, q[n].z * 0.9); q.toe = -0.5; q.y = 0.03 * Math.abs(w); q.pitch = 0.42; q.twist = 0.14 * w; q.hips = 0.3; q.head = 0.42;
+      q.handL.set(-0.36, -0.06, 0.3 + 0.1 * w); q.handR.set(0.36, -0.06, 0.3 - 0.1 * w); q.bladeL.set(-0.3, -0.72, 0.62); q.bladeR.set(0.3, -0.72, 0.62);
+    } else if (flipping >= 0) { // a backflip: thrown open off the wall, tucked over the top, open again to land
+      feet = 22; fast = 20; const tuck = Math.sin(clamp01((flipping - 0.06) / 0.8) * Math.PI) ** 0.7; q.twist = 0; q.pitch = lerp(-0.25, 0.75, tuck); q.head = lerp(0.5, -0.1, tuck); q.toe = 0.7;
+      q.footL.set(-0.12, lerp(-0.96, -0.38, tuck), lerp(-0.12, -0.3, tuck)); q.footR.set(0.13, lerp(-0.9, -0.44, tuck), lerp(0.2, -0.24, tuck)); arms([lerp(0.5, 0.36, tuck), lerp(0.5, -0.02, tuck), lerp(-0.2, -0.24, tuck)], [0.85, lerp(0.3, -0.25, tuck), lerp(-0.4, 0.45, tuck)]);
+    } else if (kick >= 0 && p.wall === 0) { // off a side run: the wall-side leg drives straight, the other knee comes up and the arms open
+      const s = p.kick.side > 0 ? 'R' : 'L', o = s === 'R' ? 'L' : 'R', k = p.kick.side > 0 ? 1 : -1, out = clamp01(kick * 3.5) * (1 - clamp01((kick - 0.65) / 0.35)); feet = 26; fast = 22; q.twist = -k * 0.35 * out; q.roll = k * 0.3 * out; q.pitch = 0.3; q.toe = 0.9; q.head = 0.05;
+      q['foot' + s].set(k * lerp(0.14, 0.42, out), -0.95, 0.28); q['foot' + o].set(-k * 0.14, lerp(-0.7, -0.42, out), -0.22); q['hand' + s].set(k * lerp(0.4, 0.5, out), lerp(0, 0.24, out), 0.1); q['hand' + o].set(-k * lerp(0.4, 0.46, out), lerp(0, 0.34, out), -0.24); q['blade' + s].set(k * 0.75, 0.05, 0.6); q['blade' + o].set(-k * 0.75, 0.35, -0.5);
     } else if (p.wall === 1) {
       feet = 40; this.phase += dt * 16; q.twist = 0; q.footL = cycle(-1, 0.42, 0.42); q.footR = cycle(1, 0.42, 0.42); q.pitch = 0.35; arms([0.36, 0.0, -0.06], [0.4, 0.2, -0.9]); q.handL.z += 0.15 * Math.sin(this.phase); q.handR.z -= 0.15 * Math.sin(this.phase);
     } else if (p.perched || p.wall > 1) {
       q.twist = 0; q.footL.set(-0.16, -0.66, -0.32); q.footR.set(0.14, -0.86, -0.34); q.pitch = 0.12; arms([0.38, -0.04, -0.1], [0.55, -0.4, -0.7]);
     } else if (p.grounded) {
       feet = 40;
-      if (p.sliding) { q.y = -0.42; q.pitch = 0.42; q.footL.set(-0.26, -1, -0.42); q.footR.set(0.2, -1, 0.42); arms([0.42, -0.2, 0.1], [0.6, 0.05, -0.8]); q.handR.set(0.42, -0.72, 0.04); q.bladeR.set(0.95, 0.12, -0.3); } else if (p.landing) {
+      if (p.sliding) { // on one knee, the other foot out in front, leaning back with an axe dragging behind
+        const shake = Math.sin(t * 41) * 0.006; feet = 20; fast = 18; q.y = -0.44 + shake; q.pitch = -0.3; q.twist = -0.38; q.hips = 0.5; q.head = -0.2; q.look = 0.3; q.toe = 0; q.footL.set(-0.2, -0.99, -0.66); q.footR.set(0.17, -0.95, 0.52);
+        q.handR.set(0.5, -0.62 + shake, 0.42); q.bladeR.set(0.42, -0.2, 0.88); q.handL.set(-0.52, 0.06, -0.24); q.bladeL.set(-0.6, -0.12, -0.78);
+      } else if (p.landing) {
         const k = p.landing.kind === 'soft' ? 0.32 : 0.54; q.y = -k; q.pitch = 0.55; q.footL.set(-0.2, -1, -0.2); q.footR.set(0.2, -1, 0.24); arms([0.42, -0.3, 0.04], [0.6, 0.0, -0.8]); if (k > 0.4) { q.handL.set(-0.3, -0.84, -0.32); q.bladeL.set(-0.95, 0.12, -0.3); }
       } else {
         this.phase += dt * lerp(0, 15.5, run); const w = Math.sin(this.phase);
@@ -216,6 +238,7 @@ export class PlayerArt {
           const idle = rest(); q.footL.copy(idle.footL).lerp(cycle(-1, 0.5, 0.44), Math.min(1, run * 3)); q.footR.copy(idle.footR).lerp(cycle(1, 0.5, 0.44), Math.min(1, run * 3)); q.y = -0.03 + Math.abs(w) * 0.06 * run - 0.05 * run; q.pitch = 0.05 + 0.4 * run; q.twist = lerp(0.16, w * 0.24, run * 3); q.head = -0.12 * run;
           q.handL.lerp(V(-0.35, 0.0, 0.02 + 0.17 * w), run); q.handR.lerp(V(0.35, 0.0, 0.02 - 0.17 * w), run); q.bladeL.lerp(V(-0.42, -0.3 - 0.15 * w, -0.85), run); q.bladeR.lerp(V(0.42, -0.3 + 0.15 * w, -0.85), run);
         } else { q.y += Math.sin(t * 2) * 0.006; q.handL.y += Math.sin(t * 2) * 0.008; q.handR.y += Math.sin(t * 2) * 0.008; }
+        if (p.slideRise > 0) { rate = 7; fast = 8; feet = 12; } // up off the knee and into the run
         if (p.jump && !p.jump.fired) { q.y = -0.34; q.pitch = 0.45; }
       }
     } else {
