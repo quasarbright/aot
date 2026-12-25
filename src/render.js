@@ -114,7 +114,7 @@ export class View {
     this.trails.forEach((t, i) => { const on = !dead && (this.player.cutting || p.evade); t.update(dt, on ? this.player.hands[i].clone().lerp(this.player.tips[i], 0.25) : null, this.player.tips[i], carry); });
     this.cables.forEach((c, i) => this.cable(c, p.hooks[i], this.player.reelPoint[i], p, dead, dt, p.hooks[1 - i], i ? 1 : -1)); this.player.stowed.forEach((s, i) => { s.visible = p.hooks[i].state === 'idle'; });
     chase.apply(this.camera);
-    for (const [t, a] of this.titans) { a.group.visible = !a.broken && !(a.melt > 0.995); a.material.userData.near.value = t.holding ? 0.3 : 1.7; } // near the lens a giant dissolves, so it never blocks the view
+    for (const [t, a] of this.titans) { a.group.visible = !a.broken && !(a.melt > 0.995); a.material.userData.near.value = t.holding ? 0.3 : 1.7 + (t.dead ? 7 * clamp01(t.deadFor / 0.3) : 0); } // near the lens a giant dissolves, so it never blocks the view
     this.wounds.update(dt, this.camera.position); this.puffs.update(dt, this.camera.position); this.snowfall.update(this.camera.position, dt);
     const f = this.camera.position, snap = 150 / 2048 * 8, x = Math.round((f.x + chase.look.x * 32) / snap) * snap, z = Math.round((f.z + chase.look.z * 32) / snap) * snap;
     this.sun.target.position.set(x, 0, z); this.sun.position.set(x, 0, z).addScaledVector(SUN, 170);

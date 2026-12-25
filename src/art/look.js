@@ -11,13 +11,15 @@ export function addLights(scene) {
 }
 
 // `rim` is how strongly faces turning away from you catch the sky.
-export function poly({ rim = 0.35, flat = true, ...o } = {}) {
+// `loose` faces, such as beams, thin out when they are right in front of the lens (an `aLoose` of 1 on the mesh).
+export function poly({ rim = 0.35, flat = true, loose = false, ...o } = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: flat, ...o });
-  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
+  m.onBeforeCompile = (s) => { if (loose) { s.vertexShader = 'attribute float aLoose; varying float vLoose;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLoose = aLoose;'); s.fragmentShader = 'varying float vLoose;\n' + s.fragmentShader; }
+    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `${loose ? 'if (vLoose > 0.5 && smoothstep(2.6, 5.0, length(vViewPosition)) < fract(sin(dot(floor(gl_FragCoord.xy / 1.5), vec2(12.9, 78.2))) * 43758.5)) discard;' : ''}
     float edge = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.5);
     outgoingLight += edge * ${rim.toFixed(3)} * vec3(0.62, 0.72, 1.0) * (0.25 + diffuseColor.rgb); if (vColor.r > 1.5) outgoingLight = min(vColor.rgb * 0.36, vec3(1.0)); // lamplight
     #include <opaque_fragment>`); };
-  m.customProgramCacheKey = () => 'poly' + rim; return m;
+  m.customProgramCacheKey = () => 'poly' + rim + loose; return m;
 }
 
 // Cracks spread out from up to five wounds, along jagged lines fixed in the ice. Each is a center (as the

@@ -55,7 +55,7 @@ export function joints(p) {
   return j;
 }
 
-const C = Object.fromEntries(Object.entries({ jacket: 0x9d5cae, jacketDark: 0x74428a, shirt: 0xeadfca, skin: 0xffcfae, hair: 0xe0b65f, pants: 0x566386, cloth: 0x4a5676, belt: 0x6b4830, boot: 0x7a4e38, fur: 0xf3eee4, scarf: 0xff8a2a, wood: 0xb67c4a, steel: 0xc3d0dc, steelDark: 0x66748a, iron: 0x3b4152, edge: 0xffb14a, rope: 0xd8452c, eye: 0x2a2233, brow: 0xb98a3e }).map(([k, v]) => [k, new THREE.Color(v)]));
+const C = Object.fromEntries(Object.entries({ jacket: 0x9d5cae, jacketDark: 0x74428a, shirt: 0xeadfca, skin: 0xffb48a, hair: 0xe0b65f, pants: 0x566386, cloth: 0x4a5676, belt: 0x6b4830, boot: 0x7a4e38, fur: 0xf3eee4, scarf: 0xff8a2a, wood: 0xb67c4a, steel: 0xc3d0dc, steelDark: 0x66748a, iron: 0x3b4152, edge: 0xffb14a, rope: 0xd8452c, eye: 0x2a2233, brow: 0xb98a3e }).map(([k, v]) => [k, new THREE.Color(v)]));
 
 // Half outlines around the body, by height above the hips: [side, front to back], front middle first.
 const HIPS = [
@@ -114,9 +114,9 @@ function build() {
   skin.loft([[0.07, 0.82, 0.03], [0.14, 1.06, 0.022], [0.2, 1.1, 0.01], [0.25, 0.92, 0.01], [0.276, 0.46, 0.014]].map(([y, r, dz]) => ({ w: W, pts: ngon(8, 0.083 * r, 0.1 * r, 0, 0, 0.5).map(([x, z]) => h(x, z < -0.03 ? Math.max(y, 0.195) : z < 0.045 ? Math.max(y, 0.15) : y, z + dz)) })), () => vary(C.hair, 1.1));
   for (const [a, y, len, w, down, tone] of [[-0.95, 0.125, 0.075, 0.045, -0.9, 0.95], [0.95, 0.125, 0.08, 0.045, -0.9, 1.05], [-0.32, 0.105, 0.07, 0.045, -1.3, 1.1], [0.32, 0.105, 0.075, 0.045, -1.2, 0.95]]) lock([Math.sin(a) * 0.06, y, Math.cos(a) * 0.06 + 0.01], len, w, 0.03, V(Math.sin(a), down, Math.cos(a)), tone);
   for (const [x, len, side, tone] of [[-0.05, 0.07, -0.4, 1], [0.0, 0.06, 0.25, 1.1], [0.045, 0.075, 0.4, 1.05]]) lock([x, 0.205, -0.082], len, 0.03, 0.02, V(side, -1, -0.3), tone); // a little hair under the hat
-  { // An iron cap with gilded ribs over a band of fur, and a thick braid down the back.
-    const ring = (y, a, b, dz = 0, c = W) => ({ w: c, pts: ngon(10, a, b, 0, dz, 0.5).map(([x, z]) => h(x, y, z)) }), dome = [[0.235, 0.108, 0.132, 0], [0.285, 0.1, 0.121, 0.004], [0.322, 0.066, 0.08, 0.01], [0.34, 0.022, 0.026, 0.012]];
-    skin.loft([ring(0.175, 0.114, 0.138), ring(0.235, 0.119, 0.144)], () => vary(C.fur)); skin.loft(dome.map((r) => ring(...r)), (i, k) => vary(k % 2 ? C.steel : C.steelDark, k % 2 ? 0.9 : 1.15));
+  { // An iron cap with gilded ribs and a nose guard, and a thick braid down the back.
+    const ring = (y, a, b, dz = 0, c = W) => ({ w: c, pts: ngon(10, a, b, 0, dz, 0.5).map(([x, z]) => h(x, y, z)) }), dome = [[0.205, 0.106, 0.13, 0], [0.235, 0.108, 0.132, 0], [0.285, 0.1, 0.121, 0.004], [0.322, 0.066, 0.08, 0.01], [0.34, 0.022, 0.026, 0.012]];
+    skin.loft([ring(0.196, 0.108, 0.132), ring(0.222, 0.114, 0.138)], () => vary(C.edge, 0.95)); skin.loft([[0.215, 0.017, -0.139], [0.165, 0.013, -0.138], [0.118, 0.018, -0.146]].map(([y, a, z]) => ({ w: W, pts: [h(-a, y, z), h(a, y, z), h(a, y, z + 0.014), h(-a, y, z + 0.014)] })), () => C.edge); skin.loft(dome.map((r) => ring(...r)), (i, k) => vary(k % 2 ? C.steel : C.steelDark, k % 2 ? 0.9 : 1.15));
     for (const turn of [0, 1]) for (const k of [-1, 1]) { const at = ([y, a, b, dz], o) => { const r = turn ? [k * (a + 0.006), 0] : [0, k * (b + 0.006)]; return { w: W, pts: [[-0.013, 0], [0.013, 0], [0.013, 0.014], [-0.013, 0.014]].map(([u, q]) => (turn ? h(r[0] * (1 + q * 2) , y + q, dz + u) : h(u, y + q, dz + r[1] * (1 + q * 2)))) }; }; skin.loft((k > 0) === !!turn ? dome.map(at) : dome.map((d) => { const l = at(d); l.pts.reverse(); return l; }), () => C.edge); }
     skin.spike(ngon(6, 0.024, 0.024, 0, 0.012).map(([x, z]) => h(x, 0.336, z)), h(0, 0.385, 0.012), W, C.edge);
     const knot = (t) => ({ w: t < 0.3 ? W : { head: 0.35, chest: 0.65 }, pts: ngon(6, t > 0.95 ? 0.014 : 0.034 - t * 0.008, t > 0.95 ? 0.012 : 0.026 - t * 0.006).map(([x, z]) => h(x, 0.13 - t * 0.3, 0.105 + 0.045 * Math.sin(t * 2.4) + z)) }); skin.loft([0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].map((t, i) => { const r = knot(t); if (i % 2) r.pts.forEach((v) => v.lerp(h(0, 0.13 - t * 0.3, 0.105 + 0.045 * Math.sin(t * 2.4)), 0.32)); return r; }), () => vary(C.hair, 1.05)); skin.loft([knot(0.7), knot(0.76)], () => C.scarf); skin.loft([knot(0.76), knot(0.86), knot(1)], () => vary(C.hair, 1.15));

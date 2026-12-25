@@ -10,6 +10,9 @@ export const RING = [[-118, 210], [-166, 152], [-182, 44], [-162, -72], [-106, -
 export const CAVES = [[-104, -136], [130, -122], [2, -184], [-160, 8], [160, 36]];
 export const CAVE = { half: 8, high: 19, deep: 7.5 }; // the hole each one leaves in the wall
 
+// Where rock and ice break through the wall: which side of the ring, how far along it, and how wide.
+export const CRAGS = [[1, 60, 60], [4, 48, 52], [5, 66, 40], [7, 68, 54], [9, 48, 56]];
+
 // Streets: half their width, then the points they run through.
 export const STREETS = [
   [12, [[0, 196], [0, 34]]], // the main street, straight up from the south gate
@@ -48,10 +51,10 @@ export function layTown() {
   };
   const add = (o, list = houses) => { const c = prism({ tint: rand(), ...o }); list.push(c); return c; };
 
-  pines.push(prism({ kind: 'pine', x: -16.5, z: -38, w: 8.6, d: 8.6, y0: 3, y1: 4.6, roof: 27, taper: true, tint: 0, h: 32 }));
-  // The great hall at the head of the main street: roof stacked on roof, up to a spire. A log watchtower with
+  pines.push(prism({ kind: 'pine', x: -15, z: -52.5, w: 8.6, d: 8.6, y0: 3, y1: 4.6, roof: 27, taper: true, tint: 0, h: 32 }));
+  // The great hall at the head of the main street: a longhouse with a tower of stacked roofs in its middle. A log watchtower with
   // a fire on top stands at each corner of the square, and tall runestones along its edge.
-  [[15, 0, 10, 10.5], [10.6, 10, 19, 8], [7, 19, 27.5, 6.5], [4, 27.5, 34.5, 13.5]].forEach(([w, y0, y1, roof], i) => add({ kind: 'stave', tier: i, x: 1, z: -38, w, d: w, y0, y1, roof, taper: true }, i ? extras : houses));
+  [[34, 0, 9.5, 9.5], [10.6, 9.5, 21, 8], [7, 21, 29, 6.5], [4, 29, 35.5, 12.5]].forEach(([w, y0, y1, roof], i) => add({ kind: 'stave', tier: i, x: 1, z: -38, w, d: i ? w : 15, y0, y1, roof, taper: i > 0 }, i ? extras : houses));
   add({ kind: 'hall', x: 1, z: -61, yaw: Math.PI / 2, w: 28, d: 17, y1: 12, roof: 12 });
   for (const [x, z] of [[-35.5, 39.5], [35.5, 39.5], [-41, -20], [45, -18]]) add({ kind: 'beacon', x, z, w: 6.4, d: 6.4, y1: 30 });
   for (const [x, z, yaw] of [[-12.5, -23, 0.25], [13.5, -23.5, -0.2], [-22, 29, -0.5], [22, 29.5, 0.55]]) add({ kind: 'stone', x, z, yaw, w: 3.4, d: 1.3, y1: 7.6 }, extras);
