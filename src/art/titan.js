@@ -60,10 +60,6 @@ function build(look) {
     skin.spike([c(0.3, 3.5, 0.72), c(1.05, 3.45, 0.68), c(0.95, 2.6, 0.7), c(0.42, 2.7, 0.74)], c(0.72, 3.15, 1.04), { chest: 1 }, tones[1]);
   }
 
-  // The weak spot: a raw red welt down the back of the neck, the only thing in the game in this color.
-  const welt = new THREE.Color(0xe8301f), core = V(0, j.nape.y, -0.4), back = (x, y, z) => V(x, j.nape.y + y, z), wn = { chest: 0.4, neck: 0.6 };
-  skin.patch([back(0, -0.62, 0.67), back(0.3, -0.12, 0.62), back(0, -0.1, 0.72)], wn, welt, core); skin.patch([back(0, -0.62, 0.67), back(-0.3, -0.12, 0.62), back(0, -0.1, 0.72)], wn, welt.clone().multiplyScalar(0.86), core);
-  skin.patch([back(0, 0.58, 0.68), back(0.3, -0.12, 0.62), back(0, -0.1, 0.72)], wn, welt.clone().multiplyScalar(1.12), core); skin.patch([back(0, 0.58, 0.68), back(-0.3, -0.12, 0.62), back(0, -0.1, 0.72)], wn, welt, core);
 
   // Head.
   const N = j.neck, h = (x, y, z) => by(N, x * BIG, y * BIG, z * BIG), W = { head: 1 };
