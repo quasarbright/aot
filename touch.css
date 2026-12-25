@@ -23,7 +23,7 @@
 @media (max-aspect-ratio: 1) { .touch #grip div { bottom: calc(225px + env(safe-area-inset-bottom)); } }
 @media (max-width: 380px) { #touch { --in: 10px; --pad: 174px; } #touch .slice { width: 96px; height: 96px; bottom: calc(34px + env(safe-area-inset-bottom)); } .touch .tally { width: 164px; } .touch .top-right { width: 140px; } }
 @media (max-width: 374px) { .touch .tally { width: 158px; } .touch .top-right { width: 132px; } }
-@media (max-width: 345px) { #touch .slice { bottom: calc(96px + env(safe-area-inset-bottom)); } .touch #hud .tally { zoom: .7; } .touch #burst { zoom: .7; } }
+@media (max-width: 345px) { #touch .slice { bottom: calc(96px + env(safe-area-inset-bottom)); } .touch #hud .tally { zoom: .7; } .touch #hud .top-right { right: calc(86px + env(safe-area-inset-right)); } .touch #burst { zoom: .7; } }
 /* The words on a hit stay clear of the gas bar, which is at the top here. */
 @media (max-width: 760px) and (max-aspect-ratio: 1) { .touch #shout { top: 190px; } .touch #cutword { top: 180px; --u: clamp(.5px, .18vw, 1.1px); } }
 @media (max-height: 560px) and (min-aspect-ratio: 1) { .touch #cutword, .touch #shout { top: 46px; } }
