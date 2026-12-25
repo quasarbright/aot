@@ -6,6 +6,8 @@ import { pace } from '../wallrun.js';
 import { Skin, Body, mirror, around } from './body.js';
 import { poly } from './look.js';
 import { stowed } from './hook.js';
+import { KIT } from '../kit.js';
+import { kitArt } from './kits.js';
 import { hang, pointing, part, clear, miss, strain, ARM } from './ropes.js';
 
 // About six heads tall, slim, in a short plum coat with white fur, an iron cap and an orange scarf, with a
@@ -140,7 +142,7 @@ function solid(draw) { const s = new Skin(['a']); draw(s, { a: 1 }); const m = n
 const ringAt = (z, pts, w) => ({ w, pts: pts.map(([x, y]) => V(x, y, z)) });
 const ngon = (n, r, ry = r, cx = 0, cy = 0, turn = 0) => Array.from({ length: n }, (_, i) => { const a = (i + turn) / n * Math.PI * 2; return [cx + Math.cos(a) * r, cy + Math.sin(a) * ry]; });
 
-let shared = null;
+const shapes = {}; let shared = null;
 function build() {
   const j = joints({ ...rest(), y: 0, pitch: 0, twist: 0, handL: V(-0.7, -0.05, 0), handR: V(0.7, -0.05, 0), footL: V(-0.15, -1, 0), footR: V(0.15, -1, 0) }), skin = new Skin(PLAYER_PARTS.map((p) => p[0])), rand = rng(9);
   const vary = (c, k = 1) => c.clone().multiplyScalar(k * (0.94 + rand() * 0.12)), spine = (y) => (y < 0.09 ? { pelvis: 1 } : y < 0.2 ? { pelvis: 0.45, chest: 0.55 } : { chest: 1 }), P = (x, y, z) => j.pelvis.clone().add(V(x, y, z));
@@ -174,7 +176,8 @@ function build() {
     for (const k of [-1, 1]) { const line = new THREE.CatmullRomCurve3(HORN.map(([x, y, z]) => V(x * k, y, z))), wide = [0.036, 0.034, 0.03, 0.0245, 0.0175, 0.003];
       const horn = (u, r) => { const c = line.getPoint(u), d = line.getTangent(u), a = V(0, 0, 1), b = d.clone().cross(a).normalize(); return { w: W, pts: ngon(6, r, r).map(([x, y]) => { const v = c.clone().addScaledVector(b, x * k).addScaledVector(a, y); return h(v.x, v.y, v.z); }) }; };
       skin.loft(wide.map((r, i) => horn(i / 5, r)), (i) => vary(C.horn, 1.06 - i * 0.1)); skin.loft([horn(0.1, 0.042), horn(0.2, 0.041)], () => C.edge); }
-    const knot = (t) => ({ w: t < 0.3 ? W : { head: 0.35, chest: 0.65 }, pts: ngon(6, t > 0.95 ? 0.014 : 0.034 - t * 0.008, t > 0.95 ? 0.012 : 0.026 - t * 0.006).map(([x, z]) => h(x, 0.13 - t * 0.3, 0.105 + 0.045 * Math.sin(t * 2.4) + z)) }); skin.loft([0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].map((t, i) => { const r = knot(t); if (i % 2) r.pts.forEach((v) => v.lerp(h(0, 0.13 - t * 0.3, 0.105 + 0.045 * Math.sin(t * 2.4)), 0.32)); return r; }), () => vary(C.hair, 1.05)); skin.loft([knot(0.7), knot(0.76)], () => C.scarf); skin.loft([knot(0.76), knot(0.86), knot(1)], () => vary(C.hair, 1.15));
+    const free = KIT.name === 'cloak' ? 0.05 : 0; // the braid lies over the cloak
+    const knot = (t) => ({ w: t < 0.3 ? W : { head: 0.35, chest: 0.65 }, pts: ngon(6, t > 0.95 ? 0.014 : 0.034 - t * 0.008, t > 0.95 ? 0.012 : 0.026 - t * 0.006).map(([x, z]) => h(x, 0.13 - t * 0.3, 0.105 + free * Math.min(1, t * 3) + 0.045 * Math.sin(t * 2.4) + z)) }); skin.loft([0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].map((t, i) => { const r = knot(t); if (i % 2) r.pts.forEach((v) => v.lerp(h(0, 0.13 - t * 0.3, 0.105 + free * Math.min(1, t * 3) + 0.045 * Math.sin(t * 2.4)), 0.32)); return r; }), () => vary(C.hair, 1.05)); skin.loft([knot(0.7), knot(0.76)], () => C.scarf); skin.loft([knot(0.76), knot(0.86), knot(1)], () => vary(C.hair, 1.15));
   }
   for (const s of ['L', 'R']) {
     const k = s === 'L' ? -1 : 1, J = (q) => j[q + s], limb = (a, b, t, pts, w) => around(a.clone().lerp(b, t), b.clone().sub(a).normalize(), k, pts, w), Q = 'collar' + s, U = 'upperArm' + s, F = 'foreArm' + s, T = 'thigh' + s, S = 'shin' + s, X = 'foot' + s, sh = J('shoulder'), el = J('elbow'), wr = J('wrist'), hip = J('hip'), kn = J('knee'), an = J('ankle');
@@ -352,15 +355,18 @@ function cleave(q, t, arm) {
 // An axe on the hip, measured from the hips: where its head sits, which way the haft points up to it, and where the edge faces.
 const STOW = { head: V(0.19, 0.04, -0.02), way: dir(V(-0.12, 0.72, -0.6)), edge: V(0, -0.6, -0.72) };
 
+// Or crossed on her back: heads low and out to the sides with the edges down, butts a little above the shoulders. Measured from the hips, against the chest.
+const SLUNG = [0, 1].map((i) => { const side = i ? 1 : -1, z = i ? 0.245 : 0.205, butt = V(side * 0.3, 0.57, z), way = dir(V(-side * 0.72, -0.78, 0)); return { butt, way, edge: dir(V(0, -1, 0).addScaledVector(way, way.y)) }; });
+
 export class PlayerArt {
   constructor(scene) {
-    shared = shared || build(); this.scene = scene; this.elbows = { at: {}, pull: {}, most: 0 }; this.pose = rest(); this.phase = 0; this.windup = 0; this.ready = false; this.swing = -1; this.turn = 1;
+    shared = shapes[KIT.name] ||= build(); this.scene = scene; this.elbows = { at: {}, pull: {}, most: 0 }; this.pose = rest(); this.phase = 0; this.windup = 0; this.ready = false; this.swing = -1; this.turn = 1;
     this.body = new Body(shared.geometry, poly({ rim: 0.5 }), PLAYER_PARTS, shared.bind); this.group = this.body.group; scene.add(this.group);
     const c = shared.bind; this.blades = [hatchet(), hatchet()]; this.group.add(...this.blades); this.glow = new Glow(this.blades);
-    this.body.attach('pelvis', flask(), c.pelvis.clone().add(V(0, 0.08, 0.15)));
+    this.kit = kitArt(this, c.pelvis.clone()); if (!this.kit) this.body.attach('pelvis', flask(), c.pelvis.clone().add(V(0, 0.08, 0.15)));
     this.launchers = ['L', 'R'].map((s) => { const m = launcher(), out = dir(c['wrist' + s].clone().sub(c['elbow' + s])); m.quaternion.setFromUnitVectors(V(0, 0, -1), out); return this.body.attach('foreArm' + s, m, c['wrist' + s].clone().addScaledVector(out, -0.05)); });
     this.stowed = this.launchers.map((m) => { const h = stowed(); h.scale.setScalar(0.17); h.position.set(0, 0.075, -0.1); m.add(h); m.updateMatrix(); return h; }); // each pick, folded on its launcher
-    this.loops = [-1, 1].map((k) => this.body.attach('pelvis', loop(), c.pelvis.clone().add(V(k * 0.158, 0.03, 0.02)))); this.ropes = [0, 1].map(() => ({ on: 0, way: null, stow: 0 })); this.hang = new THREE.Quaternion(); this.hung = null; this.shove = [V(), V()]; this.sides = [0, 0]; this.grab = [null, null];
+    this.loops = [-1, 1].map((k) => this.body.attach('pelvis', loop(), c.pelvis.clone().add(V(k * 0.158, 0.03, 0.02)))); this.ropes = [0, 1].map(() => ({ on: 0, way: null, stow: 0 })); if (this.kit) this.loops.forEach((l) => { l.visible = false; }); this.hang = new THREE.Quaternion(); this.hung = null; this.shove = [V(), V()]; this.sides = [0, 0]; this.grab = [null, null];
     this.tails = [-1, 1].map((k) => { // the loose ends of the scarf
       const g = new THREE.Group(), n = 3; let on = g; const links = Array.from({ length: n }, (_, i) => { const m = solid((s, w) => { const a = 0.036 + i * 0.004, end = [[-a, -0.008], [a, -0.008], [a, 0.008], [-a, 0.008]]; s.loft([ringAt(0, end, w), ringAt(0.115, end.map(([x, y]) => [x * 1.1, y]), w)], () => C.scarf.clone().multiplyScalar(i === n - 1 ? 1.25 : i % 2 ? 0.92 : 1)); }); m.position.z = i ? 0.112 : 0; on.add(m); on = m; return m; });
       this.body.attach('chest', g, c.pelvis.clone().add(V(k * 0.045, 0.47, 0.105))); return { g, links, k };
@@ -531,7 +537,10 @@ export class PlayerArt {
       const s = i ? 'R' : 'L', side = i ? 1 : -1, r = this.ropes[i], d = j['haft' + s], facing = (to, edge) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(V(), to, edge.clone().negate().addScaledVector(to, edge.dot(to)).add(V(0.001, 0.002, 0.003)))); g.position.copy(j['grip' + s]);
       g.quaternion.copy(facing(d, o['edge' + s]));
       if (!r.stow && p.grounded && !p.landing && !p.jump && !p.stun) { const deep = -1 - Math.min(...AXE_ENDS.map((c) => c.clone().applyQuaternion(g.quaternion).y + g.position.y)); if (deep > 0) { const out = V(d.x, 0, d.z).normalize(), up = new THREE.Quaternion().setFromAxisAngle(V(-out.z, 0, out.x), Math.min(0.5, deep * 1.15)); g.quaternion.premultiply(up); } } // the last bit, measured on the axe itself
-      if (r.stow) { // on its way to the loop at the hip or back: the head goes in the loop, the haft hangs down behind the leg
+      if (this.kit && (r.stow || KIT.away)) { // crossed on her back
+        const chest = this.body.bones.chest.matrix, about = new THREE.Quaternion().setFromRotationMatrix(chest), hang = SLUNG[i], u = KIT.away ? 1 : smooth(r.stow), way = hang.way.clone().applyQuaternion(about), at = this.body.bind.pelvis.clone().add(hang.butt).sub(this.body.bind.waist).applyMatrix4(chest).addScaledVector(way, 0.1);
+        this.grab[i] = at.clone(); g.position.lerp(at, u); g.quaternion.slerp(facing(way, hang.edge.clone().applyQuaternion(about)), u);
+      } else if (r.stow) { // on its way to the loop at the hip or back: the head goes in the loop, the haft hangs down behind the leg
         const hip = this.body.bones.pelvis.matrix, u = roped[i] ? smooth(r.stow) : smooth(r.stow / 0.5), about = new THREE.Quaternion().setFromRotationMatrix(hip), leg = dir(j['hip' + s].clone().sub(j['knee' + s])), to = STOW.way.clone().setX(STOW.way.x * side).applyQuaternion(about).lerp(leg.add(V(-side * 0.2, 0, -0.42).applyQuaternion(about)).normalize(), this.trail).normalize(), top = V(STOW.head.x * side, STOW.head.y, STOW.head.z).applyMatrix4(hip), edge = STOW.edge.clone().applyQuaternion(about);
         r.lift = lerp(r.lift ?? 0, p.grounded ? clamp01((to.y - (top.y + 0.94) / 0.88) / 0.4) : 0, k(20)); if (r.lift > 0.001) to.lerp(V(-side * 0.34, 0.1, -0.94).applyQuaternion(about), r.lift).normalize(); // low on her knees the haft swings back behind her, out of the snow
         this.grab[i] = top.clone().addScaledVector(to, -0.12); const at = top.addScaledVector(to, -0.79), turn = facing(to, edge);
@@ -546,6 +555,7 @@ export class PlayerArt {
       this.wind = (this.wind || V(0, -1, 0.3)).lerp(dir(air), k(9)); const d = this.wind.clone(); d.z = Math.max(d.z, 0.3, d.y * 1.1); d.normalize(); const part = 0.12 + 0.45 * Math.max(0, d.y); // blown upward they part, and stay off the helmet
       for (const t of this.tails) { t.g.rotation.set(-Math.asin(d.y), Math.atan2(d.x, d.z) + t.k * part, 0, 'YXZ'); t.links.forEach((m, i) => { const a = p.time * (5 + 13 * speed) - i * 1.1 + t.k; m.rotation.set(Math.sin(a) * (0.05 + 0.24 * speed), Math.sin(a * 0.7) * 0.16 * speed, 0); }); }
     }
+    if (this.kit) this.kit.update({ art: this, p, rot, dt });
     this.world = (v) => v.clone().applyQuaternion(rot).add(pos);
     this.gasPoint = this.world(j.pelvis.clone().add(V(0, 0.0, 0.42)));
     // The mouths of the launchers, where the ropes come out.

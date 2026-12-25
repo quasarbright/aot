@@ -10,6 +10,8 @@ import { EAT } from './titan.js';
 import { CHOP, TICK } from './config.js';
 import { closestOnSegment } from './world.js';
 import { Snow, DEEP } from './art/snow.js';
+import { KIT } from './kit.js';
+import { Kicks } from './art/kits.js';
 import { setBeat, SUN, LIGHT, addLights } from './art/look.js';
 
 const SKY = LIGHT.haze;
@@ -72,12 +74,12 @@ export class View {
     const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 1; c.far = 330; 
     const town = buildTown(city); this.scene.add(sky(), town); this.snow = new Snow(this.renderer, this.scene, town.userData.snow); this.player = new PlayerArt(this.scene); this.titans = new Map(); this.puffs = new Puffs(this.scene); this.wounds = new Wounds(this.scene, this.puffs); this.trails = [0xff7a1f, 0xffb52e].map((c) => new Ribbon(this.scene, 26, c, 0.15));
     this.cables = [0, 1].map(() => { const g = new THREE.CylinderGeometry(1, 1, 1, 5, 14, true).translate(0, 0.5, 0); g.userData = { base: g.attributes.position.array.slice() }; const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xc8321e })); m.frustumCulled = false; this.scene.add(m); return { m, hook: new Hook(this.scene) }; });
-    this.gasLeft = 0; this.snowfall = new Snowfall(this.scene);
+    this.kicks = KIT.name === 'gas' ? null : new Kicks(this.scene, this.puffs, this.wounds); this.gasLeft = 0; this.snowfall = new Snowfall(this.scene);
   }
   resize(w, h, ratio) { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   // Fewer pieces and no flash, for people who want it calmer.
   set calm(on) { this.still = on; this.wounds.few = on ? 0.3 : 1; }
-  reset() { this.snow.clear(); this.puffs.clear(); this.wounds.clear(); this.trails.forEach((t) => { t.points = []; }); for (const a of this.titans.values()) a.dispose(); this.titans.clear(); }
+  reset() { if (this.kicks) this.kicks.clear(); this.snow.clear(); this.puffs.clear(); this.wounds.clear(); this.trails.forEach((t) => { t.points = []; }); for (const a of this.titans.values()) a.dispose(); this.titans.clear(); }
 
   // What just happened, as things to see.
   react(e, game) {
@@ -109,6 +111,7 @@ export class View {
       const n = p.wallNormal || UP, hard = e.type === 'wallstep' ? 1 : 3, at = p.pos.clone().addScaledVector(n, -0.42).add(V(0, -0.85, 0));
       for (let i = 0; i < 3 * hard * w.few; i++) w.chip(at, n.clone().multiplyScalar(1.5 + Math.random() * 3).addScaledVector(rand(), 4), 0.04 + Math.random() * 0.06, { color: WOOD[i % 3], life: 0.6 }); for (let i = 0; i < hard; i++) this.puffs.add(at, n.clone().multiplyScalar(1.2).addScaledVector(rand(), 2), { size: 0.03, grow: 0.09, life: 0.4, color: 0xffffff, alpha: 0.8, puff: true });
     }
+    else if (e.type === 'burst' && this.kicks) this.kicks.burst(p, e.dir, this.still);
     else if (e.type === 'burst') { // a jet out the other way from each hip, and an open hoop left hanging where you were, wide enough to see you go through it
       const few = this.still ? 0.5 : 1;
       for (let i = 0; i < 16 * few; i++) this.jet(p, e.dir, 1.4);
@@ -161,7 +164,7 @@ export class View {
     for (const [t, a] of this.titans) if (!game.titans.includes(t)) { a.dispose(); this.titans.delete(t); }
     this.king(game.boss, alpha, dt);
     this.shades(game);
-    if (!dead && p.burst) { this.gasLeft += dt * (this.still ? 70 : 150); while (this.gasLeft > 1) { this.gasLeft--; this.jet(p, p.burst.d, 1, p.vel.clone().multiplyScalar(-dt * Math.random())); } }
+    if (this.kicks) this.kicks.update(p, dead, dt, this.camera.position); else if (!dead && p.burst) { this.gasLeft += dt * (this.still ? 70 : 150); while (this.gasLeft > 1) { this.gasLeft--; this.jet(p, p.burst.d, 1, p.vel.clone().multiplyScalar(-dt * Math.random())); } }
     if (!dead) this.scuff(p, dt);
     this.tread(game, p, dead);
     const spot = this.player.group.position, carry = spot.clone().sub(this.spot || spot); this.spot = spot.clone(); if (carry.length() > 5) carry.set(0, 0, 0);
