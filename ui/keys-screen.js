@@ -9,10 +9,10 @@ export function keysScreen() {
   const pause = document.createElement('div'); pause.className = 'key fixed'; pause.innerHTML = '<span>Pause</span><kbd>Esc</kbd>'; list.append(pause); const half = Math.ceil(list.children.length / 2);
   list.style.gridTemplateRows = `repeat(${half}, auto)`;
   const draw = () => {
-    $('#resetKeys').disabled = isDefault(); document.querySelectorAll('#burst kbd').forEach((k, i) => { k.textContent = label(codeOf(['burstUp', 'burstDown'][i])); });
+    $('#resetKeys').disabled = isDefault(); document.querySelectorAll('#burst kbd').forEach((k, i) => { k.textContent = label(codeOf(['jump', 'burstDown'][i])); });
     $('#grip kbd').textContent = label(codeOf('slash'));
     for (const [id, k] of rows) k.textContent = label(codeOf(id)); const run = ['forward', 'left', 'back', 'right'].map((id) => cap(codeOf(id)));
-    bursts.innerHTML = `<b>Bursts</b><p>A burst throws you hard one way. Tap ${run[0]} twice, fast, while in the air to burst forward. ${run[1]} ${run[2]} ${run[3]} work the same way.</p><p>${cap(codeOf('burstUp'))} and ${cap(codeOf('burstDown'))} burst straight up and down. Only bursts use gas.</p>`;
+    bursts.innerHTML = `<b>Bursts</b><p>A burst throws you hard one way. Tap ${run[0]} twice, fast, while in the air to burst forward. ${run[1]} ${run[2]} ${run[3]} work the same way.</p><p>${cap(codeOf('jump'))} and ${cap(codeOf('burstDown'))} burst straight up and down. Only bursts use gas.</p>`;
   };
   const stop = () => { asking = null; delete body.dataset.asking; draw(); };
   function ask(id, k) { stop(); asking = id; body.dataset.asking = id; k.textContent = 'Press a key'; said.textContent = 'Press the new key or mouse button. Esc cancels.'; }

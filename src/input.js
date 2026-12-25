@@ -9,10 +9,10 @@ export const controls = () => {
     { keys: move, does: 'Move, on the ground or in the air' },
     { keys: [keyName('hookL'), keyName('hookR')], does: 'Left and right hooks (hold). They reel you in' },
     { keys: [keyName('stop')], does: 'Stop reeling and swing (hold)' },
-    { keys: [keyName('jump')], does: 'Jump' },
+    { keys: [keyName('jump')], does: 'Jump. Press it again in the air to burst up' },
     { keys: [keyName('slash')], does: 'Hold to ready, release to slash' },
     { keys: move, does: 'In the air, tap the same key twice, fast, to burst that way. Bursts use gas' },
-    { keys: [keyName('burstUp'), keyName('burstDown')], does: 'In the air, burst up or down' },
+    { keys: [keyName('burstDown')], does: 'In the air, burst down' },
     { keys: [keyName('giants')], does: 'Aim hooks at giants only (hold)' },
     { keys: ['Esc'], does: 'Pause or resume' },
   ];
@@ -49,7 +49,7 @@ export class Input {
       this.moves.push({ t: e.timeStamp / 1000, x: e.movementX, y: e.movementY });
     });
   }
-  clear() { this.down = new Set(); this.taps = []; this.line.length = this.moves.length = 0; this.jumpPressed = this.slashTap = this.slashFresh = false; }
+  clear() { this.down = new Set(); this.taps = []; this.line.length = this.moves.length = 0; this.jumpPressed = this.slashTap = this.slashFresh = false; this.lift = 0; }
   // Held keys that count from the first moment when play starts.
   resume() { const hold = [...Object.keys(MOVES), 'stop', 'giants'].map(codeOf); for (const k of this.held) if (hold.includes(plain(k))) this.down.add(plain(k)); }
   // How far the mouse moved up to a moment, taken once. `ahead` is what's left after that, for the picture.
@@ -60,13 +60,14 @@ export class Input {
     this.down.add(code); if (on === 'again') return;
     if (code === codeOf('jump')) this.jumpPressed = true;
     if (code === codeOf('slash')) this.slashFresh = true;
+    if (code === codeOf('burstDown')) this.lift = -1; // counts even if it's let go before the next step
     for (const id in MOVES) if (code === codeOf(id)) this.taps.push(MOVES[id]);
   }
   // What the player is asking for at a step's moment. Presses count once. Hooks reel unless `stop` is held.
   read(look, eye, at = Infinity) {
     while (this.line.length && this.line[0].t <= at) this.apply(this.line.shift());
     const k = (id) => this.down.has(codeOf(id)), stop = k('stop');
-    const i = { x: k('right') - k('left'), y: k('forward') - k('back'), stop, reel: !stop, jumpPressed: this.jumpPressed, hooks: [k('hookL'), k('hookR')], lock: k('giants'), snap: this.snap, vertical: k('burstUp') - k('burstDown'), taps: this.taps, slash: k('slash'), slashTap: this.slashTap, look, eye };
-    this.jumpPressed = false; this.slashTap = false; this.slashFresh = false; this.taps = []; return i;
+    const i = { x: k('right') - k('left'), y: k('forward') - k('back'), stop, reel: !stop, jumpPressed: this.jumpPressed, hooks: [k('hookL'), k('hookR')], lock: k('giants'), snap: this.snap, vertical: this.lift || -k('burstDown'), taps: this.taps, slash: k('slash'), slashTap: this.slashTap, look, eye };
+    this.jumpPressed = false; this.slashTap = false; this.slashFresh = false; this.taps = []; this.lift = 0; return i;
   }
 }

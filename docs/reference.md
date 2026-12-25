@@ -28,9 +28,10 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Letting go of a hook | keeps your speed | keeps your speed | |
 | Air gas push | 25 | 25 | |
 | Main gas tank | 1,000 units, no gauge, running out does nothing | none | It never mattered in play |
-| Burst push | 35 | 35 | |
-| Burst tank, drain, refill, wait | 100, 110, 75, 1.5 | same | |
-| Time between bursts | 0.75 | 0.75 | |
+| Burst | a push of 35 over 0.3 s, turned toward the way you fly, that slows your other speed | one kick: 18 (20 down) on top of the speed you had that way, cancels speed the other way, leaves the rest alone. 16 more for 0.2 s | Mike's ask: instant and punchy |
+| Burst up and down | rises for as long as you hold | one press, one kick | Mike's ask |
+| Burst tank, use, refill, wait | 100, 110 a second, 75, 1.5 | 100, a third at once, 75, 1.5 | |
+| Time between bursts | 0.75 | 0.18 | One burst can cancel another |
 | Double tap window | 0.2 | 0.2 | |
 | Hard landing starts at | 20 | 20 | |
 | Field of view, slow to fast | 60 to 70 | 60 to 70 | |

@@ -4,6 +4,8 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 
 - **Slingshot.** Let go of a hook at the bottom of a swing. You keep all the speed.
 - **Burst out of a reach.** A titan's hand commits 0.55 seconds in. Burst when it draws back and it grabs air.
+- **Turn on the spot.** A burst wipes out speed against it and keeps the rest, so a backward burst stops a dive past a giant and sends you straight back at its neck.
+- **Spin through the other hand.** Breaking out of a fist, the spin cuts any hand that reaches for you.
 - **Cut the hand.** A slash released in the 6 frames before a hand closes cuts it, and you fly on.
 - **Sneak up.** Titans hardly notice anything behind them until you hook one.
 - **Pass and return.** An alert titan can only make a big turn every 2 seconds. Fly past it, then come back.

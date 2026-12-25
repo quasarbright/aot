@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { city, input, V } from './help.js';
 import { Game } from '../src/game.js';
 import { LIMIT } from '../src/config.js';
+import { ACTIONS } from '../src/keys.js';
 import { Tutorial, STEPS } from '../src/tutorial.js';
 
 function lesson(id) {
@@ -35,7 +36,11 @@ test('Hooking a house with forward held runs up its wall, and jump leaves it', (
   for (const side of [-1, 1]) { const { g, t, go } = lesson('wallrun'); let up = 0; const ids = new Set();
     go(400, () => { ids.add(t.step.id); if (g.player.wallRun) up++; return { look: V(side * 0.8, 0.25, -0.5).normalize(), hooks: [side < 0, side > 0], reel: true, y: 1, jumpPressed: t.step.id === 'walljump' && !!g.player.wallRun }; }); assert.ok(up > 10, 'ran ' + up); assert.ok(ids.has('burst'), [...ids].join()); }
 });
-test('Only an up or down burst passes the gas lesson', () => { const { g, t, go } = lesson('gas'); air(g, 80); go(12, taps(2, 8)); assert.equal(t.ending, null); air(g, 80); go(60); go(3, () => ({ vertical: 1 })); assert.ok(t.ending !== null); });
+test('The gas lesson wants a burst up and a burst down, not two of one', () => { const { g, t, go } = lesson('gas'), at = (key) => t.step.tick(t, g, {}, [{ type: 'burst', key }]); at('d'); at('up'); at('up'); assert.equal(t.count, 1); at('down'); assert.ok(t.ending !== null); });
+test('Holding off the reel on the ground says what to do first', () => { const { t, go } = lesson('stop'); go(20, () => ({ stop: true, reel: false })); assert.match(t.note, /Hook a house/); });
+test('A slash that hits nothing gets an answer, and the neck reasons stay out of the other lessons', () => { const { g, t, go } = lesson('eyes'), e = [{ type: 'slash' }, { type: 'miss', why: 'Come from behind' }]; t.tick(g, input(g.player), e); assert.equal(e.length, 1); go(40); assert.match(t.note, /Missed/); });
+test('Killing it in the legs lesson says to try again', () => { const { g, t } = lesson('legs'); t.tick(g, input(g.player), [{ type: 'kill' }]); assert.match(t.note, /That killed it/); assert.equal(t.ending, null); });
+test('Every key a lesson names is a real one', () => { for (const s of STEPS) for (const part of s.line.flat()) if (part.key) assert.ok(ACTIONS.some((a) => a.id === part.key), part.key); });
 test('A slip goes away once it is no longer true', () => { const { g, t, go } = lesson('burst'); go(30); go(8, taps(1, 5)); assert.equal(t.slip, 'ground'); air(g); go(2); assert.equal(t.slip, null); go(60); go(24, taps(2, 22)); assert.equal(t.slip, 'slow'); air(g, 90); go(110); assert.equal(t.slip, null); });
 test('Each weak spot is its own lesson, and only that cut passes it', () => { for (const [id, type] of [['legs', 'knee'], ['eyes', 'eyes'], ['neck', 'kill']]) { const { g, t } = lesson(id), other = id === 'eyes' ? 'knee' : 'eyes'; t.tick(g, input(g.player), [{ type: other }]); assert.equal(t.ending, null); t.tick(g, input(g.player), [{ type }]); assert.ok(t.ending !== null); } });
 test('Nothing in the tutorial mentions the boss', () => { for (const s of STEPS) assert.ok(!/boss|ymir/i.test(s.line.filter((x) => typeof x === 'string').join())); });

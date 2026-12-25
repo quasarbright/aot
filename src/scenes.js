@@ -34,6 +34,12 @@ function sliceRun(g, id) {
   const n = g.time - r.at; if (n < lead) { p.pos.copy(r.end).addScaledVector(vel, n - lead); p.vel.copy(vel); } return { look, slash: n > 0.1 && n < lead - 0.1 };
 }
 
+// Drifting along over the street, one burst every two and a half seconds.
+function burstDrill(g, k) {
+  const p = g.player, n = g.drill = (g.drill || 0) + 1, at = n % 125; if (at === 1) { p.reset(V(0, 24, 131)); p.vel.set(0, 4, -9); }
+  const on = at === 45, tap = k.length === 1; return { x: 0, y: 0, vertical: !tap && on ? (k === 'up' ? 1 : -1) : 0, taps: tap ? (at === 39 || on ? [k] : at === 42 ? [k.toUpperCase()] : []) : [] };
+}
+
 export const SCENES = [
   { id: 'unaware', name: 'Behind a giant that hasn’t noticed you', states: ['idle'], set(g, c) { spot(g, c, V(0, 14, 135), 0, 0); g.player.vel.set(0, 4, -20); titan(g, 0, 95); } },
   { id: 'feel', name: 'Try the reel and air control', feel: true, states: [], set(g, c) { c?.reset(g.player.pos, 0, -0.16); g.spawnIn = 1; } },
@@ -59,11 +65,13 @@ export const SCENES = [
   ...['melted', 'iced', 'shattered', 'great', 'eyes', 'knee', 'evade'].map((k) => ({ id: `fx-${k}`, name: { melted: 'Effect: Melted', iced: 'Effect: Sliced and Iced', shattered: 'Effect: Shattered', great: 'Effect: A very high score', eyes: 'Effect: Blinded', knee: 'Effect: Cold Feet', evade: 'Effect: Frostbite' }[k], states: [], events: [['eyes', 'knee', 'evade'].includes(k) ? k : 'kill'], set(g, c) { spot(g, c, seat(k)[0].clone(), seat(k)[1], -0.05); titan(g, 0, 85); }, act(g, i) { showOff(g, k); return { slash: i.slash }; } })),
   { id: 'dying', name: 'A giant dies', states: ['dead'], set(g, c) { spot(g, c, V(-10, 1.03, 108), -0.4, 0.15); titan(g, 0, 85).kill(); } },
   { id: 'six', name: 'Six giants at once', states: ['idle'], set(g, c) { spot(g, c, V(0, 40, 170), 0, -0.4); for (const [x, z] of [[-9, 120], [9, 112], [0, 100], [-9, 88], [9, 80], [0, 66]]) titan(g, x, z, x); } },
+  ...[['w', 'forward'], ['s', 'backward'], ['a', 'left'], ['d', 'right'], ['up', 'up'], ['down', 'down']].map(([k, way]) => ({ id: `burst-${k}`, name: `Burst ${way}`, states: [], events: ['burst'], set(g, c) { spot(g, c, V(0, 24, 131), 0, -0.05); }, act(g) { return burstDrill(g, k); } })),
+  { id: 'spin', name: 'Spinning out of a giant’s hand', states: ['eat'], events: ['spin'], set(g, c) { SCENES.find((s) => s.id === 'grab').set(g, c); }, act(g, i) { return g.player.grabbed && g.grabTime > 0.9 ? { slashTap: Math.round(g.time * 50) % 5 === 0 } : { slash: i.slash }; } },
   { id: 'empty', name: 'An empty burst tank in the air', states: [], set(g, c) { spot(g, c, V(0, 45, 170), 0, 0); g.player.tank = 0; } },
   { id: 'gas', name: 'Over a street, to hook and gas', states: [], set(g, c) { spot(g, c, V(0, 22, 170), 0, 0.12); g.player.vel.set(0, 6, -12); } },
   { id: 'wall', name: 'Flying into a wall run', states: [], set(g, c) { atWall(g, c, 5, 5, 0.9); g.player.vel.addScaledVector(plain(g).along, 20).addScaledVector(plain(g).out, -8).setY(4); } },
   ...[['side', 'Slice: flying level, the neck on your right'], ['left', 'Slice: flying level, the neck on your left'], ['slantup', 'Slice: climbing at a slant'], ['slantdown', 'Slice: swooping down at a slant'], ['down', 'Slice: straight down, the overhead X'], ['up', 'Slice: straight up, the rising X']].map(([id, name]) => ({ id: `slice-${id}`, name, states: [], events: ['kill'], set(g, c) { spot(g, c, V(0, 14, 110), ...SLICE[id][3]); sliceRun(g, id); }, act(g) { return sliceRun(g, id); } })),
-  { id: 'slice-hold', name: 'Slice: held through a dive and a climb', states: [], set(g, c) { spot(g, c, V(0, 60, 150), 0, -0.1); }, act(g) { const p = g.player, a = Math.sin(g.time * 1.4) * 1.45; p.vel.set(0, Math.sin(a) * 20, -Math.cos(a) * 20); p.pos.x = 0; p.pos.z = 150 + Math.sin(g.time) * 2; return { look: V(0, -0.1, -0.995), slash: g.time % 4.5 < 4 }; } },
+  { id: 'slice-hold', name: 'Slice: held through a dive and a climb', states: [], set(g, c) { spot(g, c, V(0, 60, 150), 0, -0.1); }, act(g) { const p = g.player, a = Math.sin(g.time * 1.4) * 1.45; p.vel.set(0, Math.sin(a) * 14, -Math.cos(a) * 14); p.pos.x = 0; p.pos.z = 150 + Math.sin(g.time) * 2; return { look: V(0, -0.1, -0.995), slash: g.time % 4.5 < 4 }; } },
   // These four play themselves, over and over.
   ...[['wallside', 'Wall run along a wall, then jump off'], ['wallup', 'Wall run straight up, then hop'], ['wallflip', 'Wall run straight up, then backflip'], ['knees', 'Knee slide from a fast landing']].map(([id, name]) => ({ id, name, states: [], set(g, c) { start(g, c, id); }, act(g) { return drill(g, id); } })),
 ];
