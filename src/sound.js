@@ -129,11 +129,11 @@ export class Sound {
 
 // One entry per sound, for the sound board: what it is and the event that plays it.
 const at = (x = 0, z = -8) => ({ pos: V(x, 0, z), forward: V(0, 0, -1) }), here = () => V(0, 0, -6);
-const hurt = { titan: at(), point: here() }, ice = [['Axe', 'axe'], ['Crush', 'crush'], ['Mix', 'mix']], voices = [['Bear', 'bear'], ['Beast', 'beast']], kill = (rank, k) => ({ type: 'kill', rank, speed: { melted: 22, iced: 36, shattered: 48 }[rank], ice: k, ...hurt });
+const hurt = { titan: at(), point: here() }, ice = [['Mix', 'mix'], ['Axe', 'axe'], ['Crush', 'crush']], voices = [['Beast', 'beast'], ['Bear', 'bear']], kill = (rank, k) => ({ type: 'kill', rank, speed: { melted: 22, iced: 36, shattered: 48 }[rank], ice: k, ...hurt });
 // The ones waiting on a pick.
 export const PICK = [
-  ...ice.map(([n, k], i) => [`Ice ${i + 1}: ${n}`, [['Melted', kill('melted', k)], ['Sliced and Iced', kill('iced', k)], ['Shattered', kill('shattered', k)], ['Small Cut', { type: 'eyes', ice: k, voice: null, ...hurt }]]]),
-  ...voices.map(([n, k], i) => [`Growl ${i + 1}: ${n}`, [['Eyes', { type: 'eyes', voice: k, ...hurt }], ['Hand', { type: 'evade', voice: k, ...hurt }], ['Leg', { type: 'knee', voice: k, ...hurt }], ['Eyes, No Ice', { type: 'eyes', ice: null, voice: k, ...hurt }]]]),
+  ...ice.map(([n, k], i) => [`${i + 1}. ${n} Ice`, [['Melted', kill('melted', k)], ['Sliced and Iced', kill('iced', k)], ['Shattered', kill('shattered', k)], ['Small Cut', { type: 'eyes', ice: k, voice: null, ...hurt }]]]),
+  ...voices.map(([n, k], i) => [`${i + 4}. ${n} Growl`, [['Eyes', { type: 'eyes', voice: k, ...hurt }], ['Hand', { type: 'evade', voice: k, ...hurt }], ['Leg', { type: 'knee', voice: k, ...hurt }], ['Eyes, No Ice', { type: 'eyes', ice: null, voice: k, ...hurt }]]]),
 ];
 export const BOARD = [
   ['Left Hook Fires', { type: 'fire', side: 0 }], ['Right Hook Fires', { type: 'fire', side: 1 }], ['Hook Bites a Wall', { type: 'attach', side: 0, point: here() }], ['Hook Bites a Giant', { type: 'attach', point: here(), titan: at() }], ['Hook Lets Go', { type: 'release' }], ['Hook Out of Reach', { type: 'nohook' }],
