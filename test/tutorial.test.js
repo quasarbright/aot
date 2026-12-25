@@ -12,7 +12,7 @@ function lesson(id) {
   return { g, t, go };
 }
 const air = (g, y = 45) => { g.player.reset(V(0, y, 150)); };
-const taps = (...at) => (i) => ({ taps: at.includes(i) ? ['d'] : [] });
+const taps = (...at) => (i) => ({ taps: at.includes(i) ? ['d'] : at.includes(i - 1) ? ['D'] : [] });
 
 test('The first two lessons need their own hook, and being pulled by it', () => {
   const at = (x, hooks) => (i) => ({ look: V(x, 0.3, -0.85).normalize(), hooks, reel: i > 10, stop: i <= 10 });
@@ -23,7 +23,7 @@ test('The next burst lesson only starts once another burst is allowed', () => { 
 test('A single tap to steer is never called too slow', () => { const { g, t, go } = lesson('burst-d'); air(g, 80); go(40, taps(2)); assert.equal(t.slip, null); assert.ok(t.tried); });
 test('A double tap in the air passes the burst lesson', () => { const { g, t, go } = lesson('burst-d'); air(g); go(12, taps(2, 8)); assert.equal(t.taps, 2); assert.ok(t.ending !== null); });
 test('One tap lights the first key, then it goes out', () => { const { g, t, go } = lesson('burst-d'); air(g); go(4, taps(2)); assert.equal(t.taps, 1); go(20); assert.equal(t.taps, 0); assert.equal(t.slip, null); });
-test('Tapping too slowly says so, and the late tap still starts a new pair', () => { const { g, t, go } = lesson('burst-d'); air(g); go(23, taps(2, 22)); assert.equal(t.slip, 'slow'); assert.equal(t.taps, 1); go(6, taps(4)); assert.equal(t.taps, 2); });
+test('Tapping too slowly says so, and the late tap still starts a new pair', () => { const { g, t, go } = lesson('burst-d'); air(g); go(24, taps(2, 22)); assert.equal(t.slip, 'slow'); assert.equal(t.taps, 1); go(6, taps(4)); assert.equal(t.taps, 2); });
 test('A double tap on the ground says to hook something first', () => { const { t, go } = lesson('burst-d'); go(30); go(8, taps(1, 5)); assert.equal(t.slip, 'ground'); assert.equal(t.ending, null); });
 test('A double tap with no gas says so', () => { const { g, t, go } = lesson('burst-d'); air(g); g.player.tank = 0; go(8, taps(1, 5)); assert.equal(t.slip, 'empty'); });
 test('Hooking three times only counts if you never touch the ground', () => {
@@ -40,7 +40,7 @@ test('The giant never hurts you, even with its eyes and a heel cut', () => {
 });
 const reach = (burstAt) => { // hangs in front of the giant, and bursts this many steps into its reach
   const x = lesson('dodge'), { g, t, go } = x; let n = -1; t.giant.yaw = Math.PI; g.player.reset(V(0, 9, 82)); g.player.vel.set(0, 3, -4);
-  for (let i = 0; i < 300 && t.ending === null && !g.player.grabbed; i++) { if (t.giant.state === 'attack') n++; else if (n < 0) { g.player.pos.set(0, 9, 75.5); g.player.vel.set(0, 0, 0); } go(1, () => ({ taps: n === burstAt || n === burstAt + 4 ? ['d'] : [] })); }
+  for (let i = 0; i < 300 && t.ending === null && !g.player.grabbed; i++) { if (t.giant.state === 'attack') n++; if (n < 0 || burstAt < 0) { g.player.pos.set(0, 9, 75.5); g.player.vel.set(0, 0, 0); } go(1, () => ({ taps: n === burstAt || n === burstAt + 4 ? ['d'] : n === burstAt + 1 ? ['D'] : [] })); }
   return x;
 };
 test('Bursting away as the giant reaches passes the dodge lesson', () => { const { g, t } = reach(10); assert.ok(!g.player.grabbed); assert.ok(t.ending !== null); });

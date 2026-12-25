@@ -31,7 +31,7 @@ export class Game {
     this.player.reset(this.city.playerSpawn, 0); this.player.events.length = 0;
     this.titans = []; this.world.titans = this.titans; this.events = [];
     this.time = 0; this.kills = 0; this.score = 0; this.streak = 0; this.streakLeft = 0; this.bestStreak = 0; this.over = null;
-    this.spawned = 0; this.look = null; this.spawnIn = 0; this.lastSpawn = -1; this.grip = 0; this.struggle = 0; this.grabTime = 0; this.heldF = false; this.playerContact = 0; this.swing = null; this.passes = []; this.lastSpeed = 0;
+    this.spawned = 0; this.look = null; this.spawnIn = 0; this.lastSpawn = -1; this.grip = 0; this.struggle = 0; this.grabTime = 0; this.heldF = false; this.dropAt = Infinity; this.playerContact = 0; this.swing = null; this.passes = []; this.lastSpeed = 0;
   }
   emit(type, data = {}) { this.events.push({ type, ...data }); }
 
@@ -202,11 +202,12 @@ export class Game {
     this.grabTime += TICK;
     const { titan, side } = g, spot = titan.hand(side);
     if (titan.dead || !titan.holding) { p.letGo(); return; } // killed, or hurt enough to drop you
-    const fall = clamp01(1 - (this.eatAt - this.grabTime) / EAT.drop); if (fall) spot.lerp(titan.point('mouth').lerp(titan.point('neck'), 0.5), fall * fall); // let go of, over its open mouth
+    const fall = clamp01(1 - (titan.eatAt - this.grabTime) / EAT.drop); if (fall) spot.lerp(titan.point('mouth').lerp(titan.point('neck'), 0.5), fall * fall); // let go of, over its open mouth
     p.pos.copy(spot); p.next.copy(spot);
     if (tap) { this.struggle += 1 / STRUGGLE.taps(this.grip); this.emit('tug', { titan, side }); }
-    if (this.struggle >= 1 - 1e-6) {
-      this.grip += 1; this.struggle = 0; titan.hurtHand(side); titan.contact = 1; titan.clock.attack = 2;
+    const bored = this.grabTime >= this.dropAt; // only in the tutorial, where it lets go by itself
+    if (this.struggle >= 1 - 1e-6 || bored) {
+      this.grip += bored ? 0 : 1; this.struggle = 0; if (bored) { titan.letGo(); titan.settle(); } else titan.hurtHand(side); titan.contact = 1; titan.clock.attack = 2;
       p.letGo(); p.vel.copy(titan.forward.multiplyScalar(6).add(V(0, 7, 0)));
       this.emit('escape', { titan, point: spot.clone(), dir: UP.clone() }); return;
     }

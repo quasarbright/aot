@@ -1,7 +1,7 @@
 // The tutorial: one thing at a time on the main street, each done once you've really done it. No drawing here.
 // `line` is a list of words and keys: a string is text, { key } is an action whose key the player can change.
 import { V } from './math.js';
-import { BURST, TITAN } from './config.js';
+import { BURST } from './config.js';
 
 const START = V(0, 1.03, 184), GIANT = V(0, 0, 70); // the giant stands down the street with its back to you
 export const DONE = 'Giants never stop coming, so score all you can. Faster, cleaner cuts score more. Stay behind them, and burst away from their hands.';
@@ -71,7 +71,7 @@ export class Tutorial {
     this.stopped = stopped; this.dt = dt; this.index = 0; this.finished = this.skipped = false; this.ending = null;
     game.spawning = false; game.titans.length = 0; game.player.reset(START);
     // You can be caught, but it always lets go, and nothing kills you.
-    game.die = () => {}; game.planEscape = () => { game.escapeAt = 1.5; game.eatAt = TITAN.eatTime; }; this.addGiant(game); this.enter(game);
+    game.die = () => {}; game.dropAt = 2.5; this.addGiant(game); this.enter(game);
   }
   get step() { return STEPS[this.index]; }
   get stuck() { return !this.finished && this.ending === null && this.now - this.since > STUCK; }
@@ -79,7 +79,7 @@ export class Tutorial {
   // It stands still, never notices you and never strikes, even with its eyes or a heel cut. Told who to forget, it turns its back on them first.
   calm(player = null) {
     const t = this.giant, away = player ? t.facing(player.pos) + Math.PI : 0, by = Math.atan2(Math.sin(away), Math.cos(away)); let left = Math.abs(by);
-    t.alert = 0; t.path = null; t.tryBite = t.tryAttack = () => false; t.tickFlail = () => { t.speed = 0; if (t.blind <= 0) t.settle(); };
+    t.alert = 0; t.path = null; t.tryBite = t.tryAttack = () => false; t.feel = () => {}; t.tickFlail = () => { t.speed = 0; if (t.blind <= 0) t.settle(); };
     t.roam = (p, others, dt) => { t.speed = 0; const turn = Math.min(left, 1.2 * dt); left -= turn; t.yaw += Math.sign(by) * turn; };
   }
   // It knows where you are and comes for you, with its hands only.
