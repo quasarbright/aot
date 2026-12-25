@@ -169,39 +169,40 @@ const path = (...keys) => { const c = new THREE.CatmullRomCurve3(keys.map((k) =>
 // cut only ever goes forward, never back toward the camera.
 const CUT = {
   handR: path([0.4, 0.45, 0.55], [0.62, 0.34, -0.26], [0.33, 0.28, -0.64], [-0.08, 0.29, -0.72], [-0.34, 0.34, -0.62]),
-  handL: path([0.3, 0.37, -0.2], [0.1, 0.32, -0.5], [-0.28, 0.29, -0.6], [-0.58, 0.31, -0.48], [-0.68, 0.35, -0.34]),
-  bladeR: path([0.24, 0.3, 0.92], [0.96, 0.04, 0.26], [0.4, 0, -0.92], [-0.62, -0.02, -0.78], [-0.86, 0.06, -0.5]),
-  bladeL: path([0.8, 0.34, 0.5], [0.95, 0.06, -0.3], [0.1, 0, -1], [-0.72, -0.02, -0.7], [-0.97, 0.1, -0.24]),
+  handL: path([0.27, 0.27, -0.24], [0.1, 0.32, -0.5], [-0.28, 0.29, -0.6], [-0.58, 0.31, -0.48], [-0.68, 0.35, -0.34]),
+  bladeR: path([0.36, 0.5, 0.8], [0.96, 0.04, 0.26], [0.4, 0, -0.92], [-0.62, -0.02, -0.78], [-0.86, 0.06, -0.5]),
+  bladeL: path([0.86, 0.0, 0.5], [0.95, 0.06, -0.3], [0.1, 0, -1], [-0.72, -0.02, -0.7], [-0.97, 0.1, -0.24]),
 };
 // The X cuts, for flying steeply. Each axe swings on its own side and crosses the other out in front.
 // Down: both reeled back over the shoulders, elbows high, then chopped down through the middle to the opposite hip.
-const mirrorX = ([x, y, z]) => [-x, y, z], both = (hand, blade, gap) => ({ handR: path(...hand), bladeR: path(...blade), handL: path(...hand.map(mirrorX).map(([x, y, z], i) => [x, y + gap * [0, 0.5, 1, 0.5, 0][i], z])), bladeL: path(...blade.map(mirrorX)) });
-const DOWN = both([[0.3, 0.7, 0.17], [0.4, 0.76, -0.26], [0.2, 0.42, -0.62], [-0.12, 0.12, -0.58], [-0.27, -0.02, -0.42]], [[-0.42, 0.3, 0.84], [0.3, 0.92, 0.1], [0.08, 0.16, -1], [-0.55, -0.55, -0.62], [-0.72, -0.62, -0.32]], 0.09);
+const mirrorX = ([x, y, z]) => [-x, y, z], both = (hand, blade, gap) => ({ handR: path(...hand), bladeR: path(...blade), handL: path(...hand.map(mirrorX).map(([x, y, z], i) => [x, y + gap * [0.6, 0.6, 1, 0.5, 0][i], z])), bladeL: path(...blade.map(mirrorX)) });
+const DOWN = both([[0.3, 0.7, 0.17], [0.4, 0.76, -0.26], [0.2, 0.42, -0.62], [-0.12, 0.12, -0.58], [-0.27, -0.02, -0.42]], [[-0.62, 0.34, 0.74], [0.3, 0.92, 0.1], [0.08, 0.16, -1], [-0.55, -0.55, -0.62], [-0.72, -0.62, -0.32]], 0.09);
 // Up: both low behind the hips with the axes pointing back, then ripped up through the middle and out over the opposite shoulder.
-const RISE = both([[0.42, -0.1, 0.3], [0.46, -0.1, -0.2], [0.17, 0.2, -0.6], [-0.1, 0.52, -0.58], [-0.24, 0.74, -0.42]], [[0.3, -0.3, 0.9], [0.4, -0.9, -0.15], [0.08, -0.12, -1], [-0.5, 0.62, -0.6], [-0.66, 0.72, -0.28]], -0.09);
+const RISE = both([[0.42, -0.1, 0.3], [0.46, -0.1, -0.2], [0.17, 0.2, -0.6], [-0.1, 0.52, -0.58], [-0.24, 0.74, -0.42]], [[0.3, -0.3, 0.9], [0.4, -0.9, -0.15], [0.08, -0.12, -1], [-0.5, 0.62, -0.6], [-0.66, 0.72, -0.28]], -0.15);
 // Where the arms and axes are at one moment of a cut. `tilt` is the way the blades travel (0 sideways, a quarter turn up
 // or down for the X cuts, anything between is a slant) and `aim` how far up or down the whole swing points.
 // A swing aimed steeply up or down levels out once it's past the middle, so it ends out in front and never wraps back over or under you.
 const STEEP = 0.9, CHEST = 0.3, SHOULDER = 0.36, Z = V(0, 0, 1), X = V(1, 0, 0);
-const crossed = (tilt) => smooth((Math.abs(tilt) - 0.8) / 0.55);
+const crossed = (tilt) => smooth((Math.abs(tilt) - 0.55) / 0.85);
 function arc(e, tilt, aim) {
-  const x = crossed(tilt), slant = clamp(tilt, -STEEP, STEEP), T = tilt < 0 ? DOWN : RISE, out = {}, point = aim * (1 - (tilt * aim < 0 ? 0.7 * clamp01(1 - Math.abs(tilt) / 1.1) : 0.72 + 0.1 * clamp01(Math.abs(tilt) / 1.1)) * smooth((e - 0.45) / 0.5)), about = (v, axis, a, y) => { v.y -= y; v.applyAxisAngle(axis, a); v.y += y; return v; };
+  tilt -= 0.3 * Math.exp(-((tilt / 0.3) ** 2)); // a level cut still comes down a little, so you see the flat of the blades and it crosses the middle of what it cuts
+  const x = crossed(tilt), slant = clamp(tilt, -STEEP, STEEP), T = tilt < 0 ? DOWN : RISE, out = {}, point = aim * (1 - (tilt * aim < 0 ? 0.7 * clamp01(1 - Math.abs(tilt) / 1.1) : 0.76 + 0.08 * clamp01(Math.abs(tilt) / 1.1)) * smooth((e - 0.45) / 0.5)) * lerp(1, lerp(0.35, 1, smooth(e / 0.4)), x), about = (v, axis, a, y) => { v.y -= y; v.applyAxisAngle(axis, a); v.y += y; return v; };
   for (const s of ['L', 'R']) {
     const hand = about(CUT['hand' + s](e), Z, -slant, CHEST).lerp(T['hand' + s](e), x), blade = dir(CUT['blade' + s](e)).applyAxisAngle(Z, -slant).lerp(dir(T['blade' + s](e)), x);
-    if (s === 'L' && tilt < 0) hand.x += 0.1 * Math.max(0, 1 - Math.abs(tilt + STEEP) * 2) * (1 - smooth(e / 0.4)); // and past the face
-    if (s === 'L' && tilt > 0) hand.z -= 0.8 * x * (1 - x) * (1 - smooth(e / 0.4)); // from one wind-up to the other the hand goes round the chest
+    if (s === 'L' && tilt < 0) hand.x += 0.13 * Math.max(0, 1 - Math.abs(tilt + STEEP) * 2) * (1 - smooth(e / 0.4)); // and past the face
+    if (s === 'L' && tilt > 0) hand.z -= 1.05 * x * (1 - x) * (1 - smooth(e / 0.4)); // from one wind-up to the other the hand goes round the chest
     out['hand' + s] = about(hand, X, point, SHOULDER); out['blade' + s] = dir(blade).applyAxisAngle(X, point);
   }
   return out;
 }
 function cut(q, e, y, pitch, lean, tilt = 0, aim = 0) {
   const x = crossed(tilt), up = clamp(tilt / 1.4, -1, 1), chest = clamp01(e * 1.25), hand = (v) => V(v.x / 0.88, v.y + B.pelvis + y + 0.08, v.z / 0.9); // the body leads and the arms follow
-  q.y = y; q.hips = 0.35; q.look = lerp(0.12, -0.05, e) * (1 - x); q.twist = lerp(-1.32, 0.9, chest) * (1 - 0.35 * Math.abs(up)) * (1 - x);
+  q.y = y; q.hips = 0.35; q.look = lerp(0.12, -0.05, e) * (1 - x); q.twist = lerp(-1.42, 0.9, chest) * (1 - 0.35 * Math.abs(up)) * (1 - x);
   // Going down the back arches and then folds over the cut. Going up you crouch over it and then open out.
   q.pitch = pitch - aim * 0.55 + (up < 0 ? lerp(0.62, -0.3, chest) * up : lerp(0.36, -0.62, chest) * up); q.roll = lerp(lean, -lean, chest) * (1 - x) - 0.28 * up * (1 - x) * lerp(1, 0.4, chest);
   const now = arc(e, tilt, aim), a = arc(Math.max(0, e - 0.03), tilt, aim), b = arc(Math.min(1, e + 0.03), tilt, aim);
   for (const s of ['L', 'R']) {
-    const tip = (o) => o['hand' + s].clone().addScaledVector(o['blade' + s], 0.9); q['edge' + s].copy(dir(tip(b).sub(tip(a)))); // the sharp side leads
+    const tip = (o) => o['hand' + s].clone().addScaledVector(o['blade' + s], 0.9); q['edge' + s].copy(dir(tip(b).sub(tip(a))).lerp(V(0, -1, 0), 0.55 * (1 - Math.abs(up)) * (1 - smooth(e / 0.3)))); // the sharp side leads. Held level, the axes are rolled so you see their faces
     q['hand' + s].copy(hand(now['hand' + s])); q['blade' + s].copy(now['blade' + s]); q['elbow' + s].set(0, 0, 0);
     if (x && tilt < 0) q['elbow' + s].copy(V(s === 'L' ? -0.75 : 0.75, 0.5, -0.45)).multiplyScalar(x * (1 - smooth(e / 0.4))); // elbows up and out to the front, by the ears
   }
@@ -330,11 +331,11 @@ export class PlayerArt {
       if (still) { q.footL.set(-0.26, -1, lerp(-0.2, -0.36, e)); q.footR.set(0.26, -1, lerp(0.3, 0.26, e)); } // steps into it
       else { q.footL.set(-0.14, lerp(-0.62, -0.78, e), lerp(-0.34, 0.05, e)); q.footR.set(0.16, lerp(-0.78, -0.66, e), lerp(0.42, 0.2, e)); }
       if (!p.grounded) { // the legs answer the arms: kicked back before a chop and pulled in under it, tucked before a rising cut and stretched out below it
-        const down = Math.max(0, -up), rise = Math.max(0, up), mix = (n, a, b, k) => q[n].lerp(V(...a).lerp(V(...b), smooth(e)), k);
+        const down = Math.max(0, -up), rise = Math.max(0, up), after = cutting ? smooth((since - 0.02) / 0.2) : 0, mix = (n, a, b, k) => q[n].lerp(V(...a).lerp(V(...b), after), k); // they come through last, behind the arms
         mix('footL', [-0.14, -0.72, 0.42], [-0.15, -0.6, -0.3], down); mix('footR', [0.14, -0.86, 0.26], [0.15, -0.74, -0.06], down); mix('footL', [-0.15, -0.5, -0.26], [-0.13, -0.9, 0.22], rise); mix('footR', [0.15, -0.62, 0.02], [0.14, -0.8, 0.42], rise); q.head = lerp(q.head, lerp(0.2, 0.05, e), down); q.head = lerp(q.head, lerp(0.1, 0.35, e), rise);
       }
       if (cutting) { // the hands are done early, then the weight keeps going: hips catch up, chest sinks past them, legs swing round last
-        const after = clamp01((since - 0.1) / 0.16), carry = after * after * (3 - 2 * after); q.hips = lerp(0.35, 0.62, carry); q.twist += 0.12 * carry; q.pitch += 0.08 * carry; for (const n of ['bladeL', 'bladeR']) q[n].applyAxisAngle(V(Math.sin(tilt), Math.cos(tilt), 0), 0.12 * carry * (1 - x)); if (!p.grounded) { q.footL.z += 0.25 * carry * (1 - x); q.footR.z -= 0.3 * carry * (1 - x); }
+        const after = clamp01((since - 0.1) / 0.16), carry = after * after * (3 - 2 * after); q.hips = lerp(0.35, 0.62, carry); q.twist += 0.12 * carry; q.pitch += (0.08 + 0.14 * Math.max(0, -up) - 0.16 * Math.max(0, up)) * carry; for (const n of ['bladeL', 'bladeR']) q[n].applyAxisAngle(V(Math.sin(tilt), Math.cos(tilt), 0), 0.12 * carry * (1 - x)); if (!p.grounded) { q.footL.z += 0.25 * carry * (1 - x); q.footR.z -= 0.3 * carry * (1 - x); }
       } else { const breath = Math.sin(this.windup * 7.5) * clamp01(this.windup * 2 - 0.4); q.twist -= 0.06 * breath; q.pitch -= 0.03 * breath; q.handL.y += 0.014 * breath; q.handR.y += 0.02 * breath; if (!p.grounded) { q.footL.add(V(0, 0.03, 0.05).multiplyScalar(breath)); q.footR.add(V(0, -0.02, -0.06).multiplyScalar(breath)); } } // held tight, never frozen
       const far = cutting ? +(u > 0.5) : clamp01((across - 0.35) / 0.3); if (far) { const other = flip(copy(q)); for (const n in q) { if (q[n].lerp) q[n].lerp(other[n], far); else q[n] = lerp(q[n], other[n], far); } }
       if (p.grounded && !still) { // the wind-up runs along with you, and the cut is one long planted stride
