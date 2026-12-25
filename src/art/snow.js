@@ -31,7 +31,7 @@ export class Snow {
     const sheet = this.ground = new THREE.Mesh(field, this.material('sheet', `transformed.y += ${DEEP.toFixed(3)};`, `if (max(abs(vAt.x - uWin.x), abs(vAt.y - uWin.y)) < uWin.z - 0.25) discard; ${top}`));
     const n = Math.round(NEAR * 2 / CELL), g = new THREE.PlaneGeometry(NEAR * 2, NEAR * 2, n, n).rotateX(-Math.PI / 2), patch = this.patch = new THREE.Mesh(g, this.material('patch', `vec2 wander = hash(floor(vAt / ${CELL.toFixed(2)} + 0.5)) - 0.5; transformed.xz += wander * ${(CELL * 0.75).toFixed(3)}; vAt += wander * ${(CELL * 0.75).toFixed(3)}; float k = pressed(vAt).r * (1.0 - smoothstep(uWin.z - 6.0, uWin.z - 0.6, max(abs(vAt.x - uWin.x), abs(vAt.y - uWin.y)))); transformed.y += ${DEEP.toFixed(3)} * (1.0 - 0.9 * sunk(k)) + 0.06 * lip(k) * lumps(vAt) - 0.07 * nick(pressed(vAt).g, k);`, top, true));
     patch.frustumCulled = sheet.frustumCulled = false; sheet.receiveShadow = patch.receiveShadow = true; scene.add(sheet, patch);
-    const snowy = this.material('roof', `float k = pressed(vAt).g;  transformed += fall * (0.16 * lip(k) * lumps(vAt) - sunk(k));`, 'vec4 laid = pressed(vAt); float press = laid.g; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.78, 0.85, 0.96), nick(laid.r, press)) * mix(vec3(1.0), vec3(0.72, 0.8, 0.95), sunk(press)) * (1.0 - vec3(0.32, 0.26, 0.15) * lean(vAt, vec4(0.0, 1.0, 0.0, 0.0)));', true, true);
+    const snowy = this.material('roof', `float k = pressed(vAt).g;  transformed += fall * (0.1 * lip(k) * lumps(vAt) - sunk(k));`, 'vec4 laid = pressed(vAt); float press = laid.g; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.78, 0.85, 0.96), nick(laid.r, press)) * mix(vec3(1.0), vec3(0.72, 0.8, 0.95), sunk(press)) * (1.0 - vec3(0.32, 0.26, 0.15) * lean(vAt, vec4(0.0, 1.0, 0.0, 0.0)));', true, true);
     this.roofs = roofs.map(({ fine, plain, at }) => { const [f, p] = [fine, plain].map((q) => { const m = new THREE.Mesh(q, snowy); m.receiveShadow = true; m.castShadow = q === plain; scene.add(m); return m; }); return { fine: f, plain: p, at }; });
 
     // Presses: capsule shapes drawn into the map, keeping the deepest.
@@ -57,7 +57,7 @@ export class Snow {
   // Something r wide went from a to b. k: how deep, 0 to 1. `roof` when it's up on a house.
   stamp(a, b, r, k = 1, roof = false) { if (this.stamps.length < this.most) this.stamps.push([a.x, a.z, b.x, b.z, r, k, roof ? 1 : 0]); }
   // A thin, shallow line, such as an axe leaves.
-  scratch(a, b, roof = false) { this.stamp(a, b, 0.2, 0.8, !roof); }
+  scratch(a, b, roof = false) { this.stamp(a, b, 0.14, 0.6, !roof); }
   clear() { const r = this.renderer, was = r.getRenderTarget(), c = r.getClearColor(new THREE.Color()), a = r.getClearAlpha(); r.setRenderTarget(this.map); r.setClearColor(0, 0); r.clear(true, false, false); r.setClearColor(c, a); r.setRenderTarget(was); this.stamps.length = 0; }
   update(dt, at) {
     const step = CELL * 4, x = clamp(Math.round(at.x / step) * step, -HALF, HALF), z = clamp(Math.round(at.z / step) * step, -HALF, HALF); this.patch.position.set(x, 0, z); this.uniforms.uWin.value.set(x, z, NEAR);

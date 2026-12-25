@@ -28,7 +28,13 @@ export function buildCity() {
 
   // The gate in the south wall stands out a little: the leaves, the two great posts and the beam over them.
   const gate = [{ x: 0, z: 204.2, w: 20, d: 1.8, y1: 32 }, { x: -11.9, z: 203.2, w: 3.4, d: 3.6, y1: 39.8 }, { x: 11.9, z: 203.2, w: 3.4, d: 3.6, y1: 39.8 }, { x: 0, z: 203.3, w: 28, d: 3.6, y0: 33, y1: 36 }].map((c) => prism({ kind: 'gate', yaw: 0, tint: 0.5, ...c }));
-  for (const e of [-1, 1]) gate.push(hull([[15, 33.9], [0, 45.8]].flatMap(([x, y]) => [204, 200].flatMap((z) => [V(e * x, y, z), V(e * x, y - 0.9, z)])), { kind: 'gate' })); // the hood over it
+  for (const e of [-1, 1]) gate.push(hull([[15, 33.9], [0, 45.8]].flatMap(([x, y]) => [204, 200].flatMap((z) => [V(e * x, y + 0.65, z), V(e * x, y - 0.9, z)])), { kind: 'gate' })); // the hood over it, up to the top of its boards
+  // The roofs of the great hall's tower reach out past its walls, so they're higher over the walls than the plain solid is. And the posts along the jetties.
+  const more = [], corners = (c, y) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => V(c.x + c.ax.x * u * c.w / 2 + c.az.x * v * c.d / 2, y, c.z + c.ax.z * u * c.w / 2 + c.az.z * v * c.d / 2));
+  for (const c of extras) {
+    if (c.kind === 'stave') more.push(hull([...corners(c, c.y1), ...corners(c, c.y1 + 0.22 + c.roof * 1.3 / (c.w / 2 + 1.3)), V(c.x, c.y1 + c.roof + 0.22, c.z)], { kind: 'stave' }));
+    if (c.kind === 'jetty') for (const s of [-1, 1]) for (let u = -c.w / 2 + 1; u <= c.w / 2; u += 5) { const v = s * (c.d / 2 + 0.1); more.push(prism({ kind: 'jetty', x: c.x + c.ax.x * u + c.az.x * v, z: c.z + c.ax.z * u + c.az.z * v, yaw: c.yaw, w: 0.7, d: 0.7, y1: c.y1 + 1.85 })); }
+  }
 
   // The world ends just past the wall's edge and well above it.
   const edges = RING.map(([ax, az], i) => { const [bx, bz] = RING[(i + 1) % RING.length], l = Math.hypot(bx - ax, bz - az); return { ax, az, nx: -(bz - az) / l, nz: (bx - ax) / l }; });
@@ -40,7 +46,7 @@ export function buildCity() {
     }
     if (pos.y > 84) { pos.y = 84; vel.y = Math.min(0, vel.y); }
   };
-  const world = new World([...houses, ...extras, ...pines, ...wall, ...gate], bounds);
+  const world = new World([...houses, ...extras, ...pines, ...wall, ...gate, ...more], bounds);
   return { world, houses, extras, pines, wall, gate, nodes: streetNodes(), playerSpawn: V(0, WALL_HEIGHT + 1.03, 209), giantSpawns: spawns };
 }
 

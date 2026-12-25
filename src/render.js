@@ -237,7 +237,7 @@ export class View {
     const s = this.snow, up = p.pos.y > 2.2, at = p.pos.clone(), from = this.trod && this.trod.distanceTo(at) < 3 ? this.trod : at;
     if (!dead && p.grounded) { s.stamp(from, at, p.sliding ? 1.25 : 0.56, 1, up); this.trod = at; if (p.runSpeed > 5 && !up !== p.sliding && Math.random() < p.runSpeed * 0.022 * this.wounds.few) this.wounds.shards.add(at.clone().add(V(Math.random() - 0.5, -0.6, Math.random() - 0.5)), p.vel.clone().multiplyScalar(0.35).add(V((Math.random() - 0.5) * 2, 1 + Math.random(), (Math.random() - 0.5) * 2)), { size: V(0.04, 0.05, 0.03), life: 0.5, color: BRIGHT[1], drop: 15, bounce: 0 }); } else this.trod = null;
     // An axe head hanging in the snow only scratches it (the blade reaches a bit below the tip): a thin, shallow line beside your own track.
-    this.player.tips.forEach((tip, i) => { const low = !dead && p.grounded && tip.y < p.pos.y - 1.025 + (up ? ROOF_DEEP : DEEP) + 0.24, was = this.scratch[i]; if (low) s.scratch(was && was.distanceTo(tip) < 3 ? was : tip, tip, up); this.scratch[i] = low ? tip.clone() : null; });
+    this.player.tips.forEach((tip, i) => { const low = !dead && p.grounded && tip.y < p.pos.y - 1.025 + (up ? ROOF_DEEP : DEEP) + 0.1, was = this.scratch[i]; if (low) s.scratch(was && was.distanceTo(tip) < 3 ? was : tip, tip, up); this.scratch[i] = low ? tip.clone() : null; });
     if (!dead) this.shed(p); this.loose.update(this.dt, p.pos);
     for (const t of game.giants) { const a = this.giants.get(t); if (a && (a.broken || a.melt > 0)) continue;
       for (const k of ['L', 'R']) { const h = t.point('heel' + k), o = t.point('toe' + k); if (Math.min(h.y, o.y) < 0.55) s.stamp(h, o, 1.6); if (t.down) { const n = t.point('knee' + k); if (n.y < 1.6) s.stamp(n, n, 1.7); } }
@@ -250,9 +250,8 @@ export class View {
     const from = p.prevPos, far = from.distanceTo(p.pos), n = Math.min(4, 1 + Math.floor(far / 0.6)), w = this.wounds, r = () => Math.random() - 0.5;
     for (let i = 1; i <= n; i++) { const at = from.clone().lerp(p.pos, i / n);
       for (const o of this.loose.touch(at.clone().add(V(0, -0.8, 0)), at.clone().add(V(0, 0.6, 0)), 0.42)) {
-        if (o.press) this.snow.stamp(o.a, o.b, 1.3, 1, true); const big = Math.min(0.5, 0.16 + o.r * 0.6);
-        for (let k = 0; k < 6 * w.few; k++) { const s = big * (0.5 + Math.random() * 0.8); w.shards.add(o.a.clone().lerp(o.b, Math.random()).add(V(r() * o.r, r() * o.r, r() * o.r)), p.vel.clone().multiplyScalar(0.18 + 0.2 * Math.random()).add(V(r() * 3, 0.5 + Math.random() * 1.5, r() * 3)), { size: V(s, s * 0.8, s), life: 1.6 + Math.random(), color: k % 3 ? 0xffffff : 0xdfe9f7, drop: 20, spin: 4, bounce: 0 }); }
-        for (let k = 0; k < 3; k++) this.puffs.add(o.a.clone().lerp(o.b, Math.random()), p.vel.clone().multiplyScalar(0.15).add(V(r() * 2, r(), r() * 2)), { size: 0.08, grow: 0.3, life: 0.5, color: 0xf3f7fd, alpha: 0.45, puff: true });
+        if (o.press) this.snow.stamp(o.a, o.b, 1.3, 1, true); const big = Math.min(0.6, 0.16 + o.r * 0.7), many = 5 + Math.min(14, o.a.distanceTo(o.b) * (1 + o.r * 4) * 1.6);
+        for (let k = 0; k < many * w.few; k++) { const s = big * (0.5 + Math.random() * 0.8); w.shards.add(o.a.clone().lerp(o.b, Math.random()).add(V(r() * o.r, r() * o.r, r() * o.r)), p.vel.clone().multiplyScalar(0.18 + 0.2 * Math.random()).add(V(r() * 3, 0.5 + Math.random() * 1.5, r() * 3)), { size: V(s, s * 0.8, s), life: 1.6 + Math.random(), color: k % 3 ? 0xffffff : 0xdfe9f7, drop: 20, spin: 4, bounce: 0 }); }
         if (this.onShed) this.onShed(o);
       } }
   }
