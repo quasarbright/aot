@@ -8,24 +8,24 @@ import { LIMIT, FEEL, FEELS, BURST } from '../src/config.js';
 
 const street = () => fresh(V(0, 1.03, 120));
 const up = V(-0.45, 0.45, -1).normalize();
-const swing = (reel) => (i) => ({ look: up, hooks: [i > 5, false], reel: reel && i > 25 });
+const swing = (reel) => (i) => ({ look: up, hooks: [i > 5], reel: reel && i > 25 });
 
 test('Running reaches 10 m/s and stays there', () => { const g = street(); run(g, 100, () => ({ y: 1 })); assert.ok(Math.abs(g.player.speedXZ - 10) < 0.05, String(g.player.speedXZ)); });
 test('A standing jump leaves the ground and comes back', () => { const g = street(), log = run(g, 120, (i) => ({ jumpPressed: i === 0 })); assert.ok(has(log, 'jump')); assert.ok(g.player.grounded); });
 test('Gravity is 13 m/s each second in free fall', () => { const g = fresh(V(0, 45, 120)); run(g, 50); assert.ok(Math.abs(g.player.vel.y + 13) < 0.3, String(g.player.vel.y)); });
 test('Holding a hook without reeling does not pull you in', () => {
-  const g = street(); run(g, 25, swing(false)); const p = g.player, d = p.pos.distanceTo(p.hooks[0].target); run(g, 60, () => ({ look: up, hooks: [true, false] })); assert.ok(p.left); assert.ok(d - p.pos.distanceTo(p.hooks[0].target) < 1);
+  const g = street(); run(g, 25, swing(false)); const p = g.player, d = p.pos.distanceTo(p.hooks[0].target); run(g, 60, () => ({ look: up, hooks: [true] })); assert.ok(p.hooked); assert.ok(d - p.pos.distanceTo(p.hooks[0].target) < 1);
 });
 test('Reeling lifts you off the street toward the hook', () => { const g = street(); run(g, 90, swing(true)); assert.ok(g.player.pos.y > 8, String(g.player.pos.y)); assert.ok(g.player.speed > 15); });
 test('Letting go of a hook keeps your speed', () => { const g = street(); run(g, 50, swing(true)); const v = g.player.vel.clone(); run(g, 1); assert.ok(g.player.vel.distanceTo(v) < 0.5, `${g.player.vel.distanceTo(v)}`); });
-test('The two hooks fire and let go on their own', () => {
-  const g = fresh(V(0, 1.03, 180)), a = (l, r) => () => ({ look: V(-0.5, 0.2, -1).normalize(), hooks: [l, r] }); run(g, 45, a(true, true)); const p = g.player; assert.ok(p.left && p.right); run(g, 2, a(false, true)); assert.ok(!p.left && p.right);
+test('The hook fires while you hold it and lets go when you do', () => {
+  const g = fresh(V(0, 1.03, 180)), a = (on) => () => ({ look: V(-0.5, 0.2, -1).normalize(), hooks: [on] }); run(g, 45, a(true)); const p = g.player; assert.equal(p.hooks.length, 1); assert.ok(p.hooked); run(g, 2, a(false)); assert.ok(!p.hooked);
 });
 test('Pushing yourself through the air is free, tops out near 48 m/s, and a burst goes past it', () => { const g = fresh(V(0, 48, 180)); run(g, 60, () => ({ y: 1, reel: true })); const s = g.player.speedXZ; assert.ok(s > 12 && s < 48, String(s)); assert.equal(g.player.tank, BURST.tank); run(g, 15, (i) => ({ y: 1, reel: true, taps: i === 0 || i === 6 ? ['w'] : i === 3 ? ['W'] : [] })); assert.ok(g.player.speedXZ > s + 10); });
 test('A double tap needs a quick first tap, so steering never bursts', () => { for (const [up, again, want] of [[4, 8, true], [9, 13, true], [15, 18, false], [4, 20, false]]) { const g = fresh(V(0, 48, 180)); assert.equal(has(run(g, 30, (i) => ({ x: 1, taps: i === 0 || i === again ? ['d'] : i === up ? ['D'] : [] })), 'burst'), want, `${up} ${again}`); } });
 test('A burst takes a third of the bar at once, and it refills once you land', () => { const g = fresh(V(0, 48, 180)); run(g, 20, () => ({ vertical: 1 })); assert.ok(Math.abs(g.player.tank - BURST.tank * 2 / 3) < 0.01, String(g.player.tank)); while (!g.player.grounded) { assert.ok(g.player.tank < 67, 'not in free air'); run(g, 1); } run(g, 60); assert.equal(g.player.tank, BURST.tank); });
 test('Speed never passes the limits', () => {
-  const g = fresh(V(0, 45, 180)); let xz = 0, y = 0; run(g, 900, (i, p) => { xz = Math.max(xz, p.speedXZ); y = Math.max(y, Math.abs(p.vel.y)); return { y: 1, look: V(0, 0.1, -1).normalize(), reel: true, hooks: [i % 90 < 50, i % 90 >= 45], taps: i % 60 < 5 && i % 4 === 0 ? ['w'] : [] }; }); assert.ok(xz <= LIMIT.horizontal + 0.01 && y <= LIMIT.vertical + 0.01, `${xz} ${y}`);
+  const g = fresh(V(0, 45, 180)); let xz = 0, y = 0; run(g, 900, (i, p) => { xz = Math.max(xz, p.speedXZ); y = Math.max(y, Math.abs(p.vel.y)); return { y: 1, look: V(0, 0.1, -1).normalize(), reel: true, hooks: [i % 50 < 44], taps: i % 60 < 5 && i % 4 === 0 ? ['w'] : [] }; }); assert.ok(xz <= LIMIT.horizontal + 0.01 && y <= LIMIT.vertical + 0.01, `${xz} ${y}`);
 });
 test('Hooks reach farther the faster you go', () => { const g = street(), p = g.player; assert.equal(p.hookRange(FORWARD), 70); p.vel.set(0, 0, -40); assert.equal(p.hookRange(FORWARD), 90); });
 test('Reeling pulls hardest from a standstill', () => { assert.equal(reelAcceleration(0, 0), 45); assert.ok(reelAcceleration(30, 0) < 40); assert.ok(reelAcceleration(59, 0) < 13); });
@@ -40,15 +40,14 @@ test('Letting go of slash during a wall run still swings', () => {
   const log = run(g, 120, () => { if (p.wall === 1) on++; return { slash: on === 0, y: 1, look: dir(V(-22, 0, -34)) }; }); assert.ok(on > 0, 'never reached the wall'); assert.ok(has(log, 'slash'));
 });
 test('Letting go of slash in the middle of a burst still cuts', () => { for (const r of [31, 36, 45, 52]) { const g = fresh(V(0, 45, 180)); g.player.vel.set(0, 0, -30); assert.ok(has(run(g, 90, (i) => ({ taps: i === 26 || i === 30 ? ['w'] : [], slash: i > 5 && i < r })), 'slash'), `released at ${r}`); } });
-test('A target too far away is seen but marked out of reach, and a press on it says so', () => { const g = fresh(city.playerSpawn), log = run(g, 60, (i) => ({ look: V(0, -0.1, -1).normalize(), hooks: [i > 40, false] })); assert.ok(g.player.aim[0].ok && !g.player.aim[0].inRange); assert.equal(log.filter((e) => e.type === 'nohook').length, 1); assert.ok(!has(log, 'fire')); });
-// Set in open air with a hook already caught, so only the rules of the pull matter. The numbers come from the reference's own rules, run by hand.
-const pull = (pos, vel, hooks, held) => { const world = { raycast: (o, d) => d.y < -0.99 ? { dist: o.y, point: V(o.x, 0, o.z), normal: UP } : null, collideSphere() {}, titans: [] }, p = new Player(world, pos), out = []; p.vel.copy(vel); p.lastVel.copy(vel); if (vel.length()) p.rot.copy(lookRotation(vel)); hooks.forEach((t, i) => { const d = t.distanceTo(pos); Object.assign(p.hooks[i], { state: 'attached', target: t, length: d, max: d }); }); for (let i = 1; i <= 81; i++) { p.tick(input(p, { ...held, hooks: [true, hooks.length > 1] })); out[i - 1] = p.speed; } return [15, 30, 50, 80].map((i) => +out[i].toFixed(1)); };
-test('With the first feel setting, gas on a hook pulls you exactly as hard as the reference', () => {
+test('A target too far away is seen but marked out of reach, and a press on it says so', () => { const g = fresh(city.playerSpawn), log = run(g, 60, (i) => ({ look: V(0, -0.1, -1).normalize(), hooks: [i > 40] })); assert.ok(g.player.aim[0].ok && !g.player.aim[0].inRange); assert.equal(log.filter((e) => e.type === 'nohook').length, 1); assert.ok(!has(log, 'fire')); });
+// Set in open air with the hook already caught, so only the rules of the pull matter. The numbers are what two hooks in one spot did, which one now does alone.
+const pull = (pos, vel, hooks, held) => { const world = { raycast: (o, d) => d.y < -0.99 ? { dist: o.y, point: V(o.x, 0, o.z), normal: UP } : null, collideSphere() {}, titans: [] }, p = new Player(world, pos), out = []; p.vel.copy(vel); p.lastVel.copy(vel); if (vel.length()) p.rot.copy(lookRotation(vel)); hooks.forEach((t, i) => { const d = t.distanceTo(pos); Object.assign(p.hooks[i], { state: 'attached', target: t, length: d, max: d }); }); for (let i = 1; i <= 81; i++) { p.tick(input(p, { ...held, hooks: [true] })); out[i - 1] = p.speed; } return [15, 30, 50, 80].map((i) => +out[i].toFixed(1)); };
+test('With the first feel setting, one hook pulls you as hard as two used to', () => {
   Object.assign(FEEL, FEELS[0]);
-  assert.deepEqual(pull(V(0, 45, 69), V(), [V(0, 60, 0)], { reel: true }), [20.6, 26.7, 33.7, 42]);
-  assert.deepEqual(pull(V(0, 45, 50), V(35, 0, 0), [V(0, 60, 0)], { reel: true }), [23.8, 24, 30, 38.8]);
-  assert.deepEqual(pull(V(0, 45, 60), V(0, 0, -20), [V(0, 60, 0)], { reel: true, x: 1 }), [26.3, 31.7, 37.9, 45.4]);
-  assert.deepEqual(pull(V(0, 45, 65), V(15, 0, 0), [V(-12, 60, 0), V(12, 60, 0)], { reel: true }), [22.1, 28.8, 36.1, 44.3]);
+  assert.deepEqual(pull(V(0, 45, 69), V(), [V(0, 60, 0)], { reel: true }), [21.8, 28.5, 35.8, 44.1]);
+  assert.deepEqual(pull(V(0, 45, 50), V(35, 0, 0), [V(0, 60, 0)], { reel: true }), [18.3, 25, 33, 41.9]);
+  assert.deepEqual(pull(V(0, 45, 60), V(0, 0, -20), [V(0, 60, 0)], { reel: true, x: 1 }), [26.9, 33.3, 40.9, 48.8]);
   Object.assign(FEEL, FEELS[2]);
 });
 test('The reel starts gently, and W and S speed it up and slow it down', () => {

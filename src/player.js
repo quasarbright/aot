@@ -32,10 +32,10 @@ const makeHook = () => ({ state: 'idle', target: V(), normal: V(0, 0, 1), drift:
 export function biteTurn(normal, came) {
   const into = normal.clone().negate(), way = dir(came), off = angle(into, way); return lookRotation(off > 35 ? rotateTowards(into, way, THREE.MathUtils.degToRad(35)) : way);
 }
-// The spot where you hang from a hook, or null on top of something, where you'd stand.
+// The spot where you hang from a hook, with the hook off to the side of the hand that's on it, or null on top of something, where you'd stand.
 function restAt(h, pos) {
   const n = h.normal; if (!n || n.y > 0.6 && !h.titan) return null; if (n.y < -0.6) return h.target.clone().add(V(0, -REST.under, 0));
-  return h.target.clone().addScaledVector(dir(flat(n.y > 0.6 ? pos.clone().sub(h.target) : n)), REST.out).add(V(0, -REST.down, 0));
+  const out = dir(flat(n.y > 0.6 ? pos.clone().sub(h.target) : n)); return h.target.clone().addScaledVector(out, REST.out).addScaledVector(rightOf(out), -REST.side).add(V(0, -REST.down, 0));
 }
 
 export class Player {
