@@ -41,7 +41,7 @@ body.gym { background: #a9b9d4; color: #fff; font: 600 16px/1.3 Barlow, system-u
 #speed { display: inline-flex; align-items: center; justify-content: center; width: 58px; font-variant-numeric: tabular-nums; }
 #tell { position: fixed; left: calc(50% + var(--side) / 2); transform: translateX(-50%); bottom: 166px; margin: 0; padding: 5px 12px; background: var(--glass); white-space: nowrap; pointer-events: none; font-size: 15px; transition: opacity .4s; z-index: 1; } #tell.gone { opacity: 0; }
 #wait { position: fixed; inset: 0; display: grid; place-items: center; background: var(--navy); font-size: 20px; z-index: 5; text-align: center; padding: 24px; }
-.gym mike-footer { z-index: 2; left: var(--side) !important; } .gym.listing mike-footer { visibility: hidden; }
+.gym mike-footer { z-index: 2; opacity: 1 !important; left: var(--side) !important; } .gym.listing mike-footer { visibility: hidden; }
 
 @media (max-width: 1240px) { #under { max-width: none; } }
 /* Phones and narrow windows: the list opens over the scene from its name at the top. */

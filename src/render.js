@@ -5,6 +5,7 @@ import { buildTown } from './art/town.js';
 import { TitanArt } from './art/titan.js';
 import { PlayerArt } from './art/player.js';
 import { Wounds, Snowfall } from './art/effects.js';
+import { TICK } from './config.js';
 import { EAT } from './titan.js';
 import { closestOnSegment } from './world.js';
 import { Snow, DEEP } from './art/snow.js';
@@ -126,7 +127,7 @@ export class View {
 
   update(game, chase, alpha, dt) {
     const p = game.player, dead = !!game.over; this.dt = dt; setBeat(this.beat = (this.beat || 0) + dt, this.still);
-    const bit = this.bitten; if (bit) { bit.t += dt; if (!dead || bit.t > 0.6) this.bitten = null; else if (bit.t > 0.12 && !bit.in) { bit.in = true; bit.art.swallow(); } } this.player.setVisible(!dead || !!this.bitten && bit.t < 0.14); const g = p.grabbed, eater = g && this.titans.get(g.titan); if (g) { this.eater = eater; const left = g.titan.eatAt - g.titan.t; this.player.dropTo = eater && g.titan.state === 'eat' && left < EAT.drop ? { at: eater.throat.add(V(0, 0.2, 0)), k: clamp01(1 - (left - 0.04) / (EAT.drop - 0.04)) } : null; } else this.player.dropTo = this.bitten ? { at: bit.art.throat, k: clamp01(bit.t / 0.13), bite: true } : null; for (const [t, a] of this.titans) a.force = t.holding ? game.struggle || 0 : 0; this.player.update(p, alpha, dt);
+    const bit = this.bitten; if (bit) { bit.t += dt; if (!dead || bit.t > 0.6) this.bitten = null; else if (bit.t > 0.12 && !bit.in) { bit.in = true; bit.art.swallow(); } } this.player.setVisible(!dead || !!this.bitten && bit.t < 0.14); const g = p.grabbed, eater = g && this.titans.get(g.titan); if (g) { this.eater = eater; const left = g.titan.eatAt - g.titan.t + (1 - alpha) * TICK; this.player.dropTo = eater && g.titan.state === 'eat' && left < EAT.drop ? { at: eater.throat.add(V(0, 0.2, 0)), k: clamp01(1 - (left - 0.04) / (EAT.drop - 0.04)) } : null; } else this.player.dropTo = this.bitten ? { at: bit.art.throat, k: clamp01(bit.t / 0.13), bite: true } : null; for (const [t, a] of this.titans) a.force = t.holding ? game.struggle || 0 : 0; this.player.update(p, alpha, dt);
     for (const t of game.titans) { let a = this.titans.get(t); if (!a) { this.titans.set(t, a = new TitanArt(this.scene, t.id)); if (game.time > 1) this.wounds.snow(t.pos.clone().addScaledVector(t.forward, 4), 26, 2.8); } a.update(t, alpha, dt);
       if (a.rank === 'shattered' && !a.broken && (t.deadFor > 0.22 || t.deadFor > 0.05 && this.reaches(t, chase.position, p.vel))) // before the camera gets to it, so the body never fades out and comes back as pieces
         { a.broken = true; const w = this.wounds, mid = t.point('chest'); w.shatter(a.slabs(), mid, { out: 12, lift: 9, push: p.vel, spin: 5 }); w.snow(t.pos, 30, 3.4); w.ring(t.pos, 24, 0.6); for (const c of t.capsules()) w.cut(c.a, UP, { k: 1, chips: 2, drops: 6, up: 9, speed: 6 }); }
