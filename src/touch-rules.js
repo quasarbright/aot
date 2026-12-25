@@ -5,7 +5,7 @@ import { BURST } from './config.js';
 export const TOUCH = {
   double: 0.3,            // two taps this close (s) throw both hooks
   grace: 0.25,            // a tap keeps trying this long, so one that came a moment early still catches
-  tapTime: 0.28, tapMove: 14, slop: 4, // a finger down no longer, and moved no further (px), is a tap. Under `slop` it hasn't begun to aim
+  tapTime: 0.4, tapMove: 16, slop: 4, // a finger down no longer, and moved no further (px), is a tap. Under `slop` it hasn't begun to aim
   burstTap: 0.36, burstHold: 0.26,     // two taps of an arrow: how far apart, and how long the first may last. A little kinder than on keys
   linger: 0.4,            // press jump this soon after an arrow and you keep going that way
   pure: 28,               // within this many degrees of an arrow it's that arrow alone, between two it's both
@@ -16,16 +16,19 @@ export const TOUCH = {
 export class Tether {
   constructor() { this.reset(); }
   reset() { this.want = [null, null]; this.taps = []; this.swap = null; this.last = -9; this.hand = 1; this.slash = false; }
+  // The hooks you have stay through a pause. Everything else a finger had begun is dropped.
+  pause() { this.taps.length = 0; this.slash = false; this.last = -9; }
   tap(t) { this.taps.push(t); }
   throw(i, again) { this.want[i] = { out: false, left: TOUCH.grace, again }; this.hand = i; }
   // Call before each step, up to that step's moment. Fills in input.hooks.
   step(p, input, at, dt) {
+    this.missed = false;
     const cut = input.slashTap || this.slash && !input.slash; this.slash = input.slash;
     if (cut || p.grabbed || p.stun || p.dead) { this.want = [null, null]; this.swap = null; if (!cut) this.taps.length = 0; }
     this.want.forEach((w, i) => {
       if (!w || w.again) return; const s = p.hooks[i].state;
       if (s === 'flying' || s === 'attached') w.out = true;
-      else if (w.out || s === 'idle' && (w.left -= dt) < 0) this.want[i] = null; // it came loose, or there was nothing to catch
+      else if (w.out || s === 'idle' && (w.left -= dt) < 0) { this.want[i] = null; this.missed ||= !w.out; } // it came loose, or there was nothing to catch
     });
     if (this.swap !== null && !this.want[1 - this.swap]) this.swap = null; // the new one missed, so the old one stays
     if (this.swap !== null && p.hooks[1 - this.swap].state === 'attached') { this.want[this.swap] = null; this.swap = null; }

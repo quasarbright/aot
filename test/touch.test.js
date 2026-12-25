@@ -47,3 +47,5 @@ test('a slow pair of taps still bursts, one held too long does not, and three ta
   p.down('left', 5); p.up(5.05); assert.equal(p.down('right', 5.2), null);
 });
 test('a fast finger turns you further than a slow one', () => { assert.equal(aimGain(0), TOUCH.gain[0]); assert.equal(aimGain(9), TOUCH.gain[1]); assert.ok(aimGain(0.8) > aimGain(0.4)); });
+test('a pause keeps the hook you have', () => { const { p } = fly({ taps: [0.1], seconds: 1, each: (q, t, at) => { if (Math.abs(at - 0.6) < 0.005) t.pause(); } }); assert.equal(count(p), 1); });
+test('a tap that catches nothing says so once', () => { let n = 0; fly({ taps: [0.1], look: V(0, 1, 0), each: (q, t) => { n += t.missed; } }); assert.equal(n, 1); });
