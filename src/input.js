@@ -13,7 +13,6 @@ export const controls = () => {
     { keys: [keyName('slash')], does: 'Hold to ready, release to slash' },
     { keys: move, does: 'In the air, tap the same key twice, fast, to burst that way. Bursts use gas' },
     { keys: [keyName('burstDown')], does: 'In the air, burst down' },
-    { keys: [keyName('giants')], does: 'Aim hooks at giants only (hold)' },
     { keys: ['Esc'], does: 'Pause or resume' },
   ];
 };
@@ -51,7 +50,7 @@ export class Input {
   }
   clear() { this.down = new Set(); this.taps = []; this.line.length = this.moves.length = 0; this.jumpPressed = this.slashTap = this.slashFresh = false; this.lift = 0; }
   // Held keys that count from the first moment when play starts.
-  resume() { const hold = [...Object.keys(MOVES), 'stop', 'giants'].map(codeOf); for (const k of this.held) if (hold.includes(plain(k))) this.down.add(plain(k)); }
+  resume() { const hold = [...Object.keys(MOVES), 'stop'].map(codeOf); for (const k of this.held) if (hold.includes(plain(k))) this.down.add(plain(k)); }
   // How far the mouse moved up to a moment, taken once. `ahead` is what's left after that, for the picture.
   turn(at = Infinity) { let x = 0, y = 0; while (this.moves.length && this.moves[0].t <= at) { const m = this.moves.shift(); x += m.x; y += m.y; } return [x, y]; }
   ahead() { let x = 0, y = 0; for (const m of this.moves) { x += m.x; y += m.y; } return [x, y]; }
@@ -67,7 +66,7 @@ export class Input {
   read(look, eye, at = Infinity) {
     while (this.line.length && this.line[0].t <= at) this.apply(this.line.shift());
     const k = (id) => this.down.has(codeOf(id)), stop = k('stop');
-    const i = { x: k('right') - k('left'), y: k('forward') - k('back'), stop, reel: !stop, jumpPressed: this.jumpPressed, hooks: [k('hookL'), k('hookR')], lock: k('giants'), snap: this.snap, vertical: this.lift || -k('burstDown'), taps: this.taps, slash: k('slash'), slashTap: this.slashTap, look, eye };
+    const i = { x: k('right') - k('left'), y: k('forward') - k('back'), stop, reel: !stop, jumpPressed: this.jumpPressed, hooks: [k('hookL'), k('hookR')], snap: this.snap, vertical: this.lift || -k('burstDown'), taps: this.taps, slash: k('slash'), slashTap: this.slashTap, look, eye };
     this.jumpPressed = false; this.slashTap = false; this.slashFresh = false; this.taps = []; this.lift = 0; return i;
   }
 }

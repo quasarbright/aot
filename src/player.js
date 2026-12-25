@@ -3,7 +3,7 @@
 // the feel. No drawing here.
 import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards, curve } from './math.js';
 import { STRUGGLE, TICK, GRAVITY, SPEED, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, STUN, CAMERA, FEEL, EASE, AIR, KNEE, SNAP, SPIN } from './config.js';
-import { SOLID, OBSTACLE, HOOKABLE, TITAN, nearestToRay } from './world.js';
+import { SOLID, OBSTACLE, HOOKABLE, nearestToRay } from './world.js';
 import { pushOff, tickWallRun } from './wallrun.js';
 
 const wallStopCurve = curve([[0, 0, 3.203, 3.203], [1, 1, 0, 0]]);
@@ -48,7 +48,7 @@ export class Player {
     this.tank = BURST.tank; this.tankWait = 0; this.heldVertical = 0;
     this.burst = this.dash = this.spin = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
     this.wallRun = this.flip = this.kick = this.wallUsed = this.leftWall = null; this.slipped = [false, false]; this.snappedTo = null; this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
-    this.primed = false; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = -9; this.jumpUsed = this.jumpAgain = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
+    this.primed = false; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.jumpAgain = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false, false]; this.heldSlash = false; this.slashDrops = false;
     this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
@@ -80,7 +80,7 @@ export class Player {
   }
   emit(type, data = {}) { this.events.push({ type, ...data }); }
 
-  // input: { x, y, stop (hold the reel), reel (the opposite), jumpPressed, hooks:[bool,bool], lock, snap, vertical (1/-1/0),
+  // input: { x, y, stop (hold the reel), reel (the opposite), jumpPressed, hooks:[bool,bool], snap, vertical (1/-1/0),
   //          taps: [keys], slash, look (unit vector), eye (where aiming rays start) }
   tick(input) {
     const dt = TICK;
@@ -90,7 +90,7 @@ export class Player {
     if (this.grabbed) { this.prevPos.copy(this.pos); return; }
     if (this.turned && this.rot.equals(this.turned)) this.rot.copy(this.base); // see faceCut
     if (this.stun) input = this.tickStun(input);
-    this.input = input; this.dt = dt; this.jumpUsed = false;
+    this.input = input; this.dt = dt; this.jumpUsed = false; if (this.hooked) this.hookedAt = this.time;
     if (this.evade) { this.tickEvade(); return; }
 
     const target = input.x;
@@ -452,7 +452,7 @@ export class Player {
   // --- hooks ----------------------------------------------------------------------------------
   // A small help with aiming: close to a neck you can see, the hook goes for the neck, and just off a giant's body it goes for the body.
   snapAim(range) {
-    const { eye, look, lock } = this.input, deg = THREE.MathUtils.degToRad, straight = this.world.raycast(eye, look, range, lock ? TITAN : HOOKABLE); let best = null;
+    const { eye, look } = this.input, deg = THREE.MathUtils.degToRad, straight = this.world.raycast(eye, look, range, HOOKABLE); let best = null;
     const reach = (titan, spot, most, degrees, neck) => { // the hook must really be able to land there
       const to = spot.clone().sub(eye), d = to.length(), along = to.dot(look); if (along < 3 || d > range || straight && !straight.titan && straight.dist < d * 0.6) return null; // aiming at something much closer means that
       const off = to.clone().addScaledVector(look, -along).length(); if (off > Math.min(most, Math.tan(deg(degrees)) * along) * (this.snappedTo === titan && this.snappedNeck === !!neck ? SNAP.keep : 1)) return null; // what it already holds keeps it a little longer
@@ -475,12 +475,11 @@ export class Player {
   aimHooks() {
     const { input } = this;
     const range = this.hookRange(input.look);
-    const mask = input.lock ? TITAN : HOOKABLE;
     const camRight = rightOf(dir(flat(input.look)));
     const f = dir(flat(this.forward)), snap = input.snap ? this.snapAim(range) : null, snapped = snap && snap.hit; this.snappedTo = snapped && snapped.titan; this.snappedNeck = !!(snap && snap.neck);
     for (const i of [0, 1]) {
       const sign = i ? 1 : -1, aim = this.aim[i];
-      const hit = snapped || this.world.raycast(input.eye.clone().addScaledVector(camRight, 0.05 * sign), input.look, 500, mask);
+      const hit = snapped || this.world.raycast(input.eye.clone().addScaledVector(camRight, 0.05 * sign), input.look, 500, HOOKABLE);
       aim.ok = !!hit; aim.snapped = !!snapped;
       if (hit) { aim.point = hit.point; aim.titan = hit.titan || null; aim.bone = hit.bone; aim.normal = hit.normal; aim.kind = hit.kind; }
       aim.inRange = false;
@@ -569,11 +568,12 @@ export class Player {
   }
 
   // In the air without a hook. The keys bend your path and push you, and never slow you down unless you pull back.
+  // It only pushes up to `AIR.top`, so the hooks are what's fast. Just off a hook it still helps at speed.
   airPush() {
     if (this.burst) return;
-    const l = dir(flat(this.input.look)), want = dir(l.clone().multiplyScalar(this.input.y).addScaledVector(rightOf(l), this.input.x)), v = flat(this.vel), top = 0.8 * LIMIT.horizontal;
+    const l = dir(flat(this.input.look)), want = dir(l.clone().multiplyScalar(this.input.y).addScaledVector(rightOf(l), this.input.x)), v = flat(this.vel), top = this.time - this.hookedAt < AIR.after ? 0.8 * LIMIT.horizontal : AIR.top;
     if (v.lengthSq() > 1 && v.dot(want) > -0.2 * v.length()) this.setXZ(rotateTowards(v, want, THREE.MathUtils.degToRad(AIR.bend) * this.dt));
-    this.push(want, LIMIT.freeGas * clamp01(1 - v.dot(want) / top)); this.airKeys(AIR.free);
+    this.push(want, (LIMIT.freeGas + AIR.push * AIR.free * FEEL.control) * clamp01(1 - v.dot(want) / top));
   }
 
   // --- the physics step -------------------------------------------------------------------------

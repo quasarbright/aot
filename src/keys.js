@@ -10,8 +10,7 @@ export const ACTIONS = [
   { id: 'jump', name: 'Jump, or burst up in the air', code: 'Space' },
   { id: 'slash', name: 'Slash', code: 'KeyF' },
   { id: 'stop', name: 'Stop reeling', code: 'KeyC' },
-  { id: 'giants', name: 'Aim hooks at giants only', code: 'Shift' },
-  { id: 'burstDown', name: 'Burst down', code: MAC ? 'Control' : 'KeyQ' }, // off a Mac, Ctrl and W together close the tab
+  { id: 'burstDown', name: 'Burst down', code: 'Shift' },
 ];
 const SAVED = 'aot.keys', now = new Map(), heard = new Set();
 // The left and right Shift, Ctrl and Alt keys count as one.

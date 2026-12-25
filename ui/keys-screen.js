@@ -1,7 +1,7 @@
 // The Controls screen: every action with its key. Choose one, then press the new key. It also explains bursts.
 import { ACTIONS, codeOf, label, bind, resetKeys, isDefault, onKeys } from '../src/keys.js';
 
-const HOW = { hookL: 'hold', hookR: 'hold', slash: 'hold, then let go', stop: 'hold', giants: 'hold' }; // how the key is used, where a tap isn't enough
+const HOW = { hookL: 'hold', hookR: 'hold', slash: 'hold, then let go', stop: 'hold' }; // how the key is used, where a tap isn't enough
 const body = document.body, $ = (q) => document.querySelector(q), cap = (code) => `<kbd>${label(code).replace(/[<&]/g, '')}</kbd>`;
 export function keysScreen() {
   const list = $('.keys'), bursts = $('.bursts'), said = $('.said'), ASK = 'Click a key to change it.'; let asking = null; said.textContent = ASK;
