@@ -52,7 +52,7 @@ export const STEPS = [
   burst('d', 'right'),
   burst('a', 'left'),
   { id: 'stamina', bar: true, line: ['Bursts use stamina. It refills by itself'], start() {}, tick(t, g) { if (g.time - t.since > 3.5) t.done(0); } },
-  { id: 'kill', giant: true, line: ['Fly in fast from behind. Hold', k('slash'), 'and let go when the ring on its neck turns red'],
+  { id: 'kill', giant: true, line: ['Get to it from behind. Hold', k('slash'), 'and let go when the ring on its neck turns red'],
     start() {}, tick(t, g, input, events) { if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
 ];
 
