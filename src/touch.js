@@ -26,6 +26,8 @@ export class Touch {
   }
   use(on) { this.on = on; document.body.classList.toggle('touch', on); this.clear(); }
   clear() { this.fingers.clear(); this.dirs.clear(); this.tether.reset(); this.pairs = new Pairs(); this.left = { dirs: [], at: -9 }; this.draw(); }
+  // Fills in the hooks for a step. In a giant's hand only Slice does anything, so it calls for you and the rest fades.
+  step(p, i, at, dt) { this.tether.step(p, i, at, dt); if (this.held !== !!p.grabbed) { this.held = !!p.grabbed; this.el.classList.toggle('held', this.held); } }
   press(id, on, t) { this.input.press(id, on, t); }
 
   // The control nearest the finger, with some room around each. Anywhere else is for aiming.
