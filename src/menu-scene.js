@@ -5,8 +5,8 @@ import { Game } from './game.js';
 import { TICK } from './config.js';
 
 export const SHOT = {
-  giant: [-1.9, 47.2, -1.95], hero: [-5.73, 13.98, 51.47], turn: -1.22, dive: -0.22, side: 1, vel: [16, -8, -14], hook: [0, 0.05, -0.2], // where each stands and faces, and where in the neck the hook bites
-  eye: [-6.6, 13.0, 55], to: [-5.8, 15.4, 46], fov: 51, bob: 0.06,
+  giant: [-1.9, 47.2, -1.95], hero: [-5.73, 13.98, 51.47], turn: -1.22, dive: -0.22, side: 1, vel: [16, -8, -14], hook: [0.6, -0.05, -0.5], // where each stands and faces, and where in the neck the hook bites
+  eye: [-6.2, 13, 55.2], to: [-5.45, 15.35, 46], fov: 53, bob: 0.06,
 };
 const at = (a) => V(...a);
 
@@ -32,6 +32,7 @@ export class MenuScene {
     const step = Math.min(dt, 0.1); if (!calm) this.time += step;
     this.due += step; while (this.due >= TICK) { this.due -= TICK; this.giant.tick(null, []); this.giant.events.length = 0; }
     this.hold(step); view.update(this.game, this, clamp01(this.due / TICK), dt);
+    for (const b of view.player.blades) b.rotateZ(Math.PI); // sharp edges toward the neck
   }
   // Stands in for the chase camera.
   get position() { return at(this.shot.eye); }
