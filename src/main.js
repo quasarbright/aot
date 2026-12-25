@@ -51,7 +51,7 @@ function boot() {
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && screen === 'play' && !input.drag) pause(); });
   addEventListener('blur', () => { if (screen === 'play') pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') pause(); });
   $('reload').onclick = () => location.reload();
-  // Space is also the gas key, so for a moment after dying it doesn't press the buttons.
+  // Space is also the jump key, so for a moment after dying it doesn't press the buttons.
   addEventListener('keydown', (e) => { if (screen === 'over' && performance.now() - overAt < 1500 && !['Tab', 'F5'].includes(e.code) && !e.metaKey && !e.ctrlKey) { e.preventDefault(); stale.add(e.code); } }, true);
   for (const type of ['keydown', 'keyup']) addEventListener(type, (e) => { if (screen === 'play' || !stale.has(e.code)) return; e.preventDefault(); e.stopPropagation(); if (type === 'keyup') stale.delete(e.code); }, true);
   // Chrome may refuse to take the mouse back without a click. Then it just stays paused.
@@ -102,7 +102,7 @@ function finish() {
   const best = bestBefore; keepBest(); const fresh = game.score > best; $('endBest').textContent = best.toLocaleString('en-US'); $('newBest').hidden = !fresh; $('bestRow').hidden = fresh || !best; show('over'); if (document.pointerLockElement) document.exitPointerLock();
 }
 
-const quiet = { x: 0, y: 0, reel: false, reelPressed: false, hooks: [false, false], split: false, vertical: 0, taps: [], slash: false };
+const quiet = { x: 0, y: 0, stop: false, reel: true, jumpPressed: false, hooks: [false, false], vertical: 0, taps: [], slash: false };
 const calm = () => !!settings.calm;
 function happened(e) {
   const p = game.player; view.react(e, game); sound.play(e, p); hud.react(e, game);

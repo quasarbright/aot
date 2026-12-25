@@ -15,7 +15,7 @@ const air = (g, y = 45) => { g.player.reset(V(0, y, 150)); };
 const taps = (...at) => (i) => ({ taps: at.includes(i) ? ['d'] : [] });
 
 test('The first two lessons need their own hook, and being pulled by it', () => {
-  const at = (x, hooks) => (i) => ({ look: V(x, 0.3, -0.85).normalize(), hooks, reel: i > 10, reelPressed: i === 12 });
+  const at = (x, hooks) => (i) => ({ look: V(x, 0.3, -0.85).normalize(), hooks, reel: i > 10, stop: i <= 10 });
   const a = lesson(); a.go(150, at(0.4, [false, true])); assert.equal(a.t.step.id, 'left');
   const b = lesson(); b.go(150, at(-0.4, [true, false])); assert.equal(b.t.step.id, 'right');
 });
