@@ -35,7 +35,7 @@ test('Steering in the air takes three hooks in new places, and landing starts it
 test('The right hook counts even when the left one has already pulled you to a wall', () => { const { t, go } = lesson('right'); go(200, (i) => ({ look: V(-0.4, 0.3, -0.85).normalize(), hooks: [true, i > 90], reel: true })); assert.ok(t.ending !== null || t.step.id === 'air'); });
 test('Hooking a house with forward held runs up its wall, and jump leaves it', () => {
   for (const side of [-1, 1]) { const { g, t, go } = lesson('wallrun'); go(80); let up = 0; const ids = new Set();
-    go(400, () => { ids.add(t.step.id); if (g.player.wallRun) up++; return { look: V(side * 0.8, 0.25, -0.5).normalize(), hooks: [side < 0, side > 0], reel: true, y: 1, jumpPressed: t.step.id === 'walljump' && !!g.player.wallRun }; }); assert.ok(up > 10, 'ran ' + up); assert.ok(ids.has('burst'), [...ids].join()); }
+    go(700, (i) => { ids.add(t.step.id); if (g.player.wallRun) up++; return { look: V(side * 0.8, 0.25, -0.5).normalize(), hooks: [side < 0 && i % 120 < 100, side > 0 && i % 120 < 100], reel: true, y: 1, jumpPressed: t.step.id === 'walljump' && !!g.player.wallRun }; }); assert.ok(up > 10, 'ran ' + up); assert.ok(ids.has('burst'), [...ids].join()); }
 });
 test('The gas lesson wants a burst up and a burst down, not two of one', () => { const { g, t, go } = lesson('gas'), at = (key) => t.step.tick(t, g, {}, [{ type: 'burst', key }]); at('d'); at('up'); at('up'); assert.equal(t.count, 1); at('down'); assert.ok(t.ending !== null); });
 test('Holding off the reel on the ground says what to do first', () => { const { t, go } = lesson('stop'); go(20, () => ({ stop: true, reel: false })); assert.match(t.note, /Hook a house/); });
