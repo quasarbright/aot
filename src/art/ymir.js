@@ -2,7 +2,7 @@
 // His armor comes off a plate at a time, and each plate has one crack where the light inside leaks out.
 import { THREE, V, clamp01, lerp, rng, dir } from '../math.js';
 import { Skin, Body } from './body.js';
-import { ice, poly, beatNow, BEAT } from './look.js';
+import { ice, poly, beatNow, BEAT, spotColor, Halos } from './look.js';
 import { SIDES, PLATES, YMIR } from './ymirpose.js';
 
 // Everything about the glowing cracks, in one place, because they aren't settled. width: half the main crack, in
@@ -120,14 +120,17 @@ function build() {
   }
 
   // Head: bald, old and hollow, with deep eyes. The lower jaw and the beard move by themselves.
-  const HD = V(0, 24, -1.4), [fw, fd, fh] = [1.6, 1.6, 3.6], nod = -0.12, h = (x, y, z) => HD.clone().add(V(x * fw, y * fh, z * fd).applyAxisAngle(V(1, 0, 0), nod));
-  slab(pale, [[V(0, 21.8, -0.4), fw * 0.86, fd * 0.86, chest], [V(0, 22.7, -0.5), fw * 0.74, fd * 0.76, neckW], [h(0, -0.06, 0.12), fw * 0.7, fd * 0.72, W]], neckW, { n: 7 });
+  const HD = V(0, 24, -1.4), [fw, fd, fh] = [2.05, 1.95, 4.1], nod = -0.12, h = (x, y, z) => HD.clone().add(V(x * fw, y * fh, z * fd).applyAxisAngle(V(1, 0, 0), nod));
+  { // the neck under his collar glows by itself, like every giant's
+    const ring = (y, z, r, w) => ({ w, pts: Array.from({ length: 7 }, (_, i) => { const q = (i + 0.5) / 7 * 6.283; return V(Math.cos(q) * 1.95 * r, y, z + Math.sin(q) * 1.95 * r); }) });
+    pale.loft([ring(21.5, -0.4, 0.95, chest), ring(22.2, -0.45, 0.82, neckW), ring(22.9, -0.5, 0.76, neckW), ring(23.7, -0.56, 0.74, neckW), ring(24.94, -0.58, 0.76, W)], (i, k) => spotColor('nape', [0.45, 0.9, 1, 0.75][i] - 0.07 * ((k + i) % 2)));
+  }
   slab(pale, [[h(0, -0.17, 0.16), fw * 0.72, fd * 0.62], [h(0, -0.08, 0.02), fw * 0.86, fd * 0.84], [h(0, 0.24, 0), fw * 0.98, fd * 0.96], [h(0, 0.55, 0.06), fw * 0.9, fd * 0.88], [h(0, 0.78, 0.14), fw * 0.46, fd * 0.5]], W, { n: 10, turn: 0.5, rough: 0.05 });
   const eyes = new Skin(names), lids = new Skin(names);
   for (const k of [-1, 1]) {
-    pale.patch([h(k * 0.14, 0.12, -1.0), h(k * 0.18, 0.3, -1.0), h(k * 0.66, 0.32, -0.83), h(k * 0.72, 0.13, -0.8)], W, col(0x1c2f42), h(0, 0.2, 0));
-    eyes.patch([h(k * 0.24, 0.15, -1.03), h(k * 0.27, 0.26, -1.03), h(k * 0.6, 0.275, -0.92), h(k * 0.64, 0.165, -0.9)], W, LIGHT, h(0, 0.2, 0)); lids.patch([h(k * 0.2, 0.13, -1.03), h(k * 0.22, 0.29, -1.03), h(k * 0.64, 0.3, -0.9), h(k * 0.68, 0.14, -0.88)], W, SNOW, h(0, 0.2, 0));
-    slab(pale, [[h(0, 0.31, -1.12), fd * 0.17, fd * 0.24], [h(k * 0.5, 0.36, -1.1), fd * 0.2, fd * 0.3], [h(k * 1.02, 0.3, -0.62), fd * 0.1, fd * 0.14]], W, { n: 5, face: V(0, 1, 0), color: PALE[2] }); // brow
+    pale.patch([h(k * 0.1, 0.09, -1.0), h(k * 0.1, 0.25, -1.0), h(k * 0.5, 0.33, -0.91), h(k * 0.86, 0.38, -0.72), h(k * 0.8, 0.24, -0.76), h(k * 0.5, 0.13, -0.9)], W, col(0x14253a), h(0, 0.2, 0));
+    eyes.patch([h(k * 0.2, 0.125, -1.03), h(k * 0.19, 0.185, -1.03), h(k * 0.52, 0.275, -0.94), h(k * 0.77, 0.325, -0.82), h(k * 0.7, 0.26, -0.86), h(k * 0.5, 0.175, -0.945)], W, LIGHT, h(0, 0.2, 0)); lids.patch([h(k * 0.16, 0.1, -1.04), h(k * 0.16, 0.23, -1.04), h(k * 0.52, 0.3, -0.95), h(k * 0.8, 0.34, -0.82), h(k * 0.74, 0.24, -0.86), h(k * 0.5, 0.15, -0.955)], W, SNOW, h(0, 0.2, 0));
+    slab(pale, [[h(k * 0.02, 0.27, -1.14), fd * 0.18, fd * 0.2], [h(k * 0.52, 0.375, -1.1), fd * 0.22, fd * 0.24], [h(k * 1.06, 0.45, -0.62), fd * 0.13, fd * 0.14]], W, { n: 5, face: V(0, 1, 0), color: PALE[2] }); // brow
     slab(pale, [[h(k * 0.62, 0.04, -0.74), fw * 0.2, fd * 0.16], [h(k * 0.6, -0.12, -0.72), fw * 0.14, fd * 0.12]], W, { n: 5 }); // cheekbone
     slab(pale, [[h(k * 0.98, 0.26, 0.08), 0.16, 0.34], [h(k * 1.12, 0.1, 0.12), 0.14, 0.3], [h(k * 0.98, -0.02, 0.02), 0.08, 0.16]], W, { n: 5 }); // ear
     slab(pale, [[h(k * 0.06, -0.03, -1.04), 0.3, 0.24], [h(k * 0.4, -0.08, -0.98), 0.3, 0.24], [h(k * 0.72, -0.24, -0.8), 0.06, 0.06]], W, { n: 5, face: V(0, 1, 0), pal: [SNOW, PALE[2]] }); // mustache
@@ -143,7 +146,7 @@ function build() {
   for (let i = 0; i < 6; i++) { const x = (i - 2.5) * 0.24; shard(pale, B1, h(x, -0.55, -1.02 + Math.abs(x) * 0.35), V(x * 0.06, -1, -0.12), 8.4 * (0.4 + rand() * 0.22), fw * 0.14, SNOW); }
   // Horns: two great curved ones, and a few short spikes between them like a crown.
   const horns = new Skin(names);
-  for (const k of [-1, 1]) { let p = h(k * 0.72, 0.62, 0.1), a = dir(V(k, 0.75, 0.1)), R = 1.05; const l = 7.6, bend = V(-k * 0.16, 0.42, -0.06); for (let i = 0; i < 4; i++) { const q = p.clone().addScaledVector(a, l / 4); slab(horns, [[p.clone().addScaledVector(a, -0.12), R, R], [q, R * 0.76, R * 0.76]], W, { n: 6, rough: 0.08 }); p = q; a = dir(a.add(bend)); R *= 0.76; } shard(horns, W, p, a, l * 0.3, R * 0.95); }
+  for (const k of [-1, 1]) { let p = h(k * 0.72, 0.62, 0.1), a = dir(V(k, 0.75, 0.1)), R = 1.25; const l = 8, bend = V(-k * 0.16, 0.42, -0.06); for (let i = 0; i < 4; i++) { const q = p.clone().addScaledVector(a, l / 4); slab(horns, [[p.clone().addScaledVector(a, -0.12), R, R], [q, R * 0.76, R * 0.76]], W, { n: 6, rough: 0.08 }); p = q; a = dir(a.add(bend)); R *= 0.76; } shard(horns, W, p, a, l * 0.3, R * 0.95); }
   for (const [x, y, a, l, r] of [[0, 0.78, 0, 2, 0.42], [0.36, 0.74, 0.3, 1.5, 0.36], [-0.36, 0.74, -0.3, 1.5, 0.36]]) shard(horns, W, h(x, y, 0.1), V(a, 1, 0.2), l, r);
 
   // The collar, in two halves that meet behind the neck and under the beard. Each half has its own crack.
@@ -182,7 +185,7 @@ export class YmirArt {
     const wear = (g, mat) => { const q = new THREE.SkinnedMesh(g, mat); q.bind(this.body.mesh.skeleton, new THREE.Matrix4()); q.frustumCulled = false; q.castShadow = q.receiveShadow = mat === this.armor; this.group.add(q); return q; };
     this.horns = wear(m.horns, this.armor); this.eyes = wear(m.eyes, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); this.lids = wear(m.lids, this.skin); this.plates = {};
     for (const n in m.plates) this.plates[n] = { ice: wear(m.plates[n].ice, this.armor), light: wear(m.plates[n].light, new THREE.MeshBasicMaterial({ vertexColors: true, color: CRACKS.color, side: THREE.DoubleSide })), faint: wear(m.plates[n].faint, new THREE.MeshBasicMaterial({ vertexColors: true, color: CRACKS.color, side: THREE.DoubleSide })), lit: 1, on: true, breaking: 0 };
-    this.time = 0; this.shut = 0; this.lag = [0, 0]; this.pivot = new THREE.Vector3();
+    this.halos = new Halos(); scene.add(this.halos.points); this.bare = 0; this.time = 0; this.shut = 0; this.lag = [0, 0]; this.pivot = new THREE.Vector3();
   }
   // Starts a plate breaking. Its crack floods with light first, then `burst` is called with the pieces.
   crackOpen(name, burst) { const p = this.plates[name]; if (!p || !p.on || p.breaking) return false; p.breaking = 1e-4; p.burst = burst; return true; }
@@ -217,7 +220,8 @@ export class YmirArt {
       if (q.breaking) { q.breaking += dt; const u = clamp01(q.breaking / 0.22); lit = lerp(lit, 2.6, u); if (u >= 1 && q.on) { q.on = false; q.breaking = 0; if (q.burst) q.burst(this.parts(n), this.group.localToWorld(j[{ arm: 'crackArm', leg: 'crackLeg', nec: 'crackNeck' }[n.slice(0, 3)] + n.slice(-1)].clone())); } }
       q.ice.visible = q.on; q.light.visible = q.faint.visible = q.on && CRACKS.on; q.light.material.color.setRGB(...BEAT.low.map((v, i) => lerp(v, BEAT.high[i], n === 'chest' ? 0.2 : b)), THREE.LinearSRGBColorSpace).multiplyScalar(lit); if (lit > 1.2) q.light.material.color.lerp(new THREE.Color(1, 1, 1), clamp01((lit - 1.2) / 1.4));
     }
+    this.bare += ((this.plates.neckL.on || this.plates.neckR.on || y.dead ? 0 : 1) - this.bare) * (1 - Math.exp(-dt * 5)); this.halos.set('nape', this.group.localToWorld(j.neck.clone().lerp(j.chest, 0.5)), null, 9, 0.85 * this.bare); // the soft light round it, once nothing covers it
   }
   set near(v) { this.skin.userData.near.value = v; this.armor.userData.near.value = v; }
-  dispose() { this.scene.remove(this.group); this.skin.dispose(); this.eyes.material.dispose(); this.armor.dispose(); for (const n in this.plates) { this.plates[n].light.material.dispose(); this.plates[n].faint.material.dispose(); } this.body.mesh.skeleton.dispose(); }
+  dispose() { this.scene.remove(this.group, this.halos.points); this.halos.dispose(); this.skin.dispose(); this.eyes.material.dispose(); this.armor.dispose(); for (const n in this.plates) { this.plates[n].light.material.dispose(); this.plates[n].faint.material.dispose(); } this.body.mesh.skeleton.dispose(); }
 }
