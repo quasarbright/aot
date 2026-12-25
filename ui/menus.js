@@ -44,9 +44,9 @@ function fit() {
 
 // Someone who has never played or finished the tutorial starts on it.
 function first() {
-  let fresh = false; try { fresh = !localStorage.getItem('aot.taught') && !localStorage.getItem('aot.best') && !localStorage.getItem('aot.best2') && !localStorage.getItem('aot.best3'); } catch { /* private mode */ }
+  let fresh = false; try { fresh = !localStorage.getItem('jotunheim.taught') && !localStorage.getItem('jotunheim.best') && !localStorage.getItem('jotunheim.best2') && !localStorage.getItem('jotunheim.best3'); } catch { /* private mode */ }
   if (document.body.classList.contains('staged')) fresh = false; // a scene from the gym starts on Play
-  let best = 0; try { best = +localStorage.getItem('aot.best3') || 0; } catch { /* private mode */ }
+  let best = 0; try { best = +localStorage.getItem('jotunheim.best3') || 0; } catch { /* private mode */ }
   const line = document.getElementById('menuBest'); line.hidden = !best; line.textContent = `Your best score is ${best.toLocaleString('en-US')}.`;
   const play = document.getElementById('play'), tutorial = document.getElementById('tutorial'); play.classList.toggle('go', !fresh); tutorial.classList.toggle('go', fresh);
 }

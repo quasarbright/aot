@@ -25,7 +25,7 @@ test('Every move the hero has is in the gym', () => {
   for (const m of ['stand', 'run', 'jump-stand', 'jump-run', 'rise', 'fall', 'land-soft', 'land-hard', 'land-fall', 'land-rise', 'slide-front', 'slide-back', 'slide-left', 'slide-right', 'hook', 'burst-w', 'burst-a', 'burst-s', 'burst-d', 'burst-up', 'burst-down', 'spin', 'wall-left', 'wall-right', 'climb', 'kick-off', 'flip', 'thump', 'perch', 'ready-left', 'ready-right', 'cut-left', 'cut-right', 'grabbed', 'stunned', 'dead']) assert.ok(have.has(m), `no scene shows ${m}`);
 });
 test('Every attack a giant has is in the gym', () => {
-  const kinds = new Set([...src('titan.js').matchAll(/kind(?::| ===) '(\w+)'/g)].map((m) => m[1])), have = seen((r) => r.log.filter((e) => e.type === 'attack').map((e) => e.kind)); assert.ok(kinds.size >= 6, [...kinds].join());
+  const kinds = new Set([...src('giant.js').matchAll(/kind(?::| ===) '(\w+)'/g)].map((m) => m[1])), have = seen((r) => r.log.filter((e) => e.type === 'attack').map((e) => e.kind)); assert.ok(kinds.size >= 6, [...kinds].join());
   for (const k of kinds) assert.ok(have.has(k), `no scene shows a ${k}`);
 });
 test('Everything that happens on screen is in the gym', () => {

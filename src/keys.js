@@ -12,7 +12,7 @@ export const ACTIONS = [
   { id: 'slash2', name: 'Slice (Alternate)', code: 'KeyF' },
   { id: 'stop', name: 'Stop Reeling', code: 'KeyC' },
 ];
-const SAVED = 'aot.keys', now = new Map(), heard = new Set();
+const SAVED = 'jotunheim.keys', now = new Map(), heard = new Set();
 // The left and right Shift, Ctrl and Alt keys count as one.
 export const plain = (code) => (code || '').replace(/^(Shift|Control|Alt)(Left|Right)$/, '$1');
 function refuse(code) {

@@ -49,8 +49,8 @@ export class EndScene {
   at([u, y, v]) { const c = this.stones[SHOT.stone], s = SHOT.side; return V(c.x, y, c.z).addScaledVector(c.ax, u * s).addScaledVector(c.az, v * s); }
   // `rows` is what the stone says, as [label, value].
   enter(view, rows) {
-    this.leave(); this.time = 0; const s = SHOT, c = this.stones[s.stone], turn = Math.atan2(c.az.x * s.side, c.az.z * s.side), game = this.game = new Game(this.city, { seed: 3, titans: false }); view.reset();
-    game.titans = []; game.events.length = 0; game.player.reset(this.at([0, 2, 30])); game.over = { how: 'eaten', time: 0 };
+    this.leave(); this.time = 0; const s = SHOT, c = this.stones[s.stone], turn = Math.atan2(c.az.x * s.side, c.az.z * s.side), game = this.game = new Game(this.city, { seed: 3, giants: false }); view.reset();
+    game.giants = []; game.events.length = 0; game.player.reset(this.at([0, 2, 30])); game.over = { how: 'eaten', time: 0 };
     const { scene, sun } = view, fill = scene.children.find((o) => o.isHemisphereLight), sky = scene.children.find((o) => o.isGroup && o.renderOrder === -1).children.map((m) => m.material), fog = scene.fog;
     const was = { sun: sun.color.clone(), power: sun.intensity, fill: fill.intensity, fog: fog.color.clone(), near: fog.near, far: fog.far };
     sun.color.set(NIGHT.sun); sun.intensity = NIGHT.power; fill.intensity = NIGHT.fill; for (const m of sky) m.color.set(NIGHT.sky); fog.color.set(NIGHT.sky).multiplyScalar(0.8); [fog.near, fog.far] = NIGHT.fog;

@@ -112,7 +112,7 @@ function jumpOff(p, w) { p.jumpUsed = true;
 // Hanging at the end of a cable: the way out from the wall (n), the hook you hang from, and where each foot can stand on the wall, or null where there's nothing in front of it. Null when you aren't hanging, and n is null under a beam or on a pole too thin for either foot.
 export function hanging(p) {
   if (!p.hooked || p.grounded || p.wallRun || p.speed > R.hang.speed) return null;
-  let hook = null, d = R.hang.reach; for (const h of p.hooks) if (h.state === 'attached' && !h.titan && h.target.distanceTo(p.pos) < d) { hook = h; d = h.target.distanceTo(p.pos); }
+  let hook = null, d = R.hang.reach; for (const h of p.hooks) if (h.state === 'attached' && !h.giant && h.target.distanceTo(p.pos) < d) { hook = h; d = h.target.distanceTo(p.pos); }
   if (!hook) return null;
   const none = { hook: hook.target, n: null, feet: [null, null] }, faces = [dir(flat(p.forward)), dir(flat(hook.target.clone().sub(p.pos)))].map((d) => d.lengthSq() && p.world.raycast(V(p.pos.x, p.pos.y - 0.3, p.pos.z), d, 1.6, OBSTACLE)).filter(steep).map((h) => h.normal);
   if (hook.normal && Math.abs(hook.normal.y) < 0.3) faces.unshift(hook.normal);

@@ -6,5 +6,5 @@ export const unpack = (a) => { const f = (n) => !!(a[3] & (1 << n)); return { x:
 export class Recorder {
   constructor(seed, scene) { this.seed = seed; this.scene = scene || null; this.steps = []; }
   keep(input) { const a = pack(input); this.steps.push(a); return unpack(a); } // plays the rounded input, so a replay matches
-  text(game) { const p = game.player; return JSON.stringify({ seed: this.seed, scene: this.scene, end: { time: r(game.time), pos: p.pos.toArray().map(r), speed: r(p.speed), kills: game.kills, over: game.over && game.over.how, titans: game.titans.map((t) => [t.state, r(t.pos.x), r(t.pos.z)]) }, steps: this.steps }); }
+  text(game) { const p = game.player; return JSON.stringify({ seed: this.seed, scene: this.scene, end: { time: r(game.time), pos: p.pos.toArray().map(r), speed: r(p.speed), kills: game.kills, over: game.over && game.over.how, giants: game.giants.map((t) => [t.state, r(t.pos.x), r(t.pos.z)]) }, steps: this.steps }); }
 }

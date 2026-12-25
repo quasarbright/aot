@@ -9,8 +9,8 @@ export class Stage {
   constructor(city, scene) { this.city = city; this.scene = scene; this.chase = new ChaseCamera(city.world); this.reset(); }
   // Always the same seed, so a scene plays out the same way every time you watch it.
   reset() {
-    const g = this.game = new Game(this.city, { seed: 3 }), p = g.player, add = g.addTitan; let n = 0;
-    g.addTitan = (...a) => { const t = add.apply(g, a); t.id = ++n; return t; }; // giants are drawn by number, so each scene's giant looks the same every time
+    const g = this.game = new Game(this.city, { seed: 3 }), p = g.player, add = g.addGiant; let n = 0;
+    g.addGiant = (...a) => { const t = add.apply(g, a); t.id = ++n; return t; }; // giants are drawn by number, so each scene's giant looks the same every time
     this.chase.reset(p.pos, 0, -0.16); this.scene.set(g, this.chase); g.events.length = 0; this.ticks = 0;
   }
   tick() {
@@ -27,7 +27,7 @@ export class Stage {
   // Everything that happens in one play through, without drawing any of it.
   static log(city, scene) {
     const s = new Stage(city, scene), log = [], moves = new Set(), states = new Set(), n = Math.round(scene.time * 50); let far = 0;
-    for (let k = 0; k < n; k++) { for (const e of s.tick()) log.push({ ...e, tick: k + 1 }); for (const m of doing(s.game.player)) moves.add(m); for (const t of s.game.titans) states.add(t.state); far = Math.max(far, s.game.player.pos.distanceTo(V())); }
+    for (let k = 0; k < n; k++) { for (const e of s.tick()) log.push({ ...e, tick: k + 1 }); for (const m of doing(s.game.player)) moves.add(m); for (const t of s.game.giants) states.add(t.state); far = Math.max(far, s.game.player.pos.distanceTo(V())); }
     return { log, moves, states, far, stage: s };
   }
 }

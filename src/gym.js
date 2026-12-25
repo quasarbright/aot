@@ -1,5 +1,6 @@
 // The gym page: plays any staged scene through the real rules and the real drawing, from any side and at any speed.
 // main.js runs a whole game; this runs one scene over and over. `happened` and `draw` do what main.js does with each step.
+import './saves.js';
 import { V, clamp, lerp } from './math.js';
 import { RANK, TICK } from './config.js';
 import { buildCity } from './city.js';
@@ -42,12 +43,12 @@ function drawMarks() {
 
 // --- the picture -------------------------------------------------------------------------------------
 const inGame = () => angle === 'Game';
-const giants = () => info.stage.game.titans.length || info.states.size, target = () => follow || (scene.on === 'hero' ? 'hero' : scene.on);
+const giants = () => info.stage.game.giants.length || info.states.size, target = () => follow || (scene.on === 'hero' ? 'hero' : scene.on);
 // Turns the camera to the picked side, or to the scene's own angle.
 function aim() { const w = innerWidth - side; orbit.aim(stage, info, { on: target(), angle, aspect: w / innerHeight }); spots = null; dirty = true; }
 // Spots on a giant only move once a step, so the camera goes from the last one to the next, and slow motion stays smooth.
 let spots = null;
-const looks = () => { const t = stage.game.titans[0]; return !t ? 0 : scene.faces === 'body' ? t.yaw : t.yaw + t.pose.twist + t.pose.headYaw; };
+const looks = () => { const t = stage.game.giants[0]; return !t ? 0 : scene.faces === 'body' ? t.yaw : t.yaw + t.pose.twist + t.pose.headYaw; };
 function focusOn(dt) {
   const on = target(); if (!spots || spots.tick > stage.ticks || spots.tick < stage.ticks - 1) { const now = Orbit.at(stage, info, on).clone(); spots = { was: now, now, turn: looks(), turned: looks(), tick: stage.ticks }; } else if (spots.tick < stage.ticks) spots = { was: spots.now, now: Orbit.at(stage, info, on).clone(), turned: spots.turn, turn: looks(), tick: stage.ticks };
   const part = playing ? clock.part : 1; if (scene.faces && angle === 'Default') { const by = spots.turn - spots.turned; orbit.face = spots.turned + Math.atan2(Math.sin(by), Math.cos(by)) * part; }
@@ -63,7 +64,7 @@ function happened(e, quiet) {
   if (size && !calm) { if (!quiet) clock.hold(RANK.hold[size] * Math.min(1, speed)); /* no longer to the eye in slow motion, where it would look stuck */ chase.punch({ melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'spin') chase.jolt(1);
   if (e.type === 'walljump' && !calm) chase.punch(e.kind === 'flip' ? 5 : 3);
-  if (e.type === 'step') { const d = e.titan.pos.distanceTo(p.pos); if (p.grounded && d < 70 && !quietFall(e)) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed' || e.type === 'stun') chase.jolt(1.4); else if (e.type === 'tug') chase.jolt(0.35);
+  if (e.type === 'step') { const d = e.giant.pos.distanceTo(p.pos); if (p.grounded && d < 70 && !quietFall(e)) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed' || e.type === 'stun') chase.jolt(1.4); else if (e.type === 'tug') chase.jolt(0.35);
 }
 function step(quiet = false) { for (const e of stage.tick()) happened(e, quiet); }
 const lastTick = () => Math.round(scene.time * 50);

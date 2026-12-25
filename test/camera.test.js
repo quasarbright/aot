@@ -14,7 +14,7 @@ const pass = (kind, w) => {
 };
 test('a mast passing behind you does not move the camera', () => { const a = pass('mast', 1.5); assert.ok(a.jump < 0.2 && a.close > 2.9, JSON.stringify(a)); });
 test('a house passing behind you brings the camera in without one big jump, and never too close to see yourself', () => { const a = pass('hall', 12); assert.ok(a.close < 2.5 && a.close >= 2, JSON.stringify(a)); assert.ok(a.jump < 0.6, JSON.stringify(a)); });
-test('the picture holds still once you die', () => { const g = new Game(city, { seed: 1, titans: false }), p = g.player; p.prevPos.copy(p.pos).add(V(3, 0, 0)); g.die('eaten'); assert.equal(p.prevPos.distanceTo(p.pos), 0); });
+test('the picture holds still once you die', () => { const g = new Game(city, { seed: 1, giants: false }), p = g.player; p.prevPos.copy(p.pos).add(V(3, 0, 0)); g.die('eaten'); assert.equal(p.prevPos.distanceTo(p.pos), 0); });
 test('beside a roof the camera never ends up inside it, where all you would see is black', () => {
   let bad = 0, n = 0;
   for (const r of city.world.convexes.filter((c) => c.roof && c.y1 > 5).slice(0, 12)) for (const k of [1, -1]) for (const up of [-1.5, 0.5]) for (let a = 0; a < 360; a += 90) for (const tilt of [-0.4, 0.4]) {

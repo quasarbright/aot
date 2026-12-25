@@ -28,9 +28,9 @@ test('The wind-up for a dive starts as the overhead X, never as the level one', 
   const g = high(), p = g.player, art = new PlayerArt(new THREE.Scene()); p.vel.set(0, -25, -2); run(g, 1); art.update(p, 1, 1 / 60); p.vel.set(0, -25, -2); run(g, 1, () => ({ slash: true })); assert.ok(p.primed);
   for (const alpha of [0, 0.3, 0.9]) { art.update(p, alpha, 1 / 180); assert.equal(art.steep, true, String(alpha)); assert.equal(art.steeped, 1); }
 });
-const at = (off, look = FORWARD, vel = V(0, 0, 0)) => { const g = fresh(), t = g.addTitan(V(0, 0, 85), 0), p = g.player, spot = t.point('nape').clone(); t.roam = () => {}; const pos = spot.clone().add(off); p.reset(pos); for (let i = 0; i < 25; i++) { p.pos.copy(pos); p.vel.copy(vel); run(g, 1, () => ({ slash: true, look: look.clone() })); } return { g, p, t, spot }; };
+const at = (off, look = FORWARD, vel = V(0, 0, 0)) => { const g = fresh(), t = g.addGiant(V(0, 0, 85), 0), p = g.player, spot = t.point('neckSpot').clone(); t.roam = () => {}; const pos = spot.clone().add(off); p.reset(pos); for (let i = 0; i < 25; i++) { p.pos.copy(pos); p.vel.copy(vel); run(g, 1, () => ({ slash: true, look: look.clone() })); } return { g, p, t, spot }; };
 test('The swing points at the target, up, down and to the side', () => {
-  const low = at(V(0, -3, 4)), top = at(V(0, 3, 4)), left = at(V(4, 0, 4)); for (const { p } of [low, top, left]) assert.equal(p.slashTarget.part, 'nape'); assert.ok(deg(low.p.slice.pitch) > 25); assert.ok(deg(top.p.slice.pitch) < -25); assert.ok(left.p.forward.x < -0.5);
+  const low = at(V(0, -3, 4)), top = at(V(0, 3, 4)), left = at(V(4, 0, 4)); for (const { p } of [low, top, left]) assert.equal(p.slashTarget.part, 'neckSpot'); assert.ok(deg(low.p.slice.pitch) > 25); assert.ok(deg(top.p.slice.pitch) < -25); assert.ok(left.p.forward.x < -0.5);
 });
 test('Hovering, the target’s height decides the tilt', () => { assert.ok(at(V(0, -4, 3)).p.slice.tilt > 0.5); assert.ok(at(V(0, 4, 3)).p.slice.tilt < -0.5); assert.ok(Math.abs(at(V(0, 0, 4)).p.slice.tilt) < 0.2); });
 test('With the target nearly behind the camera the swing still goes forward, and doesn’t flip about', () => {
@@ -40,11 +40,11 @@ test('A swing bends smoothly toward what it really hit', () => {
   const { g, p } = flying(V(0, 0, -20)); run(g, 1); assert.ok(p.attacking); const from = p.slice.pitch; p.aimSlice(p.pos.clone().add(V(0, 3, -3))); let last = from; for (let i = 0; i < 12; i++) { p.vel.set(0, 0, 0); run(g, 1); assert.ok(Math.abs(p.slice.pitch - last) < 0.2); last = p.slice.pitch; } assert.ok(last > 0.5, String(last));
 });
 test('Readying and swinging never changes where you fly', () => {
-  const path = (slash) => { const g = fresh(V(6, 30, 150)), p = g.player; g.addTitan(V(0, 0, 120), 0).roam = () => {}; p.vel.set(-4, 4, -18); run(g, 45, (i) => ({ slash: slash && i < 25, x: 1, y: 1 })); return p.pos.clone(); }; assert.ok(path(true).distanceTo(path(false)) < 0.02);
+  const path = (slash) => { const g = fresh(V(6, 30, 150)), p = g.player; g.addGiant(V(0, 0, 120), 0).roam = () => {}; p.vel.set(-4, 4, -18); run(g, 45, (i) => ({ slash: slash && i < 25, x: 1, y: 1 })); return p.pos.clone(); }; assert.ok(path(true).distanceTo(path(false)) < 0.02);
 });
 test('In every direction the neck breaks when the axes get to it, not before', () => {
   for (const s of SCENES.filter((x) => /^slice-(?!hold)/.test(x.id))) { const g = fresh(), art = new PlayerArt(new THREE.Scene()); s.set(g); let neck, near = [], at = -1;
-    for (let i = 0; i < 80 && (at < 0 || near.length < at + 5); i++) { const t = g.titans[0]; if (t && !t.dead) neck = t.point('nape').clone(); const log = run(g, 1, () => s.act(g, {})); art.update(g.player, 1, 0.02); if (!g.player.attacking) continue; if (log.some((e) => e.type === 'kill')) at = near.length;
+    for (let i = 0; i < 80 && (at < 0 || near.length < at + 5); i++) { const t = g.giants[0]; if (t && !t.dead) neck = t.point('neckSpot').clone(); const log = run(g, 1, () => s.act(g, {})); art.update(g.player, 1, 0.02); if (!g.player.attacking) continue; if (log.some((e) => e.type === 'kill')) at = near.length;
       near.push(Math.min(...art.tips.map((tip, k) => { const b = art.hands[k]; let m = 9; for (let u = 0; u <= 1; u += 0.2) m = Math.min(m, b.clone().lerp(tip, u).distanceTo(neck)); return m; }))); }
     assert.ok(at > 0, `${s.id}: never broke`); assert.ok(near[at] < 1.8 && near[at] < Math.min(...near) + 0.75, `${s.id}: axes ${near[at].toFixed(1)} away when it broke, ${Math.min(...near).toFixed(1)} at best`); }
 });

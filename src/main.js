@@ -1,4 +1,5 @@
 // Ties it together: menus, the clock, and handing what happened to the picture, sound and HUD.
+import './saves.js';
 import { lerp } from './math.js';
 import { FEEL, FEELS, RANK, TICK } from './config.js';
 import { buildCity } from './city.js';
@@ -22,7 +23,7 @@ import { startMenus, title } from '../ui/menus.js';
 import { keysScreen } from '../ui/keys-screen.js';
 
 const $ = (id) => document.getElementById(id), canvas = $('view'), params = new URLSearchParams(location.search), scene = SCENES.find((s) => s.id === params.get('scene')), dev = params.has('dev') || !!scene;
-const store = { get(k, d) { try { const v = localStorage.getItem('aot.' + k); return v === null ? d : +v; } catch { return d; } }, set(k, v) { if (scene) return; try { localStorage.setItem('aot.' + k, v); } catch { /* private mode */ } } };
+const store = { get(k, d) { try { const v = localStorage.getItem('jotunheim.' + k); return v === null ? d : +v; } catch { return d; } }, set(k, v) { if (scene) return; try { localStorage.setItem('jotunheim.' + k, v); } catch { /* private mode */ } } };
 
 // A scene opened from the gym starts on its own name, and leads back to its place in the gym.
 if (scene) {
@@ -79,7 +80,7 @@ function boot() {
   addEventListener('keydown', (e) => { if (e.code === 'Tab') document.body.classList.add('keyboard'); }); addEventListener('mousedown', () => document.body.classList.remove('keyboard'));
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('The 3D view stopped working. Reload to keep playing.', true); });
   if (params.has('dev')) { $('devRow').hidden = false; $('copyRun').onclick = () => navigator.clipboard.writeText(tape ? tape.text(game) : '').then(() => { $('copyRun').textContent = 'Copied'; setTimeout(() => { $('copyRun').textContent = 'Copy State and Moves'; }, 1500); }); }
-  if (dev) window.aot = { get game() { return game; }, view, chase, input, hud, step: frame, city };
+  if (dev) window.jotun = { get game() { return game; }, view, chase, input, hud, step: frame, city };
   if (fps) { fps.id = 'fps'; document.body.append(fps); }
   requestAnimationFrame(loop);
 }
@@ -137,7 +138,7 @@ function happened(e) {
   if (size && !calm()) { steps.hold(RANK.hold[size]); chase.punch({ melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'spin') chase.jolt(1);
   if (e.type === 'walljump' && !calm()) chase.punch(e.kind === 'flip' ? 5 : 3);
-  if (e.type === 'step') { const d = e.titan.pos.distanceTo(p.pos); if (p.grounded && d < 70 && !quietFall(e)) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed' || e.type === 'stun') chase.jolt(1.4); else if (e.type === 'tug') chase.jolt(0.35);
+  if (e.type === 'step') { const d = e.giant.pos.distanceTo(p.pos); if (p.grounded && d < 70 && !quietFall(e)) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed' || e.type === 'stun') chase.jolt(1.4); else if (e.type === 'tug') chase.jolt(0.35);
 }
 // One screen frame: turn the view at once, then run the physics steps that have come due.
 function frame(raw, now = Infinity) {

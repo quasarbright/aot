@@ -37,7 +37,7 @@ export function buildCity() {
     if (pos.y > 84) { pos.y = 84; vel.y = Math.min(0, vel.y); }
   };
   const world = new World([...houses, ...extras, ...pines, ...wall, ...gate], bounds);
-  return { world, houses, extras, pines, wall, gate, nodes: streetNodes(), playerSpawn: V(0, WALL_HEIGHT + 1.03, 209), titanSpawns: spawns };
+  return { world, houses, extras, pines, wall, gate, nodes: streetNodes(), playerSpawn: V(0, WALL_HEIGHT + 1.03, 209), giantSpawns: spawns };
 }
 
 // Can something this wide walk straight from a to b?
