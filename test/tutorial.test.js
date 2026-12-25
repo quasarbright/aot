@@ -28,9 +28,18 @@ test('One tap lights the first key, then it goes out', () => { const { g, t, go 
 test('Tapping too slowly says so, and the late tap still starts a new pair', () => { const { g, t, go } = lesson('burst'); air(g); go(24, taps(2, 22)); assert.equal(t.slip, 'slow'); assert.equal(t.taps, 1); go(6, taps(4)); assert.equal(t.taps, 2); });
 test('A double tap on the ground says to hook something first', () => { const { t, go } = lesson('burst'); go(30); go(8, taps(1, 5)); assert.equal(t.slip, 'ground'); assert.equal(t.ending, null); });
 test('A double tap with no gas says so', () => { const { g, t, go } = lesson('burst'); air(g); g.player.tank = 0; go(8, taps(1, 5)); assert.equal(t.slip, 'empty'); });
-test('Steering in the air takes three hooks in new places, and landing starts it over', () => {
-  const { g, t } = lesson('air'), at = (grounded, ...zs) => { g.player.grounded = grounded; t.step.tick(t, g, {}, zs.map((z) => ({ type: 'attach', point: V(0, 9, z) }))); };
-  at(false, 0, 2); assert.equal(t.count, 1); at(false, 20); assert.equal(t.count, 2); at(true); assert.equal(t.count, 0); assert.ok(t.note); at(false, 0, 20, 40); assert.ok(t.ending !== null);
+test('Steering in the air takes two hooks in new places, and every hook that does not count says why', () => {
+  const { g, t } = lesson('air'), at = (grounded, ...es) => { g.player.grounded = grounded; t.step.tick(t, g, {}, es.map((e) => ({ type: 'attach', ...e }))); }, z = (n) => ({ point: V(0, 9, n) });
+  at(false, z(0)); assert.equal(t.count, 1); at(false, z(2)); assert.equal(t.count, 1); assert.match(t.note, /Too close/); at(false, { ...z(40), titan: {} }); assert.equal(t.count, 1); assert.match(t.note, /giant/);
+  at(true); assert.equal(t.count, 0); assert.match(t.note, /landed/); at(false, z(0), z(20)); assert.ok(t.ending !== null);
+});
+test('Hanging still with the reel stopped says to swing', () => { const { g, t } = lesson('stop'), p = g.player; p.hooks[0].state = 'attached'; p.grounded = false; p.vel.set(0, 0, 0); for (let i = 0; i < 50; i++) t.step.tick(t, g, input(p, { stop: true }), []); assert.match(t.note, /hanging still/); assert.equal(t.ending, null); });
+test('Bursting before the hand comes says it was too early', () => { const { g, t } = lesson('dodge'); g.player.reset(V(0, 9, 82)); t.step.tick(t, g, input(g.player), [{ type: 'burst', key: 'd' }]); assert.match(t.note, /Too early/); });
+test('A giant you lost turns up on a street near you, facing you when it hunts and away when it does not', () => {
+  for (const id of ['dodge', 'hand', 'legs', 'neck']) for (const at of [V(90, 1.03, -60), V(-80, 1.03, 150), V(0, 1.03, 190)]) {
+    const { g, t, go } = lesson(id); g.player.reset(at); const was = t.giant; for (let i = 0; i < 250 && t.giant === was; i++) go(1); const G = t.giant, d = G.pos.distanceTo(g.player.pos); assert.notEqual(G, was, id); assert.ok(d > 20 && d < 55, String(d)); assert.equal(g.titans.length, 1);
+    assert.ok(id === 'dodge' || id === 'hand' ? Math.abs(G.facing(g.player.pos)) < 0.5 : Math.abs(G.facing(g.player.pos)) > 2.6, id);
+  }
 });
 test('The right hook counts even when the left one has already pulled you to a wall', () => { const { t, go } = lesson('right'); go(200, (i) => ({ look: V(-0.4, 0.3, -0.85).normalize(), hooks: [true, i > 90], reel: true })); assert.ok(t.ending !== null || t.step.id === 'air'); });
 test('Hooking a house with forward held runs up its wall, and jump leaves it', () => {
