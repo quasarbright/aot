@@ -3,7 +3,7 @@ import { V, clamp01, dir } from '../math.js';
 
 const THICK = { up: 0.05, fore: 0.045, haft: 0.02, head: 0.02, skull: 0.15, torso: 0.12, thigh: 0.07 }, ROOM = 0.012;
 // The nearest points of two straight pieces.
-function nearest([p, q], [a, b]) {
+export function nearest([p, q], [a, b]) {
   const u = q.clone().sub(p), v = b.clone().sub(a), r = p.clone().sub(a), A = u.dot(u), E = v.dot(v), f = v.dot(r), c = u.dot(r), B = u.dot(v), D = A * E - B * B;
   let s = D > 1e-9 ? clamp01((B * f - c * E) / D) : 0, t = E > 1e-9 ? (B * s + f) / E : 0; if (t < 0) { t = 0; s = A > 1e-9 ? clamp01(-c / A) : 0; } else if (t > 1) { t = 1; s = A > 1e-9 ? clamp01((B - c) / A) : 0; }
   return { on: p.clone().addScaledVector(u, s), off: a.clone().addScaledVector(v, t), u, v };

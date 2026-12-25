@@ -6,7 +6,7 @@ import { pace } from '../wallrun.js';
 import { Skin, Body, mirror, around } from './body.js';
 import { poly } from './look.js';
 import { stowed, ringAt as ropeRing } from './hook.js';
-import { part as untangle } from './apart.js';
+import { nearest, part as untangle } from './apart.js';
 import { hang, pointing, clear, miss, strain, ARM } from './ropes.js';
 
 // About six heads tall, slim, in a short plum coat with white fur, an iron cap and an orange scarf, with a
@@ -558,6 +558,12 @@ export class PlayerArt {
         if (r.stow) {
           const to = way.clone().applyQuaternion(about), u = smooth(r.stow / 0.5), turn = facing(to, edge.clone().applyQuaternion(about)), round = facing(dir(V(side, 0.1, 0.35)).applyQuaternion(about), V(0, -1, 0).applyQuaternion(about));
           if (p.grounded) { const low = at.y + Math.min(...AXE_ENDS.map((c) => c.clone().applyQuaternion(turn).y)); at.addScaledVector(to, -Math.max(0, -1 - low) / Math.max(0.3, -to.y)); } // low on her knees they ride higher, out of the snow
+          for (let n = 0; n < 12; n++) { // held off her legs, her other arm and the axe in it, by swinging a little in its loops
+            const on = (y, z) => V(0, y, z).applyQuaternion(turn).add(at), mine = [[on(0, 0.1), on(0, -0.97)], [on(-0.18, -0.72), on(-0.21, -0.9)]], other = this.blades[1 - i], F = 'LR'[1 - i]; let most = 0, push = null;
+            const near = ['L', 'R'].flatMap((q) => [[j['hip' + q].clone().lerp(j['knee' + q], 0.3), j['knee' + q], 0.1], [j['knee' + q], j['ankle' + q], 0.085]]); near.push([j['elbow' + F], j['wrist' + F], 0.075]); if (!this.ropes[1 - i].stow) near.push([0.1, -0.97].map((z) => V(0, 0, z).applyQuaternion(other.quaternion).add(other.position)).concat(0.06));
+            for (const m of mine) for (const [a, b, room] of near) { const c = nearest(m, [a, b]), off = c.on.clone().sub(c.off), deep = room - off.length(); if (deep > most) { most = deep; push = [c.on, dir(off)]; } }
+            if (!push) break; if (p.sliding && push[1].y > 0.2 || push[1].dot(to) < -0.45) { at.addScaledVector(to, -most * 1.2); continue; } /* her heels are under it: it rides up */ const arm = push[0].clone().sub(at); if (arm.length() < 0.25) { at.addScaledVector(push[1], most); continue; } turn.premultiply(new THREE.Quaternion().setFromUnitVectors(dir(arm), dir(arm.clone().addScaledVector(push[1], most * 1.1))));
+          }
           if (u < 0.5) g.quaternion.slerp(round, u * 2); else g.quaternion.copy(round).slerp(turn, u * 2 - 1); // round the outside of the shoulder, never through her
           g.position.lerp(at, smooth((r.stow - 0.3) / 0.2));
         }
