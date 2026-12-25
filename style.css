@@ -1,4 +1,4 @@
-/* Ymirfall's screens: ice lettering, a hook for your choice and plain timber over the game's own picture. ui/carve.js draws the shapes. */
+/* Jotunheim Offensive's screens: ice lettering, a hook for your choice and plain timber over the game's own picture. ui/carve.js draws the shapes. */
 @font-face { font-family: Cut; src: url(ui/cut.woff2) format('woff2'); font-display: block; unicode-range: U+20-6C, U+6E-7E, U+2019; } /* no m: "166 m" reads as meters in the small font */
 @font-face { font-family: Barlow; font-weight: 600; src: url(ui/barlow-600.woff2) format('woff2'); }
 @font-face { font-family: Barlow; font-weight: 700; src: url(ui/barlow-700.woff2) format('woff2'); }
@@ -66,7 +66,7 @@ body.calm #grip kbd { animation: none; }
 .screen { display: none; position: absolute; left: 64px; top: 44px; flex-direction: column; align-items: flex-start; }
 [data-screen=loading] .for-loading, [data-screen=fail] .for-fail, [data-screen=over] .for-over, [data-screen=taught] .for-taught, body:not([data-panel])[data-screen=menu] .for-menu, body:not([data-panel])[data-screen=pause] .for-pause, [data-panel=controls]:is([data-screen=menu], [data-screen=pause]) .in-controls, [data-panel=settings]:is([data-screen=menu], [data-screen=pause]) .in-settings { display: flex; }
 .screen h1, .screen h2, .screen p { margin: 0; } .screen h1 { line-height: 0; } h2 .line { display: block; } h2 .carve, .item .carve, .slab svg { display: block; } h2 .line + .line { margin-top: 26px; }
-.logo { width: 548px; height: auto; margin-left: -1px; }
+.logo { width: 470px; height: auto; margin-left: 34px; }
 .goal { margin: 14px 0 0 62px !important; font-size: 21px; font-weight: 700; }
 .items { display: flex; flex-direction: column; align-items: flex-start; margin-top: 40px; }
 .item { position: relative; height: 82px; padding: 0; border: 0; background: none; cursor: pointer; } .item:focus { outline: none; }
