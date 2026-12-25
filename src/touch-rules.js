@@ -36,7 +36,7 @@ export class Tether {
       if (had && i < 0) { this.missed = true; continue; } // nothing to catch, so hold on to what you have
       if (i >= 0) this.hand = i; gap = !!had; this.want = { hand: this.hand, out: false, left: TOUCH.grace };
     }
-    input.hooks = p.hooks.map((_, i) => !gap && this.want?.hand === i); // let go for a step before it's shot again
+    input.cutDrops = true; input.hooks = p.hooks.map((_, i) => !gap && this.want?.hand === i); // let go for a step before it's shot again
   }
 }
 

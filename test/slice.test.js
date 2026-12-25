@@ -22,7 +22,7 @@ test('The swing uses the tilt you saw while holding, whatever happens after you 
   const { g, p } = flying(V(0, -25, -2)), held = { ...p.slice }; for (let i = 0; i < 10; i++) { p.vel.set(0, 20, -10); run(g, 1); assert.ok(p.attacking); for (const n of ['tilt', 'pitch', 'yaw', 'side']) assert.ok(Math.abs(p.slice[n] - held[n]) < 0.02, n); }
 });
 test('A quick tap takes its direction at once', () => {
-  const g = high(), p = g.player; p.vel.set(0, -25, -2); run(g, 1); p.vel.set(0, -25, -2); run(g, 1, () => ({ slashTap: true })); assert.ok(p.attacking); assert.ok(deg(p.slice.tilt) < -80, String(deg(p.slice.tilt)));
+  const g = high(), p = g.player; p.vel.set(0, -25, -2); run(g, 1); p.vel.set(0, -25, -2); run(g, 1, () => ({ slashTap: true })); assert.ok(p.primed); assert.ok(deg(p.slice.tilt) < -80, String(deg(p.slice.tilt)));
 });
 const at = (off, look = FORWARD, vel = V(0, 0, 0)) => { const g = fresh(), t = g.addTitan(V(0, 0, 85), 0), p = g.player, spot = t.point('nape').clone(); t.roam = () => {}; const pos = spot.clone().add(off); p.reset(pos); for (let i = 0; i < 25; i++) { p.pos.copy(pos); p.vel.copy(vel); run(g, 1, () => ({ slash: true, look: look.clone() })); } return { g, p, t, spot }; };
 test('The swing points at the target, up, down and to the side', () => {
