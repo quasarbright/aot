@@ -38,7 +38,7 @@ function boot() {
     for (const box of document.querySelectorAll('.settings')) { const l = document.createElement('label'), e = document.createElement('input'), o = document.createElement('output'); Object.assign(e, { type: 'range', min, max, value: settings[key], className: key, oninput: () => set(e.value) }); o.textContent = settings[key]; l.append(name, e, o); box.append(l); all.push([e, o]); }
   }
   // Yes or no settings, on the start and pause screens. Less flashing and shaking means no flashes, shake or stopping, and starts on when the computer asks for less motion.
-  for (const [key, name, d, use] of [['snap', 'Snap hooks to giants', 1, (v) => { input.snap = v; }], ['calm', 'Less flashing and shaking', matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0, (v) => { view.calm = chase.calm = hud.effects.calm = v; }]]) {
+  for (const [key, name, d, use] of [['snap', 'Snap hooks to giants', 1, (v) => { input.snap = v; }], ['calm', 'Less flashing and shaking', matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0, (v) => { view.calm = chase.calm = hud.effects.calm = v; document.body.classList.toggle('calm', v); }]]) {
     const boxes = [], set = (v) => { settings[key] = v ? 1 : 0; store.set(key, settings[key]); use(!!v); for (const b of boxes) b.checked = !!v; };
     for (const box of document.querySelectorAll('.settings')) { const l = document.createElement('label'), b = document.createElement('input'); l.className = 'tick'; b.type = 'checkbox'; b.onchange = () => set(b.checked); l.append(name, b); box.append(l); boxes.push(b); }
     set(store.get(key, d));

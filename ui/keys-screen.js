@@ -9,7 +9,7 @@ export function keysScreen() {
   const draw = () => {
     $('#resetKeys').disabled = isDefault();
     for (const [id, k] of rows) k.textContent = label(codeOf(id)); const run = ['forward', 'left', 'back', 'right'].map((id) => cap(codeOf(id)));
-    bursts.innerHTML = `<b>Bursts</b><p>A burst throws you hard one way. It only works in the air, and each one uses stamina.</p><p>Tap ${run[0]} twice, fast, to burst forward. Do the same with ${run[1]} ${run[2]} ${run[3]} to burst left, back or right.</p>`;
+    bursts.innerHTML = `<b>Bursts</b><p>A burst throws you hard one way. Tap ${run[0]} twice, fast, while in the air to burst forward. ${run[1]} ${run[2]} ${run[3]} work the same way.</p><p>Every burst uses gas, and so do ${cap(codeOf('burstUp'))} and ${cap(codeOf('burstDown'))}. Nothing else does.</p>`;
   };
   const stop = () => { asking = null; delete body.dataset.asking; draw(); };
   function ask(id, k) { stop(); asking = id; body.dataset.asking = id; k.textContent = 'Press a key'; said.textContent = 'Press the new key or mouse button. Esc cancels.'; }

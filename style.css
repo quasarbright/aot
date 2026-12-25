@@ -32,8 +32,12 @@ kbd { display: inline-block; min-width: 32px; padding: 2px 9px 3px; background: 
 #burst.low i i { background: linear-gradient(176deg, #ffe2a0 38%, #ffb52e 39% 72%, #ff7a1f 73%); }
 #burst.flash .rim { animation: empty .5s; } @keyframes empty { 0%, 60% { stroke: #ff5a2e; } }
 /* the tutorial's double-tap prompt: data-state is waiting, one, done or late */
-#taps { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; paint-order: stroke; -webkit-text-stroke: 6px var(--navy); } #taps kbd { min-width: 52px; padding: 8px 12px 9px; font-size: 24px; line-height: 30px; } #taps span { margin-left: 10px; }
-#taps[data-state=one] kbd:first-child, #taps[data-state=done] kbd { background: var(--ember); box-shadow: 0 3px 0 #c97a12; } #taps[data-state=late] kbd { background: #9fb2c6; box-shadow: 0 3px 0 #5f7890; animation: late .3s; } @keyframes late { 25%, 75% { transform: translateX(-5px); } 50% { transform: translateX(5px); } }
+#taps { position: absolute; left: 50%; bottom: 66px; width: max-content; max-width: 92vw; transform: translateX(-50%); text-align: center; font-size: 21px; font-weight: 700; } #taps span { display: block; margin-top: 10px; paint-order: stroke; -webkit-text-stroke: 6px var(--navy); }
+#taps kbd { min-width: 56px; margin: 0 5px; padding: 8px 14px 9px; font-size: 25px; line-height: 30px; box-shadow: 0 0 0 3px var(--navy), 0 5px 0 2px #8fb2d2; }
+#taps[data-state=one] kbd:first-child, #taps[data-state=done] kbd { background: var(--ember); box-shadow: 0 0 0 3px var(--navy), 0 5px 0 2px #c97a12; }
+#taps[data-state=waiting] kbd { animation: press 1.8s infinite; } #taps[data-state=waiting] kbd + kbd { animation-delay: .22s; } @keyframes press { 0%, 10%, 100% { transform: none; background: #f4faff; } 3%, 7% { transform: translateY(4px); background: var(--ember); } }
+#taps[data-state=late] kbd { animation: late .3s; } @keyframes late { 25%, 75% { transform: translateX(-5px); } 50% { transform: translateX(5px); } } body.calm #taps[data-state=late] kbd { animation: none; }
+body.teaching .tally, body.teaching #burst em { display: none; }
 #cross, .mark { --s: 40px; width: var(--s); height: var(--s); margin: calc(var(--s) / -2); }
 #cross { transform: translate(50vw, 50dvh); } #cross path { fill: #fff; } #cross path, .mark .reach, #finder path { stroke: var(--navy); stroke-width: 3.5; paint-order: stroke; stroke-linejoin: round; }
 .mark, #nape { filter: drop-shadow(1.2px 0 0 var(--navy)) drop-shadow(-1.2px 0 0 var(--navy)) drop-shadow(0 1.2px 0 var(--navy)) drop-shadow(0 -1.2px 0 var(--navy)); }
@@ -47,7 +51,7 @@ kbd { display: inline-block; min-width: 32px; padding: 2px 9px 3px; background: 
 #shout b { font: 400 clamp(34px, 5vw, 72px)/1.15 Cut; -webkit-text-stroke: 12px var(--navy); } #shout span { font-size: 22px; font-weight: 700; -webkit-text-stroke: 6px var(--navy); }
 #shout.on { animation: shout 1.5s forwards; } #shout.good b { color: #ffe2a0; } #shout.bad b { color: #ffb52e; } #shout.quiet b { font-size: 34px; } #shout.quiet span { font-size: 20px; }
 @keyframes shout { 0% { opacity: 0; transform: scale(1.2); } 9% { opacity: 1; transform: none; } 65% { opacity: 1; } 100% { opacity: 0; } }
-#hint, #note, #tip { position: absolute; left: 50%; top: 26px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 480px); text-align: center; font-size: 21px; font-weight: 700; opacity: 0; transition: opacity .25s; } #hint kbd { margin: 0 5px; }
+#hint, #note, #tip { position: absolute; left: 50%; top: 26px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 480px); text-align: center; font-size: 21px; font-weight: 700; opacity: 0; transition: opacity .25s; } #hint kbd { margin: 0 5px; } #hint { padding: 8px 70px; margin-top: -8px; font-size: 23px; background: radial-gradient(closest-side, #14263dc0 45%, transparent); }
 #hint.on { opacity: 1; } #hint.covered { opacity: 0; transition: none; } #tip.on { animation: note 1.8s forwards; } #note { top: 84px; } #note.on { animation: note 6s forwards; }
 @keyframes note { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
 
@@ -81,7 +85,7 @@ kbd { display: inline-block; min-width: 32px; padding: 2px 9px 3px; background: 
 @media (prefers-reduced-motion: reduce) { .rope, .on > .rope { transition: none; } .item.on .ember { animation: none; } }
 .settings .tick { grid-template-columns: 206px 224px 44px; } .tick input { width: 30px; height: 30px; margin: 0; -webkit-appearance: none; appearance: none; background: var(--navy); box-shadow: 0 0 0 3px var(--rim); cursor: pointer; }
 .tick input:checked { background: var(--navy) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cpath d='M4 15L9 10L13 15L22 4L27 8L14 25Z' fill='%23ffb52e'/%3E%3C/svg%3E"); } .tick input:focus { outline: none; }
-.for-pause, .for-taught { top: 70px; } .for-taught h2 { margin-left: 62px; } .for-taught p { margin: 40px 0 0 62px; max-width: 560px; font-size: 21px; font-weight: 700; } .for-pause h2 { margin-left: 62px; } .for-pause .items { margin-top: 20px; } #stuck { margin: 18px 0 0 62px; font-size: 20px; } #devRow { margin: 12px 0 0 62px; }
+.for-pause, .for-taught { top: 70px; } .for-taught h2 { margin-left: 62px; } .for-taught p { margin: 40px 0 0 62px; max-width: 560px; font-size: 21px; font-weight: 700; text-wrap: balance; } .for-pause h2 { margin-left: 62px; } .for-pause .items { margin-top: 20px; } #stuck { margin: 18px 0 0 62px; font-size: 20px; } #devRow { margin: 12px 0 0 62px; }
 .plain, .feels button { height: 40px; padding: 0 16px; border: 0; background: #8a5a40; color: #fff; font: 700 16px var(--font-ui); white-space: nowrap; cursor: pointer; } .plain:disabled { opacity: .55; cursor: default; } .plain:not(:disabled):hover, .feels button:hover, .plain:focus-visible { background: #a46e4f; outline: none; }
 .feels { display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 10px; margin: 12px 0 6px; } .feels .picked { box-shadow: inset 0 0 0 3px var(--ember); } .feels button { padding: 0 8px; } .feels kbd { min-width: 22px; padding: 0 5px; }
 
