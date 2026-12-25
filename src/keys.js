@@ -7,11 +7,10 @@ export const ACTIONS = [
   { id: 'right', name: 'Move right', code: 'KeyD' },
   { id: 'hookL', name: 'Left hook', code: 'Mouse0' },
   { id: 'hookR', name: 'Right hook', code: 'Mouse2' },
-  { id: 'jump', name: 'Jump, or burst up in the air', code: 'Space' },
+  { id: 'jump', name: 'Jump', code: 'Space' },
   { id: 'slash', name: 'Slash', code: 'KeyF' },
   { id: 'stop', name: 'Stop reeling', code: 'KeyC' },
-  { id: 'giants', name: 'Aim hooks at giants only', code: 'Shift' },
-  { id: 'burstDown', name: 'Burst down', code: MAC ? 'Control' : 'KeyQ' }, // off a Mac, Ctrl and W together close the tab
+  { id: 'burstDown', name: 'Burst down', code: 'Shift' },
 ];
 const SAVED = 'aot.keys', now = new Map(), heard = new Set();
 // The left and right Shift, Ctrl and Alt keys count as one.
@@ -19,6 +18,7 @@ export const plain = (code) => (code || '').replace(/^(Shift|Control|Alt)(Left|R
 function refuse(code) {
   if (!code || code === 'Unidentified') return 'The browser can’t tell which key that is.';
   if (code === 'Escape') return 'Esc always pauses.';
+  if (/^(Numpad)?Enter$/.test(code)) return 'Enter skips lessons in the tutorial.';
   if (/^(Meta|OS)/.test(code)) return `The ${MAC ? 'Command' : 'Windows'} key belongs to your computer.`;
   if (code === 'Control' && !MAC) return 'Ctrl can’t be used here, because Ctrl+W closes the tab.';
   if (/^(F\d+|Tab|PrintScreen|ContextMenu|CapsLock|NumLock|ScrollLock|Fn.*)$/.test(code)) return 'Your browser or computer uses that key.';
@@ -44,7 +44,7 @@ export function bind(id, raw) {
 }
 export function resetKeys() { reset(); changed(); }
 export function onKeys(fn) { heard.add(fn); return () => heard.delete(fn); }
-const NAMES = { Mouse0: 'Left Mouse', Mouse1: 'Middle Mouse', Mouse2: 'Right Mouse', Mouse3: 'Mouse 4', Mouse4: 'Mouse 5', Control: 'Ctrl', Alt: MAC ? 'Option' : 'Alt', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: '’', Backquote: '`', Backslash: '\\', Comma: ',', Period: '.', Slash: '/' };
+const NAMES = { Mouse0: 'Left Mouse', Mouse1: 'Middle Mouse', Mouse2: 'Right Mouse', Mouse3: 'Mouse 4', Mouse4: 'Mouse 5', Control: 'Ctrl', Alt: MAC ? 'Option' : 'Alt', ArrowUp: 'Up Arrow', ArrowDown: 'Down Arrow', ArrowLeft: 'Left Arrow', ArrowRight: 'Right Arrow', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: '’', Backquote: '`', Backslash: '\\', Comma: ',', Period: '.', Slash: '/' };
 // What to call a key on the screen.
 export const label = (raw) => { const code = plain(raw); return NAMES[code] || code.replace(/^(Key|Digit)/, '').replace(/^Numpad(.+)/, 'Numpad $1').replace(/([a-z])([A-Z])/g, '$1 $2'); };
 export const keyName = (id) => label(codeOf(id));
