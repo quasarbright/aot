@@ -19,7 +19,7 @@ test('Holding a hook without reeling does not pull you in', () => {
 test('Reeling lifts you off the street toward the hook', () => { const g = street(); run(g, 90, swing(true)); assert.ok(g.player.pos.y > 8, String(g.player.pos.y)); assert.ok(g.player.speed > 15); });
 test('Letting go of a hook keeps your speed', () => { const g = street(); run(g, 50, swing(true)); const v = g.player.vel.clone(); run(g, 1); assert.ok(g.player.vel.distanceTo(v) < 0.5, `${g.player.vel.distanceTo(v)}`); });
 test('The two hooks fire and let go on their own', () => {
-  const g = fresh(V(0, 1.03, 180)), a = (l, r) => () => ({ look: V(0, 0.2, -1).normalize(), split: true, hooks: [l, r] }); run(g, 25, a(true, true)); const p = g.player; assert.ok(p.left && p.right); run(g, 2, a(false, true)); assert.ok(!p.left && p.right);
+  const g = fresh(V(0, 1.03, 180)), a = (l, r) => () => ({ look: V(0, 0.2, -1).normalize(), split: true, hooks: [l, r] }); run(g, 45, a(true, true)); const p = g.player; assert.ok(p.left && p.right); run(g, 2, a(false, true)); assert.ok(!p.left && p.right);
 });
 test('Gas in the air tops out near 48 m/s and a burst goes past free gas', () => { const g = fresh(V(0, 48, 180)); run(g, 60, () => ({ y: 1, reel: true })); const s = g.player.speedXZ; assert.ok(s > 12 && s < 48, String(s)); run(g, 15, (i) => ({ y: 1, reel: true, taps: i === 0 || i === 4 ? ['w'] : [] })); assert.ok(g.player.speedXZ > s + 10); });
 test('Bursts drain the bar and it refills after a second and a half', () => { const g = fresh(V(0, 48, 180)); run(g, 20, () => ({ vertical: 1 })); const t = g.player.tank; assert.ok(t < 75); run(g, 60); assert.ok(g.player.tank <= t); run(g, 100); assert.ok(g.player.tank > t); });

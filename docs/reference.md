@@ -61,4 +61,4 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 ## Controls
 
 Same keys as the reference: WASD, left and right mouse for the hooks, Space to jump and reel, left Shift
-to split the hooks, Q and E for down and up bursts, F to attack. C, for hooking only titans, is new here.
+to split the hooks, Q and E for down and up bursts, F to attack. C holds the titan-only hook aim, which the reference also has.
