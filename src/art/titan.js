@@ -60,6 +60,11 @@ function build(look) {
     skin.spike([c(0.3, 3.5, 0.72), c(1.05, 3.45, 0.68), c(0.95, 2.6, 0.7), c(0.42, 2.7, 0.74)], c(0.72, 3.15, 1.04), { chest: 1 }, tones[1]);
   }
 
+  // The weak spot: a raw red welt down the back of the neck, the only thing in the game in this color.
+  const welt = new THREE.Color(0xe8301f), core = V(0, j.nape.y, -0.4), back = (x, y, z) => V(x, j.nape.y + y, z), wn = { chest: 0.4, neck: 0.6 };
+  skin.patch([back(0, -0.62, 0.67), back(0.3, -0.12, 0.62), back(0, -0.1, 0.72)], wn, welt, core); skin.patch([back(0, -0.62, 0.67), back(-0.3, -0.12, 0.62), back(0, -0.1, 0.72)], wn, welt.clone().multiplyScalar(0.86), core);
+  skin.patch([back(0, 0.58, 0.68), back(0.3, -0.12, 0.62), back(0, -0.1, 0.72)], wn, welt.clone().multiplyScalar(1.12), core); skin.patch([back(0, 0.58, 0.68), back(-0.3, -0.12, 0.62), back(0, -0.1, 0.72)], wn, welt, core);
+
   // Head.
   const N = j.neck, h = (x, y, z) => by(N, x * BIG, y * BIG, z * BIG), W = { head: 1 };
   skin.loft(HEAD.map(([y, half]) => mirror(half, y * BIG, y < 0 ? { neck: 0.5, head: 0.5 } : W, y < 0 ? 1.06 : BIG, N)), sided((i, m) => (i >= 1 && i <= 3 && m === 1 ? warm.clone().lerp(base, 0.55) : tone())));
@@ -121,7 +126,7 @@ export class TitanArt {
   constructor(scene, id = 0) {
     const i = id % LOOKS.length, look = LOOKS[i], m = cache[i] || (cache[i] = build(look));
     this.material = toon({ vertexColors: true, flat: true }); this.body = new Body(m.geometry, this.material, PARTS, m.bind); this.group = this.body.group; scene.add(this.group); this.scene = scene;
-    outlined(this.body.mesh, 0.035);
+    outlined(this.body.mesh, 0.035, 0.0016);
     const at = (x, y, z) => m.bind.neck.clone().add(V(x, y, z).multiplyScalar(BIG)), W = 0.5 * look.grin;
     // A mouth full of square teeth that opens when it reaches for you.
     const dark = new THREE.MeshBasicMaterial({ color: m.dark }), white = toon({ color: m.white, flat: true }), lip = toon({ color: m.gum, flat: true });

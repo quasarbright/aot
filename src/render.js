@@ -15,12 +15,12 @@ class Puffs {
     this.mesh.material.onBeforeCompile = (s) => { s.vertexShader = 'attribute float fade; varying float vFade;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFade = fade;'); s.fragmentShader = 'varying float vFade;\n' + s.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a *= vFade;'); };
     this.mesh.frustumCulled = false; this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); scene.add(this.mesh); this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.c = new THREE.Color();
   }
-  add(p, v, { size = 0.3, grow = 1, life = 0.6, color = 0xffffff, alpha = 0.8, drop = 0, drag = 2 }) { const o = this.list[this.i = (this.i + 1) % this.n]; Object.assign(o, { p: p.clone(), v: v.clone(), size, grow, life, max: life, color, alpha, drop, drag, spin: Math.random() * 6 }); }
+  add(p, v, { size = 0.3, grow = 1, life = 0.6, color = 0xffffff, alpha = 0.8, drop = 0, drag = 2, puff = false }) { const o = this.list[this.i = (this.i + 1) % this.n]; Object.assign(o, { p: p.clone(), v: v.clone(), size, grow, life, max: life, color, alpha, drop, drag, puff, spin: Math.random() * 6 }); }
   update(dt) {
     this.list.forEach((o, i) => {
       if (o.life > 0) { o.life -= dt; o.v.multiplyScalar(Math.exp(-o.drag * dt)); o.v.y -= o.drop * dt; o.p.addScaledVector(o.v, dt); if (o.p.y < 0.05) { o.p.y = 0.05; o.v.set(0, 0, 0); } }
-      const t = o.life > 0 ? 1 - o.life / o.max : 1, s = o.life > 0 ? o.size + o.grow * t : 0;
-      this.q.setFromAxisAngle(V(0.6, 0.8, 0), (o.spin || 0) + t); this.m.compose(o.p || V(), this.q, V(s, s, s)); this.mesh.setMatrixAt(i, this.m); this.fade.array[i] = o.life > 0 ? o.alpha * (1 - t) : 0; if (o.color !== undefined) this.mesh.setColorAt(i, this.c.set(o.color));
+      const t = o.life > 0 ? 1 - o.life / o.max : 1, s = o.life > 0 ? (o.puff ? (o.size + o.grow * Math.min(1, t * 4)) * (1 - t) ** 0.7 : o.size + o.grow * t) : 0;
+      this.q.setFromAxisAngle(V(0.6, 0.8, 0), (o.spin || 0) + t); this.m.compose(o.p || V(), this.q, V(s, s, s)); this.mesh.setMatrixAt(i, this.m); this.fade.array[i] = o.life > 0 ? (o.puff ? o.alpha : o.alpha * (1 - t)) : 0; if (o.color !== undefined) this.mesh.setColorAt(i, this.c.set(o.color));
     });
     this.mesh.instanceMatrix.needsUpdate = this.fade.needsUpdate = this.mesh.instanceColor.needsUpdate = true;
   }
@@ -48,11 +48,11 @@ export class View {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; this.quality = quality;
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(60, 1, 0.2, 1100); this.scene.fog = new THREE.Fog(SKY, 150, 760); this.scene.background = new THREE.Color(SKY);
-    this.scene.add(new THREE.HemisphereLight(0xd3e6f5, 0x9a8672, 1.5));
-    this.sun = new THREE.DirectionalLight(0xffedcf, 2.35); this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0012; this.sun.shadow.normalBias = 0.16;
+    this.scene.add(new THREE.HemisphereLight(0xd6e6f3, 0xa29584, 2.0));
+    this.sun = new THREE.DirectionalLight(0xffedcf, 2.3); this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0008; this.sun.shadow.normalBias = 0.12;
     const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 1; c.far = 330; this.scene.add(this.sun, this.sun.target);
     this.scene.add(sky(), buildTown(city)); this.player = new PlayerArt(this.scene); this.titans = new Map(); this.puffs = new Puffs(this.scene); this.trails = [0, 1].map(() => new Ribbon(this.scene, 26, 0xeaf6ff, 0.16));
-    this.cables = [0, 1].map(() => { const g = new THREE.CylinderGeometry(1, 1, 1, 5, 14, true).translate(0, 0.5, 0); g.userData = { base: g.attributes.position.array.slice() }; const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x24262a })); m.frustumCulled = false; const tip = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.32, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x55595c })); this.scene.add(m, tip); return { m, tip, slack: 0 }; });
+    this.cables = [0, 1].map(() => { const g = new THREE.CylinderGeometry(1, 1, 1, 5, 14, true).translate(0, 0.5, 0); g.userData = { base: g.attributes.position.array.slice() }; const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x111214 })); m.frustumCulled = false; const tip = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.32, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x55595c })); this.scene.add(m, tip); return { m, tip, slack: 0 }; });
     this.gasLeft = 0;
   }
   resize(w, h, ratio) { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
@@ -67,7 +67,7 @@ export class View {
     else if (e.type === 'dead') spray(e.point, V(0, 1, 0), 24, 0.7);
     else if (e.type === 'step') { const t = e.titan; if (e.heavy) dust(t.pos.clone().add(t.forward.multiplyScalar(t.dead ? 7 : 3)), 18, 2.4); else dust(t.pos, 4, 1); } else if (e.type === 'land' && e.fall > 6) dust(p.pos.clone().add(V(0, -1, 0)), 9, 0.9);
     else if (e.type === 'attach' && !e.titan) for (let i = 0; i < 6; i++) this.puffs.add(e.point, e.normal.clone().multiplyScalar(2 + Math.random() * 3).addScaledVector(rand(), 3), { size: 0.05 + Math.random() * 0.06, grow: 0.12, life: 0.35, color: 0xd8d2c4, alpha: 0.9, drop: 8 });
-    else if (e.type === 'burst') for (let i = 0; i < 12; i++) this.puffs.add(this.player.gasPoint || p.pos, p.vel.clone().multiplyScalar(0.2).addScaledVector(rand(), 6), { size: 0.12, grow: 0.8, life: 0.5, color: 0xf4f8f8, alpha: 0.55 });
+    else if (e.type === 'burst') for (let i = 0; i < 12; i++) this.puffs.add(this.player.gasPoint || p.pos, p.vel.clone().multiplyScalar(0.2).addScaledVector(rand(), 6), { size: 0.08, grow: 0.32, life: 0.45, color: 0xffffff, alpha: 0.92, puff: true });
   }
 
   update(game, chase, alpha, dt) {
@@ -76,7 +76,7 @@ export class View {
     for (const t of game.titans) { let a = this.titans.get(t); if (!a) this.titans.set(t, a = new TitanArt(this.scene, t.id)); a.update(t, alpha); if (t.dead && t.deadFor > 0.8 && Math.random() < dt * 26) { const c = t.capsules()[Math.floor(Math.random() * t.capsules().length)]; this.puffs.add(c.a.clone().lerp(c.b, Math.random()), V(0, 3 + Math.random() * 2, 0), { size: 0.4, grow: 2.2, life: 1.8, color: 0xf2f2ee, alpha: 0.35, drag: 0.3 }); }
       for (const s of ['L', 'R']) if (t.injured[s] > 0 && Math.random() < dt * 9) this.puffs.add(t.hand(s), V(0, 2.5, 0), { size: 0.15, grow: 0.8, life: 1, color: 0xf2f2ee, alpha: 0.4, drag: 0.3 }); if (t.injured.knee > 0 && !t.dead && Math.random() < dt * 12) this.puffs.add(t.point('knee' + t.kneeSide), V(0, 2.5, 0), { size: 0.2, grow: 1, life: 1, color: 0xf2f2ee, alpha: 0.4, drag: 0.3 }); }
     for (const [t, a] of this.titans) if (!game.titans.includes(t)) { a.dispose(); this.titans.delete(t); }
-    if (!dead && (p.gas || p.burst)) { this.gasLeft += dt * (p.burst ? 130 : 60); while (this.gasLeft > 1) { this.gasLeft--; const k = Math.random(); this.puffs.add(this.player.gasPoint.clone().addScaledVector(p.vel, -dt * k), p.vel.clone().multiplyScalar(0.25).addScaledVector(V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), 1.4), { size: 0.05, grow: p.burst ? 0.75 : 0.42, life: p.burst ? 0.8 : 0.55, color: 0xf1f5f5, alpha: p.burst ? 0.5 : 0.36 }); } }
+    if (!dead && (p.gas || p.burst)) { this.gasLeft += dt * (p.burst ? 80 : 32); while (this.gasLeft > 1) { this.gasLeft--; const k = Math.random(); this.puffs.add(this.player.gasPoint.clone().addScaledVector(p.vel, -dt * k), p.vel.clone().multiplyScalar(0.25).addScaledVector(V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), 1.4), { size: 0.04, grow: p.burst ? 0.28 : 0.16, life: p.burst ? 0.75 : 0.5, color: 0xffffff, alpha: 0.92, puff: true }); } }
     this.trails.forEach((t, i) => { const on = !dead && (p.attacking || p.evade); t.update(dt, on ? this.player.hands[i] : null, this.player.tips[i]); });
     this.cables.forEach((c, i) => this.cable(c, p.hooks[i], this.player.reelPoint[i], p, dead));
     this.puffs.update(dt); chase.apply(this.camera);
@@ -89,7 +89,7 @@ export class View {
     const on = !dead && h.state !== 'idle'; m.visible = tip.visible = on; if (!on) return;
     const to = h.target.clone().sub(from), L = to.length() || 1, k = h.state === 'attached' ? 1 : clamp01(h.length / L), end = from.clone().addScaledVector(to, k), sag = (h.state === 'returning' ? 0.09 : p.input && p.input.reel ? 0 : 0.012) * L * k, a = m.geometry.attributes.position, b = m.geometry.userData.base;
     const d = to.clone().normalize(), x = d.clone().cross(V(0, 1, 0.001)).normalize(), y = x.clone().cross(d);
-    for (let i = 0; i < a.count; i++) { const t = b[i * 3 + 1], r = 0.016 + 0.0016 * L * k * t * 0.35, q = from.clone().lerp(end, t).addScaledVector(x, b[i * 3] * r).addScaledVector(y, b[i * 3 + 2] * r); q.y -= Math.sin(t * Math.PI) * sag; a.setXYZ(i, q.x, q.y, q.z); }
+    for (let i = 0; i < a.count; i++) { const t = b[i * 3 + 1], r = 0.02 + 0.0011 * L * k * t, q = from.clone().lerp(end, t).addScaledVector(x, b[i * 3] * r).addScaledVector(y, b[i * 3 + 2] * r); q.y -= Math.sin(t * Math.PI) * sag; a.setXYZ(i, q.x, q.y, q.z); }
     a.needsUpdate = true; tip.position.copy(end); tip.lookAt(end.clone().sub(d)); 
   }
 }

@@ -5,9 +5,11 @@ import { RING, GATES, WALL_HEIGHT, WALL_THICK } from '../city.js';
 import { toon } from './toon.js';
 
 const hex = (...c) => c.map((h) => new THREE.Color(h));
-const STONE = hex(0x9aa3a1, 0xb5ac9a, 0xa5a59c, 0x8b989d, 0xc2b69f, 0xadb0a8), ROOF = hex(0xb2523a, 0xa14530, 0xbd6246, 0x96402f, 0xb85a3c);
+const STONE = hex(0x9aa3a1, 0xb5ac9a, 0xa5a59c, 0x8b989d, 0xc2b69f, 0xadb0a8), ROOFS = [hex(0xb2523a, 0xa84a34, 0xba5a40), hex(0x8f4637, 0x9a5040, 0x84402f), hex(0xc47a4c, 0xb96f45, 0xcc8658), hex(0x7a5a52, 0x86645a, 0x6f534d)], COPPER = new THREE.Color(0x4f9385);
 const SHUTTER = hex(0x4f7470, 0x6b7f58, 0x8a4a3a, 0x54687e), LEAF = new THREE.Color(0x5f7d43), BLOOM = hex(0xd9694f, 0xe6b45a, 0xe7dcc8);
 const [TRIM, PANE, PANE2, DOOR, BRICK, FLAT, RAMPART, RIB, GATE, GATE_BAR] = hex(0xd6d3c6, 0x2a3338, 0x3a474d, 0x5c3b27, 0x7d7a72, 0xb9b8ac, 0xa3a9a1, 0xb9bdb2, 0x5a2119, 0x3b1611);
+// Each quarter of the town has its own shade of tile, so you can tell where you are.
+const roofOf = (c) => ROOFS[c.z > 95 ? 0 : c.z > 0 ? (c.x < 0 ? 1 : 2) : c.z > -95 ? (c.x < 0 ? 2 : 0) : c.x < 0 ? 0 : 3][Math.floor(c.tint * 3)];
 const FLOOR = 3.2, BAY = 2.6, GROUND = 3.6;
 
 // Collects flat faces into one mesh.
@@ -44,7 +46,7 @@ export function buildTown(city) {
   };
 
   for (const c of city.houses) {
-    const stone = STONE[Math.floor(c.tint * STONE.length)], tiles = ROOF[Math.floor(rand() * ROOF.length)], tower = c.kind === 'tower', shut = rand() < 0.5 ? SHUTTER[Math.floor(rand() * 4)] : null;
+    const stone = STONE[Math.floor(c.tint * STONE.length)], tiles = c.type === 'U' ? COPPER : roofOf(c), tower = c.kind === 'tower', shut = rand() < 0.5 ? SHUTTER[Math.floor(rand() * 4)] : null;
     const s = sides(c), floors = Math.max(1, Math.round((c.y1 - GROUND - 0.4) / FLOOR)), fh = (c.y1 - GROUND - 0.4) / floors;
     for (const q of s) {
       rect(q, 0, q.w, 0, c.y1, 0, stone); line(q.a, q.a.clone().setY(c.y1));
@@ -61,14 +63,14 @@ export function buildTown(city) {
     const f = frame(c), corner = tower ? 0.5 : 0.75;
     for (const u of [-1, 1]) for (const v of [-1, 1]) { const o = f(u * (c.w / 2 - corner / 2 + 0.1), 0, v * (c.d / 2 - corner / 2 + 0.1)); const post = { ...c, x: o.x, z: o.z, w: corner, d: corner }; block(post, 0, 0, c.y1, TRIM, 0.98); }
     if (tower) { for (let y = 5; y < c.y1 - 6; y += 6.5) { block(c, 0.2, y, y + 0.4, TRIM, 1, true); ring(c, 0.2, y); } block(c, 0.35, c.y1 - 5.2, c.y1 - 4.7, TRIM, 1, true); } else { block(c, 0.12, GROUND - 0.15, GROUND + 0.15, TRIM, 1, true); ring(c, 0.12, GROUND + 0.15); }
-    block(c, 0.2, c.y1 - 0.4, c.y1, TRIM, 1, true); ring(c, 0.2, c.y1 - 0.4); roof(c, tower ? 0.4 : 0.45, tiles, stone); c.tiles = tiles;
+    block(c, 0.2, c.y1 - 0.4, c.y1, TRIM, 1, true); ring(c, 0.2, c.y1 - 0.4); roof(c, tower ? 0.4 : 0.45, tiles, stone); 
   }
   for (const c of city.extras) {
     if (c.kind === 'chimney') { block(c, 0, c.y0, c.y1 - 0.25, BRICK); block(c, 0.14, c.y1 - 0.25, c.y1, TRIM, 1, true); continue; }
     const s = sides(c), stone = STONE[Math.floor(c.tint * STONE.length)];
     s.forEach((q, i) => { rect(q, 0, q.w, c.y0, c.y1, 0, stone, 1.05); line(q.a.clone().setY(c.y0), q.a.clone().setY(c.y1)); if (c.kind === 'turret') rect(q, 1.1, q.w - 1.1, c.y1 - 3, c.y1 - 0.7, 0.08, PANE, 1, fine); else if (i % 2) window_(q, q.w / 2, c.y0 + 0.25, 0.75, 0.75); });
     if (c.kind === 'turret') { block(c, 0.18, c.y1 - 0.4, c.y1, TRIM, 1, true); ring(c, 0.18, c.y1 - 0.4); }
-    roof(c, 0.25, ROOF[Math.floor(c.tint * 5)], stone);
+    roof(c, 0.25, roofOf(c), stone);
   }
 
   // The ring wall: tall ribbed panels, a red walk on top and a pale ledge along both edges.
@@ -99,8 +101,8 @@ export function buildTown(city) {
   const body = p.mesh(), detail = fine.mesh(); detail.castShadow = false; group.add(body, detail);
   const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(walk, 3)); wg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); wg.computeVertexNormals();
   const top = new THREE.Mesh(wg, toon({ map: paving(rng(2), 128, 4, 2, '#6b3427', [[150, 78, 58], [160, 86, 64], [140, 71, 53]]), side: THREE.DoubleSide })); top.receiveShadow = true; group.add(top);
-  const shape = new THREE.Shape(RING.map(([x, z]) => new THREE.Vector2(x, -z))), gg = new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), stones = paving(rng(3), 512, 14, 8, '#99907f', [[178, 169, 150], [186, 177, 158], [170, 161, 143], [192, 183, 164]]);
-  stones.repeat.set(0.1, 0.1); const ground = new THREE.Mesh(gg, toon({ map: stones })); ground.receiveShadow = true; group.add(ground);
+  const shape = new THREE.Shape(RING.map(([x, z]) => new THREE.Vector2(x, -z))), gg = new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), stones = paving(rng(3), 512, 6, 4, '#aaa79d', [[180, 177, 167], [184, 181, 171], [176, 173, 163]]);
+  stones.repeat.set(0.085, 0.085); const ground = new THREE.Mesh(gg, toon({ map: stones })); ground.receiveShadow = true; group.add(ground);
   // Open country past the wall.
   const land = new THREE.Mesh(new THREE.CircleGeometry(1000, 40).rotateX(-Math.PI / 2), toon({ color: 0x8fa568 })); land.position.y = -0.3; group.add(land);
   const hills = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 7), toon({ color: 0x7c9660, flat: true })), many = new THREE.InstancedMesh(hills.geometry, hills.material, 60), m4 = new THREE.Matrix4();
