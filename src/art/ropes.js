@@ -39,4 +39,23 @@ export function pointing(k, v) {
 export function part(l, r, over) {
   const gap = between(l, r, 0.158); if (gap > 0.2) return [l, r, l.y > r.y ? 1 : -1]; const by = (0.2 - gap) * 1.7 * (over || 1); return [dir(l.clone().add(V(0, by, 0))), dir(r.clone().add(V(0, -by, 0))), over || 1];
 }
+// How far to move the free hand so that arm and its axe pass the rope arm with room to spare. `rope` and `free` are [shoulder, hand],
+// `blade` is where the free axe points. `sides` remembers whether it's passing over or under, so it never changes its mind halfway.
+const GAP = 0.17;
+export function clear(rope, free, blade, sides, i) {
+  const way = dir(rope[1].clone().sub(rope[0])), off = V(0, 1, 0).addScaledVector(way, -way.y); if (off.lengthSq() < 0.04) off.set(0, 0, 1).addScaledVector(way, -way.z); off.normalize();
+  const line = [free[0].clone().lerp(free[1], 0.55), free[1], free[1].clone().addScaledVector(blade, 0.9)], long = rope[1].distanceTo(rope[0]) + 0.1; let most = 0, near = 9, at = 0; const seen = [];
+  for (let n = 0; n <= 24; n++) { const p = n <= 8 ? line[0].clone().lerp(line[1], n / 8) : line[1].clone().lerp(line[2], (n - 8) / 16), v = p.sub(rope[0]), t = clamp(v.dot(way), 0.12, long); v.addScaledVector(way, -t); const s = v.dot(off), l = Math.sqrt(Math.max(0, v.lengthSq() - s * s)), d = v.length(); seen.push([s, l]); if (d < near) { near = d; at = s; } }
+  if (near > GAP * 1.6 || !sides[i]) sides[i] = at < 0 ? -1 : 1;
+  for (const [s, l] of seen) if (l < GAP) most = Math.max(most, Math.sqrt(GAP * GAP - l * l) - s * sides[i]);
+  return off.multiplyScalar(sides[i] * Math.min(most, 0.4));
+}
+// Turn an arm's way just enough that it passes the helmet's horns, wherever the head has turned them.
+export function miss(way, shoulder, horns, room = 0.1) {
+  for (let n = 0; n < 4; n++) {
+    let near = room, off = null, far = 1; for (const h of horns) for (let i = 1; i < h.length; i++) for (let u = 0; u <= 1; u += 0.25) { const v = h[i - 1].clone().lerp(h[i], u).sub(shoulder), t = clamp(v.dot(way), 0.15, ARM + 0.1), d = way.clone().multiplyScalar(t).sub(v), l = d.length(); if (l < near) { near = l; off = d; far = t; } }
+    if (!off) break; way = dir(way.clone().addScaledVector(dir(off), (room - near) / far));
+  }
+  return way;
+}
 export { ARM };
