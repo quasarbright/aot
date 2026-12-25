@@ -34,7 +34,7 @@
 #hud:has(#cutword.on) #hint, #hud:has(#cutword.on) #note { opacity: 0; }
 @media (max-width: 960px) and (max-aspect-ratio: 3/2) { #cutword { top: 124px; --u: clamp(.5px, .13vw, 1.1px); } } /* below the panels, where the words can't fit between them */
 /* Hook brackets on a neck sit outside the ring drawn there. */
-#hud .mark.wide { z-index: 1; } #markL.wide .reach { transform: translateX(-15px); } #markR.wide .reach { transform: translateX(15px); }
+#hud .mark.wide { z-index: 1; } #markL.wide path { transform: translateX(-17px); } #markR.wide path { transform: translateX(17px); }
 /* Stunned stays up until you can move again. */
 #shout.on.held { animation: held .18s both; } @keyframes held { 0% { opacity: 0; transform: scale(1.2); } 100% { opacity: 1; transform: none; } }
 /* The neck ring passes behind the gas bar. */
