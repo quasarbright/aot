@@ -7,9 +7,9 @@ import { SIDES, PLATES, YMIR } from './ymirpose.js';
 
 // Everything about the glowing cracks, in one place, because they aren't settled. width: half the main crack, in
 // meters. fine: how wide the hairlines are beside it. dim: how bright a crack is while something covers it.
-export const CRACKS = { on: true, color: 0x7ff3ff, width: 0.24, fine: 0.55, hairlines: true, bright: 1.15, dim: 0.34, chest: 0.5, pulse: 0.16 };
+export const CRACKS = { on: true, color: 0x7ff3ff, width: 0.36, fine: 0.72, hairlines: true, bright: 1.25, dim: 0.34, chest: 0.5, pulse: 0.16 };
 
-const col = (h) => new THREE.Color(h), PALE = [0x9fc3d6, 0xbdd8e4, 0xd9e9ef].map(col), OLD = [0x0b0e18, 0x141a2a, 0x202a40, 0x2f3c58].map(col), SNOW = col(0xf1f6fb), HOLE = col(0x0a1220), LIGHT = col(0x7ff3ff), GLOW = LIGHT.clone().multiplyScalar(4);
+const col = (h) => new THREE.Color(h), PALE = [0x9fc3d6, 0xbdd8e4, 0xd9e9ef].map(col), OLD = [0x0b0e18, 0x141a2a, 0x202a40, 0x2f3c58].map(col), SNOW = col(0xf1f6fb), HOLE = col(0x0a1220), LIGHT = col(0x7ff3ff);
 const K = 1.097; // the sculpture's own units, in meters
 const FINGERS = SIDES.flatMap(([s]) => [0, 1, 2, 3, 4].flatMap((i) => [`digit${s}${i}a`, `digit${s}${i}b`])), HUNG = ['jaw', 'beardA', 'beardB'];
 const BONES = [
@@ -44,7 +44,7 @@ function build() {
       last = { p, end };
     }
   };
-  const FAINT = col(0xffffff).multiplyScalar(0.55), FULL = col(0xffffff);
+  const FAINT = col(0xffffff).multiplyScalar(0.8), FULL = col(0xffffff);
   const crack = (R, k, v0, v1, lean = 1) => { const bend = [0, 0.42, -0.3, 0.34, 0].map((b) => b * lean), path = bend.map((b, i) => [k + b, lerp(v0, v1, i / 4)]); line(R, path, CRACKS.width / K, FULL); for (const [i, d] of [[1, 1], [2, -1], [3, 1]]) line(R, [path[i], [path[i][0] + d * lean * 0.6, path[i][1] + 0.1], [path[i][0] + d * lean * 0.95, path[i][1] + 0.02]], CRACKS.width / K * 0.55, FULL); };
   const hair = (R, k, v0, v1) => { if (!CRACKS.hairlines) return; const n = 3, path = [[k, v0]]; for (let i = 1; i <= n; i++) path.push([k += (rand() - 0.5) * 1.3, lerp(v0, v1, i / n)]); line(R, path, CRACKS.width / K * CRACKS.fine, FAINT); };
   // Broken slabs of old ice that overlap a plate like scales and stick out past its edge.
@@ -122,8 +122,8 @@ function build() {
   slab(pale, [[h(0, -0.17, 0.16), fw * 0.72, fd * 0.62], [h(0, -0.08, 0.02), fw * 0.86, fd * 0.84], [h(0, 0.24, 0), fw * 0.98, fd * 0.96], [h(0, 0.55, 0.06), fw * 0.9, fd * 0.88], [h(0, 0.78, 0.14), fw * 0.46, fd * 0.5]], W, { n: 10, turn: 0.5, rough: 0.05 });
   const eyes = new Skin(names), lids = new Skin(names);
   for (const k of [-1, 1]) {
-    pale.patch([h(k * 0.14, 0.12, -1.0), h(k * 0.18, 0.3, -1.0), h(k * 0.66, 0.32, -0.83), h(k * 0.72, 0.13, -0.8)], W, col(0x3d5a70), h(0, 0.2, 0));
-    eyes.patch([h(k * 0.3, 0.165, -1.01), h(k * 0.33, 0.24, -1.01), h(k * 0.54, 0.25, -0.93), h(k * 0.58, 0.175, -0.92)], W, GLOW, h(0, 0.2, 0)); lids.patch([h(k * 0.2, 0.13, -1.03), h(k * 0.22, 0.29, -1.03), h(k * 0.64, 0.3, -0.9), h(k * 0.68, 0.14, -0.88)], W, SNOW, h(0, 0.2, 0));
+    pale.patch([h(k * 0.14, 0.12, -1.0), h(k * 0.18, 0.3, -1.0), h(k * 0.66, 0.32, -0.83), h(k * 0.72, 0.13, -0.8)], W, col(0x1c2f42), h(0, 0.2, 0));
+    eyes.patch([h(k * 0.24, 0.15, -1.03), h(k * 0.27, 0.26, -1.03), h(k * 0.6, 0.275, -0.92), h(k * 0.64, 0.165, -0.9)], W, LIGHT, h(0, 0.2, 0)); lids.patch([h(k * 0.2, 0.13, -1.03), h(k * 0.22, 0.29, -1.03), h(k * 0.64, 0.3, -0.9), h(k * 0.68, 0.14, -0.88)], W, SNOW, h(0, 0.2, 0));
     slab(pale, [[h(0, 0.31, -1.12), fd * 0.17, fd * 0.24], [h(k * 0.5, 0.36, -1.1), fd * 0.2, fd * 0.3], [h(k * 1.02, 0.3, -0.62), fd * 0.1, fd * 0.14]], W, { n: 5, face: V(0, 1, 0), color: PALE[2] }); // brow
     slab(pale, [[h(k * 0.62, 0.04, -0.74), fw * 0.2, fd * 0.16], [h(k * 0.6, -0.12, -0.72), fw * 0.14, fd * 0.12]], W, { n: 5 }); // cheekbone
     slab(pale, [[h(k * 0.98, 0.26, 0.08), 0.16, 0.34], [h(k * 1.12, 0.1, 0.12), 0.14, 0.3], [h(k * 0.98, -0.02, 0.02), 0.08, 0.16]], W, { n: 5 }); // ear
@@ -177,7 +177,7 @@ export class YmirArt {
     const m = this.model = model || (model = build()); this.scene = scene; this.skin = ice(); this.armor = poly({ rim: 0.9, near: true, side: THREE.DoubleSide });
     this.body = new Body(m.body, this.skin, BONES, m.bind); this.group = this.body.group; scene.add(this.group);
     const wear = (g, mat) => { const q = new THREE.SkinnedMesh(g, mat); q.bind(this.body.mesh.skeleton, new THREE.Matrix4()); q.frustumCulled = false; q.castShadow = q.receiveShadow = mat === this.armor; this.group.add(q); return q; };
-    this.horns = wear(m.horns, this.armor); this.eyes = wear(m.eyes, this.skin); this.lids = wear(m.lids, this.skin); this.plates = {};
+    this.horns = wear(m.horns, this.armor); this.eyes = wear(m.eyes, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); this.lids = wear(m.lids, this.skin); this.plates = {};
     for (const n in m.plates) this.plates[n] = { ice: wear(m.plates[n].ice, this.armor), light: wear(m.plates[n].light, new THREE.MeshBasicMaterial({ vertexColors: true, color: CRACKS.color, side: THREE.DoubleSide })), lit: 1, on: true, breaking: 0 };
     this.time = 0; this.shut = 0; this.lag = [0, 0]; this.pivot = new THREE.Vector3();
   }
@@ -208,7 +208,7 @@ export class YmirArt {
     const X = V(1, 0, 0), hung = (n, from, parent, a) => this.body.bones[n].matrix.copy(parent).multiply(step.compose(B[n].clone().sub(B[from]), turn.setFromAxisAngle(X, a), one));
     hung('jaw', 'neck', head, -jaw); hung('beardA', 'jaw', this.body.bones.jaw.matrix, -this.lag[0] * 0.8 + Math.sin(this.time * 0.9) * 0.015); hung('beardB', 'beardA', this.body.bones.beardA.matrix, -(this.lag[1] - this.lag[0]) - this.lag[1] * 0.2 + Math.sin(this.time * 0.9 - 0.8) * 0.03);
     this.shut += ((y.blind > 0 ? 1 : 0) - this.shut) * (1 - Math.exp(-dt * 12)); this.lids.visible = this.shut > 0.4; this.eyes.visible = !this.lids.visible;
-    this.skin.userData.glow.value = y.dead ? Math.max(0, 1 - (y.t || 0) / 1.5) : 1;
+    this.skin.userData.glow.value = y.dead ? Math.max(0, 1 - (y.t || 0) / 1.5) : 1; this.eyes.material.color.setScalar(0.12 + 0.88 * this.skin.userData.glow.value);
     for (const n in this.plates) {
       const q = this.plates[n], hidden = (y.covered || []).includes(n), b = beatNow(), beat = 0.55 + 0.6 * b; q.lit += (((n === 'chest' ? CRACKS.chest : hidden ? CRACKS.dim : CRACKS.bright * beat) * this.skin.userData.glow.value) - q.lit) * (1 - Math.exp(-dt * 7)); let lit = q.lit;
       if (q.breaking) { q.breaking += dt; const u = clamp01(q.breaking / 0.22); lit = lerp(lit, 2.6, u); if (u >= 1 && q.on) { q.on = false; q.breaking = 0; if (q.burst) q.burst(this.parts(n), this.group.localToWorld(j[{ arm: 'crackArm', leg: 'crackLeg', nec: 'crackNeck' }[n.slice(0, 3)] + n.slice(-1)].clone())); } }
@@ -216,5 +216,5 @@ export class YmirArt {
     }
   }
   set near(v) { this.skin.userData.near.value = v; this.armor.userData.near.value = v; }
-  dispose() { this.scene.remove(this.group); this.skin.dispose(); this.armor.dispose(); for (const n in this.plates) this.plates[n].light.material.dispose(); this.body.mesh.skeleton.dispose(); }
+  dispose() { this.scene.remove(this.group); this.skin.dispose(); this.eyes.material.dispose(); this.armor.dispose(); for (const n in this.plates) this.plates[n].light.material.dispose(); this.body.mesh.skeleton.dispose(); }
 }
