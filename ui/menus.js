@@ -18,7 +18,7 @@ function item(b) {
   const text = b.textContent.trim(), cap = 48; b.setAttribute('aria-label', text); b.innerHTML = `${carve(text, cap)}${carve(text, cap, 'ember')}`; b.children[0].classList.add('ice'); b.children[1].classList.add('ember');
   const w = parseFloat(b.children[0].getAttribute('width')); b.style.width = `${w + 62 + 96}px`; hang(b, 62 + w + 82, 0.24);
 }
-const rows = () => $$('.settings label, .key').forEach((r) => { if (!r.querySelector('.rope')) hang(r, -10, 0.125, r.dataset.side === 'right'); });
+const rows = () => $$('.settings label, .key:not(.fixed)').forEach((r) => { if (!r.querySelector('.rope')) hang(r, -10, 0.125, r.dataset.side === 'right'); });
 // A slider's track is a splinter of ice that fills up.
 function track(input) {
   if (!input.closest('.track')) { const t = document.createElement('span'); t.className = 'track'; input.replaceWith(t); t.append(document.createElement('i'), input); }
@@ -27,7 +27,7 @@ function track(input) {
 const tracks = () => { $$('.settings input[type=range]').forEach(track); rows(); };
 
 const current = () => $$('.screen').find(shown), choices = (s) => $$('button, input', s).filter((e) => shown(e) && !e.disabled);
-const ROW = '.item, .settings label, .key';
+const ROW = '.item, .settings label, .key:not(.fixed)';
 function pick(e) { const s = e.closest('.screen'), row = e.closest(ROW); if (s && row) for (const b of $$(ROW, s)) b.classList.toggle('on', b === row); }
 let from = null; // the button that opened Controls or Settings, to come back to
 function open(name, by) { from = by; body.dataset.panel = name; const s = current(), back = s && s.querySelector('.back'); if (back) back.focus({ preventScroll: true }); }
