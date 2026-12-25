@@ -43,8 +43,9 @@ class Ribbon {
     const idx = []; for (let i = 0; i < this.n - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); this.geo.setIndex(idx);
     this.mesh = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })); this.mesh.frustumCulled = false; scene.add(this.mesh);
   }
-  update(dt, a, b) {
-    for (const p of this.points) p.age += dt; this.points = this.points.filter((p) => p.age < this.life);
+  // `carry` is how far you moved since the last frame: the crescent travels with you, so it keeps its shape at any speed.
+  update(dt, a, b, carry) {
+    for (const p of this.points) { p.age += dt; p.a.add(carry); p.b.add(carry); } this.points = this.points.filter((p) => p.age < this.life);
     if (a) this.points.unshift({ a: a.clone(), b: b.clone(), age: 0 });
     const q = this.points, last = q.length - 1, P = this.geo.attributes.position; this.mesh.visible = last > 0; if (last < 1) return;
     const at = (k, u, key) => { const g = (i) => q[Math.min(last, Math.max(0, i))][key], [p0, p1, p2, p3] = [g(k - 1), g(k), g(k + 1), g(k + 2)], v = V(); for (const c of ['x', 'y', 'z']) v[c] = 0.5 * (2 * p1[c] + (p2[c] - p0[c]) * u + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * u * u + (3 * p1[c] - p0[c] - 3 * p2[c] + p3[c]) * u ** 3); return v; };
@@ -86,7 +87,8 @@ export class View {
       for (const s of ['L', 'R']) if (t.injured[s] > 0 && Math.random() < dt * 9) this.puffs.add(t.hand(s), V(0, 2.5, 0), { size: 0.15, grow: 0.8, life: 1, color: 0xf2f2ee, alpha: 0.4, drag: 0.3 }); if (t.injured.knee > 0 && !t.dead && Math.random() < dt * 12) this.puffs.add(t.point('knee' + t.kneeSide), V(0, 2.5, 0), { size: 0.2, grow: 1, life: 1, color: 0xf2f2ee, alpha: 0.4, drag: 0.3 }); }
     for (const [t, a] of this.titans) if (!game.titans.includes(t)) { a.dispose(); this.titans.delete(t); }
     if (!dead && (p.gas || p.burst)) { this.gasLeft += dt * (p.burst ? 80 : 32); while (this.gasLeft > 1) { this.gasLeft--; const k = Math.random(); this.puffs.add(this.player.gasPoint.clone().addScaledVector(p.vel, -dt * k), p.vel.clone().multiplyScalar(0.25).addScaledVector(V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), 1.4), { size: 0.04, grow: p.burst ? 0.28 : 0.16, life: p.burst ? 0.75 : 0.5, color: 0xffffff, alpha: 0.92, puff: true }); } }
-    this.trails.forEach((t, i) => { const on = !dead && (p.attacking || p.evade); t.update(dt, on ? this.player.hands[i].clone().lerp(this.player.tips[i], 0.25) : null, this.player.tips[i]); });
+    const spot = this.player.group.position, carry = spot.clone().sub(this.spot || spot); this.spot = spot.clone(); if (carry.length() > 5) carry.set(0, 0, 0);
+    this.trails.forEach((t, i) => { const on = !dead && ((p.attacking && p.slash < 0.17) || p.evade); t.update(dt, on ? this.player.hands[i].clone().lerp(this.player.tips[i], 0.25) : null, this.player.tips[i], carry); });
     this.cables.forEach((c, i) => this.cable(c, p.hooks[i], this.player.reelPoint[i], p, dead));
     chase.apply(this.camera);
     // Don't draw a titan while the camera is passing through it.
