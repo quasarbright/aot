@@ -35,7 +35,7 @@ function boot() {
   city = buildCity(); game = new Game(city);
   try { view = new View(canvas, city); } catch (e) { console.error(e); return fail('This browser can’t draw 3D graphics (WebGL). Try another browser, or turn on hardware acceleration.'); }
   chase = new ChaseCamera(city.world); front = new MenuScene(city); end = new EndScene(city); input = new Input(canvas); sound = new Sound(store.get('volume', 70) / 100); hud = new Hud(!scene); input.drag = params.has('drag');
-  for (const [key, name, min, max, d] of [['sens', 'Mouse sensitivity', 2, 60, 20], ['volume', 'Volume', 0, 100, 70]]) { // the same two sliders on the start and pause screens
+  for (const [key, name, min, max, d] of [['sens', 'Look sensitivity', 2, 60, 20], ['volume', 'Volume', 0, 100, 70]]) { // the same two sliders on the start and pause screens
     settings[key] = store.get(key, d); const all = []; const set = (v) => { settings[key] = +v; store.set(key, v); if (key === 'volume') sound.setVolume(v / 100); for (const [e, o] of all) { e.value = v; o.textContent = v; } };
     for (const box of document.querySelectorAll('.settings')) { const l = document.createElement('label'), e = document.createElement('input'), o = document.createElement('output'); Object.assign(e, { type: 'range', min, max, value: settings[key], className: key, oninput: () => set(e.value) }); o.textContent = settings[key]; l.append(name, e, o); box.append(l); all.push([e, o]); }
   }
@@ -99,7 +99,7 @@ function keepBest() { const best = store.get('best2', 0); if (!lesson && game.sc
 const tapName = () => (document.body.classList.contains('touch') ? 'Slice' : keyName('slash')); // what frees you from a hand
 function finish() {
   input.clear(); sound.hush(); title($('overTitle'), 'A Giant|Ate You'); overAt = performance.now();
-  $('overTip').innerHTML = { bitten: 'It bites when you fly close to its mouth.', eaten: `Tap <kbd>${tapName().replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</kbd> fast to break free. Or cut the hand before it grabs you.` }[game.over.by || game.over.how];
+  $('overTip').innerHTML = { bitten: 'It bites when you fly close to its mouth.', eaten: `Tap <kbd>${tapName().replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</kbd> fast to break free,<br>or cut the hand before it grabs you.` }[game.over.by || game.over.how];
   for (const [id, v] of [['endScore', game.score.toLocaleString('en-US')], ['endKills', game.kills], ['endTime', clock(game.over.time)]]) $(id).textContent = v;
   const best = bestBefore; keepBest(); const fresh = game.score > best; $('endBest').textContent = best.toLocaleString('en-US'); $('bestRow').hidden = !best; $('bestName').textContent = fresh ? 'Old best' : 'Best score'; $('scoreName').textContent = fresh ? 'New best score' : 'Score';
   end.enter(view, [...document.querySelectorAll('#sums > div:not([hidden])')].map((d) => [d.firstElementChild.textContent, d.lastElementChild.textContent])); show('over'); if (document.pointerLockElement) document.exitPointerLock();

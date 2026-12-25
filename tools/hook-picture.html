@@ -7,7 +7,7 @@ import { addLights } from '../src/art/look.js';
 const FRAMES = 12, SIZE = 288, EDGE = SIZE / 101; // a third of a turn: the hook has three picks, so it repeats, and the first frame is the one it rests on. EDGE is one pixel of the menu's outline
 const r = new THREE.WebGLRenderer({ alpha: true, antialias: true }); r.setSize(SIZE, SIZE); r.setClearAlpha(0);
 const scene = new THREE.Scene(), spin = new THREE.Group(), aim = new THREE.Group(), m = stowed(); m.scale.setScalar(1); m.castShadow = false; m.position.z = 0.08; spin.add(m); aim.add(spin); scene.add(aim); aim.rotation.set(0, Math.PI / 2 - 0.3, 0); // pointing right, turned a little toward you
-const { fill, sun } = addLights(scene); sun.position.set(-0.3, 0.9, 0.8); sun.color.set(0xffffff); fill.intensity = 3.2; sun.intensity = 4.4;
+const { fill, sun } = addLights(scene); sun.position.set(-0.3, 0.9, 0.8); sun.color.set(0xffffff); fill.intensity = 4; sun.intensity = 5.4;
 const half = 0.42 / 0.8, cam = new THREE.OrthographicCamera(-half, half, half, -half, 0.1, 10); cam.position.set(0, 1.1, 4); cam.lookAt(0, 0, 0);
 const strip = document.createElement('canvas'); strip.id = 'strip'; strip.width = SIZE * FRAMES; strip.height = SIZE; const g = strip.getContext('2d'), flat = document.createElement('canvas'); flat.width = flat.height = SIZE; const f = flat.getContext('2d');
 for (let i = 0; i < FRAMES; i++) {
