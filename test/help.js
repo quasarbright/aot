@@ -5,7 +5,8 @@ import { V } from '../src/math.js';
 export { V };
 export const city = buildCity();
 export const FORWARD = V(0, 0, -1);
-export const input = (p, o = {}) => ({ x: 0, y: 0, reel: false, reelPressed: false, hooks: [false, false], split: false, lock: false, vertical: 0, taps: [], slash: false, slashTap: false, look: FORWARD.clone(), eye: p.pos.clone(), ...o });
+// Unlike the game, hooks here only reel when a test says `reel: true`, so each one stages just what it needs.
+export const input = (p, o = {}) => ({ x: 0, y: 0, reel: false, stop: !o.reel, jumpPressed: false, hooks: [false, false], lock: false, vertical: 0, taps: [], slash: false, slashTap: false, look: FORWARD.clone(), eye: p.pos.clone(), ...o });
 export function fresh(pos) { const g = new Game(city, { seed: 7, titans: false }); if (pos) g.player.reset(pos); g.events.length = 0; return g; }
 // Runs the game and returns everything that happened. `how(i, player)` gives the held keys.
 export function run(g, ticks, how = () => ({})) { const log = []; for (let i = 0; i < ticks; i++) { g.tick(input(g.player, how(i, g.player))); log.push(...g.events.map((e) => ({ ...e, i }))); g.events.length = 0; } return log; }

@@ -4,14 +4,14 @@ import { V, fresh, run, has, input, city, FORWARD } from './help.js';
 import { UP, lookRotation, dir } from '../src/math.js';
 import { Player, reelAcceleration } from '../src/player.js';
 import { ChaseCamera } from '../src/camera.js';
-import { LIMIT, FEEL, FEELS } from '../src/config.js';
+import { LIMIT, FEEL, FEELS, BURST } from '../src/config.js';
 
 const street = () => fresh(V(0, 1.03, 120));
 const up = V(-0.45, 0.45, -1).normalize();
-const swing = (reel) => (i) => ({ look: up, hooks: [i > 5, false], reel: reel && i > 25, reelPressed: reel && i === 26 });
+const swing = (reel) => (i) => ({ look: up, hooks: [i > 5, false], reel: reel && i > 25 });
 
 test('Running reaches 10 m/s and stays there', () => { const g = street(); run(g, 100, () => ({ y: 1 })); assert.ok(Math.abs(g.player.speedXZ - 10) < 0.05, String(g.player.speedXZ)); });
-test('A standing jump leaves the ground and comes back', () => { const g = street(), log = run(g, 120, (i) => ({ reelPressed: i === 0 })); assert.ok(has(log, 'jump')); assert.ok(g.player.grounded); });
+test('A standing jump leaves the ground and comes back', () => { const g = street(), log = run(g, 120, (i) => ({ jumpPressed: i === 0 })); assert.ok(has(log, 'jump')); assert.ok(g.player.grounded); });
 test('Gravity is 13 m/s each second in free fall', () => { const g = fresh(V(0, 45, 120)); run(g, 50); assert.ok(Math.abs(g.player.vel.y + 13) < 0.3, String(g.player.vel.y)); });
 test('Holding a hook without reeling does not pull you in', () => {
   const g = street(); run(g, 25, swing(false)); const p = g.player, d = p.pos.distanceTo(p.hooks[0].target); run(g, 60, () => ({ look: up, hooks: [true, false] })); assert.ok(p.left); assert.ok(d - p.pos.distanceTo(p.hooks[0].target) < 1);
@@ -19,10 +19,11 @@ test('Holding a hook without reeling does not pull you in', () => {
 test('Reeling lifts you off the street toward the hook', () => { const g = street(); run(g, 90, swing(true)); assert.ok(g.player.pos.y > 8, String(g.player.pos.y)); assert.ok(g.player.speed > 15); });
 test('Letting go of a hook keeps your speed', () => { const g = street(); run(g, 50, swing(true)); const v = g.player.vel.clone(); run(g, 1); assert.ok(g.player.vel.distanceTo(v) < 0.5, `${g.player.vel.distanceTo(v)}`); });
 test('The two hooks fire and let go on their own', () => {
-  const g = fresh(V(0, 1.03, 180)), a = (l, r) => () => ({ look: V(0, 0.2, -1).normalize(), split: true, hooks: [l, r] }); run(g, 45, a(true, true)); const p = g.player; assert.ok(p.left && p.right); run(g, 2, a(false, true)); assert.ok(!p.left && p.right);
+  const g = fresh(V(0, 1.03, 180)), a = (l, r) => () => ({ look: V(-0.5, 0.2, -1).normalize(), hooks: [l, r] }); run(g, 45, a(true, true)); const p = g.player; assert.ok(p.left && p.right); run(g, 2, a(false, true)); assert.ok(!p.left && p.right);
 });
-test('Gas in the air tops out near 48 m/s and a burst goes past free gas', () => { const g = fresh(V(0, 48, 180)); run(g, 60, () => ({ y: 1, reel: true })); const s = g.player.speedXZ; assert.ok(s > 12 && s < 48, String(s)); run(g, 15, (i) => ({ y: 1, reel: true, taps: i === 0 || i === 4 ? ['w'] : [] })); assert.ok(g.player.speedXZ > s + 10); });
-test('Bursts drain the bar and it refills after a second and a half', () => { const g = fresh(V(0, 48, 180)); run(g, 20, () => ({ vertical: 1 })); const t = g.player.tank; assert.ok(t < 75); run(g, 60); assert.ok(g.player.tank <= t); run(g, 100); assert.ok(g.player.tank > t); });
+test('Pushing yourself through the air is free, tops out near 48 m/s, and a burst goes past it', () => { const g = fresh(V(0, 48, 180)); run(g, 60, () => ({ y: 1, reel: true })); const s = g.player.speedXZ; assert.ok(s > 12 && s < 48, String(s)); assert.equal(g.player.tank, BURST.tank); run(g, 15, (i) => ({ y: 1, reel: true, taps: i === 0 || i === 6 ? ['w'] : i === 3 ? ['W'] : [] })); assert.ok(g.player.speedXZ > s + 10); });
+test('A double tap needs a quick first tap, so steering never bursts', () => { for (const [up, again, want] of [[4, 8, true], [9, 13, true], [15, 18, false], [4, 20, false]]) { const g = fresh(V(0, 48, 180)); assert.equal(has(run(g, 30, (i) => ({ x: 1, taps: i === 0 || i === again ? ['d'] : i === up ? ['D'] : [] })), 'burst'), want, `${up} ${again}`); } });
+test('A burst takes a third of the bar at once, and it refills after a second and a half', () => { const g = fresh(V(0, 48, 180)); run(g, 20, () => ({ vertical: 1 })); assert.ok(Math.abs(g.player.tank - BURST.tank * 2 / 3) < 0.01, String(g.player.tank)); run(g, 50); assert.ok(g.player.tank < 67); run(g, 50); assert.equal(g.player.tank, BURST.tank); });
 test('Speed never passes the limits', () => {
   const g = fresh(V(0, 45, 180)); let xz = 0, y = 0; run(g, 900, (i, p) => { xz = Math.max(xz, p.speedXZ); y = Math.max(y, Math.abs(p.vel.y)); return { y: 1, look: V(0, 0.1, -1).normalize(), reel: true, hooks: [i % 90 < 50, i % 90 >= 45], taps: i % 60 < 5 && i % 4 === 0 ? ['w'] : [] }; }); assert.ok(xz <= LIMIT.horizontal + 0.01 && y <= LIMIT.vertical + 0.01, `${xz} ${y}`);
 });
@@ -57,4 +58,9 @@ test('The reel starts gently, and W and S speed it up and slow it down', () => {
 test('The camera hangs back when you gas hard, and catches up on the ground', () => {
   const gap = (speed, grounded) => { const c = new ChaseCamera({ raycast: () => null }), v = V(0, 0, -speed), pos = V(0, 40, 0); c.reset(pos.clone(), 0, 0); for (let i = 0; i < 180; i++) { pos.addScaledVector(v, 1 / 50); c.tick({ pos, speed, speedXZ: speed, vel: v, grounded, grabbed: null }); } c.draw({ grabbed: null }, pos, 1, 0); return pos.distanceTo(c.position); };
   assert.ok(gap(45) > 11.4 && gap(45) < 12.4, String(gap(45))); assert.ok(gap(15) < 6); assert.ok(gap(45, true) < gap(45) - 1.5);
+});
+test('Space in the air bursts up once, and a press that jumps or leaves the ground does not', () => {
+  const g = fresh(V(0, 40, 180)), log = run(g, 30, (i) => ({ jumpPressed: i === 3 })); const b = log.filter((e) => e.type === 'burst'); assert.equal(b.length, 1); assert.equal(b[0].key, 'up'); assert.ok(g.player.pos.y > 38);
+  assert.ok(!has(run(street(), 60, (i) => ({ jumpPressed: i === 0 })), 'burst'));
+  for (const second of [6, 25, 40]) { const l = run(street(), 90, (i) => ({ jumpPressed: i === 0 || i === second })), jump = l.find((e) => e.type === 'jump'), burst = l.filter((e) => e.type === 'burst'); assert.ok(jump && burst.length === 1 && burst[0].i >= jump.i, `second press at ${second}`); }
 });

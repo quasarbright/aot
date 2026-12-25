@@ -11,6 +11,12 @@
 #cutword.melted .ice { fill: #7ff3ff; } #cutword.melted .lit { fill: #e3fdff; } #cutword.melted .mid { fill: #19c8f2; } #cutword.melted .deep { fill: #1187c4; }
 #cutword .under { margin-top: -9px; font-size: max(16px, calc(22 * var(--u))); font-weight: 800; color: #f4faff; paint-order: stroke; -webkit-text-stroke: 7px #14263d; stroke-linejoin: round; font-variant-numeric: tabular-nums; } #cutword .under b { margin-left: 14px; color: #ffb52e; font-size: max(16px, calc(28 * var(--u))); }
 #cutword.shattered .under { font-size: max(16px, calc(28 * var(--u))); } #cutword.shattered .under b { font-size: max(16px, calc(38 * var(--u))); }
+/* A very high score: the number turns gold, lands after the word with its own slam, and throws chips of light. */
+#cutword .said { position: relative; display: inline-block; } #cutword.great .said { color: #ffc23d; font-size: max(30px, calc(62 * var(--u))); font-weight: 900; line-height: 1.1; -webkit-text-stroke-width: 9px; } #cutword.great .under b { color: #f4faff; vertical-align: .25em; }
+#cutword.great:not(.calm) .said { animation: strike .34s .3s cubic-bezier(.2, 1.7, .4, 1) both, heat 1.1s .3s ease-out both; }
+#cutword .said i { position: absolute; left: 50%; top: 50%; width: calc(44 * var(--u)); height: calc(10 * var(--u)); margin: calc(-5 * var(--u)) 0 0; background: #ffd97a; clip-path: polygon(0 50%, 30% 0, 100% 50%, 30% 100%); transform-origin: 0 50%; opacity: 0; z-index: -1; animation: chip .75s .42s cubic-bezier(.1, .7, .3, 1) both; }
+@keyframes strike { 0% { transform: scale(3.4) rotate(6deg); opacity: 0; } 40% { opacity: 1; } 100% { transform: none; opacity: 1; } } @keyframes heat { 0%, 30% { color: #fffbe6; } 100% { color: #ffc23d; } }
+@keyframes chip { 0%, 45% { opacity: 1; } 0% { transform: rotate(var(--a)) translateX(calc(60 * var(--u))) scaleX(.4); } 100% { opacity: 0; transform: rotate(var(--a)) translateX(calc(210 * var(--far) * var(--u))) scaleX(1.3); } }
 #cutword:not(.calm) .word { animation: slam .26s cubic-bezier(.2, 1.7, .4, 1) both; } #cutword.shattered:not(.calm) .word { animation-name: slambig; animation-duration: .3s; }
 #cutword .letter { transform-box: fill-box; transform-origin: 50% 100%; } #cutword .cut { fill: #14263d; transform-box: fill-box; transform-origin: 0 50%; }
 #cutword.on.off { animation: none; opacity: 0; transition: opacity .15s; }
@@ -29,3 +35,5 @@
 @media (max-width: 960px) and (max-aspect-ratio: 3/2) { #cutword { top: 124px; --u: clamp(.5px, .13vw, 1.1px); } } /* below the panels, where the words can't fit between them */
 /* Hook brackets on a neck sit outside the ring drawn there. */
 #hud .mark.wide { z-index: 1; } #markL.wide .reach { transform: translateX(-15px); } #markR.wide .reach { transform: translateX(15px); }
+/* Stunned stays up until you can move again. */
+#shout.on.held { animation: held .18s both; } @keyframes held { 0% { opacity: 0; transform: scale(1.2); } 100% { opacity: 1; transform: none; } }

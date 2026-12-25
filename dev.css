@@ -1,11 +1,14 @@
-/* The gym and the sound board. */
-:root { --bg: #14171a; --panel: #1b1f23; --border: #3a4147; --text: #f4f0e6; --accent: #f29a84; }
-body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font-ui, system-ui, sans-serif); }
-.bench { max-width: 860px; margin: 0 auto; padding: 40px 24px; } .bench h1 { margin: 0; font-size: 40px; } .bench p { font-size: 16px; } .bench a { color: var(--accent); }
+/* The gym and the sound board: the game's lettering and timber, laid out plainly. */
+@font-face { font-family: Cut; src: url(ui/cut.woff2) format('woff2'); }
+@font-face { font-family: Barlow; font-weight: 600; src: url(ui/barlow-600.woff2) format('woff2'); }
+@font-face { font-family: Barlow; font-weight: 700; src: url(ui/barlow-700.woff2) format('woff2'); }
+:root { --bg: #14263d; --panel: #4a2d26; --border: #dcecff; --text: #fff; --accent: #ffc27a; --font-ui: Barlow, system-ui, sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 600 17px/1.4 var(--font-ui); }
+.bench { max-width: 900px; margin: 0 auto; padding: 40px 24px; } .bench h1, .bench h2 { margin: 0; font: 400 48px/1.1 Cut; color: #bfe6fb; } .bench h2 { margin-top: 36px; font-size: 28px; } .bench a { color: var(--accent); }
 .bench .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin: 18px 0; }
-.bench button, .bench .card { display: flex; align-items: center; min-height: 56px; padding: 8px 16px; border: 0; border-radius: 6px; background: #2f363b; color: #fff; font: 600 15px/1.3 var(--font-ui, system-ui, sans-serif); text-align: left; text-decoration: none; cursor: pointer; }
-.bench button:hover, .bench .card:hover { background: #434c53; } .bench .wide { margin-top: 10px; width: 100%; background: #b9452f; justify-content: center; } .bench .wide:hover { background: #cf563f; }
-.bench label { display: grid; grid-template-columns: 170px 1fr 70px; gap: 14px; align-items: center; } .bench input { accent-color: #d9624a; }
+.bench button, .bench .card { display: flex; align-items: center; min-height: 56px; padding: 8px 16px; border: 0; border-radius: 0; background: #6a4030; color: #fff; font: 600 16px/1.3 var(--font-ui); text-align: left; text-decoration: none; cursor: pointer; }
+.bench button:hover, .bench .card:hover { background: #8a5a40; } .bench .wide { margin-top: 10px; width: 100%; background: #ffb52e; color: #14263d; font-weight: 700; justify-content: center; } .bench .wide:hover { background: #ffc85f; }
+.bench label { display: grid; grid-template-columns: 170px 1fr 70px; gap: 14px; align-items: center; } .bench input { accent-color: #ffb52e; }
 .bench .pairs { grid-template-columns: 1fr 1fr; }
 .bench .pairs { grid-auto-rows: 1fr; } .bench .playing { outline: 2px solid var(--accent); outline-offset: -2px; }
 .bench h3 { margin: 18px 0 8px; font-size: 16px; } .bench .four { grid-template-columns: repeat(4, 1fr); grid-auto-rows: 1fr; } @media (max-width: 640px) { .bench .four { grid-template-columns: 1fr 1fr; } }

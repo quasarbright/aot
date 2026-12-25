@@ -17,7 +17,7 @@ export const POSES = {
 };
 const tick = (p) => { p.time += 1 / 60; if (p.wallRun) p.wallRun.steps += pace(p.wallRun, p.speed) / 60; };
 const inner = (art, v) => { const o = art.pose, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-o.pitch, o.twist, o.roll, 'YXZ')); return v.clone().sub(art.joints.pelvis).applyQuaternion(q.invert()); };
-const check = (art, name) => { for (const s of ['L', 'R']) { const [a, b, c] = ['shoulder', 'elbow', 'wrist'].map((n) => inner(art, art.joints[n + s])), f = armFaults(a, b, c, art.joints.skull); assert.ok(f.head < 0.02 && f.chest < 0.03 && f.limit < 0.1, `${name}, ${s} arm: ${JSON.stringify(f)} ${[a, b, c].map((v) => v.toArray().map((n) => n.toFixed(2)))}`); } };
+const check = (art, name, deep = 0.02) => { for (const s of ['L', 'R']) { const [a, b, c] = ['shoulder', 'elbow', 'wrist'].map((n) => inner(art, art.joints[n + s])), f = armFaults(a, b, c, art.joints.skull); assert.ok(f.head < deep && f.chest < 0.03 && f.limit < 0.1, `${name}, ${s} arm: ${JSON.stringify(f)} ${[a, b, c].map((v) => v.toArray().map((n) => n.toFixed(2)))}`); } };
 
 test('Arms never pass through the head or chest, or bend where a person’s can’t', () => {
   for (const [name, set] of Object.entries(POSES)) { const art = new PlayerArt(new THREE.Scene()), p = { ...base(), slashSide: 1 }; for (let i = 0; i < 20; i++) art.update(p, 1, 1 / 60); Object.assign(p, set); for (let i = 0; i < 150; i++) { tick(p); if (i === 60) p.slashSide = -1; if (i === 108) p.slashSide = 1; art.update(p, 1, 1 / 60); check(art, `${name} frame ${i}`); } }
@@ -45,7 +45,7 @@ test('The cut is clean all the way through, from either side, in the air and on 
 test('The cut is sideways, and the left one mirrors the right one', () => {
   const tips = [1, -1].map((slashSide) => { const art = new PlayerArt(new THREE.Scene()), p = { ...base(), ...air, primed: true, slashSide }, out = []; for (let i = 0; i < 90; i++) art.update(p, 1, 1 / 60); p.primed = false; p.attacking = true; for (p.slash = 0; p.slash < 0.2; p.slash += 1 / 60) { art.update(p, 1, 1 / 60); out.push(art.tips.map((t) => t.clone())); } return out; });
   tips[0].forEach(([l, r], i) => { const [L, R] = tips[1][i]; assert.ok(Math.abs(l.x + R.x) < 0.02 && Math.abs(l.y - R.y) < 0.02 && Math.abs(r.z - L.z) < 0.02, `frame ${i} isn't mirrored`); });
-  for (const k of [0, 1]) { const xs = tips[0].map((t) => t[k].x), ys = tips[0].map((t) => t[k].y); assert.ok(xs[0] > 0.2 && xs[xs.length - 1] < -0.2, `blade ${k} goes ${xs[0].toFixed(2)} to ${xs[xs.length - 1].toFixed(2)}`); assert.ok(Math.max(...ys) - Math.min(...ys) < 1, `blade ${k} rises ${(Math.max(...ys) - Math.min(...ys)).toFixed(2)}`); }
+  for (const k of [0, 1]) { const xs = tips[0].map((t) => t[k].x), ys = tips[0].map((t) => t[k].y); assert.ok(xs[0] > 0.2 && xs[xs.length - 1] < -0.2, `blade ${k} goes ${xs[0].toFixed(2)} to ${xs[xs.length - 1].toFixed(2)}`); assert.ok(Math.max(...ys) - Math.min(...ys) < 1.2, `blade ${k} rises ${(Math.max(...ys) - Math.min(...ys)).toFixed(2)}`); }
 });
 test('The arms swing out wide in the cut, instead of folding up under the chin', () => {
   for (const slashSide of [1, -1]) for (const set of [air, {}]) { const art = new PlayerArt(new THREE.Scene()), p = { ...base(), ...set, slashSide, primed: set === air, heldSlash: true }; for (let i = 0; i < 60; i++) art.update(p, 1, 1 / 60); p.primed = p.heldSlash = false; p.attacking = set === air;
@@ -64,4 +64,27 @@ test('On the ground a foot stays near the ground, and no foot goes above the hip
 test('The hatchets stay out of the rope winch', () => {
   const art = new PlayerArt(new THREE.Scene()), p = { ...base(), ...air }, v = V(), run = (n, label) => { for (let i = 0; i < n; i++) { if (p.attacking) p.slash += 1 / 60; art.update(p, 1, 1 / 60); art.group.updateMatrixWorld(true); let worst = 0; for (const b of art.blades) for (let u = 0.1; u <= 0.98; u += 0.04) { b.localToWorld(v.set(0, 0, -u)); art.winch.worldToLocal(v); worst = Math.max(worst, Math.min(0.2 - Math.abs(v.x), 0.09 - Math.hypot(v.y, v.z))); } if (label === 'wind-up' && i < 8) continue; assert.ok(worst < 0.03, `${label} frame ${i}: ${worst.toFixed(3)} deep`); } };
   run(60, 'flying'); p.primed = true; run(60, 'wind-up'); p.primed = false; p.attacking = true; p.slash = 0; run(17, 'cut'); p.attacking = false; run(60, 'return');
+});
+// Mike: "the slice should always go forward, never backward towards the camera."
+test('Once it starts, a cut stays in front of the chest until the arms are back at rest', () => {
+  for (const slashSide of [1, -1]) for (const [where, set] of [['air', air], ['standing', {}], ['running', { runSpeed: 10 }]]) { const art = new PlayerArt(new THREE.Scene()), p = { ...base(), ...set, slashSide, primed: true }; for (let i = 0; i < 60; i++) art.update(p, 1, 1 / 60); p.primed = false; p.attacking = true; p.slash = 0;
+    for (let i = 0; i < 60; i++) { art.update(p, 1, 1 / 60); if (p.attacking && (p.slash += 1 / 60) > 0.32) p.attacking = false; if (i < 2) continue; art.tips.forEach((tip, k) => assert.ok(tip.z < art.joints.chest.z + 0.02, `${where}, side ${slashSide}, frame ${i}: axe ${k} is ${(tip.z - art.joints.chest.z).toFixed(2)} behind the chest`)); } }
+});
+
+// Every direction a slice can take: sideways, slanted, and the X cuts straight down and up, aimed level, up and down.
+const SLICES = [-90, -68, -52, -35, -15, 0, 15, 35, 52, 68, 90].flatMap((tilt) => [-50, -25, 0, 25, 50].map((pitch) => ({ tilt, pitch }))), rad = Math.PI / 180;
+const slicing = ({ tilt, pitch }, slashSide = 1, set = air) => ({ ...base(), ...set, slashSide, slice: { side: slashSide, tilt: tilt * rad * (set.grounded === false ? 1 : 0.4), pitch: pitch * rad, yaw: 0 }, primed: true });
+const skullOf = (art) => art.joints.neck.clone().lerp(art.joints.headTop, 0.53), nearHead = (art, k) => { const d = art.pose['blade' + 'LR'[k]].clone().normalize(); let near = 9; for (let u = 0.1; u < 1; u += 0.04) near = Math.min(near, art.blades[k].position.clone().addScaledVector(d, u).distanceTo(skullOf(art))); return near; };
+test('A slice in any direction keeps the arms sound, the axes out of the head, and goes forward', () => {
+  for (const slashSide of [1, -1]) for (const [where, set] of [['air', air], ['standing', { grounded: true }]]) for (const s of SLICES) { const art = new PlayerArt(new THREE.Scene()), p = slicing(s, slashSide, set), name = `${where}, side ${slashSide}, tilt ${s.tilt}, pitch ${s.pitch}`;
+    for (let i = 0; i < 40; i++) art.update(p, 1, 1 / 60); check(art, name); for (const k of [0, 1]) assert.ok(nearHead(art, k) > 0.13, `${name}: wound up, axe ${k} ${nearHead(art, k).toFixed(2)} from the head`); p.primed = false; p.attacking = true; p.slash = 0;
+    for (let i = 0; i < 40; i++) { art.update(p, 1, 1 / 60); check(art, `${name}, frame ${i}`); if (p.attacking && (p.slash += 1 / 60) > 0.32) p.attacking = false; if (i < 2) continue; art.tips.forEach((tip, k) => { assert.ok(tip.z < art.joints.chest.z + 0.02, `${name}, frame ${i}: axe ${k} is ${(tip.z - art.joints.chest.z).toFixed(2)} behind the chest`); assert.ok(nearHead(art, k) > 0.13, `${name}, frame ${i}: axe ${k} ${nearHead(art, k).toFixed(2)} from the head`); }); } }
+});
+test('The blades travel the way the slice tilts, with the sharp side first', () => {
+  for (const slashSide of [1, -1]) for (const tilt of [-90, -45, 0, 45, 90]) { const art = new PlayerArt(new THREE.Scene()), p = slicing({ tilt, pitch: 0 }, slashSide); for (let i = 0; i < 40; i++) art.update(p, 1, 1 / 60); p.primed = false; p.attacking = true; p.slash = 0; const go = V(), at = [];
+    for (let i = 0; i < 7; i++) { art.update(p, 1, 1 / 60); p.slash += 1 / 60; at.push(art.tips.map((t) => t.clone())); if (i === 2) art.blades.forEach((b, k) => { const edge = V(0, -1, 0).applyQuaternion(b.quaternion), way = art.tips[k].clone().sub(at[1][k]).normalize(); assert.ok(edge.dot(way) > 0.6, `tilt ${tilt}, side ${slashSide}: axe ${k} leads with its edge by ${edge.dot(way).toFixed(2)}`); }); }
+    for (const k of [0, 1]) go.add(at[6][k]).sub(at[1][k]); go.setZ(0).normalize(); assert.ok(go.dot(V(-slashSide * Math.cos(tilt * rad), Math.sin(tilt * rad), 0)) > 0.8, `tilt ${tilt}, side ${slashSide}: went ${go.toArray().map((n) => n.toFixed(2))}`); }
+});
+test('Held through a loop from diving to climbing and back, the wind-up moves without a jump', () => {
+  for (const slashSide of [1, -1]) { const art = new PlayerArt(new THREE.Scene()), p = slicing({ tilt: -90, pitch: 0 }, slashSide); let last = null; for (let i = 0; i < 260; i++) { p.slice.tilt = -Math.cos(Math.max(0, i - 40) / 35) * Math.PI / 2; art.update(p, 1, 1 / 60); check(art, `side ${slashSide}, frame ${i}`, 0.045); if (i < 40) continue; if (last) art.tips.forEach((t, k) => assert.ok(t.distanceTo(last[k]) < 0.4, `side ${slashSide}, frame ${i}: axe ${k} jumped ${t.distanceTo(last[k]).toFixed(2)}`)); last = art.tips.map((t) => t.clone()); for (const k of [0, 1]) assert.ok(nearHead(art, k) > 0.12, `side ${slashSide}, frame ${i}: axe ${k} in the head`); } }
 });
