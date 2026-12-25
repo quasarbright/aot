@@ -16,6 +16,7 @@ export function buildCity() {
     let last = -3; for (const [x, z] of CAVES) {
       const u = (x - ax) * dx + (z - az) * dz, off = (z - az) * dx - (x - ax) * dz; if (u < 0 || u > l || Math.abs(off) > 24 || u < 12) continue;
       const { half, high, deep } = CAVE; part(last, u - half); part(u - half, u + half, { y0: high }); part(u - half, u + half, { y1: high }, deep / 2, WALL_THICK - deep); last = u + half;
+      for (const k of [-1, 1]) part(u + k * 10.3 - 2, u + k * 10.3 + 2, { y1: 15 }, -T - 0.6, 1.2); // the frame of ice that bulges out on both sides
       spawns.push(Object.assign(V(ax + dx * u - dz * (T - 3), 0, az + dz * u + dx * (T - 3)), { yaw: Math.atan2(dz, -dx) })); // just inside, facing out
     }
     part(last, l + 3);
