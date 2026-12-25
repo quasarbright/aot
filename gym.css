@@ -1,0 +1,63 @@
+/* The gym: the scene fills the window, with the list down the left and the player's controls along the bottom. */
+@font-face { font-family: Cut; src: url(ui/cut.woff2) format('woff2'); }
+@font-face { font-family: Barlow; font-weight: 600; src: url(ui/barlow-600.woff2) format('woff2'); }
+@font-face { font-family: Barlow; font-weight: 700; src: url(ui/barlow-700.woff2) format('woff2'); }
+:root { --navy: #14263d; --glass: rgba(20, 38, 61, .86); --rim: #dcecff; --ember: #ffb52e; --line: rgba(220, 236, 255, .18); --side: 292px; --foot: 40px; --row: 40px; --h: var(--app-h, 100dvh); }
+body.gym { background: #a9b9d4; color: #fff; font: 600 16px/1.3 Barlow, system-ui, sans-serif; user-select: none; -webkit-user-select: none; }
+.gym #view { touch-action: none; cursor: grab; } .gym.turning #view { cursor: grabbing; } .gym.ingame #view { cursor: default; }
+.gym button, .gym a.link { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: var(--row); min-width: var(--row); padding: 0 12px; border: 0; border-radius: 0; background: none; color: #fff; font: inherit; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.gym button:hover, .gym a.link:hover { background: rgba(220, 236, 255, .16); } .gym :is(button, a, input, summary):focus-visible { outline: 3px solid var(--ember); outline-offset: -3px; }
+.gym button[aria-pressed=true] { background: var(--rim); color: var(--navy); }
+.gym svg.i { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .gym svg.i.solid { fill: currentColor; }
+.gym .bar { display: flex; background: var(--glass); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+
+/* The game's own words and marks, only on the game's camera. The readouts of a run mean nothing here. */
+.gym #hud { opacity: 0; } .gym.ingame #hud { opacity: 1; } .gym #hud .tally, .gym #finder, .gym #hint { display: none; } .gym #burst { bottom: 188px; }
+
+#list { position: fixed; left: 0; top: 0; width: var(--side); height: var(--h); display: flex; flex-direction: column; background: var(--glass); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); z-index: 3; }
+#list header { display: flex; align-items: center; justify-content: space-between; height: 64px; padding: 0 8px 0 20px; flex: none; } #list h1 { margin: 0; font: 400 34px/1 Cut, sans-serif; color: #bfe6fb; }
+#groups { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 24px; scrollbar-width: thin; scrollbar-color: rgba(220, 236, 255, .35) transparent; }
+#groups summary { display: flex; align-items: center; height: 42px; padding: 0 16px 0 20px; border-top: 1px solid var(--line); font-weight: 700; color: #bfe6fb; cursor: pointer; list-style: none; } #groups summary::-webkit-details-marker { display: none; } #groups summary:hover { background: rgba(220, 236, 255, .1); }
+#groups summary span { flex: 1; } #groups summary small { font: inherit; font-weight: 600; opacity: .75; margin-right: 10px; } #groups summary svg { width: 16px; height: 16px; transition: transform .15s; } #groups details[open] summary svg { transform: rotate(90deg); }
+#groups .moves { padding-bottom: 8px; }
+.gym #groups :is(button, a) { display: flex; width: 100%; height: auto; min-height: 36px; padding: 7px 16px 7px 28px; justify-content: space-between; white-space: normal; text-align: left; color: #fff; text-decoration: none; font-size: 15px; line-height: 1.25; } #groups a:hover { background: rgba(220, 236, 255, .16); } #groups a svg { width: 15px; height: 15px; opacity: .7; }
+.gym #groups button[aria-current=true] { background: var(--ember); color: var(--navy); font-weight: 700; }
+#groups p { margin: 0; padding: 0 16px 6px 28px; font-size: 14px; color: #c9dcef; }
+
+#top { position: fixed; top: 16px; left: calc(var(--side) + 16px); right: 16px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 2; } #top > * { pointer-events: auto; }
+#title { display: flex; align-items: center; min-height: var(--row); margin: 0; padding: 0 16px; background: var(--glass); font: 700 18px/1.2 Barlow, system-ui, sans-serif; } #open { display: none; }
+#angles { gap: 10px; background: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; flex-wrap: wrap; justify-content: flex-end; }
+#under { position: fixed; left: calc(var(--side) + 16px); right: 16px; top: calc(var(--h) - var(--foot) - 8px); transform: translateY(-100%); max-width: 900px; margin: 0 auto; z-index: 2; display: grid; gap: 8px; }
+#line { position: relative; height: 54px; padding: 0 16px; background: var(--glass); } #marks { position: absolute; left: 24px; right: 24px; top: 6px; height: 40px; pointer-events: none; }
+#marks i { position: absolute; bottom: 0; width: 2px; height: 14px; margin-left: -1px; background: var(--ember); } #marks span { position: absolute; top: 0; transform: translateX(-50%); font-size: 13px; line-height: 16px; white-space: nowrap; color: #ffd68a; }
+#seek { position: absolute; left: 16px; right: 16px; bottom: 5px; width: calc(100% - 32px); height: 22px; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; }
+#seek::-webkit-slider-runnable-track { height: 4px; background: linear-gradient(90deg, var(--rim) var(--p, 0%), rgba(220, 236, 255, .3) var(--p, 0%)); } #seek::-moz-range-track { height: 4px; background: linear-gradient(90deg, var(--rim) var(--p, 0%), rgba(220, 236, 255, .3) var(--p, 0%)); }
+#seek::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border: 0; border-radius: 50%; background: #fff; } #seek::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%; background: #fff; }
+#run { display: flex; justify-content: center; gap: 10px; } #run .bar { --row: 44px; } #run .bar button { padding: 0 10px; } #run #go { width: 56px; background: var(--ember); color: var(--navy); } #run #go:hover { background: #ffc85f; }
+#speed { display: inline-flex; align-items: center; justify-content: center; width: 58px; font-variant-numeric: tabular-nums; }
+#tell { position: fixed; left: calc(var(--side) + 16px); right: 16px; bottom: 166px; margin: 0; text-align: center; pointer-events: none; font-size: 16px; text-shadow: 0 1px 6px #14263d, 0 0 2px #14263d; transition: opacity .4s; z-index: 1; } #tell.gone { opacity: 0; }
+#wait { position: fixed; inset: 0; display: grid; place-items: center; background: var(--navy); font-size: 20px; z-index: 5; text-align: center; padding: 24px; }
+.gym mike-footer { z-index: 2; left: var(--side) !important; }
+
+@media (max-width: 1240px) { #under { max-width: none; } }
+/* Phones and narrow windows: the list opens over the scene from its name at the top. */
+@media (max-width: 899px) {
+  :root { --side: 0px; }
+  #list { width: 100%; visibility: hidden; transform: translateY(100%); transition: transform .2s, visibility .2s; z-index: 4; background: var(--navy); } .listing #list { visibility: visible; transform: none; }
+  #top { left: 8px; right: 8px; top: 8px; gap: 8px; } #title { display: none; } #open { display: flex; } .gym #open { width: 100%; height: 48px; justify-content: space-between; background: var(--glass); font-weight: 700; font-size: 17px; } #open span { overflow: hidden; text-overflow: ellipsis; }
+  #angles { width: 100%; gap: 8px; justify-content: space-between; } #views { flex: 1 1 100%; } .gym #views button { flex: 1; padding: 0 4px; min-width: 0; font-size: 15px; }
+  #under { left: 8px; right: 8px; } .gym #groups :is(button, a) { min-height: 44px; font-size: 16px; } #groups summary { height: 48px; } #tell { bottom: 164px; left: 16px; }
+  #run { justify-content: space-between; gap: 6px; } #run .bar button { min-width: 0; padding: 0 9px; } #speed { width: 44px; } .gym #burst { bottom: 212px; }
+}
+@media (max-width: 899px) and (min-width: 600px) { #run { justify-content: center; } #views { flex: 0 1 auto; } .gym #views button { padding: 0 12px; } #angles { justify-content: flex-start; } #top { flex-wrap: nowrap; } .gym #open { flex: 1 1 0; min-width: 0; height: 40px; font-size: 16px; } #angles { width: 410px; flex: none; } }
+@media (max-width: 419px) { #run .bar button { padding: 0 6px; } #speed { width: 38px; font-size: 15px; } #run { gap: 4px; } #run #go { width: 50px; } }
+@media (hover: none) { #list header button { display: none; } }
+@media (max-height: 520px) { #line { height: 48px; } #tell { display: none; } .gym #burst { display: none; } }
+@media (min-width: 900px) { #list header button { display: none; } }
+@media (max-width: 899px) { #list header button { display: inline-flex !important; } }
+
+/* A hint about dragging would sit on the game's own words. Once you're eaten there's nothing to tap for. */
+.gym.ingame #tell, .gym.over #grip { display: none; }
+.gym #own { background: var(--glass); } .gym #own:hover { background: #33506f; }
+.gym #grip div { bottom: 252px; }
+@media (hover: none) { .gym #burst em { display: none; } }

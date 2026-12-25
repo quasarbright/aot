@@ -11,7 +11,7 @@ To run it yourself, serve this folder:
 
 Then go to http://localhost:8941. There's nothing to install or build.
 
-`npm test` checks the rules. The numbers behind the movement are in `src/config.js`, and
+`?fps` on the address shows how fast it runs, which helps on a phone. `npm test` checks the rules. The numbers behind the movement are in `src/config.js`, and
 `docs/reference.md` compares them with the reference. `?dev` on the address exposes the running game
 as `aot` in the console, and `lab.html` stages scenes for screenshots.
 
