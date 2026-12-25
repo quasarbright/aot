@@ -2,6 +2,7 @@
 import { THREE, V, clamp, clamp01, lerp, dir, rng } from '../math.js';
 import { reach } from '../titan.js';
 import { SLASH, TICK } from '../config.js';
+import { pace } from '../wallrun.js';
 import { Skin, Body, mirror, around } from './body.js';
 import { poly } from './look.js';
 import { stowed } from './hook.js';
@@ -210,12 +211,12 @@ export class PlayerArt {
     if (p.grabbed) {
       q.twist = 0; q.footL.set(-0.1, -0.9, 0.12 * Math.sin(t * 14)); q.footR.set(0.1, -0.9, -0.12 * Math.sin(t * 14)); const push = 0.04 * Math.sin(t * 11); arms([0.52, 0.2 + push, -0.14], [0.86, -0.3, -0.3]); q.pitch = 0.1 + push; q.roll = 0.12 * Math.sin(t * 7); q.head = 0.22 * Math.sin(t * 9); // shoving down on the fingers, axes hanging outside them
     } else if (side) { // along a wall: feet planting on it, the near hand dragging behind you with its axe
-      feet = 45; this.phase += dt * clamp(p.speed / 1.7, 5, 9) * Math.PI; const w = Math.sin(this.phase), near = side > 0 ? 'R' : 'L', far = side > 0 ? 'L' : 'R';
-      q.footL = cycle(-1, 0.52, 0.42); q.footR = cycle(1, 0.52, 0.42); for (const n of ['footL', 'footR']) { q[n].x = q[n].x * 0.5 - side * 0.3 * Math.max(0, q[n].y + 1); } q.y = -0.05 + 0.05 * Math.abs(w); q.pitch = 0.3; q.twist = -side * 0.22 + 0.16 * w; q.hips = 0.2; q.head = 0.06; q.look = side * 0.12;
+      feet = 30; this.phase = (wr.steps + (alpha - 1) * TICK * pace(wr, p.speed) + 0.5) * Math.PI; const w = Math.sin(this.phase), near = side > 0 ? 'R' : 'L', far = side > 0 ? 'L' : 'R';
+      q.footL = cycle(-1, 0.6, 0.46); q.footR = cycle(1, 0.6, 0.46); for (const n of ['footL', 'footR']) { q[n].x = q[n].x * 0.5 - side * 0.3 * Math.max(0, q[n].y + 1); } q.y = -0.05 + 0.05 * Math.abs(w); q.pitch = 0.3; q.twist = -side * 0.22 + 0.16 * w; q.hips = 0.2; q.head = 0.06; q.look = side * 0.12;
       q['hand' + near].copy(wallAt(side * 0.435, 0.47 + 0.03 * w, 0.06)); q['blade' + near].copy(wallDir(-side * 0.34, -0.62, 0.8)); q['elbow' + near].set(0, 0.2, 0.5);
       q['hand' + far].set(-side * 0.4, 0.06, 0.02 - side * 0.2 * w); q['blade' + far].set(-side * 0.62, -0.25, -0.72);
     } else if (climb) { // straight up: high steps that slow as you tire, arms low and trailing
-      feet = 45; this.phase += dt * clamp(p.speed / 1.7, 3.2, 8) * Math.PI; const w = Math.sin(this.phase), step = (k) => { const a = this.phase + (k > 0 ? Math.PI : 0), up = Math.sin(a), off = Math.max(0, Math.cos(a)); return wallAt(k * 0.12, -0.7 + 0.42 * up, -0.41 - this.out + 0.34 * off * (0.6 - 0.4 * up)); };
+      feet = 30; this.phase = (wr.steps + (alpha - 1) * TICK * pace(wr, p.speed) + 0.5) * Math.PI; const w = Math.sin(this.phase), step = (k) => { const a = this.phase + (k > 0 ? Math.PI : 0), up = Math.sin(a), off = Math.max(0, Math.cos(a)); return wallAt(k * 0.12, -0.7 + 0.42 * up, -0.41 - this.out + 0.34 * off * (0.6 - 0.4 * up)); };
       q.footL = step(-1); q.footR = step(1); for (const n of ['footL', 'footR']) q[n].set(q[n].x * 0.88, q[n].y - 0.16, q[n].z * 0.9); q.sole = 1; q.y = 0.05 * Math.abs(w); q.pitch = 0.4; q.twist = 0.18 * w; q.hips = 0.4; q.head = 0.36;
       q.handL.set(-0.36, -0.06, 0.3 + 0.1 * w); q.handR.set(0.36, -0.06, 0.3 - 0.1 * w); q.bladeL.set(-0.3, -0.72, 0.62); q.bladeR.set(0.3, -0.72, 0.62);
     } else if (flipping >= 0) { // a backflip: thrown open off the wall, tucked over the top, open again to land

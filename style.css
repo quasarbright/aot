@@ -1,5 +1,5 @@
 /* Ymirfall's screens: ice lettering, a hook for your choice and plain timber over the game's own picture. ui/carve.js draws the shapes. */
-@font-face { font-family: Cut; src: url(ui/cut.woff2) format('woff2'); font-display: block; }
+@font-face { font-family: Cut; src: url(ui/cut.woff2) format('woff2'); font-display: block; unicode-range: U+20-6C, U+6E-7E, U+2019; } /* no m: "166 m" reads as meters in the small font */
 @font-face { font-family: Barlow; font-weight: 600; src: url(ui/barlow-600.woff2) format('woff2'); }
 @font-face { font-family: Barlow; font-weight: 700; src: url(ui/barlow-700.woff2) format('woff2'); }
 :root { --navy: #14263d; --rim: #dcecff; --ember: #ffb52e; --accent: #ffc27a; --text: #fff; --bg: var(--navy); --font-ui: Barlow, system-ui, sans-serif; }
@@ -72,9 +72,9 @@ body.teaching .tally, body.teaching #burst em { display: none; }
 .item.on .ember { animation: struck .16s .2s; } @keyframes struck { 40% { transform: translateX(6px); } }
 .panel { position: relative; width: 620px; padding: 30px 40px 28px 62px; } .panel > :not(.slab) { position: relative; } .slab { position: absolute; inset: 0; } .panel h2 { margin-bottom: 24px; } .back { margin-top: 20px; }
 .panel.wide { width: 1010px; } .panel.wide h2 { margin-bottom: 16px; }
-.keys { display: grid; grid-template-columns: 1fr 1fr; column-gap: 64px; grid-auto-flow: column; } .key { position: relative; display: flex; justify-content: space-between; align-items: center; width: 100%; height: 44px; padding: 0; border: 0; background: none; color: #fff; font: inherit; white-space: nowrap; cursor: pointer; } .key:focus { outline: none; } .key.on kbd { background: var(--ember); box-shadow: 0 3px 0 #c97a12; } .key.fixed { cursor: default; }
+.keys { display: grid; grid-template-columns: 1fr 1fr; column-gap: 64px; grid-auto-flow: column; } .key { position: relative; display: flex; justify-content: space-between; align-items: center; width: 100%; height: 44px; padding: 0; border: 0; background: none; color: #fff; font: inherit; white-space: nowrap; cursor: pointer; } .key:focus { outline: none; } .key.on kbd { background: var(--ember); box-shadow: 0 3px 0 #c97a12; } .key.fixed { cursor: default; } @media (max-width: 760px) { .panel.wide { width: 620px; } .keys { grid-template-columns: 1fr; grid-template-rows: none !important; grid-auto-flow: row; } .key { height: 38px; } }
 .keys .key kbd { min-width: 44px; } .bursts { margin-top: 16px; padding-top: 16px; box-shadow: inset 0 3px 0 #6b4334; } .bursts b { font: 400 24px/30px Cut; color: #bfe6fb; } .bursts p { margin: 4px 0; } .bursts kbd { margin: 0 2px; }
-.said { height: 26px; margin: 8px 0 !important; color: var(--ember); } .panel > p, .bursts p { -webkit-text-stroke: 0; }
+.said { height: 26px; margin: -6px 0 8px !important; color: var(--ember); } #resetKeys { margin-top: 18px; } .panel > p, .bursts p { -webkit-text-stroke: 0; }
 .settings label { position: relative; display: grid; grid-template-columns: 206px 224px 44px; gap: 22px; align-items: center; height: 52px; font-size: 19px; white-space: nowrap; } .settings output { font: 400 20px Cut; text-align: right; }
 .track { position: relative; height: 34px; } .track > i { position: absolute; left: 0; top: 9px; } .track svg { display: block; }
 .track input { position: absolute; left: -12px; top: 0; width: 248px; height: 34px; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; } .track input::-webkit-slider-runnable-track { height: 34px; background: none; } .track input::-moz-range-track { height: 34px; background: none; }
@@ -84,7 +84,7 @@ body.teaching .tally, body.teaching #burst em { display: none; }
 @media (prefers-reduced-motion: reduce) { .rope, .on > .rope { transition: none; } .item.on .ember { animation: none; } }
 .settings .tick { grid-template-columns: 206px 224px 44px; } .tick input { width: 30px; height: 30px; margin: 0; -webkit-appearance: none; appearance: none; background: var(--navy); box-shadow: 0 0 0 3px var(--rim); cursor: pointer; }
 .tick input:checked { background: var(--navy) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cpath d='M4 15L9 10L13 15L22 4L27 8L14 25Z' fill='%23ffb52e'/%3E%3C/svg%3E"); } .tick input:focus { outline: none; }
-.for-pause, .for-taught { top: 70px; } .for-taught h2 { margin-left: 62px; } .for-taught p { margin: 40px 0 0 62px; max-width: 560px; font-size: 21px; font-weight: 700; text-wrap: balance; } .for-pause h2 { margin-left: 62px; } .for-pause .items { margin-top: 20px; } #stuck { margin: 18px 0 0 62px; font-size: 20px; } #devRow { margin: 12px 0 0 62px; }
+.for-pause, .for-taught { top: 56px; } .for-taught h2 { margin-left: 62px; } .for-taught p { margin: 40px 0 0 62px; max-width: 560px; font-size: 21px; font-weight: 700; text-wrap: balance; } .for-pause h2 { margin-left: 62px; } .for-pause .items { margin-top: 38px; } #stuck { margin: 18px 0 0 62px; font-size: 20px; } #devRow { margin: 12px 0 0 62px; }
 .plain, .feels button { height: 40px; padding: 0 16px; border: 0; background: #8a5a40; color: #fff; font: 700 16px var(--font-ui); white-space: nowrap; cursor: pointer; } .plain:disabled { opacity: .55; cursor: default; } .plain:not(:disabled):hover, .feels button:hover, .plain:focus-visible { background: #a46e4f; outline: none; }
 .feels { display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 10px; margin: 12px 0 6px; } .feels .picked { box-shadow: inset 0 0 0 3px var(--ember); } .feels button { padding: 0 8px; } .feels kbd { min-width: 22px; padding: 0 5px; }
 

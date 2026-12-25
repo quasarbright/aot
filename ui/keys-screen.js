@@ -4,8 +4,9 @@ import { ACTIONS, codeOf, label, bind, resetKeys, isDefault, onKeys } from '../s
 const body = document.body, $ = (q) => document.querySelector(q), cap = (code) => `<kbd>${label(code).replace(/[<&]/g, '')}</kbd>`;
 export function keysScreen() {
   const list = $('.keys'), bursts = $('.bursts'), said = $('.said'), ASK = 'Click a key to change it.'; let asking = null; said.textContent = ASK;
-  const rows = ACTIONS.map((a, i) => { const b = document.createElement('button'), n = document.createElement('span'), k = document.createElement('kbd'); b.className = 'key'; if (i >= ACTIONS.length / 2) b.dataset.side = 'right'; n.textContent = a.name; b.append(n, k); b.onclick = () => ask(a.id, k); list.append(b); return [a.id, k]; });
-  list.style.gridTemplateRows = `repeat(${Math.ceil(ACTIONS.length / 2)}, auto)`;
+  const rows = ACTIONS.map((a, i) => { const b = document.createElement('button'), n = document.createElement('span'), k = document.createElement('kbd'); b.className = 'key'; if (i >= Math.ceil((ACTIONS.length + 1) / 2)) b.dataset.side = 'right'; n.textContent = a.name; b.append(n, k); b.onclick = () => ask(a.id, k); list.append(b); return [a.id, k]; });
+  const pause = document.createElement('div'); pause.className = 'key fixed'; pause.innerHTML = '<span>Pause or resume</span><kbd>Esc</kbd>'; list.append(pause); const half = Math.ceil(list.children.length / 2);
+  list.style.gridTemplateRows = `repeat(${half}, auto)`;
   const draw = () => {
     $('#resetKeys').disabled = isDefault();
     for (const [id, k] of rows) k.textContent = label(codeOf(id)); const run = ['forward', 'left', 'back', 'right'].map((id) => cap(codeOf(id)));
@@ -17,7 +18,7 @@ export function keysScreen() {
     if (!asking) return; e.preventDefault(); e.stopImmediatePropagation(); const id = asking;
     if (code === 'Escape') { said.textContent = ASK; return stop(); }
     const before = ACTIONS.map((a) => codeOf(a.id)), no = bind(id, code); if (no) { said.textContent = no; return stop(); }
-    const other = ACTIONS.find((a, i) => a.id !== id && codeOf(a.id) !== before[i]); said.textContent = other ? `Swapped with “${other.name}”.` : 'Saved.'; stop();
+    const other = ACTIONS.find((a, i) => a.id !== id && codeOf(a.id) !== before[i]); said.textContent = `${ACTIONS.find((a) => a.id === id).name.replace(/ \(hold\)/, '')} is now ${label(codeOf(id))}.${other ? ` ${other.name.replace(/ \(hold\)/, '')} is now ${label(codeOf(other.id))}.` : ''}`; stop();
   }
   // First in line, so a key you're choosing does nothing else.
   addEventListener('keydown', (e) => { if (!e.repeat) take(e, e.code); else if (asking) e.stopImmediatePropagation(); }, true);

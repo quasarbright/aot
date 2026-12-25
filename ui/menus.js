@@ -40,9 +40,13 @@ function fit() {
   const top = s.offsetTop, h = top + s.scrollHeight, w = s.offsetLeft + Math.max(...[...s.children].map((e) => e.offsetWidth)); s.style.zoom = Math.min(Math.max(1, Math.min(H / 900, W / 1440)), (H - 50) / h, W / (w + 24), body.dataset.screen === 'pause' || body.dataset.panel ? 9 : Math.max(0.68, W * 0.47 / 648));
 }
 
+// Someone who has never played or finished the tutorial starts on it.
+function first() {
+  let fresh = false; try { fresh = !localStorage.getItem('aot.taught') && !localStorage.getItem('aot.best'); } catch { /* private mode */ }
+  const play = document.getElementById('play'), tutorial = document.getElementById('tutorial'); play.classList.toggle('go', !fresh); tutorial.classList.toggle('go', fresh);
+}
 export function startMenus() {
-  // Someone who has never played starts on the tutorial.
-  try { if (!localStorage.getItem('aot.taught') && !localStorage.getItem('aot.best') && !document.getElementById('tutorial').hidden) { document.getElementById('play').classList.remove('go'); document.getElementById('tutorial').classList.add('go'); } } catch { /* private mode */ }
+  first();
   $$('[data-carve]').forEach((e) => { if (e.textContent.trim()) title(e); }); $$('.item').forEach(item);
   for (const s of $$('.screen')) { const first = s.querySelector('.item.go') || s.querySelector('.item'); if (first) first.classList.add('on'); }
   document.addEventListener('focusin', (e) => pick(e.target));
@@ -56,7 +60,7 @@ export function startMenus() {
     const s = current(); if (!s) return; const all = choices(s), at = all.indexOf(document.activeElement); if (!all.length) return;
     e.preventDefault(); body.classList.add('keyboard'); all[at < 0 ? all.indexOf(s.querySelector('.item.on')) : (at + by + all.length) % all.length].focus({ preventScroll: true });
   }, true);
-  new MutationObserver(() => { if (body.dataset.panel && !['menu', 'pause'].includes(body.dataset.screen)) delete body.dataset.panel; fit(); }).observe(body, { attributes: true, attributeFilter: ['data-screen', 'data-panel'] });
+  new MutationObserver(() => { first(); if (body.dataset.panel && !['menu', 'pause'].includes(body.dataset.screen)) delete body.dataset.panel; fit(); }).observe(body, { attributes: true, attributeFilter: ['data-screen', 'data-panel'] });
   for (const box of $$('.settings')) new MutationObserver(() => { if (box.querySelector('input[type=range]:not(.track input)')) fit(); }).observe(box, { childList: true });
   addEventListener('resize', fit); if (document.fonts) document.fonts.ready.then(fit); fit();
 }
