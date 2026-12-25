@@ -22,7 +22,7 @@ function start(g, chase, id) {
   if (id === 'wallside') { atWall(g, chase, 2.4, 4, 0.98); p.vel.copy(w.along).multiplyScalar(19).addScaledVector(w.out, -5).setY(4); } else if (id === 'knees') { atWall(g, chase, 5, 7, 1); p.vel.copy(w.along).multiplyScalar(34).setY(-6); } else { atWall(g, chase, 6, 2.5, 0); if (chase) chase.yaw = chase.aimYaw += 0.7; p.vel.copy(w.out).multiplyScalar(-15).setY(4); }
 }
 function drill(g, id) {
-  const n = g.drill = (g.drill || 0) + 1; if (n > 210) start(g, null, id); const w = plain(g), jump = { wallside: 38, wallup: 34, wallflip: 34 }[id], look = id === 'wallside' || id === 'knees' ? w.along : w.out.clone().negate();
+  const n = g.drill = (g.drill || 0) + 1; if (n > 210) start(g, null, id); const w = plain(g), jump = { wallside: 38, wallup: 34, wallflip: 34 }[id], look = id === 'knees' ? w.along : id === 'wallside' ? w.along.clone().addScaledVector(w.out, -0.2).normalize() : w.out.clone().negate(); // a wall run needs a key held a little into the wall
   return { y: id === 'wallflip' && n >= jump ? -1 : 1, x: 0, look: look.clone(), jumpPressed: n === jump };
 }
 

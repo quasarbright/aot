@@ -35,7 +35,7 @@ class Orbit {
 // --- the page --------------------------------------------------------------------------------------
 const groups = listed(SCENES).filter((g) => !(touch && g.scenes[0].play)), scenes = groups.flatMap((g) => g.scenes).filter((s) => !s.play);
 const SPEEDS = [0.0625, 0.125, 0.25, 0.5, 1, 2], NAMES = { 0.0625: '1/16×', 0.125: '1/8×', 0.25: '1/4×', 0.5: '1/2×', 1: '1×', 2: '2×' };
-const MARKS = { jump: 'Jump', land: 'Lands', slide: 'Slides', fire: 'Fires', attach: 'Bites', release: 'Lets go', burst: 'Burst', noburst: 'No gas', wallrun: 'On the wall', walljump: 'Jumps off', slash: 'Cuts', kill: 'Kill', eyes: 'Eyes cut', knee: 'Leg cut', evade: 'Hand cut', grabbed: 'Grabbed', escape: 'Breaks free', dead: 'Dead', stun: 'Stunned', bump: 'Hits the body', spawn: 'Arrives', attack: 'Attacks', miss: 'Misses' };
+const MARKS = { jump: 'Jump', land: 'Lands', slide: 'Slides', fire: 'Fires', attach: 'Bites', release: 'Lets go', burst: 'Burst', noburst: 'No gas', wallrun: 'On the wall', walljump: 'Jumps off', slash: 'Cuts', kill: 'Kill', eyes: 'Eyes cut', knee: 'Leg cut', evade: 'Hand cut', grabbed: 'Grabbed', escape: 'Breaks free', tug: 'Tugs', dead: 'Dead', stun: 'Stunned', bump: 'Hits the body', spawn: 'Arrives', attack: 'Attacks', miss: 'Misses' };
 let city, view, hud, stage, scene, sound = null, info = null, playing = true, speed = 1, clockTime = 0, angle = 'Default', chosen = null, side = 0, follow = null, dirty = true, last = 0, wantTick = null, ratio = Math.min(devicePixelRatio || 1, 2), slow = 0;
 const clock = new Clock(), orbit = new Orbit(), started = new WeakMap(), ui = {};
 
@@ -78,8 +78,9 @@ function happened(e, quiet) {
   const g = stage.game, p = g.player, chase = stage.chase; view.react(e, g); hud.react(e, g); if (sound && !quiet) sound.play(e, p);
   const size = e.type === 'kill' ? e.rank : ['eyes', 'knee', 'evade'].includes(e.type) ? 'cut' : null;
   if (size && !calm) { if (!quiet) clock.hold(RANK.hold[size]); chase.punch({ melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }
+  if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'spin') chase.jolt(1);
   if (e.type === 'walljump' && !calm) chase.punch(e.kind === 'flip' ? 5 : 3);
-  if (e.type === 'step') { const d = e.titan.pos.distanceTo(p.pos); if (p.grounded && d < 70 && !quietFall(e)) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed') chase.jolt(1.2); else if (e.type === 'stun') chase.jolt(1.4); else if (e.type === 'tug') chase.jolt(0.35);
+  if (e.type === 'step') { const d = e.titan.pos.distanceTo(p.pos); if (p.grounded && d < 70 && !quietFall(e)) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed' || e.type === 'stun') chase.jolt(1.4); else if (e.type === 'tug') chase.jolt(0.35);
 }
 function step(quiet = false) { for (const e of stage.tick()) happened(e, quiet); }
 const lastTick = () => Math.round(scene.time * 50);

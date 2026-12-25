@@ -8,7 +8,6 @@
 //   shows  the hero's moves that the scene promises to reach (see `doing` below), which a test checks
 import { plainWall } from './wallrun.js';
 import { V, dir, rightOf } from './math.js';
-import { BURST } from './config.js';
 
 export const GROUPS = ['New', 'Running and Jumping', 'Hooks and Flying', 'Bursts', 'Walls', 'Slices', 'Kills and Cuts', 'Getting Caught', 'Giants Moving', 'Giants Attacking', 'Hurt and Dying Giants', 'Snow, Ice and Water', 'Play It Yourself'];
 
@@ -19,14 +18,13 @@ export function doing(p) {
   if (p.grabbed) out.push('grabbed'); if (p.dead) out.push('dead'); if (p.evade) out.push('evade'); if (p.primed) out.push(p.slashSide < 0 ? 'ready-left' : 'ready-right'); if (p.attacking) out.push(p.slashSide < 0 ? 'cut-left' : 'cut-right');
   if (p.wallRun) out.push(p.wallRun.kind === 'up' ? 'climb' : p.wallRun.side > 0 ? 'wall-right' : 'wall-left'); if (p.wallStop) out.push('thump'); if (p.flip) out.push('flip'); if (p.kick) out.push('kick-off'); if (p.perched) out.push('perch');
   const on = p.hooks.map((h) => h.state === 'attached'); if (on[0] && on[1]) out.push('both-hooks'); else if (on[0]) out.push('left-hook'); else if (on[1]) out.push('right-hook');
-  if (p.burst) out.push(`burst${p.burstKind}`); if (p.landing) out.push(`land-${p.landing.kind}`); if (p.jump) out.push(p.jump.run ? 'jump-run' : 'jump-stand');
+  if (p.burst) out.push(`burst-${p.burst.key}`); if (p.spin) out.push('spin'); if (p.stun) out.push('stunned'); if (p.landing) out.push(`land-${p.landing.kind}`); if (p.jump) out.push(p.jump.run ? 'jump-run' : 'jump-stand');
   if (p.grounded) out.push(p.sliding ? `slide-${p.slide}` : p.runSpeed > 1 ? 'run' : 'stand'); else if (!p.wallRun) out.push(p.vel.y < 0 ? 'fall' : 'rise');
   return out;
 }
 
 // What the hero's keys are doing. `pull` reels, `jump` is the moment of a press, and `follow` makes the game's camera turn to `look`.
-// Both the old names and the new ones are here, so a scene plays the same before and after the controls change.
-const keys = (look, { pull = false, jump = false, taps = [], ...more } = {}) => ({ x: 0, y: 0, hooks: [false, false], split: false, lock: false, snap: false, vertical: 0, slash: false, slashTap: false, look: look.clone(), reel: pull, stop: !pull, reelPressed: jump, jumpPressed: jump, taps: BURST.quickTap ? taps : taps.filter((k) => k === k.toLowerCase()), follow: true, ...more });
+const keys = (look, { pull = false, jump = false, taps = [], ...more } = {}) => ({ x: 0, y: 0, hooks: [false, false], split: false, lock: false, snap: false, vertical: 0, slash: false, slashTap: false, look: look.clone(), reel: pull, jumpPressed: jump, taps, follow: true, ...more });
 const between = (t, a, b) => t >= a && t < b, at = (g, t) => Math.abs(g.time - t) < 0.011;
 // A double tap of a key, starting at `t`: down, up, down.
 const double = (g, t, k) => (at(g, t) || at(g, t + 0.1) ? [k] : at(g, t + 0.04) || at(g, t + 0.14) ? [k.toUpperCase()] : []);
@@ -56,9 +54,6 @@ const inward = (g) => plain(g).out.clone().negate();
 
 // One hook or two, thrown up at the houses on either side of the main street.
 const throwing = (hooks, side, up = 0.05) => ({ on: 'hero', set(g, c) { hero(g, c, STREET(165, 14), dir(V(side, up, -1)), V(0, 8, -10)); }, look: dir(V(side, up, -1)), hooks });
-// A burst from level flight. `way` is the way you look, since the keys count from there.
-const burst = (id, name, key, shows, { look = NORTH, vel = V(0, 3, -14) } = {}) => ({ id, name, group: 'Bursts', time: 2.4, on: 'hero', cam: [2.2, 0.15, 5], events: ['burst'], shows, set(g, c) { hero(g, c, STREET(150, 42), look, vel); }, act(g) { return keys(look, key === 'e' || key === 'q' ? { vertical: between(g.time, 0.5, 0.95) ? (key === 'e' ? 1 : -1) : 0 } : { taps: double(g, 0.4, key) }); } });
-const NE = dir(V(1, 0, -1)), NW = dir(V(-1, 0, -1));
 // Hanging in the air with your axes, over the square.
 const swing = (id, name, side, shows, slash, time = 2.6) => ({ id, name, group: 'Slices', time, on: 'hero', cam: [0.5, 0.1, 4.5], shows, set(g, c) { hero(g, c, SQUARE(4, 12)); g.player.slashSide = side; }, act(g) { hover(g.player, SQUARE(4, 12)); g.player.slashSide = typeof side === 'function' ? side(g.time) : side; return keys(NORTH, { slash: slash(g.time) }); } });
 const dies = (id, name, rank, ready = () => {}, more = {}) => ({ id, name, group: 'Hurt and Dying Giants', time: 7, on: 'giant', cam: [0.8, 0.12, 26], states: ['dead'], events: ['kill'], set(g, c) { watch(g, c); ready(giant(g, 0, 85)); }, act(g) { const t = g.titans[0]; if (at(g, more.at || 0.8)) { t.kill(); t.rank = rank; g.kills++; g.emit('kill', { titan: t, points: 1000, rank, streak: 1, point: t.point('nape'), dir: t.forward, speed: 35 }); } return rest(); }, ...more });
@@ -89,14 +84,11 @@ export const MOVES = [
   { id: 'hook-timber', name: 'Hooks biting timber', group: 'Hooks and Flying', time: 2.4, on: 'hook', cam: [2.4, 0.15, 3], shows: ['both-hooks'], events: ['attach'], set(g, c) { byWall(g, c, { off: 8, up: 7, into: 1 }); }, act(g) { const w = plain(g); hover(g.player, w.foot.clone().addScaledVector(w.out, 8).setY(7)); return keys(inward(g), { hooks: [g.time > 0.6, g.time > 0.6] }); } },
 
   // --- bursts -----------------------------------------------------------------------------------
-  burst('burst-w', 'Burst forward', 'w', ['burst0']), burst('burst-s', 'Burst backward', 's', ['burst4']), burst('burst-a', 'Burst left', 'a', ['burst-2']), burst('burst-d', 'Burst right', 'd', ['burst2']),
-  burst('burst-wd', 'Burst forward and right', 'w', ['burst1'], { look: NE }), burst('burst-wa', 'Burst forward and left', 'w', ['burst-1'], { look: NW }), burst('burst-sd', 'Burst backward and right', 's', ['burst3'], { look: NW }), burst('burst-sa', 'Burst backward and left', 's', ['burst-3'], { look: NE }),
-  burst('burst-e', 'Burst up', 'e', ['burstup']), burst('burst-q', 'Burst down', 'q', ['burstdown'], { vel: V(0, 6, -14) }),
   { id: 'burst-none', name: 'No gas left', group: 'Bursts', time: 2.4, on: 'hero', cam: [2.2, 0.15, 5], view: 'game', events: ['noburst'], shows: ['fall'], set(g, c) { hero(g, c, STREET(150, 42), NORTH, V(0, 3, -14)); g.player.tank = 0; }, act(g) { g.player.tank = 0; return keys(NORTH, { taps: double(g, 0.6, 'd') }); } },
 
   // --- walls ------------------------------------------------------------------------------------
-  { id: 'wallleft', name: 'Wall run, the wall on your left', group: 'Walls', time: 3, on: 'hero', cam: [-0.7, 0.05, 5], shows: ['wall-left'], events: ['wallrun', 'wallstep'], set(g, c) { byWall(g, c, { off: 2.4, up: 4, back: 9, on: 19, into: 5, rise: 4, turn: -1 }); }, act: (g) => keys(plain(g).along.clone().negate(), { y: 1 }) },
-  { id: 'wallright', name: 'Wall run, the wall on your right', group: 'Walls', time: 3, on: 'hero', cam: [0.7, 0.05, 5], shows: ['wall-right'], events: ['wallrun', 'wallstep'], set(g, c) { byWall(g, c, { off: 2.4, up: 4, back: 9, on: 19, into: 5, rise: 4 }); }, act: (g) => keys(plain(g).along, { y: 1 }) },
+  { id: 'wallleft', name: 'Wall run, the wall on your left', group: 'Walls', time: 3, on: 'hero', cam: [-0.7, 0.05, 5], shows: ['wall-left'], events: ['wallrun', 'wallstep'], set(g, c) { byWall(g, c, { off: 2.4, up: 4, back: 9, on: 19, into: 5, rise: 4, turn: -1 }); }, act: (g) => keys(dir(plain(g).along.clone().negate().addScaledVector(plain(g).out, -0.2)), { y: 1 }) },
+  { id: 'wallright', name: 'Wall run, the wall on your right', group: 'Walls', time: 3, on: 'hero', cam: [0.7, 0.05, 5], shows: ['wall-right'], events: ['wallrun', 'wallstep'], set(g, c) { byWall(g, c, { off: 2.4, up: 4, back: 9, on: 19, into: 5, rise: 4 }); }, act: (g) => keys(dir(plain(g).along.clone().addScaledVector(plain(g).out, -0.2)), { y: 1 }) },
   { id: 'wallover', name: 'Up a wall and over the top', group: 'Walls', time: 2, on: 'hero', cam: [2.3, 0.3, 7], shows: ['climb'], events: ['wallrun'], set(g, c) { byWall(g, c, { off: 5, up: 15, into: 24, rise: 12 }); }, act: (g) => keys(inward(g), { y: 1 }) },
   { id: 'wallreel', name: 'Reeling into a wall and running up it', group: 'Walls', time: 3, on: 'hero', cam: [2.2, 0.1, 6.5], shows: ['climb', 'both-hooks'], events: ['attach', 'wallrun'], set(g, c) { byWall(g, c, { off: 13, up: 3, into: 6, rise: 5 }); }, act: (g) => keys(dir(inward(g).setY(0.55)), { y: 1, hooks: [g.time > 0.1, g.time > 0.1], pull: true }) },
   { id: 'wallthump', name: 'Flying straight into a wall', group: 'Walls', time: 2.6, on: 'hero', cam: [2.2, 0.1, 5], shows: ['thump'], events: ['land'], set(g, c) { byWall(g, c, { off: 9, up: 7, into: 30, rise: 5 }); }, act: (g) => keys(inward(g)) },
@@ -107,10 +99,10 @@ export const MOVES = [
   swing('cut-right', 'Cut, right to left', 1, ['ready-right', 'cut-right'], (t) => between(t, 0.3, 1.3)), swing('cut-left', 'Cut, left to right', -1, ['ready-left', 'cut-left'], (t) => between(t, 0.3, 1.3)),
   swing('ready-switch', 'Changing sides while ready', (t) => (t % 2 < 1 ? 1 : -1), ['ready-right', 'ready-left'], (t) => t > 0.3, 4.3),
   { id: 'cut-run', name: 'Ready and cut in full flight', group: 'Slices', time: 2.8, on: 'hero', cam: [0.8, 0.1, 5.5], shows: ['ready-right', 'cut-right'], events: ['slash'], set(g, c) { hero(g, c, STREET(178, 24), NORTH, V(0, 8, -26)); g.player.slashSide = 1; }, act: (g) => keys(NORTH, { slash: between(g.time, 0.3, 1.1) }) },
+  { id: 'cut-ground', name: 'Cutting while you run', group: 'Slices', time: 3, on: 'hero', cam: [0.7, 0.05, 4.4], shows: ['run', 'ready-right', 'cut-right'], events: ['slash'], set(g, c) { hero(g, c, SQUARE(30)); }, act: (g) => keys(NORTH, { y: 1, slash: between(g.time, 0.7, 1.7) }) },
   { id: 'kill', name: 'A whole kill: hook, reel, cut', group: 'Kills and Cuts', time: 4.6, on: 'nape', cam: [2.3, 0.2, 13], view: 'game', shows: ['both-hooks', 'ready-right'], events: ['attach', 'slash', 'kill'], set(g, c) { hero(g, c, STREET(150, 20), NORTH, V(0, 5, -12)); g.aimAt = giant(g, 0, 85); }, act(g) { const p = g.player, t = g.aimAt, to = t.point('nape').add(V(-1, 0.4, 0)).sub(p.pos); g.near = Math.min(g.near ?? 99, to.length()); if (t.dead || g.near < 6.5) return keys(NORTH, { y: 1 }); return keys(dir(to), { snap: true, hooks: [g.time > 0.3, g.time > 0.3], pull: g.time > 0.3, slash: true }); } },
 
   // --- getting caught ---------------------------------------------------------------------------
-  { id: 'escape', name: 'Grabbed, then breaking free', group: 'Getting Caught', time: 6.5, on: 'hero', cam: [2.4, 0.1, 13], states: ['eat'], events: ['grabbed', 'escape'], shows: ['grabbed'], set(g, c) { hero(g, c, V(0, 1.03, 78), dir(V(0, 0.4, 1))); giant(g, 0, 85, { alert: 100, still: false }); }, act: (g) => keys(dir(V(0, 0.4, 1)), { slash: !!g.player.grabbed && Math.floor(g.time * 12) % 2 === 0 }) },
   { id: 'caught-air', name: 'Snatched out of the air', group: 'Getting Caught', time: 5, on: 'hero', cam: [2.3, 0.1, 14], states: ['attack', 'eat'], events: ['grabbed'], shows: ['grabbed'], set(g, c) { hero(g, c, V(0, 11, 78), V(0, 0, 1)); giant(g, 0, 85, { alert: 100, still: false }); }, act(g) { if (!g.player.grabbed && !g.over && g.time < 3) hover(g.player, V(0.6, 11, 79)); return keys(V(0, 0, 1)); } },
   { id: 'bump', name: 'Flying into a giant’s body', group: 'Getting Caught', time: 2.6, on: 'hero', cam: [1.4, 0.1, 9], events: ['bump'], shows: ['fall'], set(g, c) { hero(g, c, V(0, 11.5, 108), NORTH, V(0, 5, -26)); giant(g, 0, 85); }, act: () => keys(NORTH) },
 
@@ -129,7 +121,7 @@ export const MOVES = [
   { id: 'g-low', name: 'Reaching for the ground', group: 'Giants Attacking', ...strikes('low', [-1, 1.2, 5.5]) },
   { id: 'g-nape', name: 'Slapping its own neck', group: 'Giants Attacking', ...strikes('nape', [-0.4, 14.3, -1.4]), cam: [2.6, 0.2, 22] },
   { id: 'g-kneelreach', name: 'Reaching while on its knee', group: 'Giants Attacking', ...strikes('grab', [-1, 9, 5.5], { ready: (t) => { t.hurtKnee('L'); t.go('kneel'); t.injured.knee = 30; for (let i = 0; i < 100; i++) t.tick(null, []); t.events.length = 0; } }), states: ['kneel', 'attack'] },
-  { id: 'g-bite', name: 'Biting', group: 'Giants Attacking', ...strikes('bite', [0, 14, 3.5]), on: 'eyes', cam: [0.8, 0, 10] },
+  { id: 'g-snap', name: 'Biting', group: 'Giants Attacking', ...strikes('bite', [0, 14, 3.5]), on: 'eyes', cam: [0.8, 0, 10] },
   { id: 'g-stomp', name: 'Stomping', group: 'Giants Attacking', ...strikes('stomp', [1, 0, 2.6], { side: 'R' }), events: ['step'] },
 
   // --- hurt giants ------------------------------------------------------------------------------
@@ -152,12 +144,13 @@ export const MOVES = [
 const own = { group: 'Play It Yourself', play: true };
 export const ABOUT = {
   unaware: own, feel: own, street: own, gas: own, empty: own, wall: own, six: { ...own, name: 'Six giants at once' },
-  reach: { group: 'Getting Caught', time: 5, on: 'hero', cam: [2.3, 0.12, 15], view: 'game' }, turn: { group: 'Giants Moving', hide: true }, grab: { hide: true }, grab2: { hide: true }, grab3: { hide: true },
-  eaten: { group: 'Getting Caught', name: 'Swallowed', time: 6.5, on: 'hero', cam: [2.4, 0.1, 13] }, stomp: { group: 'Getting Caught', name: 'Standing at a giant’s feet', time: 4, on: 'hero', cam: [2.3, 0.12, 10] }, kick: { group: 'Getting Caught', time: 5, on: 'hero', cam: [2.2, 0.12, 12] }, crush: { group: 'Getting Caught', time: 6, on: 'hero', cam: [2.2, 0.15, 12] }, back: { group: 'Getting Caught', time: 10, on: 'giant', cam: [2.4, 0.15, 20] },
+  reach: { group: 'Getting Caught', time: 5, on: 'hero', cam: [2.3, 0.12, 15], view: 'game' }, turn: { group: 'Giants Moving', hide: true }, grab: { hide: true }, grab2: { hide: true }, grab3: { group: 'Getting Caught', name: 'Swallowed', time: 7, on: 'hero', cam: [2.4, 0.1, 13] }, spin: { group: 'Getting Caught', name: 'Grabbed, then spinning free', time: 5, on: 'hero', cam: [2.4, 0.1, 12], shows: ['grabbed', 'spin'] },
+  ...Object.fromEntries(['w', 's', 'a', 'd', 'up', 'down'].map((k) => [`burst-${k}`, { group: 'Bursts', time: 2.4, on: 'hero', cam: [2.2, 0.15, 5], shows: [`burst-${k}`] }])),
+  stomp: { group: 'Getting Caught', name: 'Standing at a giant’s feet', time: 4, on: 'hero', cam: [2.3, 0.12, 10] }, kick: { group: 'Getting Caught', time: 5, on: 'hero', cam: [2.2, 0.12, 12], shows: ['stunned'] }, crush: { group: 'Getting Caught', time: 6, on: 'hero', cam: [2.2, 0.15, 12], shows: ['stunned'] }, back: { group: 'Getting Caught', time: 10, on: 'giant', cam: [2.4, 0.15, 20] },
   bite: { group: 'Getting Caught', name: 'Bitten', time: 4, on: 'hero', cam: [1.9, 0.05, 11] }, facebite: { group: 'Getting Caught', name: 'Bitten, flying at its face', time: 4.5, on: 'eyes', cam: [1.2, 0.05, 14] }, handcut: { group: 'Kills and Cuts', name: 'Cutting the hand that grabs you', time: 3, on: 'hero', cam: [1.8, 0.1, 11] }, eyes: { group: 'Kills and Cuts', name: 'Flying in and cutting its eyes', time: 5, on: 'eyes', cam: [0.9, 0.05, 14] },
   knee: { group: 'Hurt and Dying Giants', name: 'A cut leg: falls, kneels, gets up', time: 9, on: 'giant', cam: [2.3, 0.1, 24] }, hand: { group: 'Hurt and Dying Giants', time: 5, on: 'giant', cam: [0.4, 0.03, 20] }, blind: { group: 'Hurt and Dying Giants', time: 10, on: 'giant', cam: [0.5, 0.05, 24] }, blindhand: { group: 'Hurt and Dying Giants', time: 9, on: 'giant', cam: [0.5, 0.05, 24] }, blindknee: { group: 'Hurt and Dying Giants', time: 9, on: 'giant', cam: [0.6, 0.05, 24] }, dying: { hide: true },
   ...Object.fromEntries([['melted', 'Melted'], ['iced', 'Sliced and Iced'], ['shattered', 'Shattered'], ['great', 'A very high score'], ['eyes', 'Blinded'], ['knee', 'Cold Feet'], ['evade', 'Frostbite']].map(([k, name]) => [`fx-${k}`, { group: 'Kills and Cuts', name, time: 4.9, view: 'game', on: { eyes: 'eyes', knee: 'calfL', evade: 'wristR' }[k] || 'nape', cam: k === 'eyes' ? [0.6, 0.05, 13] : [2.4, 0.15, 15] }])),
-  wallside: { group: 'Walls', name: 'Wall run, then jump off', time: 3.2, on: 'hero', cam: [0.8, 0.05, 6] }, wallup: { group: 'Walls', name: 'Straight up, then hop', time: 3, on: 'hero', cam: [2.2, 0.1, 6] }, wallflip: { group: 'Walls', name: 'Straight up, then backflip', time: 3, on: 'hero', cam: [2, 0.1, 6.5] }, knees: { hide: true },
+  wallside: { group: 'Walls', name: 'Wall run, then jump off', time: 3.2, on: 'hero', cam: [0.8, 0.05, 6], shows: ['wall-right', 'kick-off'] }, wallup: { group: 'Walls', name: 'Straight up, then hop', time: 3, on: 'hero', cam: [2.2, 0.1, 6], shows: ['climb', 'kick-off'] }, wallflip: { group: 'Walls', name: 'Straight up, then backflip', time: 3, on: 'hero', cam: [2, 0.1, 6.5], shows: ['climb', 'flip'] }, knees: { hide: true },
   ...Object.fromEntries([['side', 'Level, the neck on your right'], ['left', 'Level, the neck on your left'], ['slantup', 'Climbing at a slant'], ['slantdown', 'Swooping down at a slant'], ['down', 'Straight down, the overhead X'], ['up', 'Straight up, the rising X'], ['hold', 'Held through a dive and a climb']].map(([k, name]) => [`slice-${k}`, { group: 'Slices', name, time: k === 'hold' ? 4.4 : 3, on: 'hero', cam: [0.9, 0.1, 6] }])),
 };
 // Every scene the gym lists, in the order of the groups.
