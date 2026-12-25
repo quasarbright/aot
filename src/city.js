@@ -1,16 +1,24 @@
-// The town as solid shapes: halls, towers, cranes, pines and the great wall, plus the streets giants walk.
+// The town as solid shapes: longhouses, watch fires, ships, pines and the great wall, plus the streets giants walk.
 // Where things stand is in layout.js. What they look like is up to art/town.js.
 import { V } from './math.js';
 import { World, prism } from './world.js';
-import { RING, CAVES, layTown, streetNodes } from './layout.js';
+import { RING, CAVES, CAVE, layTown, streetNodes } from './layout.js';
 
 export const WALL_HEIGHT = 50, WALL_THICK = 10;
 
 export function buildCity() {
   const { houses, extras, pines } = layTown();
-  const wall = RING.map(([ax, az], i) => {
-    const [bx, bz] = RING[(i + 1) % RING.length], l = Math.hypot(bx - ax, bz - az);
-    return prism({ kind: 'wall', x: (ax + bx) / 2, z: (az + bz) / 2, yaw: Math.atan2(-(bz - az), bx - ax), w: l + 6, d: WALL_THICK, y1: WALL_HEIGHT, tint: 0.5 });
+  // The wall, one straight side at a time. A side with a cave in it is split up to leave a hole for giants to come out of.
+  const wall = [], spawns = [];
+  RING.forEach(([ax, az], i) => {
+    const [bx, bz] = RING[(i + 1) % RING.length], l = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / l, dz = (bz - az) / l, T = WALL_THICK / 2;
+    const part = (from, to, o = {}, out = 0, d = WALL_THICK) => { const u = (from + to) / 2; wall.push(prism({ kind: 'wall', x: ax + dx * u + dz * out, z: az + dz * u - dx * out, yaw: Math.atan2(-dz, dx), w: to - from, d, y1: WALL_HEIGHT, tint: 0.5, ...o })); };
+    let last = -3; for (const [x, z] of CAVES) {
+      const u = (x - ax) * dx + (z - az) * dz, off = (z - az) * dx - (x - ax) * dz; if (u < 0 || u > l || Math.abs(off) > 24 || u < 12) continue;
+      const { half, high, deep } = CAVE; part(last, u - half); part(u - half, u + half, { y0: high }); part(u - half, u + half, { y1: high }, deep / 2, WALL_THICK - deep); last = u + half;
+      spawns.push(V(ax + dx * u - dz * (T - 3), 0, az + dz * u + dx * (T - 3)));
+    }
+    part(last, l + 3);
   });
 
   // The gate in the south wall stands out a little: the leaves, the two great posts and the beam over them.
@@ -27,7 +35,7 @@ export function buildCity() {
     if (pos.y > 84) { pos.y = 84; vel.y = Math.min(0, vel.y); }
   };
   const world = new World([...houses, ...extras, ...pines, ...wall, ...gate], bounds);
-  return { world, houses, extras, pines, wall, gate, nodes: streetNodes(), playerSpawn: V(0, WALL_HEIGHT + 1.03, 209), titanSpawns: CAVES.map(([x, z]) => V(x, 0, z)) };
+  return { world, houses, extras, pines, wall, gate, nodes: streetNodes(), playerSpawn: V(0, WALL_HEIGHT + 1.03, 209), titanSpawns: spawns };
 }
 
 // Can something this wide walk straight from a to b?

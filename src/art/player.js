@@ -6,7 +6,7 @@ import { Skin, Body, mirror, around } from './body.js';
 import { poly } from './look.js';
 import { stowed } from './hook.js';
 
-// About six heads tall, slim, in a short plum coat with white fur, a knit hat and an orange scarf, with a
+// About six heads tall, slim, in a short plum coat with white fur, an iron cap and an orange scarf, with a
 // hatchet in each hand and a rope winch at the small of the back.
 const B = { pelvis: -0.09, thigh: 0.41, shin: 0.41, upperArm: 0.285, foreArm: 0.262, spine: 0.44, neck: 0.075, head: 0.24, hip: 0.08, shoulder: 0.158 };
 export const PLAYER_PARTS = [['pelvis', 'pelvis', 'waist'], ['chest', 'waist', 'chest'], ['head', 'neck', 'headTop'],
@@ -114,9 +114,12 @@ function build() {
   skin.loft([[0.07, 0.82, 0.03], [0.14, 1.06, 0.022], [0.2, 1.1, 0.01], [0.25, 0.92, 0.01], [0.276, 0.46, 0.014]].map(([y, r, dz]) => ({ w: W, pts: ngon(8, 0.083 * r, 0.1 * r, 0, 0, 0.5).map(([x, z]) => h(x, z < -0.03 ? Math.max(y, 0.195) : z < 0.045 ? Math.max(y, 0.15) : y, z + dz)) })), () => vary(C.hair, 1.1));
   for (const [a, y, len, w, down, tone] of [[-0.95, 0.125, 0.075, 0.045, -0.9, 0.95], [0.95, 0.125, 0.08, 0.045, -0.9, 1.05], [-0.32, 0.105, 0.07, 0.045, -1.3, 1.1], [0.32, 0.105, 0.075, 0.045, -1.2, 0.95]]) lock([Math.sin(a) * 0.06, y, Math.cos(a) * 0.06 + 0.01], len, w, 0.03, V(Math.sin(a), down, Math.cos(a)), tone);
   for (const [x, len, side, tone] of [[-0.05, 0.07, -0.4, 1], [0.0, 0.06, 0.25, 1.1], [0.045, 0.075, 0.4, 1.05]]) lock([x, 0.205, -0.082], len, 0.03, 0.02, V(side, -1, -0.3), tone); // a little hair under the hat
-  { // A knit hat with a fur band and a bobble.
-    const ring = (y, a, b, dz = 0) => ({ w: W, pts: ngon(10, a, b, 0, dz, 0.5).map(([x, z]) => h(x, y, z)) });
-    skin.loft([ring(0.175, 0.114, 0.138), ring(0.235, 0.119, 0.144)], () => vary(C.fur)); skin.loft([ring(0.235, 0.108, 0.132), ring(0.3, 0.095, 0.115, 0.008), ring(0.345, 0.045, 0.052, 0.018)], (i, k) => vary(k % 2 ? C.jacket : C.jacketDark, 1.08)); skin.loft([ring(0.33, 0.022, 0.022, 0.02), ring(0.355, 0.046, 0.046, 0.02), ring(0.39, 0.042, 0.042, 0.02), ring(0.41, 0.016, 0.016, 0.02)], () => vary(C.fur));
+  { // An iron cap with gilded ribs over a band of fur, and a thick braid down the back.
+    const ring = (y, a, b, dz = 0, c = W) => ({ w: c, pts: ngon(10, a, b, 0, dz, 0.5).map(([x, z]) => h(x, y, z)) }), dome = [[0.235, 0.108, 0.132, 0], [0.285, 0.1, 0.121, 0.004], [0.322, 0.066, 0.08, 0.01], [0.34, 0.022, 0.026, 0.012]];
+    skin.loft([ring(0.175, 0.114, 0.138), ring(0.235, 0.119, 0.144)], () => vary(C.fur)); skin.loft(dome.map((r) => ring(...r)), (i, k) => vary(k % 2 ? C.steel : C.steelDark, k % 2 ? 0.9 : 1.15));
+    for (const turn of [0, 1]) for (const k of [-1, 1]) { const at = ([y, a, b, dz], o) => { const r = turn ? [k * (a + 0.006), 0] : [0, k * (b + 0.006)]; return { w: W, pts: [[-0.013, 0], [0.013, 0], [0.013, 0.014], [-0.013, 0.014]].map(([u, q]) => (turn ? h(r[0] * (1 + q * 2) , y + q, dz + u) : h(u, y + q, dz + r[1] * (1 + q * 2)))) }; }; skin.loft((k > 0) === !!turn ? dome.map(at) : dome.map((d) => { const l = at(d); l.pts.reverse(); return l; }), () => C.edge); }
+    skin.spike(ngon(6, 0.024, 0.024, 0, 0.012).map(([x, z]) => h(x, 0.336, z)), h(0, 0.385, 0.012), W, C.edge);
+    const knot = (t) => ({ w: t < 0.3 ? W : { head: 0.35, chest: 0.65 }, pts: ngon(6, t > 0.95 ? 0.014 : 0.034 - t * 0.008, t > 0.95 ? 0.012 : 0.026 - t * 0.006).map(([x, z]) => h(x, 0.13 - t * 0.3, 0.105 + 0.045 * Math.sin(t * 2.4) + z)) }); skin.loft([0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].map((t, i) => { const r = knot(t); if (i % 2) r.pts.forEach((v) => v.lerp(h(0, 0.13 - t * 0.3, 0.105 + 0.045 * Math.sin(t * 2.4)), 0.32)); return r; }), () => vary(C.hair, 1.05)); skin.loft([knot(0.7), knot(0.76)], () => C.scarf); skin.loft([knot(0.76), knot(0.86), knot(1)], () => vary(C.hair, 1.15));
   }
   for (const s of ['L', 'R']) {
     const k = s === 'L' ? -1 : 1, J = (q) => j[q + s], limb = (a, b, t, pts, w) => around(a.clone().lerp(b, t), b.clone().sub(a).normalize(), k, pts, w), Q = 'collar' + s, U = 'upperArm' + s, F = 'foreArm' + s, T = 'thigh' + s, S = 'shin' + s, X = 'foot' + s, sh = J('shoulder'), el = J('elbow'), wr = J('wrist'), hip = J('hip'), kn = J('knee'), an = J('ankle');
@@ -149,7 +152,7 @@ function winch() {
     const disc = (x, r, n = 9) => ({ w, pts: ngon(n, r, r, 0, 0, 0.5).map(([a, b]) => V(x, b, a)) });
     for (const k of [-1, 1]) { for (const x of [0.07, 0.165]) s.loft([disc(k * x - 0.009, 0.088), disc(k * x + 0.009, 0.088)], () => C.iron); s.loft([disc(k * 0.117 - 0.043, 0.066), disc(k * 0.117, 0.072), disc(k * 0.117 + 0.043, 0.066)], () => C.rope); s.loft([disc(k * 0.175, 0.03, 6), disc(k * 0.2, 0.024, 6)], () => C.edge); }
     const pack = (z, a, b) => ringAt(z, [[-a, -b], [a, -b], [a, b - 0.01], [-a, b - 0.01]], w); s.loft([pack(-0.09, 0.06, 0.06), pack(0.05, 0.055, 0.055)], () => C.belt);
-    const flask = [[-0.1, 0.03], [-0.07, 0.048], [0.1, 0.048], [0.135, 0.024], [0.165, 0.024]]; s.loft(flask.map(([y, r]) => ({ w, pts: ngon(8, r, r, 0, 0.075, 0.5).map(([x, z]) => V(x, y, z)) })), (i) => (i === 3 ? C.iron : C.steel));
+    const flask = [[-0.1, 0.03], [-0.07, 0.048], [0.1, 0.048], [0.135, 0.024], [0.165, 0.024]]; s.loft(flask.map(([y, r]) => ({ w, pts: ngon(8, r, r, 0, 0.075, 0.5).map(([x, z]) => V(x, y, z)) })), (i) => (i === 1 ? C.wood : C.iron));
   });
 }
 // A smooth path through evenly spaced points, from 0 to 1.

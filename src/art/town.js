@@ -1,111 +1,168 @@
-// What the town looks like: log halls under deep snow, lumber cranes, pines, and a ring of rock and ice.
-// It is built from the same shapes the rules use, so nothing you can see is missing from the world.
+// What the town looks like: a Viking town of longhouses, longships and watch fires under deep snow, inside a
+// ring of tree trunks. It is built from the same shapes the rules use, so nothing you can see is missing from the world.
 import { THREE, V, rng, dir } from '../math.js';
 import { WALL_HEIGHT, WALL_THICK } from '../city.js';
-import { RING, STREETS, SQUARE, CAVES } from '../layout.js';
+import { RING, STREETS, SQUARE, CAVE } from '../layout.js';
 import { poly } from './look.js';
 import { pineTrees } from './pine.js';
 
-// The holiday lights. Set this to false, or add ?festive=0 to the address, to take them down.
-const LIGHTS_UP = true;
-export const FESTIVE = LIGHTS_UP && !(typeof location !== 'undefined' && /[?&]festive=0/.test(location.search));
-
 const C = (h) => new THREE.Color(h), hex = (...c) => c.map(C);
 const IRON = new THREE.Color(0x3b4152), ROPE2 = new THREE.Color(0xc9b48a), PALE = hex(0x7d7480, 0x6d687a, 0x8c8084, 0x625f72, 0x857a80);
-const LOG = hex(0x8a5a40, 0x7a4c39, 0x9a6a48, 0x6e4638, 0xa37350, 0x84503c), TILE = hex(0x2f6d68, 0x39577f, 0x8c3f45, 0x2f6d68, 0x4b4a78), DOORS = hex(0xc23b34, 0x2f7f86, 0xd98a2e, 0x3f6fae), BULB = hex(0xff5a4a, 0xffc94a, 0x5fd0ff, 0x7be08a);
-const [SNOW, BANK, TRIM, STONE, PANE, LIT, DARK, ROCK, ROCK2, ICE, CAVE, GLOW, ROPE, PATH, RUT] = hex(0xf6f9fe, 0xe9eff9, 0xd9a86c, 0x7d8496, 0x33405e, 0xffc76a, 0x40302e, 0x7384a3, 0x64748f, 0x9fd3ea, 0x173a5c, 0x58d4f7, 0x3a2f2c, 0xc3cee2, 0xaebbd4);
+const LOG = hex(0x8a5a40, 0x7a4c39, 0x9a6a48, 0x6e4638, 0xa37350, 0x84503c), ROOF = hex(0x6f7d4c, 0x7b5a40, 0x4f4650, 0xb5924e, 0x5d6f4a, 0x8a4a38), PAINT = hex(0xb93a2c, 0x2d5f7c, 0xd99a34, 0xe8dcc2, 0x3f6b52);
+const [SNOW, BANK, TRIM, STONE, LIT, DARK, ROCK, ICE, GLOW, ROPE, PATH, RUT, OCHRE, TAR, GOLD] = hex(0xf6f9fe, 0xe9eff9, 0xd9a86c, 0x7d8496, 0xffc76a, 0x40302e, 0x7384a3, 0x9fd3ea, 0x58d4f7, 0x3a2f2c, 0xc3cee2, 0xaebbd4, 0xc2472f, 0x54414a, 0xe0a63a);
 
 // Collects flat faces into one mesh. Faces low down are a little darker and bluer.
 class Pile {
   constructor() { this.pos = []; this.nrm = []; this.col = []; this.idx = []; }
   face(pts, n, c, k = 1, raw = false) { const b = this.pos.length / 3; for (const p of pts) { this.pos.push(p.x, p.y, p.z); this.nrm.push(n.x, n.y, n.z); const t = raw ? 1 : Math.min(1, Math.max(0, p.y / 16)) ** 0.8; this.col.push(c.r * k * (0.68 + 0.36 * t), c.g * k * (0.68 + 0.34 * t), c.b * k * (0.82 + 0.18 * t)); } for (let i = 2; i < pts.length; i++) this.idx.push(b, b + i - 1, b + i); }
   auto(pts, c, k = 1, raw = false) { this.face(pts, dir(pts[1].clone().sub(pts[0]).cross(pts[2].clone().sub(pts[0]))), c, k, raw); }
+  // The same, turned so the side you see is the one away from `core` (or toward it, with sign -1).
+  off(pts, core, c, k = 1, raw = false, sign = 1) { const n = pts[1].clone().sub(pts[0]).cross(pts[2].clone().sub(pts[0])), m = pts.reduce((a, q) => a.add(q), V()).divideScalar(pts.length).sub(core); this.auto(n.dot(m) * sign < 0 ? pts.slice().reverse() : pts, c, k, raw); }
   mesh(shadow = true) { const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', this.pos], ['normal', this.nrm], ['color', this.col]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); g.setIndex(this.idx); const m = new THREE.Mesh(g, poly({ flat: false, rim: 0.12 })); m.castShadow = shadow; m.receiveShadow = true; return m; }
 }
 
 LIT.multiplyScalar(3); // brighter than white, so it shines by itself (see look.js)
 
+// Every flame in town, licking up out of its basket. spots: { x, y, z, s }
+function flames(spots) {
+  const g = new THREE.BufferGeometry(), pos = [], col = [], hot = C(0xfff0a8), mid = C(0xffae34), tip = C(0xf2541f), r = rng(3);
+  for (const [w, h, x, z, a, b] of [[0.5, 1.7, 0, 0, mid, tip], [0.36, 1.1, 0.24, 0.12, mid, tip], [0.36, 1, -0.22, -0.14, mid, tip], [0.32, 1.15, 0.05, 0.3, hot, mid], [0.32, 1.1, -0.02, -0.3, hot, mid]]) { const P = Array.from({ length: 5 }, (_, i) => { const t = i / 5 * 6.283; return V(x + Math.cos(t) * w, 0.32 + r() * 0.15, z - Math.sin(t) * w); }), top = V(x * 1.5 + r() * 0.2 - 0.1, h, z * 1.4), low = V(x * 0.6, 0, z * 0.6); for (let i = 0; i < 5; i++) { const A = P[i], B = P[(i + 1) % 5]; for (const [p, c] of [[A, a], [B, a], [top, b], [B, a], [A, a], [low, hot]]) { pos.push(p.x, p.y, p.z); col.push(c.r, c.g, c.b); } } }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ vertexColors: true }), spots.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), up = V(), s = V(); m.frustumCulled = false;
+  const pose = (t) => { spots.forEach((o, i) => { const f = t * 7 + i * 2.4, w = o.s * (1 + 0.07 * Math.sin(f * 1.7)); q.setFromEuler(e.set(0.09 * Math.sin(f * 0.8), i + 0.25 * Math.sin(f * 0.5), 0.09 * Math.sin(f * 1.1))); m.setMatrixAt(i, M.compose(up.set(o.x, o.y, o.z), q, s.set(w, o.s * (1 + 0.16 * Math.sin(f) + 0.09 * Math.sin(f * 2.3)), w))); }); m.instanceMatrix.needsUpdate = true; };
+  pose(0); m.onBeforeRender = () => pose(performance.now() / 1000); return m;
+}
+
 export function buildTown(city) {
-  const rand = rng(11), pick = (a, b) => a + (b - a) * rand(), group = new THREE.Group(), p = new Pile(), fine = new Pile(), bulbs = [];
+  const rand = rng(11), pick = (a, b) => a + (b - a) * rand(), any = (l) => l[Math.floor(rand() * l.length)], UP = V(0, 1, 0), group = new THREE.Group(), p = new Pile(), fine = new Pile(), fires = [];
   const frame = (c) => (u, y, v) => V(c.x + c.ax.x * u + c.az.x * v, y, c.z + c.ax.z * u + c.az.z * v);
   const sides = (c, grow = 0) => { const f = frame(c), w = c.w / 2 + grow, d = c.d / 2 + grow, q = [f(-w, 0, d), f(w, 0, d), f(w, 0, -d), f(-w, 0, -d)], n = [c.az, c.ax, c.az.clone().negate(), c.ax.clone().negate()]; return q.map((a, i) => ({ a, b: q[(i + 1) % 4], n: n[i], w: (i % 2 ? c.d : c.w) + grow * 2 })); };
   const at = (s, t, y, out = 0) => s.a.clone().lerp(s.b, t).addScaledVector(s.n, out).setY(y);
   const rect = (s, u0, u1, y0, y1, out, c, k = 1, pile = p) => pile.face([at(s, u0 / s.w, y0, out), at(s, u1 / s.w, y0, out), at(s, u1 / s.w, y1, out), at(s, u0 / s.w, y1, out)], s.n, c, k);
-  const block = (c, grow, y0, y1, col, k = 1, under = false, top = col, pile = p) => { const s = sides(c, grow); s.forEach((q, i) => rect(q, 0, q.w, y0, y1, 0, col, k * (i % 2 ? 0.96 : 1), pile)); pile.face(s.map((q) => q.a.clone().setY(y1)), V(0, 1, 0), top, k); if (under) pile.face(s.map((q) => q.a.clone().setY(y0)).reverse(), V(0, -1, 0), col, k * 0.8); };
+  const block = (c, grow, y0, y1, col, k = 1, under = false, top = col, pile = p) => { const s = sides(c, grow); s.forEach((q, i) => rect(q, 0, q.w, y0, y1, 0, col, k * (i % 2 ? 0.96 : 1), pile)); pile.face(s.map((q) => q.a.clone().setY(y1)), UP, top, k); if (under) pile.face(s.map((q) => q.a.clone().setY(y0)).reverse(), V(0, -1, 0), col, k * 0.8); };
   const bit = (c, o, w, d, y0, y1, col, k = 1, under = true, top = col, pile = p) => block({ ...c, x: o.x, z: o.z, w, d }, 0, y0, y1, col, k, under, top, pile);
-  const beam = (a, b, r, col, pile = p) => { const d = dir(b.clone().sub(a)), u = dir(d.clone().cross(Math.abs(d.y) > 0.9 ? V(1, 0, 0) : V(0, 1, 0))).multiplyScalar(r), v = dir(d.clone().cross(u)).multiplyScalar(r), q = [u.clone().add(v), u.clone().sub(v), u.clone().add(v).negate(), v.clone().sub(u)]; q.forEach((o, i) => { const m = q[(i + 1) % 4]; pile.auto([a.clone().add(m), a.clone().add(o), b.clone().add(o), b.clone().add(m)], col, i % 2 ? 0.94 : 1.03); }); };
-  const pane = (s, u, y, w, h) => { const on = rand() < 0.5; rect(s, u - w / 2 - 0.2, u + w / 2 + 0.2, y - 0.2, y + h + 0.2, 0.1, TRIM, 0.95, fine); rect(s, u - w / 2, u + w / 2, y, y + h, 0.14, on ? LIT : PANE, on ? 1.5 : 1, fine); rect(s, u - w / 2 - 0.3, u + w / 2 + 0.3, y - 0.42, y - 0.18, 0.26, SNOW, 1.05, fine); };
-  const icicles = (a, b, n) => { for (let i = 0; i < n; i++) { const o = a.clone().lerp(b, (i + rand() * 0.8) / n), h = pick(0.4, 1.5), r = 0.09 + h * 0.06, q = [0, 2.1, 4.2].map((t) => V(o.x + Math.cos(t) * r, o.y, o.z + Math.sin(t) * r)), tip = o.clone().setY(o.y - h); for (let k = 0; k < 3; k++) fine.auto([q[k], q[(k + 1) % 3], tip], ICE, 1.1); } };
-  const string = (a, b, sag, n) => { if (!FESTIVE) return; let last = a; for (let i = 1; i <= n; i++) { const t = i / n, o = a.clone().lerp(b, t); o.y -= sag * 4 * t * (1 - t); beam(last, o, 0.025, ROPE, fine); if (i < n) bulbs.push(o.clone().setY(o.y - 0.16)); last = o; } };
+  // A squared timber from a to b, r thick (r2 at the far end), closed at both ends.
+  const beam = (a, b, r, col, pile = p, r2 = r, k = 1) => {
+    const d = dir(b.clone().sub(a)), u = dir(d.clone().cross(Math.abs(d.y) > 0.9 ? V(1, 0, 0) : UP)), v = dir(d.clone().cross(u)), q = [u.clone().add(v), u.clone().sub(v), u.clone().add(v).negate(), v.clone().sub(u)], A = q.map((o) => a.clone().addScaledVector(o, r)), B = q.map((o) => b.clone().addScaledVector(o, r2)), raw = col === SNOW;
+    q.forEach((o, i) => { const j = (i + 1) % 4; pile.auto([A[j], A[i], B[i], B[j]], col, k * (i % 2 ? 0.94 : 1.03), raw); });
+    if (r > 0.09) { pile.face([...A], d.clone().negate(), col, k * 1.1, raw); pile.face([...B].reverse(), d, col, k * 1.1, raw); }
+  };
+  const icicles = (a, b, n, long = 1) => { for (let i = 0; i < n; i++) { const o = a.clone().lerp(b, (i + rand() * 0.8) / n), h = pick(0.4, 1.5) * long, r = 0.09 + h * 0.06, q = [0, 2.1, 4.2].map((t) => V(o.x + Math.cos(t) * r, o.y, o.z + Math.sin(t) * r)), tip = o.clone().setY(o.y - h); for (let k = 0; k < 3; k++) fine.auto([q[k], q[(k + 1) % 3], tip], ICE, 1.1); } };
 
-  // A gable roof: painted shingles at the eaves, then a thick bank of snow with a ragged lower edge.
-  const gable = (c, tile, over = 0.9) => {
+  // A carved beast's head on a curved neck, rising from `o` and looking along `f`.
+  const beast = (o, f, s, col = TRIM, pile = p) => {
+    const P = (a, y, side = 0) => o.clone().addScaledVector(f, a * s).add(V(-f.z * side * s, y * s, f.x * side * s)), a = P(0.42, 0.85), b = P(0.36, 1.75);
+    beam(P(0, -0.2), a, 0.3 * s, col, pile, 0.25 * s); beam(P(0.42, 0.75), b, 0.25 * s, col, pile, 0.23 * s, 1.05); beam(P(0.1, 1.72), P(1.5, 1.66), 0.27 * s, col, pile, 0.15 * s, 1.1); beam(P(1.4, 1.62), P(1.62, 1.86), 0.15 * s, col, pile, 0.07 * s); // neck, skull, curled nose
+    beam(P(0.35, 1.4), P(1.3, 1.16), 0.15 * s, col, pile, 0.07 * s, 0.9); for (const k of [-1, 1]) { beam(P(0.2, 1.95, k * 0.16), P(-0.5, 2.4, k * 0.22), 0.1 * s, OCHRE, pile, 0.02 * s); beam(P(0.62, 1.83, k * 0.24), P(0.84, 1.8, k * 0.22), 0.07 * s, GOLD, pile); } // jaw, ears, eyes
+    for (let i = 0; i < 3; i++) beam(P(0.08 - i * 0.02, 1.5 - i * 0.48), P(-0.3, 1.72 - i * 0.48), 0.11 * s, OCHRE, pile, 0.02 * s); // mane
+  };
+  // A round painted shield hung with its face along n.
+  const shield = (o, n, r, c1 = any(PAINT), c2 = PAINT[3], pile = fine) => { const ax = V(n.z, 0, -n.x), q = (i, k, d) => { const t = i / 12 * 6.283; return o.clone().addScaledVector(ax, Math.cos(t) * r * k).addScaledVector(n, d).add(V(0, Math.sin(t) * r * k, 0)); }, m = c1 === c2 ? PAINT[0] : c1, hub = o.clone().addScaledVector(n, -1); for (let i = 0; i < 12; i++) { pile.off([q(i, 1, 0.16), q(i + 1, 1, 0.16), o.clone().addScaledVector(n, 0.26)], hub, Math.floor(i / 3) % 2 ? m : c2, 1); pile.off([q(i, 1, 0.16), q(i + 1, 1, 0.16), q(i + 1, 1, 0), q(i, 1, 0)], o, IRON, 1.1); } beam(o.clone().addScaledVector(n, 0.2), o.clone().addScaledVector(n, 0.42), r * 0.2, IRON, pile, r * 0.12, 1.5); };
+  // An iron lantern hanging from `o`, and a fire basket standing at `o`.
+  const lantern = (o, s = 1, pile = fine) => { const P = (y) => o.clone().setY(o.y - y * s); beam(P(0), P(0.5), 0.05 * s, IRON, pile); beam(P(0.45), P(0.62), 0.34 * s, IRON, pile, 0.38 * s); beam(P(0.62), P(1.3), 0.27 * s, LIT, pile, 0.27 * s, 1.35); for (const [x, z] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) beam(P(0.6).add(V(x * 0.29 * s, 0, z * 0.29 * s)), P(1.32).add(V(x * 0.29 * s, 0, z * 0.29 * s)), 0.05 * s, IRON, pile); beam(P(1.3), P(1.42), 0.38 * s, IRON, pile); };
+  const basket = (o, s = 1, pile = fine) => { for (let i = 0; i < 6; i++) { const t = i / 6 * 6.283, a = V(Math.cos(t), 0, Math.sin(t)); beam(o.clone().addScaledVector(a, 0.35 * s), o.clone().addScaledVector(a, 0.78 * s).setY(o.y + 1.1 * s), 0.07 * s, IRON, pile); } beam(o.clone().setY(o.y - 0.08 * s), o.clone().setY(o.y + 0.12 * s), 0.42 * s, IRON, pile); for (let i = 0; i < 3; i++) { const t = i * 2.1 + 0.4; beam(o.clone().add(V(Math.cos(t) * 0.6 * s, 0.35 * s, Math.sin(t) * 0.6 * s)), o.clone().add(V(-Math.cos(t) * 0.6 * s, 0.62 * s, -Math.sin(t) * 0.6 * s)), 0.13 * s, DARK, pile); } fires.push({ x: o.x, y: o.y + 0.45 * s, z: o.z, s: s * 1.15 }); };
+  const brazier = (o, s = 1) => { for (let i = 0; i < 3; i++) { const t = i * 2.094 + 0.5, a = V(Math.cos(t), 0, Math.sin(t)); beam(o.clone().addScaledVector(a, 0.75 * s), o.clone().addScaledVector(a, -0.2 * s).setY(o.y + 1.7 * s), 0.07 * s, IRON, fine); } basket(o.clone().setY(o.y + 1.3 * s), s); };
+  // A small opening with wooden shutters: open with firelight behind it, or closed for the cold.
+  const hatch = (s, u, y, w = 0.95, h = 1.15) => {
+    const on = rand() < 0.6; rect(s, u - w / 2 - 0.16, u + w / 2 + 0.16, y - 0.16, y + h + 0.16, 0.08, TRIM, 0.8, fine);
+    if (on) { rect(s, u - w / 2, u + w / 2, y, y + h, 0.12, LIT, 1.4, fine); for (const k of [-1, 1]) { const o = u + k * (w * 0.75 + 0.2); rect(s, o - w / 4, o + w / 4, y - 0.05, y + h + 0.05, 0.13, TAR, 1.35, fine); rect(s, o - w / 4, o + w / 4, y + h * 0.42, y + h * 0.56, 0.16, IRON, 1.2, fine); } }
+    else { rect(s, u - w / 2, u - 0.04, y, y + h, 0.13, TAR, 1.35, fine); rect(s, u + 0.04, u + w / 2, y, y + h, 0.13, TAR, 1.25, fine); rect(s, u - 0.04, u + 0.04, y, y + h, 0.11, DARK, 0.7, fine); for (const t of [0.12, 0.76]) for (const k of [-1, 1]) rect(s, u + (k < 0 ? -w / 2 : w * 0.14), u + (k < 0 ? -w * 0.14 : w / 2), y + h * t, y + h * (t + 0.12), 0.16, IRON, 1.2, fine); }
+    rect(s, u - w / 2 - 0.24, u + w / 2 + 0.24, y - 0.34, y - 0.14, 0.2, SNOW, 1.05, fine);
+  };
+
+  // A gable roof: turf, thatch or shingles at the eaves, then a thick bank of snow with a ragged lower edge.
+  const gable = (c, tile, over = 0.9, heads = 0) => {
     const f = frame(c), hw = c.w / 2 + 0.75, hd = c.d / 2, y = c.y1, top = y + c.roof, drop = c.roof / hd * over;
     for (const s of [1, -1]) {
       const a = f(-s * hw, y - drop, s * (hd + over)), b = f(s * hw, y - drop, s * (hd + over)), d = f(s * hw, top, 0), g = f(-s * hw, top, 0), n = dir(b.clone().sub(a).cross(g.clone().sub(a)));
-      for (let i = 0; i < 4; i++) p.face([a.clone().lerp(g, i / 8), b.clone().lerp(d, i / 8), b.clone().lerp(d, (i + 1) / 8), a.clone().lerp(g, (i + 1) / 8)], n, tile, i % 2 ? 0.88 : 1.08);
+      for (let i = 0; i < 5; i++) p.face([a.clone().lerp(g, i / 9), b.clone().lerp(d, i / 9), b.clone().lerp(d, (i + 1) / 9), a.clone().lerp(g, (i + 1) / 9)], n, tile, i % 2 ? 0.86 : 1.08);
       p.face([a, g, d, b], n.clone().negate(), DARK, 1.2);
-      const m = Math.max(3, Math.round(c.w / 3.4)), lift = n.clone().multiplyScalar(0.42), cut = Array.from({ length: m + 1 }, (_, i) => pick(0.05, i % 2 ? 0.2 : 0.4));
+      const m = Math.max(3, Math.round(c.w / 3.4)), lift = n.clone().multiplyScalar(0.42), cut = Array.from({ length: m + 1 }, (_, i) => pick(0.1, i % 2 ? 0.26 : 0.5));
       for (let i = 0; i < m; i++) { const lo = (j) => a.clone().lerp(b, j / m).lerp(g.clone().lerp(d, j / m), cut[j]), hi = (j) => g.clone().lerp(d, j / m), L = lo(i), R = lo(i + 1); p.face([L.clone().add(lift), R.clone().add(lift), hi(i + 1).add(lift), hi(i).add(lift)], n, SNOW, i % 2 ? 1 : 1.04, true); p.auto([L, R, R.clone().add(lift), L.clone().add(lift)], BANK, 0.86, true); }
-      for (const e of [-1, 1]) { // the snow's thickness at the gable, and carved boards that cross above the ridge
+      for (const e of [-1, 1]) { // the snow's thickness at the gable, and the boards along its edge
         const E = e * s > 0 ? 1 : 0, L = E ? b.clone().lerp(d, cut[m]) : a.clone().lerp(g, cut[0]), T = E ? d : g, q = [L, L.clone().add(lift), T.clone().add(lift), T.clone()]; p.face(E ? [q[0], q[3], q[2], q[1]] : q, c.ax.clone().multiplyScalar(e), BANK, 0.93, true);
-        beam(f(e * (hw + 0.06), y - drop - 0.05, s * (hd + over)), f(e * (hw + 0.06), top + 1.5, -s * 1.5 * hd / c.roof), 0.2, TRIM);
+        const x = heads ? 0 : 1.5; beam(f(e * (hw + 0.06), y - drop - 0.05, s * (hd + over)), f(e * (hw + 0.06), top + x, -s * x * hd / c.roof), 0.2, TRIM);
       }
-      icicles(f(-hw, y - drop, s * (hd + over)), f(hw, y - drop, s * (hd + over)), Math.round(c.w * 0.55));
+      icicles(f(-hw, y - drop, s * (hd + over)), f(hw, y - drop, s * (hd + over)), Math.round(c.w * 0.45));
     }
     beam(f(-hw, top + 0.42, 0), f(hw, top + 0.42, 0), 0.24, SNOW);
+    if (heads) for (const e of [-1, 1]) beast(f(e * (hw - 0.3), top - 0.1, 0), c.ax.clone().multiplyScalar(e), heads);
   };
-  const cap = (c, y, h, over, tile) => { const s = sides(c, over), tip = V(c.x, y + h, c.z); s.forEach((q, i) => { const a = q.a.clone().setY(y), b = q.b.clone().setY(y), m = 0.26 + 0.1 * (i % 2), A = a.clone().lerp(tip, m), B = b.clone().lerp(tip, m + 0.06), n = dir(b.clone().sub(a).cross(tip.clone().sub(a))), o = n.clone().multiplyScalar(0.2); p.face([a, b, B, A], n, tile, 1 + 0.06 * (i % 2)); p.face([A.add(o), B.add(o), tip.clone().add(o)], n, SNOW, 1 + 0.03 * (i % 2), true); }); p.face(s.map((q) => q.a.clone().setY(y)).reverse(), V(0, -1, 0), DARK); };
+  // A four-sided roof, its lower part bare shingles.
+  const cap = (c, y, h, over, tile) => { const s = sides(c, over), tip = V(c.x, y + h, c.z); s.forEach((q, i) => { const a = q.a.clone().setY(y), b = q.b.clone().setY(y), n = dir(b.clone().sub(a).cross(tip.clone().sub(a))), o = n.clone().multiplyScalar(0.22), L = (t) => [a.clone().lerp(tip, t), b.clone().lerp(tip, t)]; for (let k = 0; k < 3; k++) { const [A, B] = L(k * 0.11), [D, E] = L((k + 1) * 0.11 + 0.02); p.face([A, B, E, D], n, tile, (k % 2 ? 0.88 : 1.08) + 0.04 * (i % 2)); } const m = 0.2 + 0.05 * (i % 2), [A] = L(m), [, B] = L(m + 0.07), M = q.a.clone().lerp(q.b, 0.5).setY(y).lerp(tip, m - 0.06); for (const [P, Q] of [[A, M], [M, B]]) { p.face([P.clone().add(o), Q.clone().add(o), tip.clone().add(o)], n, SNOW, 1 + 0.03 * (i % 2), true); p.auto([P, Q, Q.clone().add(o), P.clone().add(o)], BANK, 0.86, true); } }); p.face(s.map((q) => q.a.clone().setY(y)).reverse(), V(0, -1, 0), DARK); };
   const logs = (c, y0, y1, col, h = 0.95) => { const n = Math.max(1, Math.round((y1 - y0) / h)); for (const q of sides(c)) for (let i = 0; i < n; i++) rect(q, 0, q.w, y0 + (y1 - y0) * i / n, y0 + (y1 - y0) * (i + 1) / n, 0, col, i % 2 ? 0.88 : 1.06); };
+  const staves = (c, y0, y1, col, w = 1.1) => { for (const q of sides(c)) { const n = Math.max(3, Math.round(q.w / w)); for (let i = 0; i < n; i++) rect(q, q.w * i / n, q.w * (i + 1) / n, y0, y1, 0, col, i % 2 ? 0.87 : 1.06); } }; // upright planks
 
-  const hall = (c) => {
-    const col = LOG[Math.floor(c.tint * LOG.length)], tile = TILE[Math.floor(c.tint * 97 % TILE.length)], f = frame(c), s = sides(c), store = c.kind === 'store', upper = c.y1 > 12.5;
-    block(c, 0.18, 0, 1.3, STONE, 0.95, false, SNOW); logs(c, 1.3, c.y1, col);
-    for (const u of [-1, 1]) for (const v of [-1, 1]) { const o = f(u * (c.w / 2 - 0.1), 0, v * (c.d / 2 - 0.1)); bit(c, o, 0.85, 0.85, 0, c.y1 - 0.1, TRIM, 0.82); }
-    if (upper) block(c, 0.22, 6.6, 7.1, TRIM, 0.88, true); block(c, 0.22, c.y1 - 0.55, c.y1 - 0.05, TRIM, 0.85, true);
+  const hall = (c) => { // a longhouse of logs, or of upright planks over a low side roof when it is a tall one
+    const col = LOG[Math.floor(c.tint * LOG.length)], tile = ROOF[Math.floor(c.tint * 97 % ROOF.length)], f = frame(c), s = sides(c), store = c.kind === 'store', tall = c.y1 > 12.5, brow = tall ? Math.min(8.6, c.y1 * 0.5) : 0;
+    block(c, 0.18, 0, 1.3, STONE, 0.95, false, SNOW); logs(c, 1.3, tall ? brow : c.y1, col); if (tall) staves(c, brow, c.y1, col);
+    for (const u of [-1, 1]) for (const v of [-1, 1]) bit(c, f(u * (c.w / 2 - 0.1), 0, v * (c.d / 2 - 0.1)), 0.85, 0.85, 0, c.y1 - 0.1, TRIM, 0.82);
+    block(c, 0.22, c.y1 - 0.55, c.y1 - 0.05, TRIM, 0.85, true);
     s.forEach((q, i) => {
-      const end = i % 2 === 1, n = Math.max(2, Math.round(q.w / (store ? 7 : 4.6)));
-      for (let y = 2.5, k = 0; y < c.y1 - 2.4; y += store ? 6.5 : 4.3, k++) for (let j = 0; j < n; j++) { if (end && k === 0 && Math.abs((j + 0.5) / n - 0.5) < 0.2) continue; if (rand() < 0.82) pane(q, q.w * (j + 0.5) / n, y, store ? 0.9 : 1.15, store ? 1.2 : 1.6); }
-      if (!end) return;
-      // The gable end: upright boards, a round-topped loft window, and the door under its own little roof.
+      const end = i % 2 === 1, along = q.b.clone().sub(q.a).normalize();
+      if (!end) {
+        if (tall) { const a = at(q, 0, brow + 1.5), b = at(q, 1, brow + 1.5), A = at(q, 0, brow, 1.25), B = at(q, 1, brow, 1.25), core = at(q, 0.5, brow, -3), up = V(0, 0.32, 0); p.off([A, B, b, a], core, tile, 1); p.auto([A, a, b, B], DARK, 1.2); const L = a.clone().lerp(A, 0.72).add(up), R = b.clone().lerp(B, 0.72).add(up); p.off([L, R, b.clone().add(up), a.clone().add(up)], core, SNOW, 1, true); p.off([L, R, R.clone().sub(up), L.clone().sub(up)], core, BANK, 0.86, true); for (const [m, l, h] of [[A, a, L], [B, b, R]]) p.off([m, l.clone().add(up), h], at(q, 0.5, brow), BANK, 0.9, true); icicles(A, B, Math.round(q.w * 0.4)); for (let k = 0; k <= 4; k++) beam(at(q, 0.02 + k * 0.24, brow - 1.5, 0.1), at(q, 0.02 + k * 0.24, brow - 0.1, 1.05), 0.12, TRIM); }
+        const n = Math.max(2, Math.round(q.w / (store ? 7 : 6))), arms = rand() < 0.4; for (let j = 0; j < n; j++) if (rand() < 0.75) hatch(q, q.w * (j + 0.5) / n, 2.9); // one row of openings, low down
+        if (arms || store) for (let j = 1; j < n; j++) shield(at(q, j / n, tall ? brow - 3 : 4.6), q.n, 0.85); if (store) for (let j = 1; j < 4; j++) shield(at(q, j / 4, c.y1 - 3.4), q.n, 1.7);
+        return;
+      }
+      // The gable end: upright boards, a loft hatch, and a carved door frame with a lantern by it.
       const e = i === 1 ? 1 : -1, hd = c.d / 2, top = c.y1 + c.roof - 0.05, m = 7; for (let k = 0; k < m; k++) { const v0 = -1 + 2 * k / m, v1 = -1 + 2 * (k + 1) / m, h = (v) => c.y1 + (1 - Math.abs(v)) * (top - c.y1), pts = [f(e * c.w / 2, c.y1, -e * v0 * hd), f(e * c.w / 2, c.y1, -e * v1 * hd), f(e * c.w / 2, h(v1), -e * v1 * hd)]; if (v0 < 0 && v1 > 0) pts.push(f(e * c.w / 2, top, 0)); pts.push(f(e * c.w / 2, h(v0), -e * v0 * hd)); p.face(pts, q.n, col, k % 2 ? 1.12 : 1.24); }
-      pane(q, q.w / 2, c.y1 + c.roof * 0.2, 1.7, c.roof * 0.26); 
-      const mid = q.w / 2, door = DOORS[Math.floor(rand() * 4)]; rect(q, mid - 1.25, mid + 1.25, 0, 3.5, 0.2, TRIM, 0.9, fine); rect(q, mid - 0.95, mid + 0.95, 0.1, 3.2, 0.26, door, 1, fine);
-      const A = at(q, 0.5, 5.2, 0.1), w = q.b.clone().sub(q.a).normalize(); for (const k of [-1, 1]) { const lo = at(q, 0.5, 3.9, 0.1).addScaledVector(w, k * 2), o = q.n.clone().multiplyScalar(1.5), pts = [lo, lo.clone().add(o), A.clone().add(o), A.clone()]; p.auto(k > 0 ? pts.slice().reverse() : pts, SNOW, 1, true); p.auto(k > 0 ? pts : pts.slice().reverse(), DARK, 1); beam(at(q, 0.5, 0, 1.4).addScaledVector(w, k * 1.75), at(q, 0.5, 4.1, 1.4).addScaledVector(w, k * 1.75), 0.14, TRIM); }
-      if (FESTIVE) for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283, o = at(q, 0.5, 2.3 + Math.sin(a) * 0.42, 0.34).addScaledVector(w, Math.cos(a) * 0.42); bit(c, o, 0.26, 0.26, o.y - 0.13, o.y + 0.13, C(0x2b6553), 1, true, C(0x2b6553), fine); }
-      if (FESTIVE && Math.hypot(c.x, c.z - 60) < 130) for (const k of [-1, 1]) string(at(q, 0.5, top - 0.6, 1).addScaledVector(q.b.clone().sub(q.a).normalize(), 0), at(q, 0.5 + k * 0.5, c.y1 - 0.3, 1), 0.35, 8);
+      const loft = c.y1 + c.roof * 0.2; if (rand() < 0.5) hatch(q, q.w / 2, loft, 1.3, 1.5); else shield(at(q, 0.5, loft + 0.9), q.n, 1.25);
+      const mid = q.w / 2, door = any([TAR, PAINT[0], PAINT[1], LOG[3]]); rect(q, mid - 1.3, mid + 1.3, 0, 3.5, 0.2, TRIM, 0.9, fine); rect(q, mid - 0.95, mid + 0.95, 0.1, 3.2, 0.26, door, 1.1, fine); for (const y of [0.8, 2.3]) rect(q, mid - 0.95, mid + 0.6, y, y + 0.16, 0.3, IRON, 1.2, fine);
+      for (const k of [-1, 1]) for (let y = 0.3; y < 3.2; y += 0.75) { const u = mid + k * 1.13; fine.face([at(q, (u - 0.13) / q.w, y + 0.3, 0.24), at(q, u / q.w, y, 0.24), at(q, (u + 0.13) / q.w, y + 0.3, 0.24), at(q, u / q.w, y + 0.6, 0.24)], q.n, OCHRE, 1); } // carving up the frame
+      const A = at(q, 0.5, 5.2, 0.1); for (const k of [-1, 1]) { const lo = at(q, 0.5, 3.9, 0.1).addScaledVector(along, k * 2), o = q.n.clone().multiplyScalar(1.5), pts = [lo, lo.clone().add(o), A.clone().add(o), A.clone()]; p.auto(k > 0 ? pts.slice().reverse() : pts, SNOW, 1, true); p.auto(k > 0 ? pts : pts.slice().reverse(), DARK, 1); beam(at(q, 0.5, 0, 1.4).addScaledVector(along, k * 1.75), at(q, 0.5, 4.1, 1.4).addScaledVector(along, k * 1.75), 0.14, TRIM); }
+      lantern(at(q, 0.5, 4, 1.4).addScaledVector(along, (rand() < 0.5 ? 1 : -1) * 1.25), 0.85); if (c.d > 12) for (const k of [-1, 1]) shield(at(q, 0.5, 2.6).addScaledVector(along, k * 3.4), q.n, 0.95);
     });
-    gable(c, tile);
+    gable(c, tile, 0.9, store ? 2.2 : c.tint < 0.55 ? 1.35 : 0);
   };
 
-  const tower = (c) => { // a log watchtower, open at the top
-    const col = LOG[Math.floor(c.tint * 6)], f = frame(c), bell = c.kind === 'bell', y = c.y1 - (bell ? 9 : 5.5), k = bell ? 0.8 : 0.5;
-    block(c, 0.3, 0, 2.2, STONE, 1, false, SNOW); logs(c, 2.2, y, bell ? C(0x8c4a3f) : col, 1.2);
-    for (const q of sides(c)) { for (let h = 6; h < y - 4; h += 7) pane(q, q.w / 2, h, bell ? 1.5 : 1, 2.2); if (bell) rect(q, 0, q.w, y, c.y1, -1.4, DARK, 0.9); else rect(q, 0, q.w, y, c.y1, -1, DARK, 1); if (bell) rect(q, q.w / 2 - 1.25, q.w / 2 + 1.25, y - 5, y - 2.5, 0.12, LIT, 1.35, fine); }
-    for (const u of [-1, 1]) for (const v of [-1, 1]) bit(c, f(u * (c.w / 2 - k * 0.6), 0, v * (c.d / 2 - k * 0.6)), k * 1.6, k * 1.6, 0, c.y1, TRIM, 0.9);
-    block(c, 0.45, y - 0.5, y, TRIM, 0.9, true, SNOW); block(c, 0.2, y, y + 1.1, TRIM, 0.75, false, SNOW); block(c, 0.4, c.y1 - 0.5, c.y1, TRIM, 0.95, true);
-    if (bell) { const o = V(c.x, 0, c.z); bit(c, o, 3, 3, y + 2, y + 4.4, C(0xe0a63a), 1.1); bit(c, o, 2.1, 2.1, y + 4.4, y + 5.8, C(0xe0a63a), 1.25); }
-    cap(c, c.y1, c.roof, bell ? 1 : 0.8, bell ? C(0x2f6d68) : TILE[2]); beam(V(c.x, c.y1 + c.roof - 0.4, c.z), V(c.x, c.y1 + c.roof + 2.6, c.z), 0.12, C(0xe0a63a));
-    for (const q of sides(c, 0.9)) icicles(at(q, 0, c.y1), at(q, 1, c.y1), bell ? 7 : 5);
+  const beacon = (c) => { // a log watchtower with a fire burning on top
+    const col = LOG[Math.floor(c.tint * 6)], f = frame(c), y = c.y1, w = c.w / 2, near = Math.hypot(c.x, c.z) < 90;
+    block(c, 0.3, 0, 2.2, STONE, 1, false, SNOW); logs(c, 2.2, y - 1.4, col, 1.2); for (const h of [11, 20]) block(c, 0.15, h, h + 0.5, TRIM, 0.85, true, SNOW);
+    for (const q of sides(c)) { for (const h of [6.5, 15, 24]) hatch(q, q.w / 2, h, 0.8, 1.5); if (near) shield(at(q, 0.5, 19.3), q.n, 1.2); }
+    for (const u of [-1, 1]) for (const v of [-1, 1]) { bit(c, f(u * (w - 0.3), 0, v * (w - 0.3)), 0.9, 0.9, 0, y - 1, TRIM, 0.85); beam(f(u * w, y - 4.6, v * w), f(u * (w + 1), y - 1.4, v * (w + 1)), 0.2, TRIM); const o = f(u * (w + 0.75), 0, v * (w + 0.75)); beam(o.clone().setY(y - 0.4), o.clone().setY(y + 2.1), 0.24, LOG[2], p, 0.16); }
+    block(c, 1.1, y - 1.4, y - 0.7, TRIM, 0.85, true); block(c, 1, y - 0.7, y, LOG[4], 0.95, false, SNOW);
+    for (const q of sides(c, 0.75)) { beam(at(q, 0, y + 1.5), at(q, 1, y + 1.5), 0.13, TRIM); icicles(at(q, 0, y - 1.4, 0.3), at(q, 1, y - 1.4, 0.3), 6); }
+    brazier(V(c.x, y, c.z), 1.9);
+  };
+  const stave = (c) => { // one storey of the great hall: planks, a carved band, and a roof with a beast at each corner
+    const q0 = sides(c), low = c.tier === 0, from = low ? 1.6 : c.y0 - 1.5; if (low) block(c, 0.25, 0, 1.6, STONE, 1, false, SNOW); staves(c, from, c.y1, LOG[3], 1); block(c, 0.18, c.y1 - 1.1, c.y1 - 0.4, OCHRE, 0.9, true, TRIM);
+    const f = frame(c), w = c.w / 2; for (const u of [-1, 1]) for (const v of [-1, 1]) bit(c, f(u * (w - 0.2), 0, v * (w - 0.2)), 0.9, 0.9, low ? 0 : c.y0 - 1.5, c.y1, TRIM, 0.95);
+    q0.forEach((q, i) => { const n = [4, 3, 2, 1][c.tier]; if (!low || i) for (let k = 0; k < n; k++) hatch(q, q.w * (k + 0.5) / n, c.y1 - (low ? 5.4 : 4.1), 0.85, 1.7); if (low) for (const k of [0.12, 0.88]) shield(at(q, k, 6.6), q.n, 1.25, PAINT[0]); });
+    cap(c, c.y1, c.roof, 1.3, TAR); const s = sides(c, 1.3); if (c.tier < 3) for (const q of s) beast(q.a.clone().setY(c.y1 + 0.2), dir(q.a.clone().sub(V(c.x, 0, c.z)).setY(0)), [1.9, 1.5, 1.15][c.tier], GOLD); for (const q of s) icicles(at(q, 0, c.y1), at(q, 1, c.y1), Math.round(q.w * 0.6));
+    if (c.tier === 3) { const y = c.y1 + c.roof; beam(V(c.x, y - 0.9, c.z), V(c.x, y + 0.6, c.z), 0.3, GOLD, p, 0.2); beast(V(c.x, y + 0.3, c.z), c.az, 1.3, GOLD); }
+    if (!low) return;
+    const q = q0[0], m = q.w / 2; // the great doors, facing down the main street
+    rect(q, m - 2.9, m + 2.9, 0, 7.4, 0.3, TRIM, 1); rect(q, m - 2.1, m + 2.1, 0.2, 6.7, 0.36, PAINT[0], 0.85); rect(q, m - 0.06, m + 0.06, 0.2, 6.7, 0.4, DARK, 1); for (const y of [1.4, 3.4, 5.4]) rect(q, m - 2.1, m + 2.1, y, y + 0.3, 0.42, IRON, 1.2); for (const k of [-1, 1]) { for (let y = 0.5; y < 6.8; y += 1.1) { const u = m + k * 2.5; p.face([at(q, (u - 0.26) / q.w, y + 0.45, 0.36), at(q, u / q.w, y, 0.36), at(q, (u + 0.26) / q.w, y + 0.45, 0.36), at(q, u / q.w, y + 0.9, 0.36)], q.n, OCHRE, 1.1); } brazier(at(q, 0.5 + k * 0.29, 0, 2.6), 1.4); beam(at(q, 0.5 + k * 0.2, 6.6, 0.4), at(q, 0.5 - k * 0.05, 9.6, 1.1), 0.3, TRIM); }
+  };
+  const ship = (c) => { // a longship on rollers, shields along her sides, a beast's head fore and aft
+    const f = frame(c), col = LOG[Math.floor(c.tint * 5)], N = 12, L = c.w / 2 + 1.2, rib = (i) => { const t = i / N * 2 - 1, a = Math.abs(t), half = 3.1 * (1 - a ** 2.6) + 0.12, keel = 1 + 2.6 * a ** 5, rail = 3.9 + 3.2 * a ** 3.2; return [[0, keel], [0.55, keel + (rail - keel) * 0.16], [0.84, keel + (rail - keel) * 0.42], [0.97, keel + (rail - keel) * 0.7], [1, rail]].map(([k, y]) => [t * L, y, half * k]); };
+    for (let i = 0; i < N; i++) { const A = rib(i), B = rib(i + 1); for (const s of [-1, 1]) { const q = (r) => f(r[0], r[1], r[2] * s); for (let k = 0; k < 4; k++) { p.off([q(A[k]), q(B[k]), q(B[k + 1]), q(A[k + 1])], f(A[4][0] * 0.96, 4.4, 0), k === 3 ? OCHRE : col, k % 2 ? 0.92 : 1.1); if (k > 0) p.off([q(A[k]), q(B[k]), q(B[k + 1]), q(A[k + 1])].map((v) => v.clone().lerp(V(c.x, v.y, c.z), 0.03)), f(A[4][0] * 0.96, 4.4, 0), DARK, 1.5, false, -1); } beam(q(A[4]), q(B[4]), 0.13, TRIM); if (i > 2 && i < N - 3 || i === 2 || i === N - 3) shield(q(A[4]).lerp(q(B[4]), 0.5).setY(A[4][1] - 0.5), c.az.clone().multiplyScalar(s), 0.95, PAINT[i % 3]); } p.off([f(A[2][0], 3, A[2][2]), f(B[2][0], 3, B[2][2]), f(B[2][0], 3, -B[2][2]), f(A[2][0], 3, -A[2][2])], V(c.x, 0, c.z), SNOW, i % 2 ? 0.97 : 1, true); }
+    for (const e of [-1, 1]) { beam(f(e * (L - 0.3), 3.2, 0), f(e * (L + 0.5), 6.8, 0), 0.26, TRIM); beast(f(e * (L + 0.3), 6.6, 0), c.ax.clone().multiplyScalar(e), 1.9); }
+    for (const u of [-7, -2.4, 2.4, 7]) { beam(f(u, 0.45, -3.6), f(u, 0.45, 3.6), 0.45, LOG[3]); for (const s of [-1, 1]) beam(f(u, 0.4, s * 3.4), f(u, 2.6, s * 2.4), 0.16, TRIM); } // rollers and props
+    for (const s of [-1, 1]) { for (const u of [-L + 1, L - 1]) beam(f(0, 34.4, 0), f(u, 6.4, 0), 0.06, ROPE); for (const u of [-3, 3]) beam(f(0, 34, 0), f(u, 4, s * 2.9), 0.06, ROPE); }
+  };
+  const lintel = (c) => { // the beam of a gateway, with beasts at both ends, shields, and lanterns on chains
+    const f = frame(c); beam(f(-c.w / 2, c.y0 + 1, 0), f(c.w / 2, c.y0 + 1, 0), 0.95, LOG[5]); beam(f(-c.w / 2 + 0.6, c.y1 + 0.12, 0), f(c.w / 2 - 0.6, c.y1 + 0.12, 0), 0.62, SNOW, p, 0.62); for (const e of [-1, 1]) { beast(f(e * (c.w / 2 - 0.3), c.y1 - 0.6, 0), c.ax.clone().multiplyScalar(e), 2.1); beam(f(e * 13.4, c.y0 - 5, 0), f(e * 8.6, c.y0 + 0.4, 0), 0.4, TRIM); for (const u of [5.5]) { beam(f(e * u, c.y0 + 0.2, 0), f(e * u, c.y0 - 1.6, 0), 0.06, IRON); lantern(f(e * u, c.y0 - 1.6, 0), 2.3, p); } }
+    for (const s of [-1, 1]) { const n = c.az.clone().multiplyScalar(s); for (let i = -5; i <= 5; i++) { const u = i * 2.35, o = f(u, c.y0 + 1, s * 0.98); p.off([o.clone().addScaledVector(c.ax, -0.9), o.clone().setY(o.y - 0.62), o.clone().addScaledVector(c.ax, 0.9), o.clone().setY(o.y + 0.62)], f(u, c.y0 + 1, 0), i % 2 ? OCHRE : GOLD, 1); } shield(f(0, c.y0 + 1, s * 1), n, 1.9, PAINT[1], PAINT[3], p); }
+  };
+  const pillar = (c) => { // one great carved trunk with painted bands and a beast on top
+    const f = frame(c), w = c.w / 2, n = Math.round(c.y1 / 4.4), h = (c.y1 - 1) / n; bit(c, V(c.x, 0, c.z), c.w + 0.9, c.w + 0.9, 0, 1, STONE, 1, false, SNOW);
+    for (let i = 0; i < n; i++) { const y = 1 + i * h; block(c, i % 2 ? -0.1 : 0, y, y + h, LOG[i % 2 ? 1 : 5], 1); block(c, 0.16, y + h - 0.6, y + h, i % 2 ? TRIM : IRON, 1, true, SNOW); for (const s of sides(c, 0)) { const m = s.w / 2, q = (u, v) => at(s, (m + u * w * 0.62) / s.w, y + 0.5 + v * (h - 1.6), 0.03), strip = (a, b, k) => { const d = V(0, 0.34, 0); p.face([a, b, b.clone().add(d), a.clone().add(d)], s.n, k, 1.05); }; for (let j = 0; j < 3; j++) { strip(q(-1, j / 3), q(1, (j + 1) / 3), OCHRE); strip(q(-1, (j + 1) / 3), q(1, j / 3), GOLD); } } } // crossing bands, like braided snakes
+    if (c.y1 < 30) { beast(f(0, c.y1 - 0.4, 0), c.az, 2); for (const k of [-1, 1]) { beam(f(k * w, 9, 0), f(k * (w + 1.3), 9.5, 0), 0.12, IRON); lantern(f(k * (w + 1.2), 9.5, 0), 1.7, p); } } else for (const s of sides(c)) if (Math.abs(s.n.x) < 0.5) brazier(at(s, 0.5, 0, 1.9), 1.35);
+  };
+  const stone = (c) => { // a runestone: an upright slab with a snake and runes cut into it and rubbed with red
+    const f = frame(c), O = [[-1.5, 0], [1.6, 0], [1.7, 4.4], [1.1, 6.9], [-0.3, 7.6], [-1.4, 5.9], [-1.7, 3]], hub = f(0, 3.8, 0), d = c.d / 2; for (const s of [-1, 1]) { p.off(O.map(([x, y]) => f(x, y, s * d * (1 - y * 0.03))), hub, STONE, 1.05); const S = O.map(([x, y]) => [x * 0.74, 3.7 + (y - 3.7) * 0.76]), q = (x, y) => f(x, y, s * (d * (1 - y * 0.03) + 0.03)); for (let i = 1; i < S.length; i++) { const [a, b] = [S[i], S[(i + 1) % S.length]], k = (v) => [v[0] * 0.84, 3.7 + (v[1] - 3.7) * 0.88]; if (i < S.length) p.off([q(...a), q(...b), q(...k(b)), q(...k(a))], hub, OCHRE, 1); } const bar = (x0, y0, x1, y1) => p.off([q(x0 - 0.07, y0), q(x0 + 0.07, y0), q(x1 + 0.07, y1), q(x1 - 0.07, y1)], hub, OCHRE, 1.05); for (let r = 0; r < 3; r++) for (let u = 0; u < 3; u++) { const x = -0.6 + u * 0.55, y = 1.9 + r * 1.25; bar(x, y, x, y + 0.95); bar(x, y + pick(0.5, 0.9), x + 0.3, y + pick(0.2, 0.7)); if (rand() < 0.5) bar(x, y + 0.4, x + 0.3, y + pick(0, 0.3)); } }
+    O.forEach((a, i) => { const b = O[(i + 1) % O.length]; if (!i) return; const K = (v, s) => f(v[0], v[1], s * d * (1 - v[1] * 0.03)); p.off([K(a, -1), K(b, -1), K(b, 1), K(a, 1)], hub, i > 1 && i < 5 ? SNOW : STONE, 0.95, i > 1 && i < 5); });
   };
 
-  for (const c of city.houses) (c.kind === 'hall' || c.kind === 'store' ? hall : tower)(c);
-  const masts = [];
-  for (const c of city.extras) {
-    const f = frame(c);
-    if (c.kind === 'chimney') { block(c, 0, c.y0, c.y1 - 0.4, STONE, 1.05); block(c, 0.2, c.y1 - 0.4, c.y1, SNOW, 1, true); }
-    else if (c.kind === 'mast') { masts.push(c); for (const u of [-1, 1]) for (const v of [-1, 1]) beam(f(u * 1.15, 0, v * 1.15), f(u * 1.15, c.y1, v * 1.15), 0.18, TRIM); for (let y = 0.4, i = 0; y < c.y1 - 3; y += 3.4, i++) for (const [a, b] of [[[-1, 1], [1, 1]], [[1, 1], [1, -1]], [[1, -1], [-1, -1]], [[-1, -1], [-1, 1]]]) { const [q, r] = i % 2 ? [a, b] : [b, a]; beam(f(q[0] * 1.15, y, q[1] * 1.15), f(r[0] * 1.15, y + 3.4, r[1] * 1.15), 0.1, LOG[2]); } bit(c, V(c.x, 0, c.z), 3.4, 3.4, 0, 1.2, STONE, 1, false, SNOW); cap({ ...c, w: 2.6, d: 2.6 }, c.y1 - 0.4, 2.8, 0.5, TILE[2]); }
-    else if (c.kind === 'jib') { block(c, -0.2, c.y0, c.y1, TRIM, 1, true, SNOW); const m = masts[masts.length - 1], top = V(m.x, m.y1 + 1.8, m.z); beam(top, f(c.w / 2 - 1, c.y1, 0), 0.07, ROPE); beam(top, f(-c.w / 2 + 0.5, c.y1, 0), 0.07, ROPE); bit(c, f(-c.w / 2 + 1.2, 0, 0), 2, 1.9, c.y0 - 1.7, c.y0 + 0.2, STONE); }
-    else if (c.kind === 'load') { for (const [u, y] of [[-0.5, 0], [0.5, 0], [0, 0.9]]) beam(f(u, c.y0 + 0.45 + y, -c.d / 2), f(u, c.y0 + 0.45 + y, c.d / 2), 0.46, LOG[y ? 4 : 0]); for (const v of [-2, 2]) beam(f(0, c.y1, v), f(0, c.y1 + 7.9, 0), 0.05, ROPE); beam(f(0, c.y1 + 7.8, 0), f(0, c.y1 + 9.2, 0), 0.16, DARK); }
-  }
+  const draw = { hall, store: hall, beacon, stave, ship, lintel, pillar, stone,
+    vent: (c) => { bit(c, V(c.x, 0, c.z), c.w - 0.5, c.d - 0.6, c.y0, c.y1, DARK, 1.1); for (const u of [-1, 0, 1]) for (const v of [-1, 1]) beam(frame(c)(u * (c.w / 2 - 0.2), c.y0, v * (c.d / 2 - 0.2)), frame(c)(u * (c.w / 2 - 0.2), c.y1, v * (c.d / 2 - 0.2)), 0.12, TRIM); const f = frame(c); for (const s of [-1, 1]) { const q = [f(-c.w / 2 - 0.2, c.y1 - 0.1, s * (c.d / 2 + 0.3)), f(c.w / 2 + 0.2, c.y1 - 0.1, s * (c.d / 2 + 0.3)), f(c.w / 2 + 0.2, c.y1 + c.roof, 0), f(-c.w / 2 - 0.2, c.y1 + c.roof, 0)]; p.off(q, V(c.x, c.y0, c.z), SNOW, 1, true); p.off(q, V(c.x, c.y0, c.z), DARK, 1.2, false, -1); } },
+    mast: (c) => { beam(V(c.x, 2.6, c.z), V(c.x, c.y1, c.z), 0.62, TRIM, p, 0.36); for (const y of [9, 18, 27, 34]) beam(V(c.x, y, c.z), V(c.x, y + 0.5, c.z), 0.66 - y * 0.006, IRON); beam(V(c.x, c.y1, c.z), V(c.x, c.y1 + 0.5, c.z), 0.5, GOLD, p, 0.2); const f = frame(c); for (const k of [0, 1]) p.auto((k ? (q) => q.reverse() : (q) => q)([f(0.2, c.y1 + 0.4, 0), f(3.4, c.y1 + 0.7, 0), f(2.6, c.y1 + 1.7, 0), f(0.2, c.y1 + 2.4, 0)]), GOLD, 1); beam(V(c.x, c.y1, c.z), V(c.x, c.y1 + 2.6, c.z), 0.1, IRON); }, // a gilded weather vane at the top
+    yard: (c) => { const f = frame(c), n = 8, W = c.w - 1; beam(f(-c.w / 2, c.y1 - 0.45, 0), f(0, c.y1 - 0.4, 0), 0.2, TRIM, p, 0.34); beam(f(0, c.y1 - 0.4, 0), f(c.w / 2, c.y1 - 0.45, 0), 0.34, TRIM, p, 0.2); for (let i = 0; i < n; i++) { const a = -W / 2 + W * i / n, b = a + W / n, y = (u) => c.y1 - 1.25 - 0.28 * (1 - (u / W * 2) ** 2); beam(f(a, y(a), 0), f((a + b) / 2, y(a) - 0.12, 0), 0.5, i % 2 ? PAINT[3] : PAINT[0], p, 0.68); beam(f((a + b) / 2, y(a) - 0.12, 0), f(b, y(b), 0), 0.68, i % 2 ? PAINT[3] : PAINT[0], p, 0.5); beam(f(b, y(b) - 0.6, 0), f(b, c.y1 - 0.05, 0), 0.1, ROPE2); } beam(f(-c.w / 2 + 1, c.y1 - 0.08, 0), f(c.w / 2 - 1, c.y1 - 0.08, 0), 0.22, SNOW); for (const e of [-1, 1]) beam(f(e * (c.w / 2 - 0.6), c.y1 - 0.3, 0), V(c.x, 35, c.z), 0.06, ROPE); } }; // the sail, furled and tied
+  for (const c of [...city.houses, ...city.extras]) draw[c.kind](c);
   group.add(pineTrees(city.pines.map((c) => ({ x: c.x, z: c.z, h: c.h, turn: c.tint * 6 }))));
-
-  // Strings of lights across the main street, and the tree by the bell tower.
-  if (FESTIVE) {
-    for (const z of [172, 152, 131, 78, 56]) string(V(-12.4, 11.6, z), V(12.4, 11.6, z + 2), 2.2, 16);
-    const t = city.pines.find((c) => c.festive); if (t) { for (let i = 0; i < 130; i++) { const k = i / 130, a = i * 0.52, y = t.h * (0.16 + k * 0.76), r = t.h * 0.135 * (1 - k) + 0.35; bulbs.push(V(t.x + Math.cos(a) * r, y, t.z + Math.sin(a) * r)); } const y = t.h + 0.5; for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283, q = (r, b) => V(t.x + Math.cos(b) * r, y + Math.sin(b) * r, t.z); for (const s of [1, -1]) fine.face([q(1.9, a + 1.57), q(0.75, a + 1.57 + s * 0.628), V(t.x, y, t.z + 0.5)], V(0, 0, 1), LIT, 1.7); for (const s of [1, -1]) fine.face([q(0.75, a + 1.57 + s * 0.628), q(1.9, a + 1.57), V(t.x, y, t.z - 0.5)], V(0, 0, -1), LIT, 1.7); } }
-    const m = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.23, 0), new THREE.MeshBasicMaterial(), bulbs.length), M = new THREE.Matrix4(); bulbs.forEach((b, i) => { m.setMatrixAt(i, M.makeTranslation(b.x, b.y, b.z)); m.setColorAt(i, BULB[i % 4]); }); m.frustumCulled = false; group.add(m);
-  }
 
   // The wall: a ring of whole tree trunks, banded with iron and lashed with rope, uneven along the top. The gate
   // and the trunks beside it go in a pile of their own, piece by piece, so that stretch can burst apart one day.
@@ -119,17 +176,22 @@ export function buildTown(city) {
     const knot = pick(8, 40), slant = pick(-0.5, 0.5), frosty = rand() < 0.14, end = (k) => y1 + (k / 5 - 0.5) * slant * 2;
     for (let k = 0; k < 5; k++) { const c = frosty ? ICE : col, tone = 0.86 + (k % 2) * 0.12 + (knot % 1) * 0.08; let y = y0; for (const t of [y0 + (y1 - y0) * 0.34, y0 + (y1 - y0) * 0.68, null]) { const a = t === null ? end(k) : t, b = t === null ? end(k + 1) : t; pile.face([R(k, y), R(k + 1, y), R(k + 1, b), R(k, a)], dir(R(k, y).add(R(k + 1, y)).multiplyScalar(0.5).sub(foot.clone().addScaledVector(n, -r).setY(y))), c, tone * (t === null ? 1.06 : 1)); y = t; } }
     const tip = foot.clone().addScaledVector(n, -r).setY(y1 + r * 0.55); for (let k = 0; k < 5; k++) pile.auto([R(k, end(k), 1.05), R(k + 1, end(k + 1), 1.05), tip], SNOW, k % 2 ? 1 : 0.96, true);
-    if (rand() < 0.35) { const k = 1 + Math.floor(rand() * 3), a = R(k, knot), b = R(k + 1, knot), o = a.clone().lerp(b, 0.5).addScaledVector(n, 0.9).setY(knot + 0.5); beam(a.clone().lerp(b, 0.5), o, 0.32, TRIM, pile); } // a sawn-off branch
   };
+  const caves = city.titanSpawns.map((v) => { const side = RING.map(([ax, az], i) => (v.x - ax) * inward[i].x + (v.z - az) * inward[i].z).reduce((b, d, i, l) => (d < l[b] ? i : b), 0); return { side, n: inward[side], o: v.clone().addScaledVector(inward[side], 3) }; });
+  RING.forEach((_, i) => { // one thick post at every corner, so the two sides meet without a gap
+    for (const [o, r] of [[T - 1.6, 3.6], [-T + 1.2, 3.8]]) { const c = joint(i, o), P = (k, y, q) => V(c.x + Math.cos(k / 9 * 6.283) * r * q, y, c.z - Math.sin(k / 9 * 6.283) * r * q); for (let k = 0; k < 9; k++) { p.auto([P(k, 0, 1.05), P(k + 1, 0, 1.05), P(k + 1, H + 1.4, 0.96), P(k, H + 1.4, 0.96)], PALE[i % 5], k % 2 ? 0.88 : 1.02); p.auto([P(k, H + 1.4, 1.02), P(k + 1, H + 1.4, 1.02), V(c.x, H + 3, c.z)], SNOW, k % 2 ? 0.97 : 1, true); for (const y of [13, 45.4]) p.auto([P(k, y - 0.6, 1.08), P(k + 1, y - 0.6, 1.08), P(k + 1, y + 0.6, 1.08), P(k, y + 0.6, 1.08)], IRON, 1.1); } }
+  });
   for (let i = 0; i < N; i++) {
     const n = inward[i], out = n.clone().negate(), a = joint(i, T), b = joint(i + 1, T), l = a.distanceTo(b), ax = dir(b.clone().sub(a)), south = Math.abs(n.z + 1) < 0.01; let u = 0;
+    const gap = caves.filter((c) => c.side === i).map((c) => c.o.clone().sub(a).dot(ax))[0];
     while (u < l - 0.1) {
-      const w = l - u < 7 ? l - u : pick(3.4, 5.4), mid = a.clone().addScaledVector(ax, u + w / 2), near = south && Math.abs(mid.x) < 34, over = south && Math.abs(mid.x) < 11.5; u += w;
-      piece(near, () => trunk(mid, n, ax, w / 2 * 1.06, over ? 33 : 0, H - pick(-0.9, 1.6), PALE[Math.floor(rand() * PALE.length)]));
-      piece(near, () => trunk(mid.clone().addScaledVector(n, -T * 2), out, ax, w / 2 * 1.06, over ? 33 : 0, H - pick(0, 1.6), PALE[Math.floor(rand() * PALE.length)]));
-      piece(near, () => { const c = [[-w / 2, -1.6], [w / 2, -1.6], [w / 2, -T * 2 + 1.6], [-w / 2, -T * 2 + 1.6]].map(([x, z]) => mid.clone().addScaledVector(ax, x).addScaledVector(n, z).setY(H)); pile.face(c[0].clone().sub(c[1]).cross(c[2].clone().sub(c[1])).y < 0 ? c : c.reverse(), V(0, 1, 0), SNOW, pick(0.95, 1), true); }); // the walk along the top
+      const hole = gap !== undefined && u > gap - 8.6 && u < gap + 8.4, to = gap !== undefined && u < gap - 8.6 ? gap - 8.5 : l, w = hole ? 4.25 : to - u < 7 ? to - u : pick(3.4, 5.4), arc = hole ? CAVE.high + 1 - (Math.abs(u + w / 2 - gap) > 4 ? 3 : 0) : 0, mid = a.clone().addScaledVector(ax, u + w / 2), near = south && Math.abs(mid.x) < 34, over = south && Math.abs(mid.x) < 11.5; u += w;
+      piece(near, () => { for (const [d, k] of [[-2.2, 1], [-T * 2 + 2.2, -1]]) { const from = over ? 33 : k > 0 ? arc : 0, o = mid.clone().addScaledVector(n, d), e = ax.clone().multiplyScalar(w / 2 + 0.3), q = (s, y) => o.clone().addScaledVector(e, s).setY(y); pile.off([q(-1, from), q(1, from), q(1, H - 1), q(-1, H - 1)], o.clone().addScaledVector(n, -k), DARK, 0.7); } }); // packed earth behind the trunks, so no light shows between them
+      piece(near, () => trunk(mid, n, ax, w / 2 * 1.06, over ? 33 : arc, H - pick(-0.9, 1.6), PALE[Math.floor(rand() * PALE.length)]));
+      piece(near, () => trunk(mid.clone().addScaledVector(n, -T * 2), out, ax.clone().negate(), w / 2 * 1.06, over ? 33 : 0, H - pick(0, 1.6), PALE[Math.floor(rand() * PALE.length)]));
+      piece(near, () => { const c = [[-w / 2, -1.2], [w / 2, -1.2], [w / 2, -T * 2 + 0.4], [-w / 2, -T * 2 + 0.4]].map(([x, z]) => mid.clone().addScaledVector(ax, x).addScaledVector(n, z).setY(H)); pile.face(c[0].clone().sub(c[1]).cross(c[2].clone().sub(c[1])).y < 0 ? c : c.reverse(), V(0, 1, 0), SNOW, pick(0.95, 1), true); }); // the walk along the top
     }
-    for (const [y, wide, c] of [[13, 0.75, IRON], [29, 0.5, TRIM], [45.4, 0.75, IRON]]) for (let q = 0; q < l; q += 8) { const e = Math.min(l, q + 8), A = a.clone().addScaledVector(ax, q).addScaledVector(n, 0.25).setY(y), B = a.clone().addScaledVector(ax, e).addScaledVector(n, 0.25).setY(y), x = (A.x + B.x) / 2, near = south && Math.abs(x) < 34; if ((south && Math.abs(x) < 15 && y < 33) || (y < 20 && CAVES.some(([cx, cz]) => Math.hypot(cx - x, cz - (A.z + B.z) / 2) < 17))) continue; piece(near, () => { beam(A, B, wide / 2, c, pile); beam(A.clone().setY(y + wide * 0.62), B.clone().setY(y + wide * 0.62), wide * 0.3, SNOW, pile); if (c === IRON) for (let k = 1; k < 4; k++) { const o = A.clone().lerp(B, k / 4).addScaledVector(n, 0.42); beam(o.clone().setY(y - 0.16), o.clone().setY(y + 0.16), 0.17, ROCK, pile); } else { const o = A.clone().lerp(B, 0.5).addScaledVector(n, 0.05); for (const d of [-0.5, 0, 0.5]) beam(o.clone().addScaledVector(ax, d).setY(y - 1), o.clone().addScaledVector(ax, d).setY(y + 1), 0.34, ROPE2, pile); } }); }
+    for (const [y, wide, c] of [[13, 0.75, IRON], [29, 0.5, TRIM], [45.4, 0.75, IRON]]) for (let q = 0; q < l; q += 8) { const e = Math.min(l, q + 8), A = a.clone().addScaledVector(ax, q).addScaledVector(n, 0.25).setY(y), B = a.clone().addScaledVector(ax, e).addScaledVector(n, 0.25).setY(y), x = (A.x + B.x) / 2, near = south && Math.abs(x) < 34; if ((south && Math.abs(x) < 15 && y < 33) || (y < 30 && gap !== undefined && e > gap - 12.5 && q < gap + 12.5)) continue; piece(near, () => { beam(A, B, wide / 2, c, pile); beam(A.clone().setY(y + wide * 0.62), B.clone().setY(y + wide * 0.62), wide * 0.3, SNOW, pile); if (c === IRON) for (let k = 1; k < 4; k++) { const o = A.clone().lerp(B, k / 4).addScaledVector(n, 0.42); beam(o.clone().setY(y - 0.16), o.clone().setY(y + 0.16), 0.17, ROCK, pile); } else { const o = A.clone().lerp(B, 0.5).addScaledVector(n, 0.05); for (const d of [-0.5, 0, 0.5]) beam(o.clone().addScaledVector(ax, d).setY(y - 1), o.clone().addScaledVector(ax, d).setY(y + 1), 0.34, ROPE2, pile); } }); }
     { // a watch platform hung on the inside, just under the top, with its own lantern
       const m = a.clone().lerp(b, south ? 0.16 : 0.5), P = (x, y, z) => m.clone().addScaledVector(ax, x).addScaledVector(n, z).setY(y); beam(P(-5, H - 6, 0.6), P(5, H - 6, 0.6), 0.45, TRIM); for (const x of [-4, 0, 4]) { beam(P(x, H - 6.2, 0), P(x, H - 6.2, 2.6), 0.28, TRIM); beam(P(x, H - 9.4, 0), P(x, H - 6.3, 2.4), 0.24, LOG[2]); beam(P(x, H - 6, 2.4), P(x, H - 2.4, 2.4), 0.2, TRIM); } for (let k = 0; k < 4; k++) beam(P(-5, H - 5.8, 0.4 + k * 0.62), P(5, H - 5.8, 0.4 + k * 0.62), 0.3, LOG[k % 3]); beam(P(-4.8, H - 4, 2.4), P(4.8, H - 4, 2.4), 0.16, TRIM); beam(P(-5.4, H - 2.2, 2.6), P(5.4, H - 2.2, 2.6), 0.35, SNOW); beam(P(0, H - 3.4, 2.75), P(0, H - 2.7, 2.75), 0.34, LIT);
     }
@@ -149,20 +211,30 @@ export function buildTown(city) {
     for (let k = 0; k < 13; k++) { const x = -12 + k * 2, len = pick(1, 3.4); piece(true, () => { for (let m = 0; m < 3; m++) { const A = m * 2.094, B = A + 2.094; pile.auto([G(x + Math.cos(A) * 0.3, 33, 3.1 + Math.sin(A) * 0.3), G(x + Math.cos(B) * 0.3, 33, 3.1 + Math.sin(B) * 0.3), G(x, 33 - len, 3.1)].reverse(), ICE, 1.1, true); } }); }
     piece(true, () => pile.face([G(-10.4, 0, -0.1), G(10.4, 0, -0.1), G(10.4, 34, -0.1), G(-10.4, 34, -0.1)].reverse(), V(0, 0, -1), DARK, 0.5));
   }
-  const mouth = (o, n, w, h, frameCol, fill, glow) => { const ax = V(n.z, 0, -n.x), q = (u, y, d) => o.clone().addScaledVector(ax, u).addScaledVector(n, d).setY(y), arch = (r, d) => [[-1, 0], [-0.94, 0.5], [-0.62, 0.85], [0, 1], [0.6, 0.88], [0.95, 0.52], [1, 0]].map(([u, y]) => q(u * w * r, y * h * r, d)), A = arch(1.22, 0.1), B = arch(1, 0.7); p.face(arch(1, 0.35).reverse(), n, fill, 1, true); for (let i = 0; i < 6; i++) p.auto([A[i], A[i + 1], B[i + 1], B[i]].reverse(), frameCol, i % 2 ? 1 : 1.12); if (glow) for (let k = 0; k < 3; k++) p.face(arch(0.78 - k * 0.2, 0.42 + k * 0.05).reverse(), n, GLOW, [0.45, 0.75, 1.15][k], true); };
-  for (const [x, z] of CAVES) { let best = null; RING.forEach(([ax, az], i) => { const n = inward[i], d = (x - ax) * n.x + (z - az) * n.z; if (!best || d < best.d) best = { d, n }; }); const n = best.n, o = V(x, 0, z).addScaledVector(n, -best.d + T); mouth(o, n, 8.5, 20, ICE, CAVE, true); }
+  // The caves: a jagged frame of ice, then a tunnel back into the wall with cold light at its end.
+  for (const { o, n } of caves) {
+    const ax = V(n.z, 0, -n.x), arch = (r, d, rough = 0) => [[-1, 0], [-0.98, 0.34], [-0.86, 0.68], [-0.5, 0.92], [0, 1.02], [0.52, 0.93], [0.88, 0.66], [0.99, 0.32], [1, 0]].map(([u, y], k) => o.clone().addScaledVector(ax, u * 8.4 * r * (1 + rough * (k % 2 ? 0.09 : -0.03))).addScaledVector(n, d).setY(y * 18.6 * r * (1 + rough * (k % 2 ? 0.08 : -0.04)))), rings = [[1.52, -0.6, 1], [1.4, 1.1, 1], [1, 1.5, 0.4], [0.97, -1.2, 0.5], [0.93, -4, 0.4], [0.84, -7.2, 0.3]].map((q) => arch(...q)), hub = o.clone().addScaledVector(n, -4).setY(7), back = rings[5], tone = [ICE, ICE, C(0x6fb6dc), C(0x3f86b8), C(0x2a6fa6)];
+    for (let r = 0; r < 5; r++) for (let k = 0; k < 8; k++) p.off([rings[r][k], rings[r][k + 1], rings[r + 1][k + 1], rings[r + 1][k]], hub, tone[r], (k + r) % 2 ? 0.94 : 1.12, true, r < 2 ? 1 : -1);
+    p.off(back, o.clone().addScaledVector(n, 5).setY(7), GLOW, 0.8, true, -1); for (let k = 1; k < 3; k++) p.off(arch(0.84 - k * 0.24, -7.2 + k * 0.1), o.clone().addScaledVector(n, 5).setY(6), GLOW, 0.8 + k * 0.3, true, -1);
+    p.off([rings[2][0], rings[2][8], back[8], back[0]].map((v) => v.clone().setY(0.05)), V(o.x, -9, o.z), C(0xa9d4ea), 1, true);
+    for (let k = 1; k < 7; k++) icicles(rings[2][k], rings[2][k + 1], 4, 2.6); for (const [u, d, h] of [[-10.6, 2.6, 5], [-8.8, 3.4, 2.6], [10.4, 2.8, 4.2], [8.9, 3.6, 2.2], [-12.4, 2, 3]]) { const f = o.clone().addScaledVector(ax, u).addScaledVector(n, d); beam(f.clone().setY(-0.3), f.clone().addScaledVector(ax, u * 0.04).setY(h), h * 0.2, ICE, p, 0.03); } // shards pushed up beside it
+  }
   // Snow on the ground, trodden darker along the streets, with banks shoveled to the sides.
   const flat = (pts, y, c, k = 1) => p.face(pts.map(([x, z]) => V(x, y, z)), V(0, 1, 0), c, k, true), field = new THREE.Shape(RING.map(([x, z]) => new THREE.Vector2(x, -z)));
   const ground = new THREE.Mesh(new THREE.ShapeGeometry(field).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xe4ebf7 })); ground.receiveShadow = true; group.add(ground);
   const road = new Pile(), lay = (x0, z0, x1, z1, w, y, c, k, wob) => { const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l / 7)), dx = (x1 - x0) / l, dz = (z1 - z0) / l, e = Array.from({ length: n + 1 }, (_, i) => [w + (rand() - 0.5) * wob, w + (rand() - 0.5) * wob]); for (let i = 0; i < n; i++) { const P = (j, s) => V(x0 + dx * l * j / n - dz * s * e[j][s > 0 ? 0 : 1], y, z0 + dz * l * j / n + dx * s * e[j][s > 0 ? 0 : 1]); road.face([P(i, 1), P(i + 1, 1), P(i + 1, -1), P(i, -1)], V(0, 1, 0), c, k * (i % 2 ? 1 : 1.012), true); } };
+  const toLine = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
+  const sliver = ([x0, z0], [x1, z1], w, y) => { const l = Math.hypot(x1 - x0, z1 - z0), dx = (x1 - x0) / l, dz = (z1 - z0) / l, P = (u, s) => V(x0 + dx * u - dz * s, y, z0 + dz * u + dx * s); return [P(0, 0), P(1.2, w), P(l - 1.2, w), P(l, 0), P(l - 1.2, -w), P(1.2, -w)]; };
   const disc = (x, z, r, y, c, n = 14) => road.face(Array.from({ length: n }, (_, i) => { const a = -i / n * 6.283, q = r * (0.94 + 0.08 * Math.sin(i * 2.3)); return V(x + Math.cos(a) * q, y, z + Math.sin(a) * q); }), V(0, 1, 0), c, 1, true);
-  STREETS.forEach(([w, line], s) => { const y = 0.03 + s * 0.004; for (let i = 1; i < line.length; i++) { const [a, b] = [line[i - 1], line[i]]; lay(...a, ...b, w * 0.78, y, PATH, 1, 2.4); disc(...b, w * 0.8, y + 0.002, PATH); for (const o of [-1, 1]) { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l * o * 1.5, nz = (b[0] - a[0]) / l * o * 1.5; lay(a[0] + nx, a[1] + nz, b[0] + nx, b[1] + nz, 0.42, y + 0.05, RUT, 1, 0.3); } } });
-  disc(SQUARE.x, SQUARE.z, 29, 0.1, PATH, 18); disc(SQUARE.x, SQUARE.z, 12, 0.13, RUT, 14); disc(SQUARE.x, SQUARE.z, 10.6, 0.16, PATH, 14);
+  const meets = (x, z, s) => STREETS.some(([, l], i) => i !== s && l.some((q, k) => (k && toLine(x, z, l[k - 1], q) < 1)));
+  STREETS.forEach(([w, line], s) => { const y = 0.03 + s * 0.004; for (let i = 1; i < line.length; i++) { const [a, b] = [line[i - 1], line[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l; lay(...a, ...b, w * 0.78, y, PATH, 1, 2.4); disc(...b, w * 0.8, y + 0.002, PATH);
+    const from = s && meets(...a, s) ? 15 : 0, to = l - (s && meets(...b, s) ? 15 : 0); for (const o of [-1.5, 1.5]) for (let q = from; q < to; q += 11) { const e = Math.min(to, q + pick(6, 10.4)), P = (u) => [a[0] + dx * u - dz * o, a[1] + dz * u + dx * o]; road.face(sliver(P(q), P(e), 0.4, y + 0.05), UP, RUT, 1, true); } } }); // sled tracks, in broken strokes that stop short of a crossing
+  disc(SQUARE.x, SQUARE.z, 29, 0.026, PATH, 18); disc(SQUARE.x, SQUARE.z, 12, 0.09, RUT, 14); disc(SQUARE.x, SQUARE.z, 10.6, 0.1, PATH, 14);
   const lane = road.mesh(false); group.add(lane);
-  for (const c of [...city.houses, ...city.pines]) for (const q of c.kind === 'pine' ? [null] : sides(c, 0.1)) { // drifts against every wall and trunk
+  for (const c of [...city.houses, ...city.pines, ...city.extras.filter((c) => c.kind === 'pillar' || c.kind === 'stone')]) for (const q of c.kind === 'pine' ? [null] : sides(c, 0.1)) { // drifts against every wall and trunk
     const n = q ? Math.round(q.w / 5) : 1; for (let i = 0; i < n; i++) { if (q && rand() < 0.35) continue; const o = q ? at(q, (i + rand()) / n, 0, 0.2) : V(c.x, 0, c.z), r = q ? pick(1.2, 2.6) : pick(1.6, 2.6), h = pick(0.4, 1.1), m = 6, turn = rand() * 6, tip = o.clone().setY(h); for (let k = 0; k < m; k++) { const P = (j) => V(o.x + Math.cos(turn - j / m * 6.283) * r, 0, o.z + Math.sin(turn - j / m * 6.283) * r); p.auto([P(k), P(k + 1), tip], BANK, 1, true); } }
   }
-  group.add(p.mesh(), fine.mesh(false)); const front = breach.mesh(); front.userData.pieces = pieces; front.name = 'gate'; group.add(front); // pieces: where each beam's triangles start and end
+  group.add(p.mesh(), fine.mesh(false), flames(fires)); const front = breach.mesh(); front.userData.pieces = pieces; front.name = 'gate'; group.add(front); // pieces: where each beam's triangles start and end
 
   // Past the wall: a snowfield, pine woods and peaks.
   const land = new THREE.Shape(Array.from({ length: 40 }, (_, i) => new THREE.Vector2(Math.cos(i / 40 * 6.283) * 1000, Math.sin(i / 40 * 6.283) * 1000))); land.holes.push(new THREE.Path(RING.map((_, i) => { const v = joint(i, -T); return new THREE.Vector2(v.x, -v.z); })));
