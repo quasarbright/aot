@@ -32,7 +32,7 @@ const on = (test) => ({ start() {}, tick(t, g, input, events) { if (events.some(
 export const STEPS = [
   { id: 'left', line: ['Look at a house until a green hook shows, then hold', k('hookL'), 'to hook it'], ...hold(0) },
   { id: 'right', line: ['Now hold', k('hookR'), 'for your other hook'], ...hold(1) },
-  { id: 'air', line: ['Hook three houses without landing. Let go and you keep your speed, then steer with', k('forward'), k('left'), k('back'), [k('right'), '.']], of: HOOKS, count: 'hooks',
+  { id: 'air', line: ['Hook three houses without landing. You keep your speed when you let go, and', k('forward'), k('left'), k('back'), k('right'), 'steer you in the air.'], of: HOOKS, count: 'hooks',
     start(t) { t.count = 0; t.last = null; },
     tick(t, g, input, events) { // each hook has to land somewhere new
       if (g.player.grounded) { if (t.count) t.tell('You landed, so start again'); t.count = 0; t.last = null; }

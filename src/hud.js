@@ -46,7 +46,7 @@ export class Hud {
     const l = this.lesson, s = l.step, more = l.note || (s.of ? `${l.count} of ${s.of} ${s.count}` : ''), id = [s.id, more, l.passed].join(); if (id === this.shown) return; this.shown = id;
     const e = $('hint'), words = document.createElement('div'), foot = document.createElement('small'), key = (name) => { const b = document.createElement('kbd'); b.textContent = name; return b; }; e.textContent = ''; e.classList.toggle('passed', l.passed); e.classList.toggle('on', !(l.passed && s.id === 'neck')); // the last kill has its own show
     if (l.passed) { words.textContent = '✓ Done'; e.append(words); return; }
-    let keys = null; for (const part of s.line) { if (typeof part === 'string') { keys = null; words.append(part); continue; } if (!keys) { keys = document.createElement('span'); keys.className = 'together'; words.append(keys); } const [k, end = ''] = [].concat(part); keys.append(key(keyName(k.key)), end); } // keys side by side stay on one line
+    let keys = null; for (const part of s.line) { if (!part.key) { keys = null; words.append(part); continue; } if (!keys) { keys = document.createElement('span'); keys.className = 'together'; words.append(keys); } keys.append(key(keyName(part.key))); } // keys side by side stay on one line
     e.append(words); if (more) { const c = document.createElement('b'); c.textContent = more; e.append(c); }
     foot.append(`Lesson ${l.number} of ${l.total}. Press`, key('Enter'), 'to skip.'); e.append(foot);
   }
