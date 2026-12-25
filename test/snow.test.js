@@ -1,7 +1,7 @@
 // Snow and the big wall: what you can see up there is solid, or falls when you touch it.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { V, city } from './help.js';
+import { V, city, fresh, run } from './help.js';
 import { THREE } from '../src/math.js';
 import { RING, joint } from '../src/layout.js';
 import { buildTown } from '../src/art/town.js';
@@ -38,4 +38,10 @@ test('Snow on a ledge falls when you touch it, once, and nothing else goes with 
 });
 test('A pressed eave and the snow on it give way together', () => {
   for (const { fine } of town.userData.snow.roofs) { const f = fine.attributes.fall, p = fine.attributes.position, seen = new Map(); for (let i = 0; i < f.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => v.toFixed(3)).join(), l = Math.hypot(f.getX(i), f.getY(i), f.getZ(i)); if (seen.has(k)) assert.ok(Math.abs(seen.get(k) - l) < 0.02, `a gap opens at ${k}`); else seen.set(k, l); } }
+});
+test('A crack in the rocks on the wall never holds you: steering always gets you out of it', () => {
+  for (const [at, turn] of [[V(43.1, 58.7, -202.6), 0], [V(50.3, 63.1, -202), 0], [V(-56.7, 62.9, -188.8), 0]]) for (let a = 0; a < 8; a++) {
+    const g = fresh(at), p = g.player, look = V(Math.sin(a * Math.PI / 4 + turn), 0, Math.cos(a * Math.PI / 4 + turn)); let from = p.pos.clone(), still = 0, most = 0;
+    run(g, 150, () => { if (p.pos.distanceTo(from) > 1) { from = p.pos.clone(); still = 0; } else if (!p.grounded && p.wall === 0) most = Math.max(most, ++still); return { y: 1, look }; }); assert.ok(most < 50, `${at.toArray()} facing ${a}: held for ${most / 50} s`);
+  }
 });

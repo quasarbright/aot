@@ -252,7 +252,7 @@ export class View {
       for (const o of this.loose.touch(at.clone().add(V(0, -0.8, 0)), at.clone().add(V(0, 0.6, 0)), 0.42)) {
         if (o.press) this.snow.stamp(o.a, o.b, 1.3, 1, true); const big = Math.min(0.5, 0.16 + o.r * 0.6);
         for (let k = 0; k < 6 * w.few; k++) { const s = big * (0.5 + Math.random() * 0.8); w.shards.add(o.a.clone().lerp(o.b, Math.random()).add(V(r() * o.r, r() * o.r, r() * o.r)), p.vel.clone().multiplyScalar(0.18 + 0.2 * Math.random()).add(V(r() * 3, 0.5 + Math.random() * 1.5, r() * 3)), { size: V(s, s * 0.8, s), life: 1.6 + Math.random(), color: k % 3 ? 0xffffff : 0xdfe9f7, drop: 20, spin: 4, bounce: 0 }); }
-        for (let k = 0; k < 3; k++) this.puffs.add(o.a.clone().lerp(o.b, Math.random()), p.vel.clone().multiplyScalar(0.15).add(V(r() * 2, r(), r() * 2)), { size: 0.12, grow: 0.5, life: 0.6, color: 0xffffff, alpha: 0.7, puff: true });
+        for (let k = 0; k < 3; k++) this.puffs.add(o.a.clone().lerp(o.b, Math.random()), p.vel.clone().multiplyScalar(0.15).add(V(r() * 2, r(), r() * 2)), { size: 0.08, grow: 0.3, life: 0.5, color: 0xf3f7fd, alpha: 0.45, puff: true });
         if (this.onShed) this.onShed(o);
       } }
   }
