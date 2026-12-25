@@ -11,7 +11,7 @@ test('With no titan near, the slash always goes from right to left', () => { for
 test('A quick tap picks a side too, and it can’t change during the cut', () => { const { g, p, t } = hold(3, -1, 0); run(g, 1, () => ({ slashTap: true })); assert.equal(p.slashSide, 1); p.pos.x = t.point('nape').x + 4; run(g, 6, () => ({ slash: true })); assert.ok(p.attacking); assert.equal(p.slashSide, 1); });
 test('Both sides reach equally far', () => { for (const d of [0.6, 1.2, 1.6]) assert.equal(has(pass({ dx: d }).log, 'kill'), has(pass({ dx: -d }).log, 'kill'), String(d)); });
 test('With a hand coming for you, the slash winds up toward the hand', () => {
-  let right = 0, n = 0; for (const x of [-2.5, 2.5]) { const g = fresh(V(x, 9, 79)), t = g.addTitan(V(0, 0, 85), 0), p = g.player, at = p.pos.clone(); t.alert = 100; for (let i = 0; i < 200 && !g.over && !p.grabbed; i++) { p.pos.copy(at); p.vel.set(0, 0.26, 0); run(g, 1, () => ({ slash: true })); const h = p.reachingHand(); if (h) { const across = h.sub(p.pos).dot(p.side); if (Math.abs(across) > 0.4) { n++; if (Math.sign(across) === p.slashSide) right++; } } } }
+  let right = 0, n = 0; for (const x of [-2.5, 2.5]) { const g = fresh(V(x, 9, 79)), t = g.addTitan(V(0, 0, 85), 0), p = g.player, at = p.pos.clone(); t.alert = 100; for (let i = 0; i < 200 && !g.over && !p.grabbed; i++) { p.pos.copy(at); p.vel.set(0, 0.26, 0); run(g, 1, () => ({ slash: true })); const h = p.reachingHand(); if (h) { const across = h.sub(p.pos).x; if (Math.abs(across) > 0.4) { n++; if (Math.sign(across) === p.slashSide) right++; } } } }
   assert.ok(n > 10, `${n} frames`); assert.ok(right / n > 0.85, `${right} of ${n}`);
 });
 test('While you hold, the target stays on one spot instead of flipping to one barely nearer', () => {

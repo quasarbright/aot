@@ -77,7 +77,7 @@ export class View {
   // What just happened, as things to see.
   react(e, game) {
     const rand = () => V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), p = game.player;
-    const art = e.titan && this.titans.get(e.titan), w = this.wounds, right = V(1, 0, 0).applyQuaternion(p.rot).setY(0).normalize(), sweep = right.multiplyScalar(-(p.slashSide || 1)), way = e.dir ? dir(e.dir.clone().multiplyScalar(0.45).addScaledVector(sweep, 0.9).add(V(0, 0.2, 0))) : UP; // forward, and the way the blades went
+    const art = e.titan && this.titans.get(e.titan), w = this.wounds, right = V(1, 0, 0).applyQuaternion(p.rot).setY(0).normalize(), sweep = right.multiplyScalar(-(p.slashSide || 1) * Math.cos(p.slice.tilt)).add(V(0, Math.sin(p.slice.tilt), 0)), way = e.dir ? dir(e.dir.clone().multiplyScalar(0.45).addScaledVector(sweep, 0.9).add(V(0, 0.2, 0))) : UP; // forward, and the way the blades went
     const dust = (at, n, r) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.28; this.puffs.add(at.clone().add(V(Math.cos(a) * r * 0.4, 0.2, Math.sin(a) * r * 0.4)), V(Math.cos(a) * r * 2, 0.6 + Math.random(), Math.sin(a) * r * 2), { size: 0.2, grow: 0.35 * r, life: 0.5 + Math.random() * 0.5, color: i % 2 ? 0xffffff : 0xd3e2f4, alpha: 0.75, puff: true }); } };
     if (e.type === 'kill') { // the neck bursts, a crack runs through the body and the light goes out
       const t = e.titan, rank = e.rank || 'iced', spurt = (time) => w.jet(() => (t.gone || (art && art.broken) ? null : { at: t.point('nape'), way: dir(t.point('nape').sub(t.point('chest')).normalize().add(V(0, 0.5, 0))) }), time); if (art) art.die(rank, t);

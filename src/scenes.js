@@ -25,6 +25,15 @@ function drill(g, id) {
   return { y: id === 'wallflip' && n >= jump ? -1 : 1, x: 0, look: look.clone(), jumpPressed: n === jump };
 }
 
+// One slice in each direction, over and over: a straight flight past a giant's neck, slash held on the way in and let go close by.
+// [from the neck to where it passes, how it flies, seconds of flight before that, which way the camera looks (turn, up)]
+const SLICE = { side: [V(-1.5, 0.2, 1.2), V(0, 1, -22), 0.9, [0, -0.08]], left: [V(1.5, 0.2, 1.2), V(0, 1, -22), 0.9, [0, -0.08]], slantup: [V(-1.3, 0, 1.4), V(3, 11, -15), 0.8, [0, 0.25]], slantdown: [V(-1.3, 0.4, 1.4), V(3, -13, -15), 0.9, [0, -0.5]], down: [V(0, 0.6, 1.7), V(0, -23, -3), 0.95, [0, -0.75]], up: [V(0, -0.4, 2), V(0, 15, -0.8), 0.72, [0, 0.35]] };
+function sliceRun(g, id) {
+  const p = g.player, [by, vel, lead, [turn, up]] = SLICE[id], look = V(-Math.sin(turn) * Math.cos(up), Math.sin(up), -Math.cos(turn) * Math.cos(up)); let r = g.run;
+  if (!r || g.time - r.at > 3) { g.titans.length = 0; const t = titan(g, 0, 85); t.roam = () => {}; r = g.run = { at: g.time, end: t.point('nape').clone().add(by) }; p.reset(r.end.clone().addScaledVector(vel, -lead)); }
+  const n = g.time - r.at; if (n < lead) { p.pos.copy(r.end).addScaledVector(vel, n - lead); p.vel.copy(vel); } return { look, slash: n > 0.1 && n < lead - 0.1 };
+}
+
 export const SCENES = [
   { id: 'unaware', name: 'Behind a giant that hasn’t noticed you', states: ['idle'], set(g, c) { spot(g, c, V(0, 14, 135), 0, 0); g.player.vel.set(0, 4, -20); titan(g, 0, 95); } },
   { id: 'feel', name: 'Try the reel and air control', feel: true, states: [], set(g, c) { c?.reset(g.player.pos, 0, -0.16); g.spawnIn = 1; } },
@@ -53,6 +62,8 @@ export const SCENES = [
   { id: 'empty', name: 'An empty burst tank in the air', states: [], set(g, c) { spot(g, c, V(0, 45, 170), 0, 0); g.player.tank = 0; } },
   { id: 'gas', name: 'Over a street, to hook and gas', states: [], set(g, c) { spot(g, c, V(0, 22, 170), 0, 0.12); g.player.vel.set(0, 6, -12); } },
   { id: 'wall', name: 'Flying into a wall run', states: [], set(g, c) { atWall(g, c, 5, 5, 0.9); g.player.vel.addScaledVector(plain(g).along, 20).addScaledVector(plain(g).out, -8).setY(4); } },
+  ...[['side', 'Slice: flying level, the neck on your right'], ['left', 'Slice: flying level, the neck on your left'], ['slantup', 'Slice: climbing at a slant'], ['slantdown', 'Slice: swooping down at a slant'], ['down', 'Slice: straight down, the overhead X'], ['up', 'Slice: straight up, the rising X']].map(([id, name]) => ({ id: `slice-${id}`, name, states: [], events: ['kill'], set(g, c) { spot(g, c, V(0, 14, 110), ...SLICE[id][3]); sliceRun(g, id); }, act(g) { return sliceRun(g, id); } })),
+  { id: 'slice-hold', name: 'Slice: held through a dive and a climb', states: [], set(g, c) { spot(g, c, V(0, 60, 150), 0, -0.1); }, act(g) { const p = g.player, a = Math.sin(g.time * 1.4) * 1.45; p.vel.set(0, Math.sin(a) * 20, -Math.cos(a) * 20); p.pos.x = 0; p.pos.z = 150 + Math.sin(g.time) * 2; return { look: V(0, -0.1, -0.995), slash: g.time % 4.5 < 4 }; } },
   // These four play themselves, over and over.
   ...[['wallside', 'Wall run along a wall, then jump off'], ['wallup', 'Wall run straight up, then hop'], ['wallflip', 'Wall run straight up, then backflip'], ['knees', 'Knee slide from a fast landing']].map(([id, name]) => ({ id, name, states: [], set(g, c) { start(g, c, id); }, act(g) { return drill(g, id); } })),
 ];

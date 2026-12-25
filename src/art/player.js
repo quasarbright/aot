@@ -172,18 +172,21 @@ const CUT = {
 // The X cuts, for flying steeply. Each axe swings on its own side and crosses the other out in front.
 // Down: both reeled back over the shoulders, elbows high, then chopped down through the middle to the opposite hip.
 const mirrorX = ([x, y, z]) => [-x, y, z], both = (hand, blade, gap) => ({ handR: path(...hand), bladeR: path(...blade), handL: path(...hand.map(mirrorX).map(([x, y, z], i) => [x, y + gap * [0, 0.5, 1, 0.5, 0][i], z])), bladeL: path(...blade.map(mirrorX)) });
-const DOWN = both([[0.3, 0.74, 0.16], [0.4, 0.76, -0.26], [0.2, 0.42, -0.62], [-0.12, 0.12, -0.58], [-0.27, -0.02, -0.42]], [[0.22, 0.12, 0.95], [0.34, 0.92, 0.1], [0.08, 0.16, -1], [-0.55, -0.55, -0.62], [-0.72, -0.62, -0.32]], 0.09);
+const DOWN = both([[0.3, 0.7, 0.17], [0.4, 0.76, -0.26], [0.2, 0.42, -0.62], [-0.12, 0.12, -0.58], [-0.27, -0.02, -0.42]], [[-0.42, 0.3, 0.84], [0.3, 0.92, 0.1], [0.08, 0.16, -1], [-0.55, -0.55, -0.62], [-0.72, -0.62, -0.32]], 0.09);
 // Up: both low behind the hips with the axes pointing back, then ripped up through the middle and out over the opposite shoulder.
 const RISE = both([[0.42, -0.1, 0.3], [0.46, -0.1, -0.2], [0.17, 0.2, -0.6], [-0.1, 0.52, -0.58], [-0.24, 0.74, -0.42]], [[0.3, -0.3, 0.9], [0.4, -0.9, -0.15], [0.08, -0.12, -1], [-0.5, 0.62, -0.6], [-0.66, 0.72, -0.28]], -0.09);
 // Where the arms and axes are at one moment of a cut. `tilt` is the way the blades travel (0 sideways, a quarter turn up
 // or down for the X cuts, anything between is a slant) and `aim` how far up or down the whole swing points.
+// A swing aimed steeply up or down levels out once it's past the middle, so it ends out in front and never wraps back over or under you.
 const STEEP = 0.9, CHEST = 0.3, SHOULDER = 0.36, Z = V(0, 0, 1), X = V(1, 0, 0);
 const crossed = (tilt) => smooth((Math.abs(tilt) - 0.8) / 0.55);
 function arc(e, tilt, aim) {
-  const x = crossed(tilt), slant = clamp(tilt, -STEEP, STEEP), T = tilt < 0 ? DOWN : RISE, out = {}, about = (v, axis, a, y) => { v.y -= y; v.applyAxisAngle(axis, a); v.y += y; return v; };
+  const x = crossed(tilt), slant = clamp(tilt, -STEEP, STEEP), T = tilt < 0 ? DOWN : RISE, out = {}, point = aim * (1 - (tilt * aim < 0 ? 0.7 * clamp01(1 - Math.abs(tilt) / 1.1) : 0.72 + 0.1 * clamp01(Math.abs(tilt) / 1.1)) * smooth((e - 0.45) / 0.5)), about = (v, axis, a, y) => { v.y -= y; v.applyAxisAngle(axis, a); v.y += y; return v; };
   for (const s of ['L', 'R']) {
     const hand = about(CUT['hand' + s](e), Z, -slant, CHEST).lerp(T['hand' + s](e), x), blade = dir(CUT['blade' + s](e)).applyAxisAngle(Z, -slant).lerp(dir(T['blade' + s](e)), x);
-    out['hand' + s] = about(hand, X, aim, SHOULDER); out['blade' + s] = dir(blade).applyAxisAngle(X, aim);
+    if (s === 'L' && tilt < 0) hand.x += 0.1 * Math.max(0, 1 - Math.abs(tilt + STEEP) * 2) * (1 - smooth(e / 0.4)); // and past the face
+    if (s === 'L' && tilt > 0) hand.z -= 0.8 * x * (1 - x) * (1 - smooth(e / 0.4)); // from one wind-up to the other the hand goes round the chest
+    out['hand' + s] = about(hand, X, point, SHOULDER); out['blade' + s] = dir(blade).applyAxisAngle(X, point);
   }
   return out;
 }
