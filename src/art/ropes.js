@@ -1,0 +1,42 @@
+// How she hangs from her ropes. Each rope comes out of a wrist, so that arm points along it, and the whole body leans and
+// turns until the arms can do that the way a person's would: swinging under one hand, or turned right round when the ropes cross.
+import { THREE, V, UP, clamp, clamp01, lerp, dir, angle, rotateTowards } from '../math.js';
+
+const RAD = Math.PI / 180, smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); };
+// Where a right arm likes to pull from, seen from the chest: up and out in front, or low beside her. `FREE` degrees around that cost nothing, and it never goes past `MOST`.
+const HIGH = dir(V(0.42, 0.62, -0.66)), LOW = dir(V(0.4, -0.8, -0.3)), FREE = 36, MOST = 80, ARM = 0.6;
+const liked = (k, v) => [HIGH, LOW].map((b, i) => { const at = V(b.x * k, b.y, b.z); return { at, off: angle(v, at) + i * 10 }; }).reduce((a, b) => (b.off < a.off ? b : a));
+export const strain = (k, v) => liked(k, v).off;
+
+// How close two arms held out along these ways come to each other.
+function between(l, r, half) {
+  let near = 9; for (let i = 1; i <= 6; i++) { const a = V(-half, 0, 0).addScaledVector(l, ARM * i / 6); for (let n = 1; n <= 6; n++) near = Math.min(near, a.distanceTo(V(half, 0, 0).addScaledVector(r, ARM * n / 6))); } return near;
+}
+const turned = (way, lean, yaw) => { const up = rotateTowards(UP, way, Math.min(lean * angle(UP, way), 62) * RAD); return new THREE.Quaternion().setFromUnitVectors(UP, up).multiply(new THREE.Quaternion().setFromAxisAngle(UP, yaw)); };
+
+// The turn of the whole body for these ropes. `ways` are [left, right] directions as the body stands now, or null. `chest` is
+// how the chest is turned on the hips. `stiff`: busy with a slice or a burst, so she only leans a little and keeps facing her way.
+export function hang(ways, chest, last, stiff) {
+  const on = ways.map((v, i) => v && { v, k: i ? 1 : -1 }).filter(Boolean); if (!on.length) return { q: new THREE.Quaternion(), lean: 0, yaw: 0 };
+  const sum = on.reduce((a, o) => a.add(o.v), V()), way = sum.length() > 0.25 ? dir(sum) : V(0, 1, 0), back = chest.clone().invert(), like = stiff ? 0.1 : 0.32, round = stiff ? 3 : 0.32;
+  const cost = (lean, yaw) => {
+    const inv = turned(way, lean, yaw).invert().premultiply(back), arms = on.map((o) => o.v.clone().applyQuaternion(inv)); let c = round * (1 - Math.cos(yaw)) + (stiff ? 2 : 0.35) * (lean - like) ** 2;
+    arms.forEach((v, i) => { c += (Math.max(0, strain(on[i].k, v) - FREE) * RAD) ** 2; }); if (arms.length > 1) c += 14 * Math.max(0, 0.22 - between(arms[0], arms[1], 0.158));
+    return c + (last ? 0.16 * (1 - Math.cos(yaw - last.yaw)) : 0); // stays as she is unless another way is clearly better
+  };
+  let best = null; const look = (lean, yaw) => { lean = clamp(lean, 0, 1); const c = cost(lean, yaw); if (!best || c < best.c) best = { c, lean, yaw }; };
+  for (let i = 0; i < 16; i++) for (const lean of [0, 0.35, 0.7]) look(lean, (i / 16 * 2 - 1) * Math.PI);
+  for (let s = 0.2; s > 0.01; s /= 2) { const { lean, yaw } = best; look(lean, yaw + s); look(lean, yaw - s); look(lean + s * 0.8, yaw); look(lean - s * 0.8, yaw); }
+  return { q: turned(way, best.lean, best.yaw), lean: best.lean, yaw: best.yaw };
+}
+
+// The nearest way to `v` that this arm can really point, seen from the chest. High up it goes in front of the helmet's horn, or outside it.
+export function pointing(k, v) {
+  const { at, off } = liked(k, v), d = off > MOST ? rotateTowards(at, v, MOST * RAD) : v.clone(), high = smooth((d.y - 0.4) / 0.35), wide = smooth((d.x * k - 0.35) / 0.25), front = -0.36 * high * (1 - wide);
+  if (d.z > front) d.z = lerp(d.z, front, 1 - wide); return dir(d);
+}
+// Two arms that would cross in front of her: one goes over the other. `over` is 1 when it's the left one, and stays that way while they cross.
+export function part(l, r, over) {
+  const gap = between(l, r, 0.158); if (gap > 0.2) return [l, r, l.y > r.y ? 1 : -1]; const by = (0.2 - gap) * 1.7 * (over || 1); return [dir(l.clone().add(V(0, by, 0))), dir(r.clone().add(V(0, -by, 0))), over || 1];
+}
+export { ARM };
