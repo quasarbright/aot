@@ -90,3 +90,8 @@ test('Reeling into something small on a roof takes you over it with speed left',
 test('Steps on a wall are long bounds: never more than four a second, at any speed', () => {
   for (const speed of [12, 20, 30]) { const log = run(beside(speed, 4), 90, () => alongKeys), steps = log.filter((e) => e.type === 'wallstep').map((e) => e.i); assert.ok(steps.length > 1, `${speed} m/s: ${steps.length} steps`); steps.slice(1).forEach((i, k) => assert.ok(i - steps[k] >= 14, `${speed} m/s: ${i - steps[k]} ticks between steps`)); }
 });
+test('Space jumps out of a knee slide at once, keeping your speed', () => {
+  const g = beside(34, 0, { off: 5, y: 1.6, rise: -4 }), p = g.player; let at = -1, before = 0; const log = run(g, 60, (i) => { if (at < 0 && p.sliding) { at = i; before = p.speedXZ; } return { y: 1, look: w.along.clone(), reelPressed: i === at, reel: i === at }; });
+  const jump = log.find((e) => e.type === 'jump'); assert.ok(jump && jump.i - at <= 1, `slid from ${at}, jumped at ${jump?.i}`); assert.ok(!log.some((e) => e.type === 'slide' && e.i > at && e.i < at + 15)); assert.ok(before > 25);
+  const h = beside(34, 0, { off: 5, y: 1.6, rise: -4 }), q = h.player; let t0 = -1; run(h, 20, (i) => { if (t0 < 0 && q.sliding) t0 = i; return { y: 1, look: w.along.clone(), reelPressed: i === t0, reel: i === t0 }; }); assert.ok(!q.grounded && q.speedXZ > 24, `${q.speedXZ}`);
+});

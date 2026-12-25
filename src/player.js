@@ -151,7 +151,9 @@ export class Player {
     const { input, dt } = this;
     if (input.reelPressed && this.grounded && !this.jump && !this.hooked && !this.landing) {
       const run = input.x !== 0 || input.y !== 0;
-      this.jump = { t: 0, run, at: run ? JUMP.runDelay : JUMP.idleDelay, leave: run ? 0.23 : 0.14, end: run ? JUMP.runTime : JUMP.idleTime, fired: false };
+      // Out of a knee slide you're in the air at once, with no windup.
+      if (this.sliding || this.slideRise > 0) { this.jump = { t: 0, run: true, at: 0, leave: 0, end: 0.3, fired: false }; this.sliding = false; this.slideRise = 0; }
+      else this.jump = { t: 0, run, at: run ? JUMP.runDelay : JUMP.idleDelay, leave: run ? 0.23 : 0.14, end: run ? JUMP.runTime : JUMP.idleTime, fired: false };
     } else if (input.reel && this.grounded && this.hooked) { this.takeOff = true; this.grounded = false; }
     if (this.jump) {
       const j = this.jump; j.t += dt;
