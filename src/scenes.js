@@ -4,6 +4,7 @@ const spot = (g, chase, pos, look = 0, pitch = 0) => { g.spawning = false; g.tit
 const titan = (g, x, z, yaw = 0, alert = 0) => { const t = g.addTitan(V(x, 0, z), yaw); t.alert = alert; return t; };
 export const SCENES = [
   { id: 'unaware', name: 'Behind a titan that hasn’t noticed you', states: ['idle'], set(g, c) { spot(g, c, V(0, 14, 135), 0, 0); g.player.vel.set(0, 4, -20); titan(g, 0, 95); } },
+  { id: 'feel', name: 'Try the reel and air control', feel: true, states: [], set(g, c) { c?.reset(g.player.pos, 0, -0.16); g.spawnIn = 1; } },
   { id: 'street', name: 'A plain street, no titans', states: [], set(g, c) { spot(g, c, V(0, 1.03, 160), 0, 0.1); } },
   { id: 'reach', name: 'Standing in front of an alert titan', states: ['attack'], set(g, c) { spot(g, c, V(0, 1.03, 72), Math.PI, 0.25); titan(g, 0, 87, 0, 100); } },
   { id: 'turn', name: 'An alert titan turns round', states: ['turn'], set(g, c) { spot(g, c, V(0, 1.03, 112), 0, 0.2); titan(g, 0, 87, 0, 100); } },

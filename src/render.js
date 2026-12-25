@@ -29,7 +29,7 @@ class Puffs {
   update(dt, eye) {
     this.list.forEach((o, i) => {
       if (o.life > 0) { o.life -= dt; o.v.multiplyScalar(Math.exp(-o.drag * dt)); o.v.y -= o.drop * dt; o.p.addScaledVector(o.v, dt); if (o.p.y < 0.05) { o.p.y = 0.05; o.v.set(0, 0, 0); } }
-      const t = o.life > 0 ? 1 - o.life / o.max : 1, near = o.life > 0 ? clamp01((o.p.distanceTo(eye) - 1.5) / 6) : 1, s = o.life > 0 ? near * (o.puff ? (o.size + o.grow * Math.min(1, t * 4)) * (1 - t) ** 0.7 : o.size + o.grow * t) : 0;
+      const t = o.life > 0 ? 1 - o.life / o.max : 1, near = o.life > 0 ? clamp01((o.p.distanceTo(eye) - 1.5) / 6) : 1, s = o.life <= 0 ? 0 : Math.min(o.p.distanceTo(eye) * 0.075, near * (o.puff ? (o.size + o.grow * Math.min(1, t * 4)) * (1 - t) ** 0.7 : o.size + o.grow * t)); // small enough on screen never to hide the view
       this.q.setFromAxisAngle(V(0.6, 0.8, 0), (o.spin || 0) + t); this.m.compose(o.p || V(), this.q, V(s, s, s)); this.mesh.setMatrixAt(i, this.m); this.fade.array[i] = o.life > 0 ? (o.puff ? o.alpha : o.alpha * (1 - t)) : 0; if (o.color !== undefined) this.mesh.setColorAt(i, this.c.set(o.color));
     });
     this.mesh.instanceMatrix.needsUpdate = this.fade.needsUpdate = this.mesh.instanceColor.needsUpdate = true;
@@ -79,9 +79,9 @@ export class View {
     if (e.type === 'kill') { // the neck bursts, a crack runs through the body and the light goes out
       const t = e.titan, rank = e.rank || 'iced', spurt = (time) => w.jet(() => (t.gone || (art && art.broken) ? null : { at: t.point('nape'), way: dir(t.point('nape').sub(t.point('chest')).normalize().add(V(0, 0.5, 0))) }), time); if (art) art.die(rank, t);
       w.slice(e.point, sweep, { melted: 2.5, iced: 6, shattered: 11 }[rank]);
-      if (rank === 'melted') { w.cut(e.point, way, { k: 0.9, chips: 4, drops: 40, up: 4, speed: 8 }); w.rush(e.point, p.vel, 34, { size: 0.16, spread: 5, wet: true, steam: 9 }); w.puddle(t.pos.clone().addScaledVector(t.forward, 1.5), 5.4); }
-      else if (rank === 'iced') { w.cut(e.point, way, { k: 1.35, chips: 30, drops: 26, up: 7, speed: 17 }); w.rush(e.point, p.vel, 34, { size: 0.34, steam: 14 }); w.bloom(e.point, 22, 2.6); spurt(0.5); }
-      else { w.cut(e.point, way, { k: 1.6, chips: 40, drops: 80, up: 8, speed: 18 }); w.rush(e.point, p.vel, 60, { size: 0.5, spread: 9, steam: 8 }); w.bloom(e.point, 14, 3.4); }
+      if (rank === 'melted') { w.cut(e.point, way, { k: 0.9, chips: 4, drops: 40, up: 4, speed: 8 }); w.rush(e.point, p.vel, 34, { size: 0.2, spread: 5, wet: true, steam: 26 }); w.puddle(t.pos.clone().addScaledVector(t.forward, 1.5), 5.4); }
+      else if (rank === 'iced') { w.cut(e.point, way, { k: 1.35, chips: 30, drops: 26, up: 7, speed: 17 }); w.rush(e.point, p.vel, 34, { size: 0.34, steam: 34 }); w.bloom(e.point, 22, 2.6); spurt(0.5); }
+      else { w.cut(e.point, way, { k: 1.6, chips: 40, drops: 80, up: 8, speed: 18 }); w.rush(e.point, p.vel, 60, { size: 0.5, spread: 9, steam: 30 }); w.bloom(e.point, 14, 3.4); }
     } else if (e.type === 'eyes') { w.cut(e.point, dir(way.clone().add(e.titan.forward)), { k: 0.7, chips: 12, drops: 56, up: 4, speed: 17 }); w.slice(e.point, sweep, 3); if (art) { art.crack(1, 'eyes', 1.9, 0.25); art.roar(); }
     } else if (e.type === 'knee') { w.cut(e.point, way, { k: 1.25, chips: 30, drops: 26, up: 6, speed: 9 }); w.slice(e.point, sweep, 3); if (art) { art.crack(2, 'calf' + e.titan.kneeSide, 3.2, 0.3); art.roar(); }
     } else if (e.type === 'evade') { w.cut(e.point, way, { k: 0.9, chips: 22, drops: 34, speed: 12 }); w.slice(e.point, sweep, 3); if (art) { for (const [i, s] of [[3, 'L'], [4, 'R']]) if (e.titan.injured[s] > 0) art.crack(i, 'wrist' + s, 2, 0.25); art.roar(); }
@@ -99,7 +99,7 @@ export class View {
     const p = game.player, dead = !!game.over;
     this.player.setVisible(!dead); this.player.update(p, alpha, dt);
     for (const t of game.titans) { let a = this.titans.get(t); if (!a) this.titans.set(t, a = new TitanArt(this.scene, t.id)); a.update(t, alpha, dt);
-      if (a.rank === 'shattered' && !a.broken && t.deadFor > 0.22) { a.broken = true; const w = this.wounds, mid = t.point('chest'); w.shatter(a.slabs(), mid, { out: 12, lift: 9, push: p.vel, spin: 5 }); w.snow(t.pos, 30, 3.4); w.ring(t.pos, 24, 0.6); w.ring(mid, 17, 0.42); for (const c of t.capsules()) w.cut(c.a, UP, { k: 1, chips: 2, drops: 6, up: 9, speed: 6 }); }
+      if (a.rank === 'shattered' && !a.broken && t.deadFor > 0.22) { a.broken = true; const w = this.wounds, mid = t.point('chest'); w.shatter(a.slabs(), mid, { out: 12, lift: 9, push: p.vel, spin: 5 }); w.snow(t.pos, 30, 3.4); w.ring(t.pos, 24, 0.6); for (const c of t.capsules()) w.cut(c.a, UP, { k: 1, chips: 2, drops: 6, up: 9, speed: 6 }); }
       if (a.rank === 'iced' && !a.broken && t.pose.fall > 0.12 && game.world.raycast(t.point('chest'), dir(t.point('headTop').sub(t.point('chest'))), 2.6)) this.smash(a, t); // toppled into a house
       if (a.rank === 'melted' && a.melt < 0.97) { const c = t.capsules(), at = c[Math.floor(Math.random() * c.length)].a.clone(); at.y *= 1 - a.melt; if (Math.random() < dt * 46) this.wounds.water.add(at.addScaledVector(V(Math.random() - 0.5, 0, Math.random() - 0.5), 2.2), V(0, -1, 0), { size: V(0.2, 0.3, 0.2), life: 2, color: Math.random() < 0.5 ? 0x19c8f2 : 0x7ff3ff, drop: 14 }); if (Math.random() < dt * 14) this.puffs.add(at, V(0, 3, 0), { size: 0.3, grow: 1.1, life: 1.2, color: 0xf4faff, alpha: 0.6, puff: true, drag: 0.4 }); }
       if (a.roaring > 0.4 && Math.random() < dt * 40) this.wounds.breath(t.point('mouth'), a.face.clone()); if (a.kneeling === false && (t.state === 'kneel' || (t.state === 'fall' && t.t > 0.55))) { a.kneeling = true; this.wounds.snow(t.point('knee' + t.kneeSide), 16, 1.6); } else if (t.state !== 'kneel' && t.state !== 'fall') a.kneeling = false; if (t.dead && !a.broken && a.rank !== 'melted' && t.deadFor > 0.8 && Math.random() < dt * 10) { const c = t.capsules()[Math.floor(Math.random() * t.capsules().length)]; this.puffs.add(c.a.clone().lerp(c.b, Math.random()), V(0, 3 + Math.random() * 2, 0), { size: 0.2, grow: 1, life: 1.4, color: 0xf4faff, alpha: 0.6, drag: 0.3, puff: true }); }

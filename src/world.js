@@ -80,6 +80,7 @@ export class World {
       if (h) take(h.dist, h.normal, OBSTACLE, { convex: c });
     }
     if (mask & TITAN) for (const titan of this.titans) {
+      if (titan.dead) continue; // it is falling to pieces: nothing to hook, and the camera flies through
       const to = titan.pos.clone().sub(o); to.y = 0;
       const along = Math.max(0, to.dot(d)); if (along > max + 12) continue;
       for (const s of titan.capsules()) {

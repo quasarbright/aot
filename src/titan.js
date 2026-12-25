@@ -324,7 +324,7 @@ export class Titan {
     this.blind = TITAN.clutch + TITAN.flail; this.attack = null; this.swipe = null; this.holding = null; this.path = null; this.hurtAt = this.out(V(0, 0, -5)); if (this.state !== 'fall') this.go('clutch'); return true;
   }
   kill() { this.dead = true; this.holding = null; this.attack = null; this.swipe = null; this.wasKneeling = this.down; this.go('dead'); this.emit('death'); }
-  tickDead(dt) { this.speed = 0; this.deadFor += dt; if (this.deadFor > 9) this.gone = true; if (!this.thud && this.pose.fall > 0.93) { this.thud = true; this.emit('step', { heavy: true }); } }
+  tickDead(dt) { this.speed = 0; this.deadFor += dt; if (this.deadFor > 9) this.gone = true; if (!this.thud && this.pose.fall > 0.84) { this.thud = true; this.emit('step', { heavy: true }); } }
 
   // --- body ---------------------------------------------------------------------------------------
   animate(player, dt) {

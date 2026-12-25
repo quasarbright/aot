@@ -1,43 +1,55 @@
 // The chase camera: over the right shoulder, further back and wider the faster you go.
 import { V, UP, clamp, clamp01, lerp, lerpPerFrame, rightOf, dir, flat, THREE } from './math.js';
-import { CAMERA, SPEED, LIMIT } from './config.js';
+import { TICK, CAMERA, SPEED, LIMIT } from './config.js';
 import { SOLID, HOOKABLE, closestOnSegment } from './world.js';
 
 export class ChaseCamera {
   constructor(world) { this.world = world; this.yaw = 0; this.pitch = 0; this.reset(V()); }
-  reset(pos, yaw = 0, pitch = -0.2) { this.yaw = yaw; this.pitch = pitch; this.trail = pos.clone(); this.past = []; this.clock = 0; this.dist = CAMERA.near; this.fov = CAMERA.fov; this.slide = 0; this.shake = 0; this.zoom = CAMERA.near; this.position = pos.clone(); this.target = pos.clone(); }
-  turn(dx, dy) { this.yaw -= dx; const m = THREE.MathUtils.degToRad(CAMERA.pitchMax); this.pitch = clamp(this.pitch - dy, -m, m); }
-  get look() { const c = Math.cos(this.pitch); return V(-Math.sin(this.yaw) * c, Math.sin(this.pitch), -Math.cos(this.yaw) * c); }
+  reset(pos, yaw = 0, pitch = -0.2) { this.yaw = this.aimYaw = yaw; this.pitch = this.aimPitch = pitch; this.trail = pos.clone(); this.past = []; this.now = { lag: V(), slide: 0, dist: CAMERA.near, fov: CAMERA.fov }; this.was = this.now; this.dist = CAMERA.near; this.fov = CAMERA.fov; this.shake = 0; this.eye = null; this.position = pos.clone(); this.target = pos.clone(); }
+  // The mouse turns the aim one physics step at a time. The picture adds whatever moved since, so it never waits.
+  turn(dx, dy) { [this.aimYaw, this.aimPitch] = this.turned(dx, dy); this.peek(0, 0); return this.look; }
+  peek(dx, dy) { [this.yaw, this.pitch] = this.turned(dx, dy); }
+  turned(dx, dy) { const m = THREE.MathUtils.degToRad(CAMERA.pitchMax); return [this.aimYaw - dx, clamp(this.aimPitch - dy, -m, m)]; }
+  get look() { return this.pointing(this.yaw, this.pitch); }
+  pointing(yaw, pitch) { const c = Math.cos(pitch); return V(-Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c); }
   jolt(k) { this.shake = Math.max(this.shake, k); }
-  update(player, pos, dt) {
-    const look = this.look, right = rightOf(dir(flat(look))), up = right.clone().cross(look);
-    const base = pos.clone().addScaledVector(up, CAMERA.offsetY).addScaledVector(right, CAMERA.offsetX);
+  base(pos, look) { const right = rightOf(dir(flat(look))), up = right.clone().cross(look); return { right, base: pos.clone().addScaledVector(up, CAMERA.offsetY).addScaledVector(right, CAMERA.offsetX) }; }
+  // Moves the camera along with one physics step. Aiming goes by where it is here, never by when the screen draws.
+  tick(player, look = this.look) {
+    const pos = player.pos, dt = TICK, { right, base } = this.base(pos, look), was = this.was = this.now, now = this.now = { ...was };
     // In the air the camera hangs a little toward where you were over half a second ago, so gassing hard
     // carries you out ahead of it. On the ground it catches up.
-    const past = this.past, last = past[past.length - 1];
-    if (last && last.at.distanceTo(base) > 5 + 90 * dt) { past.length = 0; this.trail.copy(base); } // moved without flying
-    this.clock += dt; past.push({ t: this.clock, at: base });
-    while (past.length > 2 && past[1].t <= this.clock - CAMERA.trail) past.shift();
-    const old = past.length > 1 ? past[0].at.clone().lerp(past[1].at, clamp01((this.clock - CAMERA.trail - past[0].t) / (past[1].t - past[0].t || 1))) : base;
-    this.trail.lerp(player.grounded ? base : old, lerpPerFrame(0.1, dt, 50));
-    const target = base.clone().lerp(this.trail, 0.1), mask = player.grabbed ? SOLID : HOOKABLE;
-    const lag = target.clone().sub(base), l = lag.length(), wall = l > 0.3 && this.world.raycast(base, lag.divideScalar(l), l + 0.2, mask); // never through a wall
-    if (wall) target.copy(base).addScaledVector(lag, Math.max(0, wall.dist - 0.2));
+    const past = this.past, last = past[past.length - 1], n = Math.round(CAMERA.trail / dt);
+    if (last && last.distanceTo(base) > 6.8) { past.length = 0; this.trail.copy(base); } // moved without flying
+    past.push(base); while (past.length > n + 1) past.shift();
+    this.trail.lerp(player.grounded ? base : past[0], lerpPerFrame(0.1, dt, 50));
+    now.lag = this.trail.clone().sub(base).multiplyScalar(0.1);
+    const mask = this.mask = player.grabbed ? SOLID : HOOKABLE, l = now.lag.length(), wall = l > 0.3 && this.world.raycast(base, dir(now.lag), l + 0.2, mask); // never through a wall
+    if (wall) now.lag.setLength(Math.max(0, wall.dist - 0.2));
     // Slide in from the shoulder when a wall is close on that side.
-    const side = this.world.raycast(V(pos.x, target.y, pos.z), right, 1.1, mask), want = side ? Math.max(0, 1.1 - side.dist) : 0;
-    this.slide = lerp(this.slide, want, lerpPerFrame(want > this.slide ? 0.3 : 0.05, dt)); target.addScaledVector(right, -Math.min(this.slide, 0.75));
+    const target = base.clone().add(now.lag), side = this.world.raycast(V(pos.x, target.y, pos.z), right, 1.1, mask), want = side ? Math.max(0, 1.1 - side.dist) : 0;
+    now.slide = lerp(was.slide, want, lerpPerFrame(want > was.slide ? 0.3 : 0.05, dt)); target.addScaledVector(right, -Math.min(now.slide, 0.75));
     const s = player.speedXZ + Math.abs(player.vel.y) * 0.5, run = SPEED.run, max = LIMIT.horizontal, far = CAMERA.far, near = CAMERA.near;
     let d = s < run ? near : s < max / 3 ? near + (0.75 * far - near) * (s - run) / (max / 3 - run) : 0.75 * far + 0.75 * far / max * (s - max / 3);
     if (player.grabbed) d = 6.5;
-    this.dist = lerp(this.dist, d, lerpPerFrame(0.08, dt));
-    this.fov = lerp(this.fov, CAMERA.fov + CAMERA.fovExtra * clamp01((player.speed - run) / (max / 2 + run)), lerpPerFrame(0.08, dt));
-    const back = look.clone().negate(), hit = this.world.raycast(target, back, this.dist + 0.3, mask);
-    if (hit) this.dist = Math.max(0.35, Math.min(this.dist, hit.dist - 0.3));
-    this.target.copy(target); this.position.copy(target).addScaledVector(back, this.dist); this.position.y = Math.max(0.25, this.position.y);
+    now.dist = lerp(was.dist, d, lerpPerFrame(0.08, dt));
+    now.fov = lerp(was.fov, CAMERA.fov + CAMERA.fovExtra * clamp01((player.speed - run) / (max / 2 + run)), lerpPerFrame(0.08, dt));
+    now.dist = this.clear(target, look, now.dist); this.eye = this.place(player, target, look, now.dist);
+  }
+  clear(target, look, dist) { const hit = this.world.raycast(target, look.clone().negate(), dist + 0.3, this.mask ?? HOOKABLE); return hit ? Math.max(0.35, Math.min(dist, hit.dist - 0.3)) : dist; }
+  place(player, target, look, dist) {
+    const back = look.clone().negate(), at = target.clone().addScaledVector(back, dist); at.y = Math.max(0.25, at.y);
     if (player.grabbed) for (const c of player.grabbed.titan.capsules()) { // stay outside the body that is holding you
-      const q = closestOnSegment(this.position, c.a, c.b), n = this.position.clone().sub(q), l = n.length(); if (l < c.r + 0.7) this.position.addScaledVector(l > 0.01 ? n.divideScalar(l) : back, c.r + 0.7 - l);
+      const q = closestOnSegment(at, c.a, c.b), n = at.clone().sub(q), l = n.length(); if (l < c.r + 0.7) at.addScaledVector(l > 0.01 ? n.divideScalar(l) : back, c.r + 0.7 - l);
     }
-    this.shake = Math.max(0, this.shake - dt * 2.5); this.eye = this.position.clone();
+    return at;
+  }
+  // The picture: between the last two steps, `part` of the way, looking where the mouse points right now.
+  draw(player, pos, part, dt) {
+    const look = this.look, { right, base } = this.base(pos, look), { was, now } = this, mix = (k) => lerp(was[k], now[k], part);
+    this.target.copy(base).addScaledVector(was.lag.clone().lerp(now.lag, part), 1).addScaledVector(right, -Math.min(mix('slide'), 0.75));
+    this.fov = mix('fov'); this.dist = this.clear(this.target, look, mix('dist')); this.position.copy(this.place(player, this.target, look, this.dist));
+    this.shake = Math.max(0, this.shake - dt * 2.5);
     if (this.shake > 0) { const t = performance.now() / 1000, a = this.shake * 0.12; this.position.addScaledVector(right, Math.sin(t * 71) * a).addScaledVector(UP, Math.sin(t * 83 + 1) * a); }
   }
   apply(cam) { cam.position.copy(this.position); cam.rotation.set(this.pitch, this.yaw, 0, 'YXZ'); if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); } }

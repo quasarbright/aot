@@ -3,18 +3,16 @@ import { THREE, V, clamp01, dir, rng } from '../math.js';
 import { Skin } from './body.js';
 import { poly } from './look.js';
 
-// A block with its corners knocked about, shaded a little darker underneath.
-function block() {
-  const r = rng(9), g = new THREE.BoxGeometry(1, 1, 1).toNonIndexed(), p = g.attributes.position, seen = new Map(), col = [];
-  for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].join(); if (!seen.has(k)) seen.set(k, V(...k.split(',').map((n) => +n * (0.72 + r() * 0.5)))); const v = seen.get(k); p.setXYZ(i, v.x, v.y, v.z); }
-  for (let i = 0; i < p.count; i += 3) { const s = 0.86 + ((i / 6 | 0) % 3) * 0.11; for (let k = 0; k < 3; k++) col.push(s, s, s); }
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
+// A chunk of broken ice: an uneven crystal, never a neat cube.
+function chunk() {
+  const s = new Skin(['a']), w = { a: 1 }, r = rng(5), at = (n, y, q, t) => Array.from({ length: n }, (_, i) => { const a = (i + t) / n * 6.2832, k = q * (0.7 + r() * 0.5); return V(Math.cos(a) * k, y + (r() - 0.5) * 0.28, Math.sin(a) * k); });
+  s.loft([at(5, -0.42, 0.34, 0), at(5, 0.02, 0.6, 0.25), at(5, 0.46, 0.22, 0.6)].map((pts) => ({ pts, w })), (i, k) => new THREE.Color().setScalar(0.86 + ((i * 2 + k) % 3) * 0.11)); return s.geometry();
 }
 // A long splinter: a crooked triangle in the middle, a point at each end.
 function splinter() {
   const s = new Skin(['a']), w = { a: 1 }, mid = [V(-0.5, 0.05, -0.2), V(0.45, -0.1, -0.3), V(0.1, 0.1, 0.5)]; s.spike(mid, V(0.12, 0.62, 0), w, new THREE.Color(1.08, 1.08, 1.08)); s.spike(mid, V(-0.1, -0.5, 0.05), w, new THREE.Color(0.84, 0.88, 0.92)); return s.geometry();
 }
-const BLOCK = block(), SPLINTER = splinter(), UP = V(0, 1, 0);
+const BLOCK = chunk(), SPLINTER = splinter(), UP = V(0, 1, 0);
 
 export class Pieces {
   // wet: drops that stretch as they fly and flatten where they land. Otherwise solid blocks.
@@ -63,7 +61,7 @@ export class Slabs {
 
 const ICE = [0x2f74b0, 0x4c9bcd, 0x8fd0ea, 0xdff2fb, 0x24609c], MELT = [0x19c8f2, 0x0aa4e0, 0x7ff3ff, 0x12b5ee], any = (a) => a[Math.floor(Math.random() * a.length)], jit = () => V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5);
 // A lopsided blot, flat on the ground.
-function blot(seed) { const g = new THREE.CircleGeometry(1, 17).rotateX(-Math.PI / 2), a = g.attributes.position; for (let i = 1; i < a.count - 1; i++) { const k = 0.78 + 0.16 * Math.sin(i * 1.9 + seed) + 0.14 * Math.sin(i * 0.8 + seed * 2); a.setX(i, a.getX(i) * k); a.setZ(i, a.getZ(i) * k); } a.setX(a.count - 1, a.getX(1)); a.setZ(a.count - 1, a.getZ(1)); return g; }
+function blot(seed) { const g = new THREE.CircleGeometry(1, 17).rotateX(-Math.PI / 2), a = g.attributes.position; for (let i = 1; i < a.count - 1; i++) { const t = i / 16 * 6.2832, k = 0.84 + 0.13 * Math.sin(t * 2 + seed) + 0.1 * Math.sin(t * 3 + seed * 2); a.setX(i, a.getX(i) * k); a.setZ(i, a.getZ(i) * k); } a.setX(a.count - 1, a.getX(1)); a.setZ(a.count - 1, a.getZ(1)); return g; }
 const BLOT = blot(1), ring = (n, r) => { const s = new Skin(['a']), at = (i, q, y) => V(Math.cos(i / n * 6.2832) * q, y, Math.sin(i / n * 6.2832) * q), w = { a: 1 }; for (let i = 0; i < n; i++) { const c = new THREE.Color().setScalar(i % 2 ? 1 : 0.9), jag = (k) => (k % 2 ? 0.1 : 0); s.patch([at(i, 1 + jag(i), 0), at(i + 1, 1 + jag(i + 1), 0), at(i + 1, r, 0.03), at(i, r, 0.03)], w, c, V(0, -1, 0)); } return s.geometry(); }, RING = ring(18, 0.8);
 
 export class Wounds {
@@ -83,7 +81,7 @@ export class Wounds {
   rush(at, vel, n, { size = 0.5, spread = 7, wet = false, steam = 0 } = {}) {
     const f = dir(vel), v = vel.length(), out = () => { const o = jit(); o.addScaledVector(f, -o.dot(f)); return dir(o); };
     for (let i = 0; i < n * this.few; i++) { const o = out(), p = at.clone().addScaledVector(o, 0.5 + Math.random()), w = f.clone().multiplyScalar(v * (0.35 + Math.random() * 1.1)).addScaledVector(o, spread * (0.5 + Math.random() * 0.8)).add(V(0, 4 + Math.random() * 5, 0)), s = size * (0.5 + Math.random()); if (wet) this.water.add(p, w, { size: V(s, s, s), life: 1.6, color: any(MELT), drop: 16 }); else this.chip(p, w, s, { life: 1.5 + Math.random() }); }
-    for (let i = 0; i < steam * this.few; i++) { const o = out(); this.puffs.add(at.clone().addScaledVector(o, 0.8 + Math.random()), f.clone().multiplyScalar(v * (0.3 + Math.random() * 0.75)).addScaledVector(o, spread * 0.8).add(V(0, 2, 0)), { size: 0.4, grow: 2, life: 0.7 + Math.random() * 0.5, color: i % 2 ? 0xffffff : 0xd3e8f4, alpha: 0.7, puff: true, drag: 1.2 }); }
+    for (let i = 0; i < steam * this.few; i++) { const o = out(); this.puffs.add(at.clone().addScaledVector(o, 0.8 + Math.random()), f.clone().multiplyScalar(v * (0.3 + Math.random() * 0.75)).addScaledVector(o, spread * 0.8).add(V(0, 2, 0)), { size: 0.2, grow: 0.5 + Math.random() * 0.8, life: 0.7 + Math.random() * 0.5, color: i % 2 ? 0xffffff : 0xd3e8f4, alpha: 0.7, puff: true, drag: 1.2 }); }
   }
   // Crystals that shoot out of the wound in a star, hold for a moment, then break off.
   bloom(at, n, len) { for (let i = 0; i < n * this.few; i++) { const a = V(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).normalize(), l = len * (0.5 + Math.random() * 0.7); this.shards.add(at, a.clone().multiplyScalar(9 + Math.random() * 8), { size: V(l * 0.17, l, l * 0.15), life: 2 + Math.random(), color: any([0x8fd0ea, 0xdff2fb, 0xf4faff, 0x4c9bcd]), spin: 6, grow: 0.3 + Math.random() * 0.12, aim: a }); } }
@@ -92,7 +90,7 @@ export class Wounds {
   jet(where, time) { this.jets.push({ where, time, left: time, due: 0 }); }
   // The body comes apart where it is. `parts` are its slabs, thrown away from `center`.
   shatter(parts, center, { out = 3, lift = 3, push = null, spin = 1.6 } = {}) {
-    for (const p of parts) { const o = p.center.clone().sub(center); if (out < 6) o.y = 0; o.normalize(); this.slabs.add(p, o.multiplyScalar(out * (0.5 + Math.random() * 0.8)).add(V(0, lift * (0.4 + Math.random()), 0)).add(push ? push.clone().multiplyScalar(0.15 + Math.random() * 0.4) : V()), (0.5 + Math.random()) * spin); for (let i = 0; i < 4 * this.few; i++) this.chip(p.center.clone().addScaledVector(jit(), p.r * 1.5), jit().multiplyScalar(out * 2.6).add(V(0, lift, 0)), 0.3 + Math.random() * 0.5); }
+    for (const p of parts) { const o = p.center.clone().sub(center), near = push && Math.random() < 0.45; if (out < 6) o.y = 0; o.normalize(); this.slabs.add(p, o.multiplyScalar(out * (0.5 + Math.random() * 0.8)).add(V(0, lift * (0.4 + Math.random()), 0)).add(push ? push.clone().multiplyScalar(near ? 0.75 + Math.random() * 0.35 : 0.1 + Math.random() * 0.4) : V()), (0.5 + Math.random()) * spin); for (let i = 0; i < 4 * this.few; i++) this.chip(p.center.clone().addScaledVector(jit(), p.r * 1.5), jit().multiplyScalar(out * 2.6).add(V(0, lift, 0)), 0.3 + Math.random() * 0.5); }
   }
   flat(geometry, material, at, y, life, size) { const m = new THREE.Mesh(geometry, material); m.receiveShadow = true; m.position.set(at.x, at.y + y, at.z); m.rotation.y = Math.random() * 6; this.scene.add(m); this.flats.push({ m, life, size, age: 0 }); }
   puddle(at, r) { const s = (k) => (a) => { const g = r * k * (1 - (1 - clamp01(a / 2.2)) ** 2) * clamp01((7 - a) / 1.5); return [g, 1, g * 0.8]; }; const turn = this.flats.length; this.flat(BLOT, this.rim, at, 0.05, 7, s(1.13)); this.flat(BLOT, this.pool, at, 0.08, 7, s(1)); this.flats[turn + 1].m.rotation.y = this.flats[turn].m.rotation.y; }

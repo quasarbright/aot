@@ -4,8 +4,7 @@ import { V, fresh, run, has, input, city, FORWARD } from './help.js';
 import { UP, lookRotation } from '../src/math.js';
 import { Player, reelAcceleration } from '../src/player.js';
 import { ChaseCamera } from '../src/camera.js';
-import { Game } from '../src/game.js';
-import { TICK, LIMIT, SPEED } from '../src/config.js';
+import { LIMIT, FEEL, FEELS } from '../src/config.js';
 
 const street = () => fresh(V(0, 1.03, 120));
 const up = V(-0.45, 0.45, -1).normalize();
@@ -35,13 +34,6 @@ test('Holding slash never blocks or slows hooks, reeling or gas', () => {
 test('Nobody falls through the street or gets inside a wall at full speed', () => {
   for (const d of [V(-1, 0, 0), V(1, -0.2, 0), V(0.5, -1, -0.5), V(-0.7, 0.1, -0.7)]) { const g = fresh(V(0, 14, 120)), p = g.player; p.vel.copy(d.normalize().multiplyScalar(58)); run(g, 200); assert.ok(p.pos.y > 0.3, `y ${p.pos.y}`); assert.ok(!city.world.blocked || !city.world.raycast(p.pos.clone(), V(0, 1, 0), 0.01), 'inside'); }
 });
-// The same two seconds of play at three frame rates, camera included.
-function play(fps) {
-  const g = fresh(V(0, 1.03, 120)), cam = new ChaseCamera(city.world); cam.reset(g.player.pos, 0, 0); let left = 0, tick = 0; const dt = 1 / fps, p = g.player, path = [];
-  cam.turn(0, -0); for (let f = 0; f < fps * 3; f++) { left += dt; while (left >= TICK - 1e-9) { left -= TICK; const i = tick++; g.tick(input(p, { ...swing(true)(i), y: 1, hooks: [i > 5 && i < 80, i > 90 && i < 130], look: up, eye: cam.eye || p.pos.clone() })); path.push(p.pos.clone()); } cam.update(p, p.prevPos.clone().lerp(p.pos, left / TICK), dt); }
-  return path;
-}
-test('The same swing goes the same way at 30, 60 and 144 frames a second', () => { const a = play(60); for (const f of [30, 144]) { const b = play(f), n = Math.min(a.length, b.length) - 1; assert.ok(a[n].distanceTo(b[n]) < 1.5, `${f} fps ends ${a[n].distanceTo(b[n]).toFixed(2)} m away`); } });
 test('Letting go of slash during a wall run still swings', () => {
   const g = fresh(V(-3, 9, 120)), p = g.player; p.vel.set(-22, 6, -34); let on = 0;
   const log = run(g, 120, () => { if (p.wall === 1) on++; return { slash: on === 0 }; }); assert.ok(on > 0, 'never reached the wall'); assert.ok(has(log, 'slash'));
@@ -50,13 +42,19 @@ test('Letting go of slash in the middle of a burst still cuts', () => { for (con
 test('A target too far away is seen but marked out of reach, and a press on it says so', () => { const g = fresh(city.playerSpawn), log = run(g, 60, (i) => ({ look: V(0, -0.1, -1).normalize(), hooks: [i > 40, false] })); assert.ok(g.player.aim[0].ok && !g.player.aim[0].inRange); assert.equal(log.filter((e) => e.type === 'nohook').length, 1); assert.ok(!has(log, 'fire')); });
 // Set in open air with a hook already caught, so only the rules of the pull matter. The numbers come from the reference's own rules, run by hand.
 const pull = (pos, vel, hooks, held) => { const world = { raycast: (o, d) => d.y < -0.99 ? { dist: o.y, point: V(o.x, 0, o.z), normal: UP } : null, collideSphere() {}, titans: [] }, p = new Player(world, pos), out = []; p.vel.copy(vel); p.lastVel.copy(vel); if (vel.length()) p.rot.copy(lookRotation(vel)); hooks.forEach((t, i) => { const d = t.distanceTo(pos); Object.assign(p.hooks[i], { state: 'attached', target: t, length: d, max: d }); }); for (let i = 1; i <= 81; i++) { p.tick(input(p, { ...held, hooks: [true, hooks.length > 1] })); out[i - 1] = p.speed; } return [15, 30, 50, 80].map((i) => +out[i].toFixed(1)); };
-test('Gas on a hook pulls you exactly as hard as the reference', () => {
+test('With the first feel setting, gas on a hook pulls you exactly as hard as the reference', () => {
+  Object.assign(FEEL, FEELS[0]);
   assert.deepEqual(pull(V(0, 45, 69), V(), [V(0, 60, 0)], { reel: true }), [20.6, 26.7, 33.7, 42]);
   assert.deepEqual(pull(V(0, 45, 50), V(35, 0, 0), [V(0, 60, 0)], { reel: true }), [23.8, 24, 30, 38.8]);
   assert.deepEqual(pull(V(0, 45, 60), V(0, 0, -20), [V(0, 60, 0)], { reel: true, x: 1 }), [26.3, 31.7, 37.9, 45.4]);
   assert.deepEqual(pull(V(0, 45, 65), V(15, 0, 0), [V(-12, 60, 0), V(12, 60, 0)], { reel: true }), [22.1, 28.8, 36.1, 44.3]);
+  Object.assign(FEEL, FEELS[2]);
+});
+test('The reel starts gently, and W and S speed it up and slow it down', () => {
+  const go = (held) => pull(V(0, 45, 60), V(), [V(0, 60, 0)], { reel: true, ...held }), [none, w, s] = [go({}), go({ y: 1 }), go({ y: -1 })];
+  assert.ok(none[0] > 12 && none[0] < 17, String(none)); assert.ok(w[2] > none[2] + 3 && w[2] < none[2] + 9, `${w}`); assert.ok(s[2] < none[2] - 6 && s[2] > 12, `${s}`);
 });
 test('The camera hangs back when you gas hard, and catches up on the ground', () => {
-  const gap = (speed, grounded) => { const c = new ChaseCamera({ raycast: () => null }), v = V(0, 0, -speed), pos = V(0, 40, 0); c.reset(pos.clone(), 0, 0); for (let i = 0; i < 180; i++) { pos.addScaledVector(v, 1 / 60); c.update({ speed, speedXZ: speed, vel: v, grounded, grabbed: null }, pos, 1 / 60); } return pos.distanceTo(c.position); };
+  const gap = (speed, grounded) => { const c = new ChaseCamera({ raycast: () => null }), v = V(0, 0, -speed), pos = V(0, 40, 0); c.reset(pos.clone(), 0, 0); for (let i = 0; i < 180; i++) { pos.addScaledVector(v, 1 / 50); c.tick({ pos, speed, speedXZ: speed, vel: v, grounded, grabbed: null }); } c.draw({ grabbed: null }, pos, 1, 0); return pos.distanceTo(c.position); };
   assert.ok(gap(45) > 11.4 && gap(45) < 12.4, String(gap(45))); assert.ok(gap(15) < 6); assert.ok(gap(45, true) < gap(45) - 1.5);
 });

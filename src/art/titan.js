@@ -111,7 +111,7 @@ function build(look) {
     for (let i = 0; i < 3; i++) { const x = (i - 1) * l * 0.6, c = (z, w, t) => ({ w: wf, pts: [[-w, -0.53], [-w, t - 0.53], [w, t - 0.53], [w, -0.53]].map(([a, y]) => f(a + x + 0.05, y, z)) }); skin.loft([c(-0.8, l * 0.29, 0.5), c(-1.65 + Math.abs(i - 1) * 0.15, l * 0.2, 0.26)], () => C.mid); }
   }
   const nape = j.nape; frost(skin, look, rng(look.seed + 1), (a, b, c) => a.distanceTo(nape) < 1 || b.distanceTo(nape) < 1 || c.distanceTo(nape) < 1); // no snow over the nape
-  return { geometry: skin.geometry(), bind: j, jaw: jaw(look), eyes: eyes(look), lids: eyes(look, true) };
+  return { look, geometry: skin.geometry(), bind: j, jaw: jaw(look), eyes: eyes(look), lids: eyes(look, true) };
 }
 
 // The lower jaw, its mouth of light and both rows of icicle teeth, each built round the neck joint.
@@ -187,7 +187,7 @@ export class TitanArt {
   letGo(s) { this.sprung = { s, left: 0.5 }; }
   update(t, alpha, dt = 1 / 60) {
     const j = {}, melt = this.rank === 'melted' ? clamp01((t.deadFor - 0.2) / 2) : 0, sag = melt * melt * (3 - 2 * melt); this.melt = sag;
-    for (const k in t.local) { j[k] = this.still ? this.still[k].clone() : t.prevLocal[k].clone().lerp(t.local[k], alpha); if (this.rank === 'iced') { const v = j[k], a = t.pose.fall * Math.PI / 2 * 0.97, y = v.y, z = v.z; v.y = Math.max(0.3, y * Math.cos(a) - z * -Math.sin(a) + t.pose.fall * 0.9); v.z = z * Math.cos(a) - y * Math.sin(a); } if (sag) { const h = Math.max(0, j[k].y / 14); j[k].z -= h * h * 5 * sag; j[k].x += Math.sin(j[k].y * 0.9) * 0.5 * sag; } } // melting: droops forward as it sinks
+    for (const k in t.local) { j[k] = this.still ? this.still[k].clone() : t.prevLocal[k].clone().lerp(t.local[k], alpha); if (this.rank === 'iced') { const v = j[k], a = t.pose.fall * Math.PI / 2 * 0.97, y = v.y, z = v.z; v.y = Math.max(0.3, y * Math.cos(a) - z * -Math.sin(a) + t.pose.fall * 0.9); v.z = z * Math.cos(a) - y * Math.sin(a); } if (sag) { const h = Math.max(0, j[k].y / 14); j[k].z -= h * h * 2.2 * sag; j[k].x += Math.sin(j[k].y * 0.9) * 0.5 * sag; } } // melting: droops forward as it sinks
     this.group.position.lerpVectors(t.prevPos, t.pos, alpha);
     let dy = t.yaw - t.prevYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.group.rotation.y = t.prevYaw + dy * alpha;
     this.group.position.y -= 0.6 * clamp01((sag - 0.8) / 0.18); this.group.scale.set(1 + 0.5 * sag, 1 - 0.97 * sag, 1 + 0.5 * sag); this.roared += dt; const p = t.pose, roar = t.dead ? 0 : clamp01((this.roared - 0.05) / 0.15) * clamp01((1.5 - this.roared) / 0.4), shake = roar * Math.sin(this.roared * 46) * 0.05; let yaw = 0, nod = roar * 0.42 + shake;
@@ -197,7 +197,7 @@ export class TitanArt {
     if (roar) for (const n of ['chest', 'shoulderL', 'shoulderR']) j[n].y += 0.16 * roar;
     this.body.pose(j, { pelvis: p.twist * 0.4, chest: p.twist, neck: p.twist + p.headYaw * 0.4 + this.gaze * 0.5, head: face }); const gape = Math.max(p.jaw, roar); this.roaring = roar;
     for (const s of ['L', 'R']) this.hand(t, s, j);
-    this.low.position.y = -0.62 * gape; this.low.rotation.x = -0.16 * gape; this.hole.position.y = 0.3 - 0.5 * gape; this.hole.scale.y = 0.26 + 0.5 * gape;
+    this.low.rotation.x = -0.42 * gape; this.low.position.y = -0.4 * this.model.look.head[1] * gape; // hinged at the back this.hole.position.y = 0.3 - 0.5 * gape; this.hole.scale.y = 0.26 + 0.5 * gape;
     this.shut += ((t.blind > 0 ? clamp01(t.blind / 0.5) : 0) - this.shut) * 0.3; // frost shuts over cut eyes, and thaws as sight comes back
     this.lids.visible = this.shut > 0.03; this.lids.scale.y = 0.6 + 0.4 * this.shut; this.eyes.visible = this.shut < 0.5;
     if (t.dead) { // the light flickers out as the crack runs through it

@@ -9,7 +9,6 @@ domain, https://creativecommons.org/publicdomain/zero/1.0/), checked on its page
 | blast.wav | Air Canister Short Blasts | Paul368 | https://freesound.org/s/245974/ |
 | snap.wav | 29_Disparo_Arpon (a harpoon shot) | ChristianAnd | https://freesound.org/s/468854/ |
 | thump.wav | toy_cannon_shot | ReadeOnly | https://freesound.org/s/186950/ |
-| hammer.wav | Pneumatic hammer, Deprag zn231, Start 1b | ldezem | https://freesound.org/s/386309/ |
 | line.wav | Old fishing reel fast rewinding fishing line | AudioPapkin | https://freesound.org/s/716635/ |
 | drag.wav | Fly Fishing Reel Running_2 | paulprit | https://freesound.org/s/507097/ |
 | clank.wav | Metallic clunk | michael_grinnell | https://freesound.org/s/512475/ |

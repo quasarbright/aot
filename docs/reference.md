@@ -18,10 +18,12 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Jump windup, standing / running | 0.33 / 0.31 | 0.327 / 0.308 | |
 | Hook range | 70, plus half your forward speed | same | |
 | Hook flight speed | 250 | 250 | |
-| Reel pull from a standstill | 45 | 45 | |
+| Reel pull from a standstill | 45 | 34, starting at 45% of that and all there after 0.3 | My note: reeling pulled too hard |
 | Reel multiplier, two hooks / one | 3.15 / 2.7 | 3.15 / 2.7 | |
 | Downward pull while reeling, two hooks / one | 4 / 6 | 4 / 6 | |
 | Downward pull while hooked, not reeling | 15 | 15 | |
+| W and S while gassing on a hook | nothing | W adds up to 11 of push where you look, S takes 30% off the pull and pushes back | My note: more control of my airspeed, but not much. The `feel` gym page changes both |
+| A and D while gassing on a hook | bend the pull a little | bend it twice as much | Same |
 | Sideways speed kept each step while reeling, two hooks / one | 0.92 / 0.97 | 0.92 / 0.97 | |
 | Letting go of a hook | keeps your speed | keeps your speed | |
 | Air gas push | 25 | 25 | |
@@ -46,11 +48,12 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Hook button still held after a slash | fires again | same | |
 | Releasing during a burst | the burst cancels the slash | it cuts | A release should always cut |
 | Side the slash comes from | the side the target is on | the side it will be on as you pass, and it only flips when that's clear | My ask, without flicker |
-| Letting go early on the nape | up to 14 frames | up to 18 frames (0.3) | My ask: neck timing was too tight |
-| Letting go late | misses | cuts up to 0.15 after the closest point | Same. Most misses were a moment late |
+| Letting go early on the nape | up to 14 frames | up to 21 frames (0.35) | My ask: neck timing was too tight |
+| Letting go late | misses | cuts up to 0.2 after the closest point | Same. Most misses were a moment late |
 | Letting go early on a heel or the eyes | 8 / none | up to 14 frames | Same |
-| Slowest speed that cuts, nape / knee | 20 / 15 | 20 / 15 | |
-| Nape test | when you enter a trigger zone | swept path within 1.9 m, every step | The zone could be skipped at high speed |
+| Slowest speed that cuts, nape / knee | 20 / 15 | 17 / 15 | A softer reel makes you a little slower |
+| Nape test | when you enter a trigger zone | swept path within 2.5 m, every step | The zone could be skipped at high speed, and I asked for more room |
+| Refresh rate | some rules ran once per frame | every rule runs 50 times a second, and presses count from the moment they happened | My rule: physics never depend on refresh rate. Only a frame longer than 0.1 seconds slows the game down |
 
 ## Titans
 
