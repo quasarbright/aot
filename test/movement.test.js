@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, fresh, run, has, input, city, FORWARD } from './help.js';
+import { UP, lookRotation } from '../src/math.js';
 import { Player, reelAcceleration } from '../src/player.js';
 import { ChaseCamera } from '../src/camera.js';
 import { Game } from '../src/game.js';
@@ -47,3 +48,15 @@ test('Letting go of slash during a wall run still swings', () => {
 });
 test('Letting go of slash in the middle of a burst still cuts', () => { for (const r of [31, 36, 45, 52]) { const g = fresh(V(0, 45, 180)); g.player.vel.set(0, 0, -30); assert.ok(has(run(g, 90, (i) => ({ taps: i === 26 || i === 30 ? ['w'] : [], slash: i > 5 && i < r })), 'slash'), `released at ${r}`); } });
 test('A target too far away is seen but marked out of reach, and a press on it says so', () => { const g = fresh(city.playerSpawn), log = run(g, 60, (i) => ({ look: V(0, -0.1, -1).normalize(), hooks: [i > 40, false] })); assert.ok(g.player.aim[0].ok && !g.player.aim[0].inRange); assert.equal(log.filter((e) => e.type === 'nohook').length, 1); assert.ok(!has(log, 'fire')); });
+// Set in open air with a hook already caught, so only the rules of the pull matter. The numbers come from the reference's own rules, run by hand.
+const pull = (pos, vel, hooks, held) => { const world = { raycast: (o, d) => d.y < -0.99 ? { dist: o.y, point: V(o.x, 0, o.z), normal: UP } : null, collideSphere() {}, titans: [] }, p = new Player(world, pos), out = []; p.vel.copy(vel); p.lastVel.copy(vel); if (vel.length()) p.rot.copy(lookRotation(vel)); hooks.forEach((t, i) => { const d = t.distanceTo(pos); Object.assign(p.hooks[i], { state: 'attached', target: t, length: d, max: d }); }); for (let i = 1; i <= 81; i++) { p.tick(input(p, { ...held, hooks: [true, hooks.length > 1] })); out[i - 1] = p.speed; } return [15, 30, 50, 80].map((i) => +out[i].toFixed(1)); };
+test('Gas on a hook pulls you exactly as hard as the reference', () => {
+  assert.deepEqual(pull(V(0, 45, 69), V(), [V(0, 60, 0)], { reel: true }), [20.6, 26.7, 33.7, 42]);
+  assert.deepEqual(pull(V(0, 45, 50), V(35, 0, 0), [V(0, 60, 0)], { reel: true }), [23.8, 24, 30, 38.8]);
+  assert.deepEqual(pull(V(0, 45, 60), V(0, 0, -20), [V(0, 60, 0)], { reel: true, x: 1 }), [26.3, 31.7, 37.9, 45.4]);
+  assert.deepEqual(pull(V(0, 45, 65), V(15, 0, 0), [V(-12, 60, 0), V(12, 60, 0)], { reel: true }), [22.1, 28.8, 36.1, 44.3]);
+});
+test('The camera hangs back when you gas hard, and catches up on the ground', () => {
+  const gap = (speed, grounded) => { const c = new ChaseCamera({ raycast: () => null }), v = V(0, 0, -speed), pos = V(0, 40, 0); c.reset(pos.clone(), 0, 0); for (let i = 0; i < 180; i++) { pos.addScaledVector(v, 1 / 60); c.update({ speed, speedXZ: speed, vel: v, grounded, grabbed: null }, pos, 1 / 60); } return pos.distanceTo(c.position); };
+  assert.ok(gap(45) > 11.4 && gap(45) < 12.4, String(gap(45))); assert.ok(gap(15) < 6); assert.ok(gap(45, true) < gap(45) - 1.5);
+});

@@ -50,7 +50,7 @@ export class Player {
     this.tank = BURST.tank; this.tankDrain = 0; this.tankWait = 0;
     this.burst = null; this.burstTurn = null; this.burstAnim = 0; this.burstAt = -9; this.tap = { key: null, at: -9 }; this.burstKind = 0;
     this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.wallEntered = false; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
-    this.primed = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = -1; this.slashSpeed = 0; this.slashTarget = null;
+    this.primed = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false, false]; this.heldSlash = false; this.slashDrops = false;
     this.gas = false; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
@@ -100,7 +100,7 @@ export class Player {
     this.aimHooks(); this.controlHooks();
     this.turn();
 
-    this.reelProjection();
+    this.reelProjection(); this.notePull();
     this.moveHooks();
     this.integrate();
     this.afterStep();
@@ -176,7 +176,7 @@ export class Player {
     }
     if (this.landing) {
       const l = this.landing; l.t += dt;
-      if (l.kind === 'fall' && moving) { l.kind = 'rise'; l.t = 0; l.end = LAND.rise; }
+      if (l.kind === 'fall' && (moving || input.reelPressed || l.t > LAND.down)) { l.kind = 'rise'; l.t = 0; l.end = LAND.rise; }
       if (l.t >= l.end || !this.grounded || this.hooked) this.landing = null;
     }
   }
@@ -446,17 +446,31 @@ export class Player {
     if (this.slash >= 0) { this.slash += dt; if (this.slash > SLASH.releaseTime) { this.slash = -1; } else return; }
     if (input.slash && can) {
       if (!this.primed) { this.primed = true; this.emit('ready'); }
-      const t = this.slashTarget = this.nearestTitan();
-      if (t) this.slashSide = t.side;
+      this.slashTarget = this.nearestTitan(); this.pickSide();
     } else if (this.primed) {
-      this.primed = false;
       if (can) this.releaseSlash();
+      this.primed = false;
     }
     // A press and release that both land between two ticks still cuts.
     if (input.slashTap && can && !this.primed && this.slash < 0) this.releaseSlash();
   }
+  // Which side the blades wind up on: 1 is your right, -1 your left. It's the side the target will be on
+  // as you pass it, and it only changes when the target is clearly across, so it doesn't flicker.
+  pickSide() {
+    const hand = this.reachingHand(), t = hand ? { point: hand } : this.slashTarget; if (!t) return; // nothing near: keep the last side
+    const to = flat(t.point.clone().sub(this.pos)), v = dir(flat(this.vel)), dist = to.length();
+    if (!hand && this.speedXZ > 5 && to.dot(v) > 0) to.addScaledVector(v, -to.dot(v)); // where it is at the closest point
+    const across = to.dot(dir(flat(this.side)));
+    if (Math.abs(across) > (hand ? 0.25 : Math.max(0.6, dist * 0.06))) this.slashSide = Math.sign(across);
+  }
+  // A hand on its way to you, close enough that cutting it is the thing to do.
+  reachingHand() {
+    let best = null, near = 11;
+    for (const titan of this.world.titans) { const h = titan.reaching; if (!h) continue; const p = titan.hand(h), d = p.distanceTo(this.pos); if (d < near) { near = d; best = p; } }
+    return best;
+  }
   releaseSlash() {
-    this.slashTarget = this.nearestTitan();
+    this.slashTarget = this.nearestTitan(); this.pickSide(); // fixed from here until the cut is over
     this.slashDrops = !!this.slashTarget && this.facingTitan(this.slashTarget.titan); // lets go of hooks
     this.slashGap = this.time - this.releasedAt; this.releasedAt = this.time;
     this.slash = 0; this.slashSpeed = this.lastVel.length(); this.slashVel = this.lastVel.clone();
@@ -471,16 +485,17 @@ export class Player {
     }));
   }
   nearestTitan() {
-    let best = null;
+    let best = null, kept = null; const held = this.primed ? this.slashTarget : null; // while you hold, it stays on one spot unless another is clearly nearer
     for (const titan of this.world.titans) {
       if (titan.dead) continue;
       const front = titan.in(this.pos).z < titan.local.eyes.z;
       for (const part of front ? (titan.blind > 0 ? ['nape'] : ['nape', 'eyes']) : titan.down ? ['nape'] : ['nape', 'calfL', 'calfR']) {
         const p = titan.point(part), d = p.distanceTo(this.pos);
-        if (d < SLASH.range && (!best || d < best.dist)) best = { titan, part, dist: d, point: p, side: this.side.dot(p.clone().sub(this.pos)) < 0 ? -1 : 1 };
+        if (d >= SLASH.range) continue; const c = { titan, part, dist: d, point: p, side: this.side.dot(p.clone().sub(this.pos)) < 0 ? -1 : 1 };
+        if (!best || d < best.dist) best = c; if (held && held.titan === titan && held.part === part) kept = c;
       }
     }
-    return best;
+    return kept && kept.dist < best.dist * 1.3 + 1.5 ? kept : best;
   }
 
   // --- hooks ----------------------------------------------------------------------------------
@@ -514,7 +529,7 @@ export class Player {
     const { input } = this;
     this.hooks.forEach((h, i) => {
       if (this.attacking && this.slashDrops) { if (h.state === 'attached') this.releaseHook(i); return; }
-      if (this.locked && !this.sliding) return;
+      if (this.locked && !this.sliding && this.landing?.kind !== 'rise' && this.landing?.kind !== 'fall') return; // a hook pulls you up off the ground
       const aim = this.aim[i];
       if (input.hooks[i] && h.state === 'idle' && aim.ok && aim.inRange && !this.burst) {
         Object.assign(h, { state: 'flying', target: aim.point.clone(), length: 0, titan: aim.titan, bone: aim.bone, normal: aim.normal, kind: aim.kind });
@@ -542,7 +557,7 @@ export class Player {
       }
       const dist = h.target.distanceTo(this.pos);
       if (h.state === 'flying') {
-        h.length += step;
+        h.length += step - this.vel.dot(dir(h.target.clone().sub(this.pos))) * this.dt; // the tip flies at its own speed, however fast you follow it
         if (h.length >= dist) { h.state = 'attached'; h.length = h.max = dist; h.current = dist; this.emit('attach', { side: i, point: h.target.clone(), normal: h.normal, titan: h.titan, kind: h.kind }); }
       } else if (h.state === 'returning') { h.length = Math.min(h.length, dist) - step; if (h.length <= 0) h.state = 'idle'; } else h.length = dist;
     });
@@ -560,12 +575,14 @@ export class Player {
     if (across.lengthSq() > 1e-9 && along.lengthSq() > 1e-9) across = rotateTowards(across, along, 0.0019634955);
     this.vel.copy(across.add(along));
   }
+  // The pull goes by your speed before this step, as in the reference.
+  notePull() { this.pullSpeed = this.speed; this.pullAngle = angle(this.vel, this.hookDirection()); }
 
   hookForces() {
     const { input } = this;
     if (this.perched || this.burst || this.burstTurn) return;
     if (input.reel) {
-      const pull = reelAcceleration(this.speed, angle(this.vel, this.hookDirection()));
+      const pull = reelAcceleration(this.pullSpeed, this.pullAngle);
       this.push(this.steerDirection(), pull * (this.both ? SPEED.reelDouble : SPEED.reelSingle));
     }
     this.accel.y -= !input.reel ? SPEED.reelGravBrake : this.both ? SPEED.reelGravDouble : SPEED.reelGravSingle;
@@ -671,7 +688,6 @@ export class Player {
     const v = (this.slashVel || this.vel).clone();
     this.evade = { t: 0, v }; this.dropHooks(); this.burst = this.burstTurn = null; this.primed = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1;
     if (v.lengthSq() > 1) this.rot.copy(lookRotation(v));
-    this.emit('evade');
   }
   tickEvade() {
     const e = this.evade; e.t += this.dt * 1.4925;

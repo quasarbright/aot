@@ -8,7 +8,7 @@ export const CONTROLS = [
   { keys: ['E', 'Q'], does: 'Burst up or down' },
   { keys: ['W', 'A', 'S', 'D'], does: 'Double-tap to burst that way' },
   { keys: ['C'], does: 'Aim hooks at titans only (hold)' },
-  { keys: ['Esc'], does: 'Pause' },
+  { keys: ['Esc'], does: 'Pause or resume' },
 ];
 const USED = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyF', 'KeyC', 'Space', 'ShiftLeft', 'ShiftRight', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 

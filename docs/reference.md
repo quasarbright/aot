@@ -32,7 +32,8 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Double tap window | 0.2 | 0.2 | |
 | Hard landing starts at | 20 | 20 | |
 | Field of view, slow to fast | 60 to 70 | 60 to 70 | |
-| Camera distance, slow to fast | 3 to 8 | 3 to 8 | |
+| Camera distance at 10, 20, 40 and 60 m/s | 3, 6, 8, 10 | same | Ours stopped at 8.5 until my note that gassing felt different |
+| Camera lag in the air | a tenth of the way to where you were 0.6 seconds ago | same, but never through a wall | Same note. Ours only lagged 0.2 seconds |
 
 ## Slash
 
@@ -44,7 +45,10 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Hooks on release | let go if a titan is within 30 along the aim, or right beside you | same | |
 | Hook button still held after a slash | fires again | same | |
 | Releasing during a burst | the burst cancels the slash | it cuts | A release should always cut |
-| Cut window on the nape | 14 frames | 14 frames | |
+| Side the slash comes from | the side the target is on | the side it will be on as you pass, and it only flips when that's clear | My ask, without flicker |
+| Letting go early on the nape | up to 14 frames | up to 18 frames (0.3) | My ask: neck timing was too tight |
+| Letting go late | misses | cuts up to 0.15 after the closest point | Same. Most misses were a moment late |
+| Letting go early on a heel or the eyes | 8 / none | up to 14 frames | Same |
 | Slowest speed that cuts, nape / knee | 20 / 15 | 20 / 15 | |
 | Nape test | when you enter a trigger zone | swept path within 1.9 m, every step | The zone could be skipped at high speed |
 
@@ -61,6 +65,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Big turn on the spot | at most every 2 seconds | same | |
 | Hand follows you for | the whole swing | the first 0.55 | Flying straight gets you caught, a burst in the windup saves you |
 | Bite | when you're within 3.9 of the mouth, once it has noticed you | within 3.4 even if it hasn't noticed you, with half a second of warning | My ask: going near its mouth should get you bitten |
+| Coming straight at its face | often grabs first | keeps its hands down and times the bite | Same. The grab always won, so nobody got bitten in flight |
 | Heel cut | falls to a knee for 30, still grabs in front | same, from the back of the knee down to the heel | |
 | Hand cut | release within 6 frames of the grab, 15 to heal | same, but not if you slashed in the last 0.5 | Mashing slash shouldn't work |
 | Eye cut | none | holds its face for 1.2, then swings blind for 7 | My ask |

@@ -25,19 +25,20 @@ export const BURST = { tank: 100, drain: 110, refill: 75, refillDelay: 1.5, doub
 
 export const JUMP = { idleDelay: 0.327, runDelay: 0.308, idleTime: 0.42, runTime: 0.82 };
 
-export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, rise: 3.5 };
+export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2 };
 
 export const SLASH = {
   minHeight: 1.25,
-  releaseTime: 0.28,       // how long the cut itself lasts
-  napeFrames: 14, kneeFrames: 8, evadeFrames: 6, // 60ths of a second after release
-  eyeFrames: 12, evadeGap: 0.5, // no hand cut if you slashed just before, so mashing doesn't work
+  releaseTime: 0.32,       // how long the cut itself lasts
+  napeFrames: 18, kneeFrames: 14, evadeFrames: 6, // how early you can let go, in 60ths of a second
+  late: 0.15, lateReach: 7, // and how late: this long after the closest point of a good pass, and this far from it
+  eyeFrames: 14, evadeGap: 0.5, // no hand cut if you slashed just before, so mashing doesn't work
   napeSpeed: 20, kneeSpeed: 15,
   range: 30,
 };
 
 export const CAMERA = {
-  fov: 60, fovExtra: 10, near: 3, far: 8, offsetX: 0.55, offsetY: 0.4, pitchMax: 80,
+  fov: 60, fovExtra: 10, near: 3, far: 8, trail: 0.58, offsetX: 0.55, offsetY: 0.4, pitchMax: 80,
   degreesPerPixel: 0.1,
 };
 
@@ -49,7 +50,8 @@ export const TITAN = {
   alertLimit: 50, forgetHidden: 3.3, forgetBlocked: 4.2, // how it notices and forgets you
   handHeals: 15, kneeHeals: 30,
   eatTime: 5.417 * 0.85, eatFast: 2.6, // a grab you can't break ends sooner
-  biteWindup: 0.5, biteCooldown: 1.5, // head back and mouth open, then it snaps
+  biteWindup: 0.5, biteCooldown: 1.5, bitePath: 2, // head back and mouth open, then it snaps
+  swipeEnd: 0.95, swipeGap: 0.8, // a blind swing catches you from half a second in until here
   clutch: 1.2, flail: 7, // after an eye cut: holding its face, then swinging blind
 };
 

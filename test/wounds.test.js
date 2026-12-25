@@ -33,3 +33,11 @@ test('A blind titan’s swings are dangerous but not aimed, and only a swinging 
   let caught = 0, n = 0; for (const y of [4, 7, 13]) for (let s = 0; s < 16; s++) { n++; const g = fresh(V((s % 5) - 2, y, 79)), t = g.addTitan(V(0, 0, 85), 0), p = g.player, at = p.pos.clone(); for (let k = 0; k < s * 3; k++) t.rand(); t.hurtEyes(); for (let i = 0; i < 400; i++) { p.pos.copy(at); p.vel.set(0, 0, 0); const w = t.swipe; run(g, 1); if (p.grabbed) { caught++; assert.ok(w && w.t > 0.45, 'no swing'); break; } } }
   assert.ok(caught > n * 0.05 && caught < n * 0.5, `${caught} of ${n}`);
 });
+
+test('A titan bites you when you fly straight at its face, and waits to do it', () => {
+  for (const speed of [15, 25, 35]) for (const x of [-0.8, 0, 0.8]) { const g = fresh(), t = g.addTitan(V(0, 0, 85), Math.PI), p = g.player; t.alert = 100; t.roam = ((was) => function (pl, o, dt) { if (!this.tryBite(pl)) { this.notice(pl, dt); this.tryAttack(pl); } })(); const m = t.point('mouth').clone(); p.reset(V(m.x + x, m.y, m.z + speed * 1.5)); const kinds = []; for (let i = 0; i < 100 && !g.over; i++) { p.vel.set(0, 0.26, -speed); for (const e of run(g, 1)) if (e.type === 'attack') kinds.push(e.kind); } assert.equal(g.over?.how, 'eaten', `${speed} m/s, ${x}`); assert.deepEqual(kinds, ['bite']); }
+});
+test('A blind titan’s hand moves fast only when the swing can catch you', () => {
+  let idle = 0, live = 0, n = 0; for (let s = 0; s < 12; s++) { const g = fresh(V(0, 60, 200)), t = g.addTitan(V(0, 0, 85), 0); for (let k = 0; k < s * 3; k++) t.rand(); t.hurtEyes(); const was = {}; for (let i = 0; i < 400; i++) { g.player.pos.set(0, 60, 200); run(g, 1); if (t.state !== 'flail') continue; for (const k of ['L', 'R']) { const h = t.in(t.hand(k)), v = was[k] ? h.distanceTo(was[k]) * 50 : 0; was[k] = h; if (t.activeHand === k) live = Math.max(live, v); else if (t.swipe?.side !== k) { n++; if (v > 15) idle++; } } } }
+  assert.ok(live > 25, `${live}`); assert.ok(idle / n < 0.02, `${idle} of ${n}`);
+});
