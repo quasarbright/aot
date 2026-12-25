@@ -230,9 +230,9 @@ const RISE = both([[0.42, -0.1, 0.3], [0.46, -0.1, -0.2], [0.17, 0.2, -0.6], [-0
 // Down: elbows up in front of the face and hands over the top of the head, so the axes hang crossed behind it.
 // Swoop: both axes over one shoulder, like splitting a log at an angle. Up: arms reeled right back, axes crossed behind the hips.
 const HELD = {
-  down: { handR: V(0.17, 0.86, 0.06), bladeR: V(-0.5, -0.45, 0.8), handL: V(-0.17, 0.88, 0.05), bladeL: V(0.5, -0.33, 0.85), elbowR: V(0.45, 0.5, -0.85), elbowL: V(-0.45, 0.5, -0.85) },
-  swoop: { handR: V(0.36, 0.74, 0.0), bladeR: V(0.85, 0.55, 0.6), handL: V(0.13, 0.4, -0.38), bladeL: V(0.75, 0.62, 0.2), elbowR: V(0.7, 0.3, -0.7), elbowL: V(-0.5, -0.5, -0.7) },
-up: { handR: V(0.3, 0.02, 0.4), bladeR: V(-0.6, -0.55, 0.76), handL: V(-0.3, 0.06, 0.38), bladeL: V(0.6, -0.42, 0.8), elbowR: V(0.5, 0.2, 0.8), elbowL: V(-0.5, 0.2, 0.8), low: true }, // however far she crouches, the axes point back and down, not up
+  down: { handR: V(0.13, 0.87, 0.08), bladeR: V(-0.6, -0.5, 0.75), handL: V(-0.13, 0.88, 0.07), bladeL: V(0.6, -0.4, 0.8), elbowR: V(0.45, 0.5, -0.85), elbowL: V(-0.45, 0.5, -0.85) },
+  swoop: { handR: V(0.38, 0.75, 0.0), bladeR: V(0.6, 0.75, 0.6), handL: V(0.17, 0.36, -0.4), bladeL: V(0.95, 0.3, 0.25), elbowR: V(0.7, 0.3, -0.7), elbowL: V(-0.5, -0.5, -0.7) },
+  up: { handR: V(0.34, 0.1, 0.36), bladeR: V(-0.6, -0.5, 0.7), handL: V(-0.34, 0.12, 0.35), bladeL: V(0.6, -0.38, 0.75), elbowR: V(0.5, 0.2, 0.8), elbowL: V(-0.5, 0.2, 0.8), low: true }, // measured from the hips: however far she crouches, the hands stay low and the axes point back and down
 };
 const SWOOP = 0.87, swooping = (tilt) => smooth(1.4 * (1 - Math.abs(tilt + SWOOP) / 0.52));
 // Where the arms and axes are at one moment of a cut. `tilt` is the way the blades travel (0 sideways, a quarter turn up
@@ -247,7 +247,7 @@ function arc(e, tilt, aim, torso) {
     const hand = about(CUT['hand' + s](e), Z, -slant, CHEST).lerp(T['hand' + s](e), x * (1 - g)), blade = dir(CUT['blade' + s](e)).applyAxisAngle(Z, -slant).lerp(dir(T['blade' + s](e)), x * (1 - g));
     if (s === 'L' && tilt > 0) hand.z -= 1.05 * x * (1 - x) * (1 - smooth(e / 0.4)); // from one wind-up to the other the hand goes round the chest
     out['hand' + s] = about(hand, X, point, SHOULDER); out['blade' + s] = dir(blade).applyAxisAngle(X, point);
-    const into = (pose, k) => { if (k <= 0) return; out['hand' + s].lerp(torso(pose['hand' + s]), k); out['blade' + s] = dir(out['blade' + s].lerp(torso(pose['blade' + s], pose.low), k)); };
+    const into = (pose, k) => { if (k <= 0) return; out['hand' + s].lerp(torso(pose['hand' + s], pose.low), k); out['blade' + s] = dir(out['blade' + s].lerp(torso(pose['blade' + s], pose.low), k)); };
     into(tilt < 0 ? HELD.down : HELD.up, g * x); into(HELD.swoop, g * w); if (s === 'L' && tilt < -SWOOP) { const mid = 4 * w * (1 - w) * g; out.handL.add(torso(V(-0.28, 0.0, -0.2)).multiplyScalar(mid)); out.bladeL = dir(out.bladeL.add(torso(V(-0.9, 1.5, 0)).multiplyScalar(mid))); } // between the two the far hand passes in front of the face with its axe upright, not through it
   }
   return out;
@@ -256,10 +256,10 @@ function cut(q, e, y, pitch, lean, tilt = 0, aim = 0) {
   const x = crossed(tilt), up = clamp(tilt / 1.4, -1, 1), chest = clamp01(e * 1.25), hand = (v) => V(v.x / 0.88, v.y + B.pelvis + y + 0.08, v.z / 0.9); // the body leads and the arms follow
   q.y = y; q.hips = 0.35; q.look = lerp(0.12, -0.05, e) * (1 - x); q.twist = lerp(-1.42, 0.9, chest) * (1 - 0.35 * Math.abs(up)) * (1 - x);
   // Going down the back arches and then folds over the cut. Going up you crouch over it and then open out.
-  q.pitch = pitch - aim * 0.55 + (up < 0 ? lerp(0.62, -0.3, chest) * up : lerp(0.36, -0.62, chest) * up); q.roll = lerp(lean, -lean, chest) * (1 - x) - 0.28 * up * (1 - x) * lerp(1, 0.4, chest);
+  q.pitch = pitch - aim * 0.55 + (up < 0 ? lerp(0.62, -0.3, chest) * up : lerp(0.16, -0.62, chest) * up); q.roll = lerp(lean, -lean, chest) * (1 - x) - 0.28 * up * (1 - x) * lerp(1, 0.4, chest);
   const torso = (v, low) => spin(v, low ? 0 : -q.pitch, q.twist, q.roll), now = arc(e, tilt, aim, torso), a = arc(Math.max(0, e - 0.03), tilt, aim, torso), b = arc(Math.min(1, e + 0.03), tilt, aim, torso), g = 1 - smooth(e / 0.35), w = swooping(tilt);
   for (const s of ['L', 'R']) {
-    const tip = (o) => o['hand' + s].clone().addScaledVector(o['blade' + s], 0.9); q['edge' + s].copy(dir(tip(b).sub(tip(a))).lerp(V(0, -1, 0), 0.55 * (1 - Math.abs(up)) * (1 - smooth(e / 0.3)))); // the sharp side leads. Held level, the axes are rolled so you see their faces
+    const tip = (o) => o['hand' + s].clone().addScaledVector(o['blade' + s], 0.9); q['edge' + s].copy(dir(tip(b).sub(tip(a))).lerp(V(0, -1, 0), 0.55 * (1 - Math.abs(up)) * (1 - smooth(e / 0.3)))); { const d = now['blade' + s], face = V(d.y, -d.x, 0), way = face.y > 0 ? -1 : 1; if (face.lengthSq() > 0.01) q['edge' + s].lerp(face.normalize().multiplyScalar(way), 0.85 * g * Math.max(x, w)); } // the sharp side leads. Held, the axes are rolled so you see their faces
     q['hand' + s].copy(hand(now['hand' + s])); q['blade' + s].copy(now['blade' + s]); q['elbow' + s].set(0, 0, 0);
     q['elbow' + s].lerp((tilt < 0 ? HELD.down : HELD.up)['elbow' + s], g * x).lerp(HELD.swoop['elbow' + s], g * w);
   }
