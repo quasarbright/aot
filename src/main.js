@@ -48,7 +48,7 @@ function boot() {
   if (scene && scene.feel) feelPanel();
   addEventListener('resize', resize); resize(); toMenu();
   $('play').onclick = $('again').onclick = $('taughtPlay').onclick = () => begin(); $('tutorial').onclick = () => begin(true); $('restart').onclick = () => begin(!!lesson); $('resume').onclick = () => capture(() => show('play')); $('menu1').onclick = $('menu2').onclick = $('taughtMenu').onclick = toMenu; $('taughtText').textContent = DONE;
-  addEventListener('keydown', (e) => { if (e.code === 'Enter' && screen === 'play' && lesson && lesson.stuck) lesson.skip(); });
+  addEventListener('keydown', (e) => { if (e.code === 'Enter' && screen === 'play' && lesson && !e.repeat) lesson.skip(); });
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && screen === 'play' && !input.drag) pause(); });
   addEventListener('blur', () => { if (screen === 'play') pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') pause(); });
   $('reload').onclick = () => location.reload();

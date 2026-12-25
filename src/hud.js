@@ -34,18 +34,21 @@ export class Hud {
   react(e, game) {
     const cut = { knee: 'It can’t walk', eyes: 'It can’t see you', evade: 'It can’t use that hand' }[e.type]; if (cut || e.type === 'kill') { $('shout').className = ''; if (cut) this.effects.hit(e.type, 'cut', cut); else this.effects.hit(e.rank, e.rank, `+${e.points.toLocaleString('en-US')}`, e.streak, e.great); } else if (e.type === 'miss') this.shout('Missed', e.why, 'bad quiet'); else if (e.type === 'escape') this.shout('You Broke Free', '', 'fine'); else if (e.type === 'grabbed') this.shout('Grabbed', '', 'bad'); else if (e.type === 'stun') this.shout('Stunned', '', 'bad'); else if (e.type === 'dead') this.shout('Eaten', '', 'bad');
     else if (e.type === 'nohook') this.flash(e.side ? 'markR' : 'markL'); else if (e.type === 'noburst') { if (e.ground) this.tip('You can only burst in the air'); else this.flash('burst'); }
-    if (e.type === 'burst' && !this.quiet) { $('burst').classList.add('known'); try { localStorage.setItem('aot.burst', 1); } catch { /* private mode */ } } // its keys show until you've used it
+    if (e.type === 'burst' && ['up', 'down'].includes(e.key) && !this.quiet) { $('burst').classList.add('known'); try { localStorage.setItem('aot.burst', 1); } catch { /* private mode */ } } // its keys show until you've used it
     if (this.lesson) return;
     if (e.type === 'attach' && this.hint === 1 && e.point.distanceTo(game.player.pos) > 3) this.nextHint(); if (e.type === 'slash' && this.hint === 3 && this.last.hint === 'slash') this.nextHint();
   }
   nextHint() { this.hint++; if (this.remember) try { localStorage.setItem('aot.hint', this.hint); } catch { /* private mode */ } }
   learned() { this.hint = HINTS.length; if (this.remember) try { localStorage.setItem('aot.hint', this.hint); } catch { /* private mode */ } } // the tutorial covers these
   // The tutorial's line, and its two keys for a double tap. They play the rhythm by themselves until the player tries.
-  teach(lesson) { this.lesson = lesson; this.shown = this.last.hint = this.slip = null; $('hint').classList.remove('on'); $('taps').hidden = true; }
+  teach(lesson) { this.lesson = lesson; this.shown = this.last.hint = this.slip = null; $('hint').classList.remove('on', 'passed'); $('taps').hidden = true; }
   lessonLine() {
-    const l = this.lesson, s = l.step, more = s.of ? `${l.count} of ${s.of}` : '', id = [s.id, more, l.stuck].join(); if (id === this.shown) return; this.shown = id;
-    const e = $('hint'); e.textContent = ''; s.line.forEach((part) => { if (part.key) { const b = document.createElement('kbd'); b.textContent = keyName(part.key); e.append(b); } else e.append(part); }); if (more) e.append(` ${more}`);
-    if (l.stuck) { const b = document.createElement('kbd'); b.textContent = 'Enter'; e.append(document.createElement('br'), 'Press', b, 'to skip this'); } e.classList.add('on');
+    const l = this.lesson, s = l.step, more = l.note || (s.of ? `${l.count} of ${s.of}` : ''), id = [s.id, more, l.passed].join(); if (id === this.shown) return; this.shown = id;
+    const e = $('hint'), words = document.createElement('div'), foot = document.createElement('small'), key = (name) => { const b = document.createElement('kbd'); b.textContent = name; return b; }; e.textContent = ''; e.classList.toggle('passed', l.passed); e.classList.toggle('on', !(l.passed && s.id === 'neck')); // the last kill has its own show
+    if (l.passed) { words.textContent = '✓ Done'; e.append(words); return; }
+    let keys = null; for (const part of s.line) { if (!part.key) { keys = null; words.append(part); continue; } if (!keys) { keys = document.createElement('span'); keys.className = 'keys'; words.append(keys); } keys.append(key(keyName(part.key))); } // keys side by side stay on one line
+    e.append(words); if (more) { const c = document.createElement('b'); c.textContent = more; e.append(c); }
+    foot.append(`Lesson ${l.number} of ${l.total}. Press `, key('Enter'), ' to skip.'); e.append(foot);
   }
   lessonKeys() {
     const l = this.lesson, e = $('taps'), key = l.step.tap; e.hidden = !key; if (!key) return; const [a, b, say] = e.children, name = keyName(key); a.textContent = b.textContent = name;
@@ -76,12 +79,12 @@ export class Hud {
   // Points to the closest titan: above its head from a distance, at the edge of the screen when it's out of view.
   finder(alive, p, cam, w, h, game) {
     const e = $('finder'); let best = null, bd = 1e9; for (const t of alive) { const d = t.pos.distanceTo(p.pos); if (d < bd) { bd = d; best = t; } }
-    this.text('nearest', best ? `${Math.round(best.point('nape').distanceTo(p.pos))} m` : 'None'); if (!best || p.grabbed || game.over) { e.classList.remove('on'); return; }
+    this.text('nearest', best ? `${Math.round(best.point('nape').distanceTo(p.pos))} m` : 'None'); if (!best || p.grabbed || game.over || this.lesson && !this.lesson.step.giant) { e.classList.remove('on'); return; }
     const v = this.v.copy(best.pos).setY(17.5).applyMatrix4(cam.matrixWorldInverse), behind = v.z > 0; v.applyMatrix4(cam.projectionMatrix); let x = v.x, y = v.y; if (behind) { x = -x; y = -Math.abs(y) - 0.2; }
     const m = Math.max(Math.abs(x) / 0.93, Math.abs(y) / 0.86), off = behind || m > 1; e.classList.toggle('edge', off); if (off) { x /= m || 1; y /= m || 1; }
     const seen = bd < 32 && ['headTop', 'chest', 'pelvis', 'kneeL', 'kneeR', 'ankleL', 'ankleR'].some((k) => { const q = V().copy(best.joints[k]).applyMatrix4(cam.matrixWorldInverse); if (q.z > 0) return false; q.applyMatrix4(cam.projectionMatrix); return Math.abs(q.x) < 1 && Math.abs(q.y) < 1; });
     if (seen) { e.classList.remove('on'); return; }
-    const low = 1 - 2 * (h - 120) / h, high = 1 - 2 * 170 / h; if (y < low && Math.abs(x) * w < 330) y = low; if (y > high && Math.abs(x) * w > w - 480) y = high; // clear of the panels
+    const low = 1 - 2 * (h - 120) / h, high = 1 - 2 * 170 / h; if (y < low && Math.abs(x) * w < 330) y = low; if (y > high && (this.lesson || Math.abs(x) * w > w - 480)) y = high; // clear of the panels
     e.style.transform = `translate(${((x + 1) * w / 2).toFixed(1)}px,${((1 - y) * h / 2).toFixed(1)}px) rotate(${off ? Math.atan2(x * w, y * h) + Math.PI : 0}rad)`; e.classList.add('on');
   }
 }
