@@ -1,16 +1,18 @@
 // The Controls screen: every action with its key. Choose one, then press the new key. It also explains bursts.
 import { ACTIONS, codeOf, label, bind, resetKeys, isDefault, onKeys } from '../src/keys.js';
 
+const HOW = { hookL: 'hold', hookR: 'hold', slash: 'hold, then let go', stop: 'hold', giants: 'hold' }; // how the key is used, where a tap isn't enough
 const body = document.body, $ = (q) => document.querySelector(q), cap = (code) => `<kbd>${label(code).replace(/[<&]/g, '')}</kbd>`;
 export function keysScreen() {
   const list = $('.keys'), bursts = $('.bursts'), said = $('.said'), ASK = 'Click a key to change it.'; let asking = null; said.textContent = ASK;
-  const rows = ACTIONS.map((a, i) => { const b = document.createElement('button'), n = document.createElement('span'), k = document.createElement('kbd'); b.className = 'key'; if (i >= Math.ceil((ACTIONS.length + 1) / 2)) b.dataset.side = 'right'; n.textContent = a.name; b.append(n, k); b.onclick = () => ask(a.id, k); list.append(b); return [a.id, k]; });
-  const pause = document.createElement('div'); pause.className = 'key fixed'; pause.innerHTML = '<span>Pause or resume</span><kbd>Esc</kbd>'; list.append(pause); const half = Math.ceil(list.children.length / 2);
+  const rows = ACTIONS.map((a, i) => { const b = document.createElement('button'), n = document.createElement('span'), k = document.createElement('kbd'); b.className = 'key'; if (i >= Math.ceil((ACTIONS.length + 1) / 2)) b.dataset.side = 'right'; n.textContent = a.name; if (HOW[a.id]) { const h = document.createElement('small'); h.textContent = HOW[a.id]; n.append(' ', h); } b.append(n, k); b.onclick = () => ask(a.id, k); list.append(b); return [a.id, k]; });
+  const pause = document.createElement('div'); pause.className = 'key fixed'; pause.innerHTML = '<span>Pause</span><kbd>Esc</kbd>'; list.append(pause); const half = Math.ceil(list.children.length / 2);
   list.style.gridTemplateRows = `repeat(${half}, auto)`;
   const draw = () => {
     $('#resetKeys').disabled = isDefault(); document.querySelectorAll('#burst kbd').forEach((k, i) => { k.textContent = label(codeOf(['burstUp', 'burstDown'][i])); });
+    $('#grip kbd').textContent = label(codeOf('slash'));
     for (const [id, k] of rows) k.textContent = label(codeOf(id)); const run = ['forward', 'left', 'back', 'right'].map((id) => cap(codeOf(id)));
-    bursts.innerHTML = `<b>Bursts</b><p>A burst throws you hard one way. Tap ${run[0]} twice, fast, while in the air to burst forward. ${run[1]} ${run[2]} ${run[3]} work the same way.</p><p>Every burst uses gas, and so do ${cap(codeOf('burstUp'))} and ${cap(codeOf('burstDown'))}. Nothing else does.</p>`;
+    bursts.innerHTML = `<b>Bursts</b><p>A burst throws you hard one way. Tap ${run[0]} twice, fast, while in the air to burst forward. ${run[1]} ${run[2]} ${run[3]} work the same way.</p><p>${cap(codeOf('burstUp'))} and ${cap(codeOf('burstDown'))} burst straight up and down. Only bursts use gas.</p>`;
   };
   const stop = () => { asking = null; delete body.dataset.asking; draw(); };
   function ask(id, k) { stop(); asking = id; body.dataset.asking = id; k.textContent = 'Press a key'; said.textContent = 'Press the new key or mouse button. Esc cancels.'; }

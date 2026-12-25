@@ -42,7 +42,7 @@ function fit() {
 
 // Someone who has never played or finished the tutorial starts on it.
 function first() {
-  let fresh = false; try { fresh = !localStorage.getItem('aot.taught') && !localStorage.getItem('aot.best'); } catch { /* private mode */ }
+  let fresh = false; try { fresh = !localStorage.getItem('aot.taught') && !localStorage.getItem('aot.best') && !localStorage.getItem('aot.best2'); } catch { /* private mode */ }
   const play = document.getElementById('play'), tutorial = document.getElementById('tutorial'); play.classList.toggle('go', !fresh); tutorial.classList.toggle('go', fresh);
 }
 export function startMenus() {
