@@ -24,3 +24,11 @@ test('A charge doesn’t make giants catch you from further away', () => { const
 test('A tap just after the hand starts to come still cuts it, though the swing has a wind-up', () => {
   for (let lag = 8; lag <= 20; lag += 2) { const g = fresh(V(0, 10, 78)), t = g.addTitan(V(0, 0, 85), 0), p = g.player; t.alert = 100; let s = -1, cut = false; for (let i = 0; i < 250 && !cut && !p.grabbed; i++) { p.pos.set(0, 10, 78); p.vel.set(0, 0, 0); if (s < 0 && t.reaching) s = i; cut = has(run(g, 1, () => ({ slashTap: s >= 0 && i === s + lag, look: V(0, 0, 1) })), 'evade'); } assert.ok(cut, `${lag * 20} ms`); }
 });
+
+// Knee slides, from a landing at speed.
+const slide = (x, ticks, slash) => { const g = fresh(V(x, 2.2, 114)), t = g.addTitan(V(0, 0, 85), 0), p = g.player, seen = []; t.roam = () => {}; p.vel.set(0, -5, -34); const log = run(g, ticks, (i) => { seen.push({ z: p.pos.z, sliding: p.sliding, cross: p.slice.cross, turn: p.forward.x, on: p.primed || p.attacking }); return { y: 1, slash: slash(i, p, t), look: V(0, -0.1, -0.995) }; }); return { g, t, p, log, seen }; };
+test('Sliding straight at something you get the cross slice, and beside you a side slice', () => {
+  const ahead = slide(0, 30, (i) => i > 12); assert.ok(ahead.p.sliding && ahead.p.slice.cross > 0.95, String(ahead.p.slice.cross));
+  for (const x of [3.1, -3.1]) { const by = slide(x, 60, (i, p, t) => i > 12 && p.pos.z > t.point('calfL').z + 0.4); assert.ok(has(by.log, 'knee'), String(x)); assert.ok(by.p.slice.cross < 0.4, `${x}: ${by.p.slice.cross}`); assert.equal(by.p.slashSide, -Math.sign(x)); assert.ok(by.seen.every((s) => !s.sliding || !s.on || Math.abs(s.turn) < Math.sin((SLASH.slideTurn + 2) * Math.PI / 180)), 'the body turns too far'); }
+});
+test('A slice in a slide doesn’t steer or slow it', () => { const a = slide(6, 40, () => false), b = slide(6, 40, (i) => i > 12 && i < 26); assert.ok(a.p.pos.distanceTo(b.p.pos) < 0.01, `${a.p.pos.distanceTo(b.p.pos)}`); });

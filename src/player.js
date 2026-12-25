@@ -48,7 +48,7 @@ export class Player {
     this.tank = BURST.tank; this.tankWait = 0; this.heldVertical = 0;
     this.burst = this.dash = this.spin = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
     this.wallRun = this.flip = this.kick = this.wallUsed = this.leftWall = null; this.slipped = [false, false]; this.snappedTo = null; this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
-    this.primed = this.charged = this.heavy = false; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.jumpAgain = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
+    this.primed = this.charged = this.heavy = false; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.jumpAgain = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false, false]; this.heldSlash = false; this.cutHands = [false, false]; this.wantCut = -9;
     this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
@@ -385,7 +385,7 @@ export class Player {
     if (this.wantCut >= 0 && this.slash < 0) { if (this.freeHands && can) this.releaseSlash(); else if (this.time > this.wantCut + HANDS.late + 1e-6 || !can) { this.wantCut = -9; this.heavy = false; if (can) this.emit('nohands'); } }
   }
   // How much further a charged cut reaches, from the moment it's charged until the swing is over.
-  get reach() { return this.charged || this.heavy ? SLASH.bigger : 1; }
+  get reach() { return this.primed && this.charged || this.heavy && (this.attacking || this.wantCut >= 0) ? SLASH.bigger : 1; }
   // Which side the blades wind up on: 1 is your right, -1 your left. It's the side the target will be on
   // as you pass it, and it only changes when the target is clearly across, so it doesn't flicker.
   pickSide(fresh = false) {
@@ -414,13 +414,15 @@ export class Player {
   // side: 1 winds up on your right, -1 on your left.
   // tilt: which way the blades travel. 0 is sideways, π/2 straight up, -π/2 straight down, and between them it slants.
   // pitch: how far up or down the swing points, so that it goes through the target. yaw: where the body turns to.
+  // cross: 1 for the cross slice of a knee slide, where each arm cuts across to the other side. A target beside you gets a side slice.
   // It follows you and the target while you hold, and stays as it is from the moment you let go.
   sliceNow() {
     const hand = this.reachingHand(), t = this.slashTarget, soon = Math.max(SLASH.near, this.speed * 0.45), spot = hand || (t && t.dist < soon ? t.point : null);
     const at = this.pointAt(spot), climb = this.grounded ? 0 : ratio(this.speed, ...SLASH.tiltSpeed);
     // How steeply you fly decides the tilt. The slower you go, the more the target's height does.
     const steep = lerp(spot ? at.rise : 0, Math.atan2(this.vel.y, this.speedXZ), climb), tilt = Math.sign(steep) * Math.PI / 2 * ratio(Math.abs(steep), ...SLASH.tilt.map(THREE.MathUtils.degToRad));
-    return { side: this.slashSide, tilt: this.grounded ? tilt * 0.4 : tilt, pitch: at.pitch, yaw: at.yaw };
+    if (this.sliding) { const beside = spot ? angle(this.landDir, dir(flat(spot.clone().sub(this.pos)))) : 0, turn = this.crossing ? 6 : -6; this.crossing = !(beside > SLASH.slideSide + turn && beside < 180); return { side: this.slashSide, tilt: this.crossing ? 0 : tilt * 0.3, pitch: at.pitch, yaw: at.yaw, cross: +this.crossing }; }
+    return { side: this.slashSide, tilt: this.grounded ? tilt * 0.4 : tilt, pitch: at.pitch, yaw: at.yaw, cross: 0 };
   }
   // Turned toward a spot, or left as you are with none. Always out ahead of the camera, never back toward it.
   pointAt(spot) {
@@ -430,18 +432,20 @@ export class Player {
     const most = SLASH.yaw, turn = away <= most ? away : most * (180 - away) / (180 - most), rise = to.length() < 0.3 ? 0 : Math.atan2(to.y, Math.max(out, 0.8)); // something behind you doesn't swing you round and back
     return { yaw: yawOf(turn < 0.1 ? l : rotateTowards(l.clone(), f, deg(turn))), pitch: clamp(rise, -deg(SLASH.pitch), deg(SLASH.pitch)), rise };
   }
-  easeSlice(want, k) { const s = this.slice; s.side = want.side; for (const n of ['tilt', 'pitch']) s[n] += (want[n] - s[n]) * k; s.yaw += Math.atan2(Math.sin(want.yaw - s.yaw), Math.cos(want.yaw - s.yaw)) * k; }
+  easeSlice(want, k) { const s = this.slice; s.side = want.side; for (const n of ['tilt', 'pitch', 'cross']) s[n] += (want[n] - s[n]) * k; s.yaw += Math.atan2(Math.sin(want.yaw - s.yaw), Math.cos(want.yaw - s.yaw)) * k; }
   // Bends a swing that's already going toward what it really hit.
   aimSlice(point) { if (this.attacking && point) this.sliceGoal = { ...this.slice, ...this.pointAt(point) }; }
+  // On your knees only the upper body can swing far round, so the legs keep sliding the way you go.
+  slideYaw(yaw) { const f = V(0, 0, -1).applyQuaternion(this.base), at = Math.atan2(-f.x, -f.z), off = Math.atan2(Math.sin(yaw - at), Math.cos(yaw - at)), most = THREE.MathUtils.degToRad(SLASH.slideTurn); return at + clamp(off, -most, most); }
   // Turns the body for a cut. That's only how you're seen: how you move goes on from `base`, so aiming a cut never steers you.
   faceCut() {
-    this.slice.was = { tilt: this.slice.tilt, pitch: this.slice.pitch }; // the figure glides between steps
+    this.slice.was = { tilt: this.slice.tilt, pitch: this.slice.pitch, cross: this.slice.cross }; // the figure glides between steps
     this.base = this.rot.clone(); const on = (this.primed || this.attacking) && !this.wallRun && !this.flip && !this.evade; if (!this.primed && !this.attacking) this.sliceGoal = null; if (!on && !this.turned) { this.sliced = false; return; }
     if (on) {
       const held = this.primed && !this.attacking, want = held || !this.sliced ? this.sliceNow() : this.sliceGoal; // a tap has had no wind-up, so it takes its direction at once
       if (want) this.easeSlice(want, this.sliced ? SLASH.follow : 1); this.sliced = true;
     } else this.sliced = false;
-    this.rot.copy(this.prevRot).slerp(on ? new THREE.Quaternion().setFromAxisAngle(UP, this.slice.yaw) : this.base, this.attacking ? SLASH.swingIn : SLASH.turnIn);
+    this.rot.copy(this.prevRot).slerp(on ? new THREE.Quaternion().setFromAxisAngle(UP, this.sliding ? this.slideYaw(this.slice.yaw) : this.slice.yaw) : this.base, this.attacking ? SLASH.swingIn : SLASH.turnIn);
     if (!on && this.rot.angleTo(this.base) < 0.04) { this.rot.copy(this.base); this.turned = null; } else this.turned = this.rot.clone();
   }
   // What you're obviously going for: near, and close to where you look. From behind it's the neck, unless something else is much closer.
