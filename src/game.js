@@ -136,7 +136,8 @@ export class Game {
       s.off = to.addScaledVector(p.vel, -k); // how far off the path runs, up or sideways
       s.near = d; s.t = t; s.front = Math.max(t.in(came).z, t.in(p.pos).z) < t.local.nape.z - 0.6 && p.vel.dot(t.forward) <= 0.4 * p.speed || Game.faceOn(t, p.vel);
     } }
-    const neck = !p.twoHanded && !this.swing.glanced && reached.find((x) => x.part === 'nape' && x.t.contact <= 0); if (neck && p.slash > HANDS.late) { this.swing.glanced = true; this.emit('glance', { titan: neck.t, point: neck.t.point('nape').clone(), dir: dir(p.vel) }); }
+    { const s = this.swing, neck = !p.twoHanded && !s.glanced && reached.find((x) => x.part === 'nape' && x.t.contact <= 0); if (neck) s.scraped = neck.t; // one axe reached a neck. It only scratches it, unless the other hand comes free in time
+      if (s.scraped && !s.glanced && !s.hit && !s.scraped.dead && !p.twoHanded && p.slash > SLASH.lands + 0.02) { s.glanced = true; this.emit('glance', { titan: s.scraped, point: s.scraped.point('nape').clone(), dir: dir(p.vel) }); } }
     const c = reached.filter((x) => can(x.part) && x.t.contact <= 0).sort((a, b) => this.closer(a.t)(a, b))[0]; if (c) { const w = this.passes.find((x) => x.t === c.t && x.part === c.part); this.land(c.t, c.part, w && this.time - w.at <= SLASH.late + 0.011 + frames / 60 ? Math.max(speed, w.speed) : speed); }
   }
   // Could this part be cut from where you are now?

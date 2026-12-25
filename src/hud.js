@@ -13,7 +13,7 @@ const HINTS = [
   { id: 'run', text: () => `Hold ${K('forward')} to run off the wall` },
   { id: 'hook', text: () => `When a green mark shows, hold ${K('hookL')} or ${K('hookR')} to shoot a hook there` },
   { id: 'stop', text: () => `While hooked, hold ${K('stop')} to stop reeling and swing` },
-  { id: 'slash', text: () => `Come in from behind. Hold ${K('slash')}, then let go when the ring on its neck turns red` },
+  { id: 'slash', text: () => `Come in from behind with both hands free. Hold ${K('slash')}, then let go when the ring on its neck turns red` },
 ];
 // The same, by thumb.
 const thumbs = () => document.body.classList.contains('touch');
@@ -38,7 +38,7 @@ export class Hud {
   flash(id) { const e = $(id); e.classList.remove('flash'); void e.getBoundingClientRect(); e.classList.add('flash'); }
   react(e, game) {
     const cut = { knee: 'It can’t walk', eyes: 'It can’t see you', evade: 'It can’t use that hand' }[e.type]; if (cut || e.type === 'kill') { $('shout').className = ''; if (cut) this.effects.hit(e.type, 'cut', cut); else this.effects.hit(e.rank, e.rank, `+${e.points.toLocaleString('en-US')}`, e.streak, e.great); } else if (e.type === 'miss') this.shout('Missed', e.why, 'bad quiet'); else if (e.type === 'escape' && !e.dropped) this.shout('You Broke Free', '', 'fine'); else if (e.type === 'grabbed') this.shout('Grabbed', '', 'bad'); else if (e.type === 'stun') this.shout('You’re Stunned', '', 'bad held'); else if (e.type === 'up') { if ($('shout').classList.contains('held')) $('shout').className = ''; } else if (e.type === 'dead') this.shout('Eaten', '', 'bad');
-    else if (e.type === 'nohook') this.flash(e.side ? 'markR' : 'markL'); else if (e.type === 'nohands') this.tip('Both hands are on ropes. Let go of a hook to swing'); else if (e.type === 'noburst') { if (e.ground) this.tip('You can only burst in the air'); else this.flash('burst'); }
+    else if (e.type === 'nohook') this.flash(e.side ? 'markR' : 'markL'); else if (e.type === 'slash') { if (this.tied) { $('tip').className = ''; this.tied = false; } } else if (e.type === 'nohands') { this.tied = true; this.tip('Both hands are on ropes. Let go of a hook to swing'); } else if (e.type === 'noburst') { if (e.ground) this.tip('You can only burst in the air'); else this.flash('burst'); }
     if (e.type === 'burst' && ['up', 'down'].includes(e.key) && !this.quiet) { $('burst').classList.add('known'); try { localStorage.setItem('aot.burst', 1); } catch { /* private mode */ } } // its keys show until you've used it
     if (this.lesson) return;
     if (e.type === 'release' && this.hint === 2 && thumbs()) this.nextHint();
