@@ -22,7 +22,7 @@ export class Hud {
   note(t) { const e = $('note'); e.textContent = t; e.className = ''; void e.offsetWidth; e.className = 'on'; }
   flash(id) { const e = $(id); e.classList.remove('flash'); void e.getBoundingClientRect(); e.classList.add('flash'); }
   react(e, game) {
-    if (e.type === 'kill') this.shout(e.label, `+${e.points.toLocaleString('en-US')}`, 'good'); else if (e.type === 'miss') this.shout('Missed', e.why, 'bad'); else if (e.type === 'knee') this.shout('Knee Cut', 'It can’t walk', 'fine'); else if (e.type === 'evade') this.shout('Hand Cut', 'You slipped the grab', 'fine'); else if (e.type === 'escape') this.shout('You Broke Free', '', 'fine'); else if (e.type === 'grabbed') this.shout('Grabbed', Number.isFinite(game.escapeAt) ? 'You’ll break free this time' : 'You can’t break free', 'bad'); else if (e.type === 'dead') this.shout(e.how === 'eaten' ? 'Eaten' : 'Crushed', '', 'bad');
+    if (e.type === 'kill') this.shout(e.label, `+${e.points.toLocaleString('en-US')}`, 'good'); else if (e.type === 'miss') this.shout('Missed', e.why, 'bad'); else if (e.type === 'knee') this.shout('Heel Cut', 'It can’t walk', 'fine'); else if (e.type === 'eyes') this.shout('Eyes Cut', 'It can’t see you', 'fine'); else if (e.type === 'evade') this.shout('Hand Cut', 'You slipped the grab', 'fine'); else if (e.type === 'escape') this.shout('You Broke Free', '', 'fine'); else if (e.type === 'grabbed') this.shout('Grabbed', Number.isFinite(game.escapeAt) ? 'You’ll break free this time' : 'You can’t break free', 'bad'); else if (e.type === 'dead') this.shout(e.how === 'eaten' ? 'Eaten' : 'Crushed', '', 'bad');
     else if (e.type === 'nohook') this.flash(e.side ? 'markR' : 'markL'); else if (e.type === 'noburst') this.flash('burst'); else if (e.type === 'noslash' && !game.player.grabbed) this.tip('You can only slash in the air');
     if (e.type === 'attach' && this.hint === 1 && e.point.distanceTo(game.player.pos) > 8) this.nextHint(); if (e.type === 'slash' && this.hint === 3 && this.last.hint === 'slash') this.nextHint();
   }
@@ -36,8 +36,8 @@ export class Hud {
     cam.updateMatrixWorld();
     // One mark per hook, where it would land. Brackets when it will reach, a small cross when it won't.
     this.marks.forEach((m, i) => { const a = p.aim[i], idle = p.hooks[i].state === 'idle' && !p.grabbed && !game.over; let on = idle && a.ok; if (on && p.input && !p.input.split) m.style.transform = `translate(${w / 2}px,${h / 2}px)`; else on = on && this.place(m, a.point, cam, w, h); m.classList.toggle('on', !!on); m.classList.toggle('far', !a.inRange); m.classList.toggle('flesh', !!a.titan); });
-    // The nape frame is solid red when you're behind it and fast enough. Knees only show while your blades are ready.
-    let near = game.over || p.grabbed ? null : p.nearestTitan(); const knee = near && near.part !== 'nape'; if (knee && !p.primed) near = null;
+    // The nape frame is solid red when you're behind it and fast enough. Heels and eyes only show while your blades are ready.
+    let near = game.over || p.grabbed ? null : p.nearestTitan(); if (near && near.part !== 'nape' && !p.primed) near = { ...near, part: 'nape' }; const knee = near && near.part !== 'nape';
     const front = near && !knee && near.titan.in(p.pos).z < near.titan.local.nape.z - 0.6, show = near && this.place($('nape'), near.titan.point(near.part), cam, w, h); this.cls('nape', 'on', !!show); if (show) { this.cls('nape', 'front', !!front); this.cls('nape', 'knee', !!knee); } if (show) this.cls('nape', 'fast', !front && p.speed >= (near.part === 'nape' ? SLASH.napeSpeed : SLASH.kneeSpeed));
     this.finder(alive, p, cam, w, h, game); this.cls('grip', 'on', !!p.grabbed);
     if (p.gas && p.hooked) { this.reeled += dt; if (this.hint === 2 && this.reeled > 0.6) this.nextHint(); }

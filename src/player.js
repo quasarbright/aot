@@ -50,7 +50,7 @@ export class Player {
     this.tank = BURST.tank; this.tankDrain = 0; this.tankWait = 0;
     this.burst = null; this.burstTurn = null; this.burstAnim = 0; this.burstAt = -9; this.tap = { key: null, at: -9 }; this.burstKind = 0;
     this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.wallEntered = false; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
-    this.primed = false; this.slash = -1; this.slashSide = -1; this.slashSpeed = 0; this.slashTarget = null;
+    this.primed = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = -1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false, false]; this.heldSlash = false; this.slashDrops = false;
     this.gas = false; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
@@ -458,6 +458,7 @@ export class Player {
   releaseSlash() {
     this.slashTarget = this.nearestTitan();
     this.slashDrops = !!this.slashTarget && this.facingTitan(this.slashTarget.titan); // lets go of hooks
+    this.slashGap = this.time - this.releasedAt; this.releasedAt = this.time;
     this.slash = 0; this.slashSpeed = this.lastVel.length(); this.slashVel = this.lastVel.clone();
     this.emit('slash');
   }
@@ -473,7 +474,8 @@ export class Player {
     let best = null;
     for (const titan of this.world.titans) {
       if (titan.dead) continue;
-      for (const part of ['nape', 'kneeL', 'kneeR']) {
+      const front = titan.in(this.pos).z < titan.local.eyes.z;
+      for (const part of front ? (titan.blind > 0 ? ['nape'] : ['nape', 'eyes']) : titan.down ? ['nape'] : ['nape', 'calfL', 'calfR']) {
         const p = titan.point(part), d = p.distanceTo(this.pos);
         if (d < SLASH.range && (!best || d < best.dist)) best = { titan, part, dist: d, point: p, side: this.side.dot(p.clone().sub(this.pos)) < 0 ? -1 : 1 };
       }
@@ -667,7 +669,7 @@ export class Player {
   // --- being caught ---------------------------------------------------------------------------------
   startEvade() { // a slash at the instant of a grab cuts the hand and carries you through
     const v = (this.slashVel || this.vel).clone();
-    this.evade = { t: 0, v }; this.dropHooks(); this.burst = this.burstTurn = null; this.primed = false; this.slash = -1;
+    this.evade = { t: 0, v }; this.dropHooks(); this.burst = this.burstTurn = null; this.primed = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1;
     if (v.lengthSq() > 1) this.rot.copy(lookRotation(v));
     this.emit('evade');
   }
@@ -682,7 +684,7 @@ export class Player {
   grab(by) {
     this.dropHooks(); this.hooks.forEach((h) => { h.state = 'idle'; });
     this.grabbed = by; this.vel.set(0, 0, 0); this.accel.set(0, 0, 0);
-    this.burst = this.burstTurn = this.jump = this.landing = this.wallStop = this.wallJump = null; this.wall = WALL.none; this.primed = false; this.slash = -1; this.gas = false; this.tankDrain = 0;
+    this.burst = this.burstTurn = this.jump = this.landing = this.wallStop = this.wallJump = null; this.wall = WALL.none; this.primed = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.gas = false; this.tankDrain = 0;
     this.emit('grabbed');
   }
   letGo() { this.grabbed = null; this.grounded = false; this.vel.set(0, 0, 0); this.next.copy(this.pos); this.emit('freed'); }

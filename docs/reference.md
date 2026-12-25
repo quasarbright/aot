@@ -60,6 +60,11 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Noticing you | builds up over a few seconds, slower from behind | same | |
 | Big turn on the spot | at most every 2 seconds | same | |
 | Hand follows you for | the whole swing | the first 0.55 | Flying straight gets you caught, a burst in the windup saves you |
+| Bite | when you're within 3.9 of the mouth, once it has noticed you | within 3.4 even if it hasn't noticed you, with half a second of warning | My ask: going near its mouth should get you bitten |
+| Heel cut | falls to a knee for 30, still grabs in front | same, from the back of the knee down to the heel | |
+| Hand cut | release within 6 frames of the grab, 15 to heal | same, but not if you slashed in the last 0.5 | Mashing slash shouldn't work |
+| Eye cut | none | holds its face for 1.2, then swings blind for 7 | My ask |
+| Time held when you can't break free | 4.6 | 2.6 | Nothing to do but wait |
 | Rest between grabs | 1.5 | 1.5 | |
 | Cutting the nape from the front | the head blocks it | not allowed | |
 | Time held before being eaten | 4.6 | 4.6 | |

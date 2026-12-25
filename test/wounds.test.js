@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { V, fresh, run, has, pass } from './help.js';
+import { TITAN } from '../src/config.js';
+
+// Holds you still at a spot beside or in front of a titan's mouth, wherever the mouth goes at first.
+const hang = (dx, dy, dz, alert = 0) => { const g = fresh(), t = g.addTitan(V(0, 0, 85), 0), p = g.player; t.alert = alert; const m = t.point('mouth').clone(); p.reset(m.add(V(dx, dy, dz))); const at = p.pos.clone(), log = []; for (let i = 0; i < 120 && !g.over && !p.grabbed; i++) { p.pos.copy(at); p.vel.set(0, 0, 0); log.push(...run(g, 1).map((e) => ({ ...e, time: i / 50 }))); } return { g, t, log }; };
+test('Hanging near a titan’s mouth gets you bitten, even before it has noticed you', () => { for (const [x, y, z] of [[0, 0, -1.5], [0, 0, -2.5], [1.2, 0, -1.8], [-1.2, 0.5, -1.8], [0, -1.2, -1.6], [0, 1, -1.6]]) { const { g, log } = hang(x, y, z); assert.equal(log.find((e) => e.type === 'attack')?.kind, 'bite', `${x},${y},${z}`); assert.equal(g.over?.how, 'eaten', `not bitten at ${x},${y},${z}`); } });
+test('A bite gives half a second of warning', () => { const { log } = hang(0, 0, -1.8); assert.ok(log.find((e) => e.type === 'dead') && g0(log) >= 0.5, String(g0(log))); });
+const g0 = (log) => { let n = 0, a = -1; for (const e of log) if (e.type === 'attack') a = e.time; for (const e of log) if (e.type === 'dead') n = e.time; return n - a; };
+test('Coming at the neck from behind never sets off a bite', () => { for (const speed of [22, 30, 40, 55]) for (const dx of [-1.4, 0, 1.4]) { const { log } = pass({ speed, dx }); const kill = log.findIndex((e) => e.type === 'kill'); assert.ok(kill >= 0, `${speed}`); assert.ok(!log.slice(0, kill).some((e) => e.type === 'attack' && e.kind === 'bite'), `bitten at ${speed}`); } });
+
+// Flies at a part of the face from the front, or the leg from behind, and lets go of slash just before.
+const cut = (part, { speed = 28, frames = 4, prep = () => {} } = {}) => { const g = fresh(), t = g.addTitan(V(0, 0, 85), 0), p = g.player, s = part === 'eyes' ? -1 : 1; prep(t); t.alert = 0; const at = t.point(part).clone(), time = 14 / speed; p.reset(at.clone().add(V(0, 0, s * 14))); p.vel.set(0, 6.5 * time, -s * speed); g.events.length = 0; let held = true; const log = run(g, 60, () => { held = held && p.pos.distanceTo(t.point(part)) - 1.5 > speed * frames / 60; return { slash: held, look: V(0, 0, -s) }; }); return { g, t, log }; };
+test('Cutting the eyes blinds a titan, and it sees again later', () => {
+  const { g, t, log } = cut('eyes'); assert.ok(has(log, 'eyes')); assert.ok(t.blind > 0 && !t.dead); g.player.reset(V(0, 60, 200)); const seen = new Set(); let swings = 0;
+  for (let i = 0; i < 50 * 12; i++) { g.player.pos.set(0, 60, 200); seen.add(t.state); for (const e of run(g, 1)) if (e.kind === 'swipe') swings++; if (t.blind > TITAN.flail) assert.equal(t.activeHand, null); }
+  for (const s of ['clutch', 'flail', 'idle']) assert.ok(seen.has(s), s); assert.ok(swings >= 2, `${swings} swings`); assert.equal(t.blind, 0); assert.ok(!t.aggro);
+});
+test('A second eye cut doesn’t start the wait again', () => { const g = fresh(), t = g.addTitan(V(0, 0, 85), 0); assert.ok(t.hurtEyes()); run(g, 50); const left = t.blind; assert.equal(t.hurtEyes(), false); assert.equal(t.blind, left); });
+test('An eye cut stops a bite', () => { const g = fresh(), t = g.addTitan(V(0, 0, 85), 0), p = g.player; p.reset(t.point('mouth').clone().add(V(0, 0, -1.8))); run(g, 5); assert.equal(t.attack?.kind, 'bite'); t.hurtEyes(); for (let i = 0; i < 40; i++) { p.pos.copy(t.point('mouth')).add(V(0, 0, -1)); run(g, 1); } assert.ok(!g.over); });
+test('Cutting the back of the heel or low calf brings it down on its knee', () => { for (const part of ['calfL', 'calfR', 'kneeR']) { const { t, log, g } = cut(part, { speed: 25 }); assert.ok(has(log, 'knee'), part); assert.ok(t.down); run(g, 60); assert.equal(['kneel', 'attack', 'eat'].includes(t.state), true, t.state); } });
+test('A downed titan stays down while blind, and a blind one falls without getting its sight back', () => {
+  for (const first of ['Knee', 'Eyes']) { const g = fresh(V(0, 60, 200)), t = g.addTitan(V(0, 0, 85), 0); if (first === 'Knee') { t.hurtKnee('L'); run(g, 80); t.hurtEyes(); } else { t.hurtEyes(); run(g, 80); t.hurtKnee('L'); } const at = t.pos.clone(); run(g, 75); assert.equal(t.state, 'flail', first); assert.ok(t.down); run(g, 100); assert.ok(t.pos.distanceTo(at) < 1.5); for (let i = 0; i < 50 * 40; i++) { g.player.pos.set(0, 60, 200); run(g, 1); } assert.ok(!t.down && t.blind === 0 && t.injured.knee === 0); }
+});
+test('With both hands cut it can’t grab, blind or not', () => { for (const blind of [false, true]) { const g = fresh(V(0, 1.03, 79)), t = g.addTitan(V(0, 0, 85), 0); t.alert = 100; t.hurtHand('L'); t.hurtHand('R'); if (blind) t.hurtEyes(); for (let i = 0; i < 400; i++) { assert.equal(t.activeHand, null); run(g, 1); if (g.over) break; } assert.ok(!g.player.grabbed); } });
+test('Hurting the titan that holds you makes it drop you', () => { for (const how of ['hurtEyes', 'hurtKnee', 'hurtHand']) { const g = fresh(V(0, 1.03, 78)), t = g.addTitan(V(0, 0, 85), 0), p = g.player; for (let i = 0; i < 600 && !p.grabbed; i++) run(g, 1); assert.ok(p.grabbed); t[how](p.grabbed.side); run(g, 2); assert.ok(!p.grabbed, how); assert.ok(!g.over); } });
+test('Slashing just as the hand arrives cuts it, but mashing slash doesn’t', () => {
+  const stand = (how) => { let cuts = 0, grabs = 0; for (let k = 0; k < 8; k++) { const g = fresh(V(0, 9 + k * 0.4, 78)), t = g.addTitan(V(0, 0, 85), 0), p = g.player; t.alert = 100; for (let i = 0; i < 200; i++) { p.pos.y = 9 + k * 0.4; p.pos.x = 0; p.pos.z = 78; p.vel.set(0, 0, 0); const h = t.activeHand, near = h && p.pos.distanceTo(t.hand(h)) < 3; const log = run(g, 1, () => ({ slashTap: how(i, near), look: V(0, 0, 1) })); if (has(log, 'evade')) { cuts++; assert.ok(t.injured.L > 0 || t.injured.R > 0); break; } if (p.grabbed || g.over) { grabs++; break; } } } return { cuts, grabs }; };
+  let done = false; const timed = stand((i, near) => near && !done), mashed = stand((i) => i % 5 === 0); assert.ok(timed.cuts >= 5, JSON.stringify(timed)); assert.ok(mashed.cuts <= 1, JSON.stringify(mashed));
+});
+test('A blind titan’s swings are dangerous but not aimed, and only a swinging hand catches', () => {
+  let caught = 0, n = 0; for (const y of [4, 7, 13]) for (let s = 0; s < 16; s++) { n++; const g = fresh(V((s % 5) - 2, y, 79)), t = g.addTitan(V(0, 0, 85), 0), p = g.player, at = p.pos.clone(); for (let k = 0; k < s * 3; k++) t.rand(); t.hurtEyes(); for (let i = 0; i < 400; i++) { p.pos.copy(at); p.vel.set(0, 0, 0); const w = t.swipe; run(g, 1); if (p.grabbed) { caught++; assert.ok(w && w.t > 0.45, 'no swing'); break; } } }
+  assert.ok(caught > n * 0.05 && caught < n * 0.5, `${caught} of ${n}`);
+});

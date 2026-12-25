@@ -31,6 +31,7 @@ export const SLASH = {
   minHeight: 1.25,
   releaseTime: 0.28,       // how long the cut itself lasts
   napeFrames: 14, kneeFrames: 8, evadeFrames: 6, // 60ths of a second after release
+  eyeFrames: 12, evadeGap: 0.5, // no hand cut if you slashed just before, so mashing doesn't work
   napeSpeed: 20, kneeSpeed: 15,
   range: 30,
 };
@@ -47,7 +48,9 @@ export const TITAN = {
   attackCooldown: 1.5, turnCooldown: 2, walkCooldown: 2, lead: 0.85, // aims at where you'll be this long after the reach begins
   alertLimit: 50, forgetHidden: 3.3, forgetBlocked: 4.2, // how it notices and forgets you
   handHeals: 15, kneeHeals: 30,
-  eatTime: 5.417 * 0.85,
+  eatTime: 5.417 * 0.85, eatFast: 2.6, // a grab you can't break ends sooner
+  biteWindup: 0.5, biteCooldown: 1.5, // head back and mouth open, then it snaps
+  clutch: 1.2, flail: 7, // after an eye cut: holding its face, then swinging blind
 };
 
 export const SPAWN = { max: 6, maxWait: 80, minWait: 10, killsToMin: 15 };

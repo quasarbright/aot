@@ -5,6 +5,7 @@ import { V, UP, clamp, clamp01, lerp, ratio, dir, flat, angle, THREE } from './m
 import { TICK, TITAN, SLASH } from './config.js';
 import { closestOnSegment } from './world.js';
 import { clear } from './city.js';
+import { injuryPose } from './art/poses.js';
 
 export const BODY = {
   hip: 0.95, thigh: 3.95, shin: 3.95, ankle: 0.55, spine: 3.9, shoulder: 1.6, shoulderDrop: 0.1,
@@ -45,6 +46,7 @@ export function solvePose(p) {
   const head = (v) => rotY(rotZ(rotX(v, -p.pitch * 0.55 - p.headPitch), p.roll * 0.5 + p.headRoll), p.twist + p.headYaw).add(j.chest);
   j.neck = head(V(0, B.neck, -0.15)); j.headTop = head(V(0, B.neck + B.head, -0.3));
   j.mouth = head(V(0, B.neck + 0.35, -1.15)); j.face = head(V(0, B.neck + 0.8, -1.4));
+  j.eyes = head(V(0, B.neck + 0.72, -1.0));
   j.nape = torso(V(0, B.spine + 0.85, 0.75));
   for (const [s, k] of [['L', -1], ['R', 1]]) {
     const sh = j['shoulder' + s] = torso(V(k * B.shoulder, B.spine - B.shoulderDrop, 0));
@@ -56,6 +58,7 @@ export function solvePose(p) {
     const hip = j['hip' + s] = rotY(V(k * B.hip, -0.3, 0), p.twist * 0.3).add(j.pelvis);
     const foot = p['foot' + s], leg = reach(hip, V(foot.x, foot.y + B.ankle, foot.z), B.thigh, B.shin, V(k * 0.12, 0, -1));
     j['knee' + s] = leg.mid; j['ankle' + s] = leg.end;
+    j['calf' + s] = leg.mid.clone().lerp(leg.end, 0.7).add(V(0, 0, 0.45));
     const drop = foot.y > 0.1 ? -0.25 : -0.22;
     j['heel' + s] = leg.end.clone().add(V(0, drop, 0.55)); j['toe' + s] = leg.end.clone().add(V(k * 0.15, foot.y > 0.6 ? -0.6 : drop, -1.6));
   }
@@ -74,8 +77,8 @@ export class Titan {
     this.pos = pos.clone(); this.yaw = yaw; this.prevPos = pos.clone(); this.prevYaw = yaw;
     this.pose = restPose(); this.local = solvePose(this.pose); this.prevLocal = this.local;
     this.state = 'idle'; this.t = 0; this.speed = 0; this.phase = 0; this.walkRatio = 0.7 + 0.3 * rand();
-    this.clock = { attack: 0, turn: 0, walk: 0.5 }; this.alert = 0; this.hiddenFor = 0; this.blockedFor = 0;
-    this.injured = { L: 0, R: 0, knee: 0 }; this.dead = false; this.gone = false; this.deadFor = 0;
+    this.clock = { attack: 0, bite: 0, turn: 0, walk: 0.5 }; this.alert = 0; this.hiddenFor = 0; this.blockedFor = 0;
+    this.injured = { L: 0, R: 0, knee: 0 }; this.blind = 0; this.down = false; this.swipe = null; this.eatAt = TITAN.eatTime; this.dead = false; this.gone = false; this.deadFor = 0;
     this.attack = null; this.path = null; this.holding = null; this.bump = 0; this.contact = 0;
     this.events = []; this.sway = rand() * 9; this.refresh();
   }
@@ -102,6 +105,12 @@ export class Titan {
   toLocal(bone, p) { return p.clone().applyMatrix4(this.boneFrame(bone).invert()); }
   toWorld(bone, p) { return p.clone().applyMatrix4(this.boneFrame(bone)); }
 
+  // What it goes back to when it's done with something: hurt parts come first.
+  settle() {
+    this.attack = null; this.swipe = null;
+    if (this.blind > TITAN.flail) this.go('clutch'); else if (this.blind > 0) { this.swipeIn = 0.2 + this.rand() * 0.6; this.lurch = 0; this.go('flail'); }
+    else if (this.down && this.injured.knee > 0) this.go('kneel'); else if (this.down) { this.down = false; this.go('rise'); } else this.go('idle');
+  }
   emit(type, data = {}) { this.events.push({ type, titan: this, ...data }); }
   go(state) { this.state = state; this.t = 0; }
 
@@ -114,16 +123,18 @@ export class Titan {
     if (this.dead) this.tickDead(dt);
     else {
       const alive = player && !player.dead;
-      if (this.injured.knee > 0 && this.state !== 'fall' && this.state !== 'kneel' && this.state !== 'rise') this.go('fall');
+      if (this.state !== 'fall') this.injured.knee = Math.max(0, this.injured.knee - dt);
+      this.blind = Math.max(0, this.blind - dt);
       switch (this.state) {
-        case 'fall': this.speed = 0; if (this.t > 0.75) this.go('kneel'); break;
+        case 'fall': this.speed = 0; if (this.t > 1) this.settle(); break;
         case 'kneel':
-          this.injured.knee -= dt; if (this.injured.knee <= 0) { this.injured.knee = 0; this.go('rise'); }
-          if (alive) this.tryAttack(player);
+          if (this.injured.knee <= 0) this.settle(); else if (alive) { if (!this.tryBite(player)) this.tryAttack(player); }
           break;
-        case 'rise': if (this.t > 1.5) this.go('idle'); break;
+        case 'clutch': this.speed = lerp(this.speed, 0, 0.1); if (this.blind <= TITAN.flail) { this.swipeIn = 0.2 + this.rand() * 0.5; this.lurch = 0; this.go('flail'); } break;
+        case 'flail': this.tickFlail(others, dt); break;
+        case 'rise': if (this.t > 1.9) this.settle(); break;
         case 'attack': this.speed = lerp(this.speed, 0, 0.1); this.tickAttack(player, dt); break;
-        case 'eat': this.speed = 0; if (this.t > 5.417 || !this.holding) { this.holding = null; this.clock.attack = TITAN.attackCooldown * 1.5; this.go('idle'); } break;
+        case 'eat': this.speed = 0; if (this.t > 5.417 || !this.holding) { this.holding = null; this.clock.attack = TITAN.attackCooldown * 1.5; this.settle(); } break;
         case 'turn': this.yaw += this.turnBy * dt / TITAN.turnTime * (Math.PI / 2) * Math.sin(Math.PI * clamp01(this.t / TITAN.turnTime)); this.speed = 0; if (this.t >= TITAN.turnTime) { if (this.aggro) this.clock.turn = TITAN.turnCooldown; this.go('idle'); } break;
         default: this.roam(alive ? player : null, others, dt);
       }
@@ -147,9 +158,36 @@ export class Titan {
     else if (!this.hiddenFor || this.aggro) this.alert = clamp(this.alert + 1.2 * (20 * near + 10 * side + 15 * hooked) * dt, 0, 100);
   }
 
+  // Blind: staggers about and swings at places where you might be. It never aims.
+  tickFlail(others, dt) {
+    const r = this.rand;
+    if (this.blind <= 0) { this.alert = 0; this.settle(); return; }
+    if (this.down) this.speed = 0;
+    else {
+      if ((this.lurch -= dt) <= 0) { this.lurch = 0.6 + r() * 1.6; this.lurchTo = this.yaw + (r() - 0.5) * 2.6; this.lurchSpeed = r() < 0.35 ? 0 : TITAN.chaseSpeed * (0.4 + 0.6 * r()); }
+      this.yaw += clamp(this.lurchTo - this.yaw, -1.1 * dt, 1.1 * dt); this.speed += clamp(this.lurchSpeed - this.speed, -5 * dt, 5 * dt); this.move(others, dt, true);
+    }
+    const s = this.swipe;
+    if (s) { s.t += dt; if (s.t >= 1.35) { this.swipe = null; this.swipeIn = 0.05 + r() * 0.8; } return; }
+    if ((this.swipeIn -= dt) > 0) return;
+    const free = ['L', 'R'].filter((k) => this.injured[k] <= 0); if (!free.length) { this.swipeIn = 0.5; return; }
+    const side = free[Math.floor(r() * free.length)], k = side === 'L' ? -1 : 1, top = this.down ? 9.5 : 14;
+    this.swipe = { side, t: 0, aim: V(k * (r() * 4 - 1.5), r() < 0.3 ? 1 + r() * 2 : 3 + r() * (top - 3), -2.5 - r() * 4) }; this.emit('attack', { kind: 'swipe' });
+  }
+
+  // Too close to the mouth, whether it had noticed you or not. Only from the front.
+  tryBite(player) {
+    if (this.clock.bite > 0 || player.grabbed || player.evade) return false;
+    const m = this.local.mouth, now = this.in(player.pos), p = this.in(player.pos.clone().addScaledVector(player.vel, player.grounded ? 0 : TITAN.biteWindup + 0.1));
+    if (now.z > m.z || p.z > m.z || (now.distanceTo(m) > 3.4 && (!this.aggro || p.distanceTo(m) > TITAN.reach * 0.55 || now.distanceTo(m) > 9))) return false;
+    this.attack = { kind: 'bite', side: now.x < 0 ? 'L' : 'R', aim: p, hit: false }; this.alert = Math.max(this.alert, TITAN.alertLimit);
+    this.go('attack'); this.emit('attack', { kind: 'bite' }); return true;
+  }
+
   roam(player, others, dt) {
     let goal = null, chase = false;
     if (player) {
+      if (this.tryBite(player)) return;
       this.notice(player, dt);
       if (this.aggro) {
         chase = true; if (this.tryAttack(player)) return;
@@ -234,11 +272,7 @@ export class Titan {
     const front = p.z < 0, both = this.injured.L > 0 && this.injured.R > 0;
     let kind = null;
     if (p.distanceTo(chest) <= R) {
-      const mouth = V(0, this.local.mouth.y, 0);
-      if (front) {
-        if (now.z < this.local.mouth.z && p.distanceTo(mouth) <= R * 0.55) kind = 'bite';
-        else if (!both && now.z < 0) kind = 'grab';
-      } else if (!both && !kneeling) {
+      if (front) { if (!both && now.z < 0) kind = 'grab'; } else if (!both && !kneeling) {
         if (p.distanceTo(chest) > R * 0.8 && Math.abs(p.x) > R * 0.4) kind = 'grab';
         else if (player.speed > 15 && p.distanceTo(nape) <= R * 0.4 && p.y - nape.y <= 2 && p.y - nape.y >= -1) kind = 'nape';
       }
@@ -247,15 +281,15 @@ export class Titan {
     } else if (p.length() <= R * 1.05 && p.y <= 2 && front) kind = !kneeling && Math.hypot(p.x, p.z) < 3.4 ? 'stomp' : both ? null : 'low';
     if (!kind) return false;
     let side = p.x < 0 ? 'L' : 'R';
-    if (kind !== 'bite' && kind !== 'stomp' && this.injured[side] > 0) { if (Math.abs(p.x) > 2) return false; side = side === 'L' ? 'R' : 'L'; }
-    this.attack = { kind, side, aim: p, hit: false, kneeling, from: this.pose['hand' + side].clone() };
+    if (kind !== 'stomp' && this.injured[side] > 0) { if (Math.abs(p.x) > 2) return false; side = side === 'L' ? 'R' : 'L'; }
+    this.attack = { kind, side, aim: p, hit: false, kneeling };
     this.go('attack'); this.emit('attack', { kind });
     return true;
   }
   // Attacks play a windup, then the reference's motion at a giant's pace.
   get swingTime() { return Math.max(0, this.t - TITAN.windup) * TITAN.pace; }
-  get activeHand() { const a = this.attack; return this.state === 'attack' && a.kind !== 'bite' && a.kind !== 'stomp' && this.swingTime > 0.3 && this.swingTime <= 0.67 && this.injured[a.side] <= 0 ? a.side : null; }
-  get biting() { return this.state === 'attack' && this.attack.kind === 'bite' && this.swingTime > 0.22 && this.swingTime <= 0.5; }
+  get activeHand() { const a = this.attack, w = this.swipe; if (w) return this.state === 'flail' && w.t > 0.5 && w.t <= 0.9 && this.injured[w.side] <= 0 ? w.side : null; return this.state === 'attack' && a.kind !== 'bite' && a.kind !== 'stomp' && this.swingTime > 0.3 && this.swingTime <= 0.67 && this.injured[a.side] <= 0 ? a.side : null; }
+  get biting() { return this.state === 'attack' && this.attack.kind === 'bite' && this.t > TITAN.biteWindup + 0.04 && this.t <= TITAN.biteWindup + 0.3; }
   get stomping() { return this.state === 'attack' && this.attack.kind === 'stomp' && this.swingTime >= 0.45 && this.swingTime < 0.75 ? this.attack.side : null; }
   tickAttack(player, dt) {
     const a = this.attack, end = a.kind === 'stomp' ? 1.5 : 1.208;
@@ -263,14 +297,19 @@ export class Titan {
       const want = this.in(player.pos.clone().addScaledVector(player.vel, player.grounded ? 0.1 : Math.max(0.08, TITAN.lead - this.t)));
       a.aim.lerp(want, 1 - Math.pow(0.9, dt * 60)); a.spot = this.out(a.aim);
     } else if (a.spot) a.aim.copy(this.in(a.spot)); // then goes for that place, even while the body still slides
+    if (a.kind === 'bite') { if (this.t > 1.4) { this.clock.bite = TITAN.biteCooldown; this.clock.attack = Math.max(this.clock.attack, 0.5); this.settle(); } return; }
     if (a.kind === 'stomp' && this.swingTime >= 0.6 && !a.hit) { a.hit = true; this.emit('step', { heavy: true }); }
-    if (this.swingTime >= end) { this.clock.attack = TITAN.attackCooldown; const k = a.kneeling; this.attack = null; this.go(k && this.injured.knee > 0 ? 'kneel' : 'idle'); }
+    if (this.swingTime >= end) { this.clock.attack = TITAN.attackCooldown; this.settle(); }
   }
-  hold(player, side) { this.holding = { player, side }; this.attack = null; this.go('eat'); }
+  hold(player, side, eatAt = TITAN.eatTime) { this.holding = { player, side }; this.eatAt = eatAt; this.attack = null; this.swipe = null; this.go('eat'); }
   letGo() { this.holding = null; }
-  hurtHand(side) { this.injured[side] = TITAN.handHeals; this.clock.attack = TITAN.attackCooldown; if (this.state === 'attack' || this.state === 'eat') { this.attack = null; this.holding = null; this.go('idle'); } }
-  hurtKnee(side) { if (this.injured.knee > 0) return false; this.injured.knee = TITAN.kneeHeals; this.kneeSide = side; this.attack = null; this.go('fall'); return true; }
-  kill() { this.dead = true; this.holding = null; this.attack = null; this.wasKneeling = this.injured.knee > 0; this.go('dead'); this.emit('death'); }
+  hurtHand(side) { this.injured[side] = TITAN.handHeals; this.clock.attack = TITAN.attackCooldown; if (this.state === 'attack' || this.state === 'eat' || this.state === 'flail') { this.holding = null; this.settle(); } }
+  hurtKnee(side) { if (this.injured.knee > 0) return false; this.injured.knee = TITAN.kneeHeals; this.kneeSide = side; this.down = true; this.attack = null; this.swipe = null; this.holding = null; this.go('fall'); return true; }
+  hurtEyes() {
+    if (this.blind > 0) return false;
+    this.blind = TITAN.clutch + TITAN.flail; this.attack = null; this.swipe = null; this.holding = null; this.path = null; if (this.state !== 'fall') this.go('clutch'); return true;
+  }
+  kill() { this.dead = true; this.holding = null; this.attack = null; this.swipe = null; this.wasKneeling = this.down; this.go('dead'); this.emit('death'); }
   tickDead(dt) { this.speed = 0; this.deadFor += dt; if (this.deadFor > 9) this.gone = true; if (!this.thud && this.pose.fall > 0.93) { this.thud = true; this.emit('step', { heavy: true }); } }
 
   // --- body ---------------------------------------------------------------------------------------
@@ -288,21 +327,23 @@ export class Titan {
     q.roll = Math.sin(this.sway * 0.8) * 0.025; q.handL.z += Math.sin(ph) * 1.5 * go; q.handR.z -= Math.sin(ph) * 1.5 * go;
     q.headRoll = Math.sin(this.sway * 0.37) * 0.09;
     if (this.state === 'turn') { const s = Math.sin(this.t / TITAN.turnTime * Math.PI); q.footL.y = Math.max(0, Math.sin(this.t / TITAN.turnTime * 2 * Math.PI)) * 0.8; q.footR.y = Math.max(0, -Math.sin(this.t / TITAN.turnTime * 2 * Math.PI)) * 0.8; q.pelvisY -= 0.2 * s; }
-    if (this.aggro && player && !this.dead) { // looks at you
+    if (this.aggro && player && !this.dead && this.blind <= 0) { // looks at you
       const v = this.in(player.pos).sub(this.local.chest);
       q.headYaw = clamp(Math.atan2(-v.x, -v.z), -1.1, 1.1); if (v.z > 0) q.headYaw = clamp(-v.x, -1, 1) * 1.1;
       q.headPitch = clamp(Math.atan2(-(v.y - 1.5), Math.hypot(v.x, v.z)), -0.6, 0.7);
       if (this.in(player.pos).length() < 22) { q.handL.add(V(0.2, 1.1, -1.4)); q.handR.add(V(-0.2, 1.1, -1.4)); }
     }
-    const down = this.state === 'fall' || this.state === 'kneel' || (this.attack && this.attack.kneeling) || (this.state === 'eat' && this.injured.knee > 0) || (this.dead && this.wasKneeling);
+    const down = this.dead ? this.wasKneeling : this.down;
     if (down) { q.pelvisY = 4.7; q.footL.set(-1.35, 0, 3.1); q.footR.set(1.35, 0, 3.1); q.pitch = 0.2; q.handL.y -= 3.2; q.handR.y -= 3.2; rate = 0.1; }
     if (this.state === 'attack') this.animateAttack(q, handRate, (r) => { rate = r; });
     if (this.state === 'eat' && this.holding) {
-      const s = this.holding.side, m = this.t > TITAN.eatTime - 0.7 ? 1 : 0;
+      const s = this.holding.side, m = this.t > this.eatAt - 0.7 ? 1 : 0;
       const mouth = this.local.mouth, x = s === 'L' ? -1 : 1;
       q['hand' + s] = V(x * (m ? 0.35 : 0.9), mouth.y - (m ? 0.5 : 1.0), mouth.z - (m ? 0.9 : 2.6)); q.headPitch = 0.15; q.headYaw = 0; q.jaw = m || 0.25; handRate[s] = 0.06; q.curl = 1.1;
     }
     for (const s of ['L', 'R']) if (this.injured[s] > 0 && !this.dead) { q['hand' + s] = V(s === 'L' ? -2.3 : 2.3, q.pelvisY - 1.9, 0.3); }
+    injuryPose(this, q, handRate, (r) => { rate = r; });
+    if (this.swipe && this.state === 'flail') this.sweepHand(q, handRate);
     if (this.dead) {
       q.fall = clamp01((this.t - 0.25) / 1.6) ** 2; q.handL.set(-2.6, 7.5, 0.6); q.handR.set(2.6, 7.5, 0.6); q.headPitch = 0.4; q.jaw = 0.5; q.headYaw = 0;
       p.fall = q.fall * (this.wasKneeling ? 0.92 : 1); footRate = 0.05;
@@ -311,13 +352,21 @@ export class Titan {
     near(p.handL, q.handL, k(handRate.L)); near(p.handR, q.handR, k(handRate.R)); near(p.footL, q.footL, k(footRate)); near(p.footR, q.footR, k(footRate));
     this.local = solvePose(p);
   }
+  // A blind swing: draws back for half a second, then sweeps across the front.
+  sweepHand(q, handRate) {
+    const { side: s, t, aim } = this.swipe, k = s === 'L' ? -1 : 1, sh = this.local['shoulder' + s];
+    if (t < 0.5) { q['hand' + s] = V(k * 3.4, 1.4, 1.4).add(sh); handRate[s] = 0.22; q.curl = -0.25; } else if (t < 0.9) { const u = (t - 0.5) / 0.4; q['hand' + s] = aim.clone().add(V(k * (2.2 - 4.4 * u), 0, -0.4)); handRate[s] = 0.42; q.curl = 0.6; q.twist = k * (u - 0.5) * 0.7; }
+    const low = clamp01((9.5 - aim.y) / 8.5); q.pitch = Math.max(q.pitch, 0.1 + low); q.pelvisY -= low * (this.down ? 0.8 : 3); q.pelvisZ = low * -0.4;
+  }
   animateAttack(q, handRate, setRate) {
     const a = this.attack, t = this.swingTime, s = a.side, x = s === 'L' ? -1 : 1, aim = a.aim;
     q.headYaw = clamp(Math.atan2(-aim.x, -aim.z), -1, 1);
     if (a.kind === 'bite') {
-      const back = t < 0.18; q.jaw = t < 0.42 ? 1 : 0; setRate(0.28);
-      q.pitch = back ? -0.18 : t < 0.55 ? clamp(0.3 + (13.6 - aim.y) * 0.16, 0.1, 0.95) : 0.1; q.pelvisZ = back ? 0.4 : t < 0.55 ? -1.0 : 0; q.twist = back ? 0 : clamp(-aim.x * 0.12, -0.35, 0.35);
-      q.headPitch = back ? -0.2 : clamp((13.6 - aim.y) * 0.1, -0.5, 0.4); return;
+      const w = this.t, back = w < TITAN.biteWindup, snap = !back && w < TITAN.biteWindup + 0.3, high = 13.6 - (this.down ? 3.9 : 0); q.jaw = w < TITAN.biteWindup + 0.1 ? 1 : 0;
+      setRate(back ? 0.2 : snap ? 0.42 : 0.12);
+      q.pitch = back ? -0.2 : snap ? clamp(0.3 + (high - aim.y) * 0.17, 0, 0.95) : 0.1; q.pelvisZ = back ? 0.5 : snap ? clamp(aim.z + 1.9 + (high - aim.y) * 0.3, -1.9, 0.2) : 0; q.twist = back ? 0 : clamp(-aim.x * 0.22, -0.55, 0.55);
+      if (snap) q.pelvisY += clamp(aim.y - high, 0, 0.5);
+      q.headPitch = back ? -0.3 : snap ? clamp((high - aim.y) * 0.1, -0.5, 0.4) : 0; return;
     }
     if (a.kind === 'stomp') {
       const f = 'foot' + s, r = clamp(Math.hypot(aim.x, aim.z), 0.8, TITAN.reach * 0.715), d = dir(flat(aim));
