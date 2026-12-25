@@ -34,6 +34,7 @@ export class Touch {
   step(p, i, at, dt) {
     if (this.lost && !i.slash) { this.lost = i.slashTap = p.primed = this.tether.slash = false; } // the phone took the finger off Slice, so that's no cut
     this.tether.step(p, i, at, dt); if (this.tether.missed) { const c = document.getElementById('cross'); c.classList.remove('nothing'); void c.getBoundingClientRect(); c.classList.add('nothing'); }
+    const wall = p.wallRun || p.perched || p.leftWall && !p.hooked; for (const f of this.fingers.values()) if (f.middle && (!wall || at - f.middle >= TOUCH.settle)) { if (wall && f.middle < Infinity) i.jumpPressed = true; f.middle = Infinity; } // once, and only if it slid there while you were on the wall
     if (this.held !== !!p.grabbed) { this.held = !!p.grabbed; this.el.classList.toggle('held', this.held); }
   }
   press(id, on, t) { this.input.press(id, on, t); }
@@ -59,7 +60,7 @@ export class Touch {
   }
   move(e, t) {
     const f = this.fingers.get(e.pointerId); if (!f) return;
-    if (f.kind === 'arrow' || f.kind === 'jump') { const d = this.around(e.clientX, e.clientY); if (d.length) { f.dirs = d; this.steer(t); this.draw(); } return; } // crossing the middle keeps you going
+    if (f.kind === 'arrow' || f.kind === 'jump') { const d = this.around(e.clientX, e.clientY); if (d.length) { f.dirs = d; f.middle = null; this.steer(t); this.draw(); } else if (f.kind === 'arrow') f.middle ??= t; return; } // crossing the middle keeps you going
     if (f.kind !== 'aim' && f.kind !== 'slice') return;
     const dx = e.clientX - f.x, dy = e.clientY - f.y; f.far = Math.max(f.far, Math.hypot(e.clientX - f.x0, e.clientY - f.y0));
     if (f.far < TOUCH.slop * (f.kind === 'slice' ? 2 : 1)) return; f.x = e.clientX; f.y = e.clientY;

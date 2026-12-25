@@ -9,6 +9,7 @@ export const TOUCH = {
   burstTap: 0.36, burstHold: 0.26,     // two taps of an arrow: how far apart, and how long the first may last. A little kinder than on keys
   linger: 0.4,            // press jump this soon after an arrow and you keep going that way
   pure: 28,               // within this many degrees of an arrow it's that arrow alone, between two it's both
+  settle: 0.05,           // on a wall, a thumb that slides onto Jump and stays this long jumps. Crossing over it is quicker
   gain: [3, 7], pace: [0.25, 1.4], // aiming, in mouse pixels per screen pixel, for a slow finger and a fast one (px per ms)
 };
 
