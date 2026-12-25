@@ -27,6 +27,7 @@ kbd { display: inline-block; min-width: 32px; padding: 2px 9px 3px; background: 
 #burst span { position: absolute; right: calc(100% + 16px); } #burst em { position: absolute; left: calc(100% + 16px); top: -1px; font-style: normal; white-space: nowrap; }
 #burst em kbd { min-width: 26px; padding: 0 7px 1px; line-height: 21px; margin: 0 3px 0 6px; } #burst.known em { display: none; }
 #burst svg { position: absolute; left: -6px; top: -6px; width: 352px; height: 36px; } #burst path { stroke-linejoin: round; fill: var(--navy); } #burst .rim { stroke: var(--rim); stroke-width: 12px; } #burst .well { stroke: var(--navy); stroke-width: 7px; }
+#burst .thirds { left: 0; top: 0; width: 340px; height: 24px; } #burst .thirds path { stroke: var(--navy); stroke-width: 4; }
 #burst > i { position: absolute; inset: 0; clip-path: polygon(0 50%, 5% 0, 88.8% 0, 100% 38%, 92.4% 100%, 3.2% 100%); }
 #burst i i { display: block; height: 100%; transform-origin: left; background: linear-gradient(176deg, #f4faff 38%, #7fdcf5 39% 72%, #3b9fd6 73%); }
 #burst.low i i { background: linear-gradient(176deg, #ffe2a0 38%, #ffb52e 39% 72%, #ff7a1f 73%); }
