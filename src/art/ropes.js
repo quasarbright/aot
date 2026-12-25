@@ -38,7 +38,7 @@ export function clear(rope, free, blade, sides, i) {
   const way = dir(rope[1].clone().sub(rope[0])), off = V(0, 1, 0).addScaledVector(way, -way.y); if (off.lengthSq() < 0.04) off.set(0, 0, 1).addScaledVector(way, -way.z); off.normalize();
   const line = [free[0].clone().lerp(free[1], 0.55), free[1], free[1].clone().addScaledVector(blade, 0.9)], long = rope[1].distanceTo(rope[0]) + 1.4 /* the rope past the hand too */; let most = 0, near = 9, at = 0; const seen = [];
   for (let n = 0; n <= 24; n++) { const p = n <= 8 ? line[0].clone().lerp(line[1], n / 8) : line[1].clone().lerp(line[2], (n - 8) / 16), v = p.sub(rope[0]), t = clamp(v.dot(way), 0.12, long); v.addScaledVector(way, -t); const s = v.dot(off), l = Math.sqrt(Math.max(0, v.lengthSq() - s * s)), d = v.length(); seen.push([s, l]); if (d < near) { near = d; at = s; } }
-  if (near > GAP * 1.6 || !sides[i]) sides[i] = at < 0 ? -1 : 1;
+  if (near > GAP * 1.6 || !sides[i]) sides[i] = at < 0.35 * clamp(way.y * 2, 0, 1) ? -1 : 1; // under an arm that is held up, unless the free one is well above it
   for (const [s, l] of seen) if (l < GAP) most = Math.max(most, Math.sqrt(GAP * GAP - l * l) - s * sides[i]);
   return off.multiplyScalar(sides[i] * Math.min(most, 0.4));
 }

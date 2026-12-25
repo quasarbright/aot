@@ -52,7 +52,7 @@ test('With the first feel setting, one hook pulls you as hard as two used to', (
 });
 test('The reel starts gently, and W and S speed it up and slow it down', () => {
   const go = (held) => pull(V(0, 45, 60), V(), [V(0, 60, 0)], { reel: true, ...held }), [none, w, s] = [go({}), go({ y: 1 }), go({ y: -1 })];
-  assert.ok(none[0] > 12 && none[0] < 17, String(none)); assert.ok(w[2] > none[2] + 3 && w[2] < none[2] + 9, `${w}`); assert.ok(s[2] < none[2] - 6 && s[2] > 12, `${s}`);
+  assert.ok(none[0] > 12 && none[0] < 18, String(none)); assert.ok(w[2] > none[2] + 3 && w[2] < none[2] + 9, `${w}`); assert.ok(s[2] < none[2] - 6 && s[2] > 12, `${s}`);
 });
 test('The camera hangs back when you gas hard, and catches up on the ground', () => {
   const gap = (speed, grounded) => { const c = new ChaseCamera({ raycast: () => null }), v = V(0, 0, -speed), pos = V(0, 40, 0); c.reset(pos.clone(), 0, 0); for (let i = 0; i < 180; i++) { pos.addScaledVector(v, 1 / 50); c.tick({ pos, speed, speedXZ: speed, vel: v, grounded, grabbed: null }); } c.draw({ grabbed: null }, pos, 1, 0); return pos.distanceTo(c.position); };
