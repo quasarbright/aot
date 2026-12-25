@@ -33,7 +33,7 @@ const burst = (key, name) => ({
       t.tried = true; // until then the keys play the rhythm by themselves
       const gap = now - t.tapAt; t.tapAt = now; t.slipAt = null;
       if (gap > late) { t.taps = 1; t.slip = gap < 1 ? 'slow' : null; } // late, but it still counts as a first tap
-      else { t.taps = 0; t.slip = g.player.grounded ? 'ground' : g.player.tank <= 1 ? 'empty' : null; }
+      else { t.taps = 0; t.slip = g.player.grounded ? 'ground' : g.player.tank < BURST.cost - 0.01 ? 'empty' : null; }
     }
     if (t.slip) t.slipAt ??= now; else t.slipAt = null;
     if (t.taps === 1 && now - t.tapAt > late) t.taps = 0;

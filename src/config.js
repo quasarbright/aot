@@ -9,12 +9,11 @@ export const SPEED = {
   run: 10, idleJump: 7, runJump: 8,
   reelDouble: 3.15, reelSingle: 2.7,                       // multiply the acceleration curve
   reelGravDouble: 4, reelGravSingle: 6, reelGravBrake: 15, // downward pull while hooked
-  burst: 35,
 };
 
 export const LIMIT = {
   horizontal: 60, vertical: 50, freeGas: 25,
-  hookRange: 70, burstCooldown: 0.75, takeOffHeight: 1,
+  hookRange: 70, burstCooldown: 0.18, takeOffHeight: 1,
 };
 
 export const REEL_CURVE = { max: 45, quadratic: 3, linear: 0.25 };
@@ -47,7 +46,11 @@ export const HOOK = { speed: 250 };
 // Hooks snap a little: to the neck, or else to any part of a giant, when you aim this many degrees off it, and no more than this many meters. With a building in reach under the crosshair, the `wall` pair is used for the body. `keep` holds on a bit longer so it doesn't flicker.
 export const SNAP = { neck: 4, neckMost: 2.2, body: 3, bodyMost: 1.5, wall: 1.5, wallMost: 0.5, keep: 1.35 };
 
-export const BURST = { tank: 100, drain: 110, refill: 75, refillDelay: 1.5, quickTap: 0.2, doubleTap: 0.28 };
+// A burst is one kick: `out` is the speed it leaves you with that way, on top of any you had. `surge` is more on top, gone again within `time` seconds.
+// The pose is held for `hold` seconds and over after `show`. LIMIT.burstCooldown is the gap before another one can cancel it.
+export const BURST = { tank: 100, cost: 100 / 3, refill: 75, refillDelay: 1.5, quickTap: 0.2, doubleTap: 0.28, out: { level: 18, up: 18, down: 20 }, surge: 16, time: 0.2, hold: 0.32, show: 0.55 };
+// Breaking out of a hand: thrown out and up (m/s), spinning this many whole turns in `time`. No slash for the first `busy` seconds, so the last taps don't break the spin.
+export const SPIN = { out: 13, up: 10, time: 0.6, turns: 2, busy: 0.45 };
 
 export const JUMP = { idleDelay: 0.327, runDelay: 0.308, idleTime: 0.42, runTime: 0.82 };
 
@@ -77,7 +80,7 @@ export const STRUGGLE = { after: 0.5, taps: (level) => 8 + 12 * level + 2 * leve
 
 export const CAMERA = {
   fov: 60, fovExtra: 10, near: 3, far: 8, trail: 0.58, offsetX: 0.55, offsetY: 0.4, pitchMax: 80,
-  degreesPerPixel: 0.1,
+  degreesPerPixel: 0.1, burst: { fov: 11, back: 1.1, roll: 0.09 }, // the kick of a burst: how much wider, how far it's left behind, and how it tips on a sideways one
 };
 
 export const TITAN = {

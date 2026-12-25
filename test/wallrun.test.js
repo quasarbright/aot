@@ -52,7 +52,7 @@ const games = new Map(), g2 = (p) => games.get(p);
 // Reels into the wall at 30 m/s with W and Space held, `turn` degrees off head-on, hooked where you'd hit plus `up` meters. Returns the slowest second of the flight after contact.
 function reelInto(turn, up, both, keys = { y: 1 }) {
   const a = turn * Math.PI / 180, d = into.clone().multiplyScalar(Math.cos(a)).addScaledVector(w.along, Math.sin(a)), at = w.foot.clone().setY(5).addScaledVector(w.along, turn > 50 ? -6 : 0), g = fresh(at.clone().addScaledVector(d, -14)), p = g.player; p.vel.copy(d).multiplyScalar(30);
-  const speeds = [], log = run(g, 45, (i) => { speeds.push(p.speed); return { ...keys, reel: i > 4, jumpPressed: i === 5, hooks: [true, both], look: i > 22 ? d.clone() : at.clone().setY(5 + up).sub(p.pos).normalize() }; });
+  const speeds = [], log = run(g, 45, (i) => { speeds.push(p.speed); return { ...keys, reel: i > 4, hooks: [true, both], look: i > 22 ? d.clone() : at.clone().setY(5 + up).sub(p.pos).normalize() }; });
   games.set(p, g); return { slowest: Math.min(...speeds), log, p };
 }
 test('Reeling into a wall with forward held carries you along or up it, at every angle, hooked level or higher, with one hook or two', () => {

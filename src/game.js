@@ -1,6 +1,6 @@
 // The rules of a run: titans arriving, cuts, grabs, score, streak and the end. No drawing here.
 import { V, UP, clamp, clamp01, ratio, dir, flat, rng } from './math.js';
-import { TICK, SLASH, TITAN, SPAWN, RANK, SCORE, STRUGGLE } from './config.js';
+import { TICK, SLASH, TITAN, SPAWN, RANK, SCORE, STRUGGLE, SPIN } from './config.js';
 import { Player } from './player.js';
 import { Titan, EAT, sweepDistance } from './titan.js';
 import { closestOnSegment } from './world.js';
@@ -170,6 +170,7 @@ export class Game {
       if (k && p.canStun) { const f = closestOnSegment(p.pos, t.joints['heel' + k], t.joints['toe' + k]); if (f.distanceTo(p.pos) < REACH.kick) return this.knock('kick', t, flat(p.pos.clone().sub(t.pos)).addScaledVector(t.forward, 3)); }
       const range = (t.swipe ? REACH.swipe : t.attack?.kind === 'back' ? REACH.back : REACH.hand), h = t.contact <= 0 && t.liveHands.find((s) => sweepDistance(p.prevPos, p.pos, t.hand(s)) < range);
       if (h) {
+        if (p.spin) { t.hurtHand(h); t.contact = 1; this.renew(5); this.emit('evade', { titan: t, point: t.hand(h), dir: dir(p.vel) }); return; }
         if (p.slashFrames > 0 && p.slashFrames <= SLASH.evadeFrames && p.slashGap >= SLASH.evadeGap) {
           t.hurtHand(h); t.contact = 1; if (this.swing) this.swing.hit = true; p.startEvade(); this.renew(5); this.emit('evade', { titan: t, point: t.hand(h), dir: dir(p.slashVel) });
         } else if (t.swipe) { if (!p.canStun) continue; t.contact = 0.5; this.knock('kick', t, flat(p.pos.clone().sub(t.pos))); } // a wild arm throws you, it can't hold you
@@ -208,7 +209,8 @@ export class Game {
     const bored = this.grabTime >= this.dropAt; // only in the tutorial, where it lets go by itself
     if (this.struggle >= 1 - 1e-6 || bored) {
       this.grip += bored ? 0 : 1; this.struggle = 0; if (bored) { titan.letGo(); titan.settle(); } else titan.hurtHand(side); titan.contact = 1; titan.clock.attack = 2;
-      p.letGo(); p.vel.copy(titan.forward.multiplyScalar(6).add(V(0, 7, 0)));
+      titan.bump = 0.5; // its own body doesn't slow you on the way out
+      p.breakFree(titan.forward.multiplyScalar(SPIN.out).add(V(0, SPIN.up, 0)));
       this.emit('escape', { titan, point: spot.clone(), dir: UP.clone() }); return;
     }
     if (this.grabTime >= titan.eatAt) this.die('eaten', titan);
