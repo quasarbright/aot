@@ -50,7 +50,8 @@ export const TITAN = {
   alertLimit: 50, forgetHidden: 3.3, forgetBlocked: 4.2, // how it notices and forgets you
   handHeals: 15, kneeHeals: 30,
   eatTime: 5.417 * 0.85, eatFast: 2.6, // a grab you can't break ends sooner
-  biteWindup: 0.5, biteCooldown: 1.5, // head back and mouth open, then it snaps
+  biteWindup: 0.5, biteCooldown: 1.5, bitePath: 2, // head back and mouth open, then it snaps
+  swipeEnd: 0.95, swipeGap: 0.8, // a blind swing catches you from half a second in until here
   clutch: 1.2, flail: 7, // after an eye cut: holding its face, then swinging blind
 };
 

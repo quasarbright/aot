@@ -4,6 +4,8 @@ import { V, clamp, clamp01, lerp } from '../math.js';
 
 const SIDES = [['L', -1], ['R', 1]];
 const wobble = (t, a, b, c) => (Math.sin(t * a) + Math.sin(t * b + 1.7) + Math.sin(t * c + 4.1)) / 3; // never quite repeats
+// A target no further from here than `reach`, so a slow arm stays slow even when it has a long way to go.
+export const eased = (from, to, reach) => { const d = to.clone().sub(from), l = d.length(); return l > reach ? from.clone().addScaledVector(d, reach / l) : to; };
 
 // q: this frame's target pose. rate: how fast each part gets there, per 60th of a second.
 export function injuryPose(titan, q, rate) {
@@ -27,14 +29,14 @@ export function injuryPose(titan, q, rate) {
     for (const [s, x] of SIDES) { q['hand' + s] = local.face.clone().add(V(x * (0.62 + shake), -0.38 + shake, -0.2)); rate.hand[s] = 0.3; }
   }
 
-  if (state === 'flail') { // each arm goes its own way: slow, searching reaches broken up by sudden swipes
+  if (state === 'flail') { // each arm feels about slowly, low and close. The only fast arm is a real swing (sweepHand in titan.js), so you can tell which one to dodge
     const arms = titan.flail || (titan.flail = { L: { until: 0 }, R: { until: 0 }, look: 0, lookUntil: 0 }), r = titan.rand;
     if (sway > arms.lookUntil) { arms.look = (r() - 0.5) * 1.9; arms.lookUntil = sway + 0.35 + r() * 0.8; }
     let lean = 0;
     for (const [s, x] of SIDES) {
       const a = arms[s];
-      if (sway > a.until || !a.at) { a.fast = r() < 0.55; a.until = sway + (a.fast ? 0.22 + r() * 0.25 : 0.5 + r() * 0.6); a.at = V(x * lerp(-1.6, 4.2, r()), lerp(5.5, 14.5, r()), -lerp(2.8, 5.4, r())); }
-      q['hand' + s] = a.at.clone().add(V(wobble(sway + x, 7, 11, 5) * 0.7, wobble(sway - x, 9, 6, 13) * 0.7, 0)); rate.hand[s] = a.fast ? 0.27 : 0.1; if (injured[s] <= 0) lean += a.at.x * 0.045;
+      if (sway > a.until || !a.at) { a.until = sway + 0.8 + r() * 0.8; a.at = V(x * lerp(0.4, 3.4, r()), lerp(6, 10, r()), -lerp(2, 3.8, r())); }
+      q['hand' + s] = eased(titan.pose['hand' + s], a.at.clone().add(V(wobble(sway + x, 3, 5, 2) * 0.4, wobble(sway - x, 4, 3, 6) * 0.4, 0)), 1.6); rate.hand[s] = 0.07; if (injured[s] <= 0) lean += a.at.x * 0.045;
     }
     q.twist = clamp(-lean, -0.5, 0.5) + 0.1 * wobble(sway, 3.1, 4.7, 2.3); q.pitch = Math.max(q.pitch, 0.2 + 0.12 * wobble(sway, 2.7, 4.1, 3.3)); q.roll = 0.12 * wobble(sway, 2.1, 3.7, 5.3);
     q.headYaw = arms.look; q.headPitch = 0.25 * wobble(sway, 3.9, 2.2, 6.1); q.headRoll = 0.3 * wobble(sway, 2.9, 5.1, 1.9); q.jaw = 0.35 + 0.4 * wobble(sway, 5.3, 8.1, 3.1); q.curl = 0.1 + 0.5 * wobble(sway, 6, 4, 9); rate.body = 0.15;

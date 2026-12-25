@@ -448,8 +448,8 @@ export class Player {
       if (!this.primed) { this.primed = true; this.emit('ready'); }
       this.slashTarget = this.nearestTitan(); this.pickSide();
     } else if (this.primed) {
-      this.primed = false;
       if (can) this.releaseSlash();
+      this.primed = false;
     }
     // A press and release that both land between two ticks still cuts.
     if (input.slashTap && can && !this.primed && this.slash < 0) this.releaseSlash();
@@ -457,11 +457,17 @@ export class Player {
   // Which side the blades wind up on: 1 is your right, -1 your left. It's the side the target will be on
   // as you pass it, and it only changes when the target is clearly across, so it doesn't flicker.
   pickSide() {
-    const t = this.slashTarget; if (!t) return; // nothing near: keep the last side
+    const hand = this.reachingHand(), t = hand ? { point: hand } : this.slashTarget; if (!t) return; // nothing near: keep the last side
     const to = flat(t.point.clone().sub(this.pos)), v = dir(flat(this.vel)), dist = to.length();
-    if (this.speedXZ > 5 && to.dot(v) > 0) to.addScaledVector(v, -to.dot(v)); // where it is at the closest point
+    if (!hand && this.speedXZ > 5 && to.dot(v) > 0) to.addScaledVector(v, -to.dot(v)); // where it is at the closest point
     const across = to.dot(dir(flat(this.side)));
-    if (Math.abs(across) > Math.max(0.6, dist * 0.06)) this.slashSide = Math.sign(across);
+    if (Math.abs(across) > (hand ? 0.25 : Math.max(0.6, dist * 0.06))) this.slashSide = Math.sign(across);
+  }
+  // A hand on its way to you, close enough that cutting it is the thing to do.
+  reachingHand() {
+    let best = null, near = 11;
+    for (const titan of this.world.titans) { const h = titan.reaching; if (!h) continue; const p = titan.hand(h), d = p.distanceTo(this.pos); if (d < near) { near = d; best = p; } }
+    return best;
   }
   releaseSlash() {
     this.slashTarget = this.nearestTitan(); this.pickSide(); // fixed from here until the cut is over
@@ -479,16 +485,17 @@ export class Player {
     }));
   }
   nearestTitan() {
-    let best = null;
+    let best = null, kept = null; const held = this.primed ? this.slashTarget : null; // while you hold, it stays on one spot unless another is clearly nearer
     for (const titan of this.world.titans) {
       if (titan.dead) continue;
       const front = titan.in(this.pos).z < titan.local.eyes.z;
       for (const part of front ? (titan.blind > 0 ? ['nape'] : ['nape', 'eyes']) : titan.down ? ['nape'] : ['nape', 'calfL', 'calfR']) {
         const p = titan.point(part), d = p.distanceTo(this.pos);
-        if (d < SLASH.range && (!best || d < best.dist)) best = { titan, part, dist: d, point: p, side: this.side.dot(p.clone().sub(this.pos)) < 0 ? -1 : 1 };
+        if (d >= SLASH.range) continue; const c = { titan, part, dist: d, point: p, side: this.side.dot(p.clone().sub(this.pos)) < 0 ? -1 : 1 };
+        if (!best || d < best.dist) best = c; if (held && held.titan === titan && held.part === part) kept = c;
       }
     }
-    return best;
+    return kept && kept.dist < best.dist * 1.3 + 1.5 ? kept : best;
   }
 
   // --- hooks ----------------------------------------------------------------------------------

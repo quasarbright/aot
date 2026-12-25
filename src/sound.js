@@ -13,7 +13,7 @@ export class Sound {
     const c = this.ctx = new C(); this.out = c.createGain(); this.out.gain.value = this.volume; const comp = c.createDynamicsCompressor(); this.out.connect(comp).connect(c.destination);
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const loop = (type, f, q) => { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(b).connect(g).connect(this.out); s.start(0, Math.random()); return { b, g }; };
-    this.wind = loop('lowpass', 160, 0.6); this.gas = loop('highpass', 7000, 0.4);
+    this.wind = loop('lowpass', 160, 0.6); this.gas = loop('bandpass', 2600, 0.5);
     // Reeling: rushing air over the low rumble of the drum, and a real reel running, which speeds up with you.
     this.rush = loop('bandpass', 1500, 0.4); this.drum = loop('lowpass', 210, 0.8);
     this.reel = c.createGain(); this.reel.gain.value = 0; this.reelTone = c.createBiquadFilter(); this.reelTone.type = 'lowpass'; this.reelTone.frequency.value = 3200; this.reelTone.connect(this.reel).connect(this.out);
@@ -38,7 +38,9 @@ export class Sound {
   run(side) { const c = this.ctx, stop = c.createGain(), pan = c.createStereoPanner(); pan.pan.value = side ? 0.35 : -0.35; stop.connect(pan).connect(this.out); this.cable[side || 0] = stop.gain; return stop; }
   // The shot: the bang and the air at once, then the cable rushing out under the hiss.
   shoot(kind, side, r) {
-    const into = this.run(side), c = (name, o) => this.clip(name, { ...o, gain: o.gain * 1.6 });
+    // When both hooks fire at once the second is half as loud. The airy shot is evened out with the others.
+    const now = this.ctx.currentTime, pair = now - (this.shotAt ?? -9) < 0.06, loud = 1.6 * (kind === 'airy' ? 0.85 : 1) * (pair ? 0.5 : 1); this.shotAt = now;
+    const into = this.run(side), c = (name, o) => this.clip(name, { ...o, gain: o.gain * loud });
     if (kind === 'airy') {
       c('snap', { gain: 0.5, rate: 0.9 * r }); c('thump', { gain: 1, rate: 0.9 * r }); c('air', { gain: 1, rate: 0.85 * r, from: 0.1 }); c('blast', { gain: 0.3, rate: 0.62 * r, from: 0.03, low: 5200 });
       c('air', { gain: 0.3, rate: 0.55 * r, at: 0.1, attack: 0.08, into }); this.puff({ from: 420, to: 160, time: 0.28, gain: 1.4, q: 0.5, type: 'lowpass', attack: 0.002 });
@@ -69,7 +71,7 @@ export class Sound {
       case 'fire': this.cutCable(e.side); if (e.shot !== 'old') { this.shoot(e.shot || SHOT, e.side, r); break; } this.puff({ from: 5200 * r, to: 2600, time: 0.07, gain: 2.175, q: 0.7, attack: 0.002 }); this.clink({ pitch: 1250 * r, time: 0.09, gain: 0.29 }); this.puff({ from: 7500, to: 6000, time: 0.3, gain: 0.58, type: 'highpass', q: 0.5 }); this.cable[e.side || 0] = this.whir({ from: 4000 * r, to: 6200 * r, teeth: [150, 70], time: 0.6, gain: 1.45, side: e.side }); break;
       case 'attach': { const v = 0.4 + 0.6 * far(e.point, 90); this.cutCable(e.side); if (e.titan) { this.puff({ from: 1500 * r, to: 320, time: 0.13, gain: 2.688 * v, q: 0.9 }); this.tone({ from: 170, to: 80, time: 0.12, gain: 1.176 * v }); this.clip('clonk', { gain: 0.35 * v, rate: 0.6 * r, low: 2500 }); } else { this.clip('clonk', { gain: 1.4 * v, rate: 0.72 * r }); this.clip('clank', { gain: 0.45 * v, rate: 0.8 * r, from: 0.1, time: 0.3 }); this.clip('thump', { gain: 0.6 * v, rate: 0.75 * r }); this.puff({ from: 1900 * r, to: 700, time: 0.12, gain: 1.3 * v, q: 0.6, attack: 0.002 }); this.puff({ from: 900, to: 400, time: 0.22, gain: 0.35 * v, at: 0.05, q: 0.6 }); } break; }
       case 'release': { this.cutCable(e.side); const into = this.run(e.side); this.clip('snap', { gain: 0.3, rate: 0.7 * r, low: 3500 }); this.clip('line', { gain: 0.32, rate: 0.55 * r, time: 0.36, attack: 0.1, low: 4600, into }); this.puff({ from: 700, to: 1300, time: 0.34, gain: 0.35, q: 0.5, attack: 0.2 }); this.clip('latch', { gain: 0.5, rate: 1.1 * r, at: 0.33 }); this.clip('clonk', { gain: 0.3, rate: 0.8 * r, at: 0.34 }); break; }
-      case 'burst': this.puff({ from: 6000, to: 8500, time: 0.44, gain: 0.938, q: 0.5, attack: 0.07 }); this.puff({ from: 500, to: 260, time: 0.22, gain: 0.625, q: 0.8 }); break;
+      case 'burst': this.puff({ from: 2500, to: 4300, time: 0.44, gain: 1.1, q: 0.5, attack: 0.07 }); this.puff({ from: 500, to: 260, time: 0.22, gain: 0.625, q: 0.8 }); break;
       case 'ready': this.puff({ from: 3200, to: 4600, time: 0.2, gain: 0.48, q: 3, attack: 0.09 }); this.clink({ pitch: 2300 * r, time: 0.2, gain: 0.105, at: 0.1 }); break;
       case 'slash': this.puff({ from: 1300 * r, to: 520, time: 0.19, gain: 2.7, q: 1.1, attack: 0.07 }); this.puff({ from: 5200, to: 3200, time: 0.15, gain: 0.288, q: 0.8, attack: 0.06 }); break;
       case 'kill': this.puff({ from: 2600, to: 420, time: 0.2, gain: 2.4, q: 0.7 }); this.tone({ from: 150, to: 46, time: 0.42, gain: 1.52 }); this.puff({ from: 900, to: 260, time: 0.55, gain: 0.88, q: 0.8, at: 0.09, attack: 0.03 }); this.clink({ pitch: 2050 * r, time: 0.7, gain: 0.112, at: 0.02 }); break;
@@ -91,7 +93,7 @@ export class Sound {
   update(p, dead) {
     if (!this.ctx) return; const t = this.ctx.currentTime, set = (n, v, k = 0.06) => n.setTargetAtTime(v, t, k), s = dead ? 0 : clampv((p.speed - 9) / 42);
     const fast = clampv((p.speed - 20) / 40), reel = !dead && p.gas && p.hooked;
-    set(this.wind.g.gain, 0.5 * s ** 1.3, 0.12); set(this.wind.b.frequency, 170 + 620 * fast, 0.12); set(this.gas.g.gain, dead || !p.gas ? 0 : 0.07); set(this.gas.b.frequency, 6200 + 2200 * fast);
+    set(this.wind.g.gain, 0.5 * s ** 1.3, 0.12); set(this.wind.b.frequency, 170 + 620 * fast, 0.12); set(this.gas.g.gain, dead || !p.gas ? 0 : 0.1); set(this.gas.b.frequency, 2300 + 900 * fast);
     // It stops the moment you let go.
     set(this.reel.gain, reel ? 0.17 + 0.13 * fast : 0, 0.025); set(this.reelTone.frequency, 2600 + 2600 * fast); if (this.reelRun) set(this.reelRun.playbackRate, 0.62 + 0.6 * fast, 0.1);
     set(this.rush.g.gain, reel ? 0.07 + 0.07 * fast : 0, 0.03); set(this.rush.b.frequency, 1300 + 1300 * fast); set(this.drum.g.gain, reel ? 0.24 + 0.14 * fast : 0, 0.03); set(this.drum.b.frequency, 180 + 120 * fast);
