@@ -2,7 +2,7 @@
 // ring of tree trunks. It is built from the same shapes the rules use, so nothing you can see is missing from the world.
 import { THREE, V, rng, dir } from '../math.js';
 import { WALL_HEIGHT, WALL_THICK } from '../city.js';
-import { RING, STREETS, SQUARE, SHORE, RINGSTONES, CAVE, CRAGS, offIce } from '../layout.js';
+import { RING, STREETS, SQUARE, SHORE, RINGSTONES, CAVE, CRAGS, SEAGATE, offIce } from '../layout.js';
 import { poly } from './look.js';
 import { pineTrees } from './pine.js';
 import { RoofSnow, ROOF_DEEP } from './snow.js';
@@ -34,8 +34,17 @@ function flames(spots) {
   pose(0); m.onBeforeRender = () => pose(performance.now() / 1000); return m;
 }
 
+// Runes, each a list of strokes in a box from -1 to 1 across and 0 to 1 up.
+const RUNES = [
+  [[-0.4, 0, -0.4, 1], [-0.4, 1, 0.6, 0.72], [-0.4, 0.66, 0.6, 0.38]], [[-0.5, 0, -0.5, 1], [-0.5, 1, 0.5, 0.62], [0.5, 0.62, 0.5, 0]], [[-0.3, 0, -0.3, 1], [-0.3, 0.78, 0.5, 0.5], [0.5, 0.5, -0.3, 0.22]],
+  [[-0.4, 0, -0.4, 1], [-0.4, 1, 0.5, 0.75], [0.5, 0.75, -0.4, 0.5], [-0.4, 0.5, 0.6, 0]], [[-0.7, 0, 0.7, 1], [-0.7, 1, 0.7, 0]], [[-0.6, 0, -0.6, 1], [0.6, 0, 0.6, 1], [-0.6, 0.68, 0.6, 0.36]], [[0, 0, 0, 1], [-0.6, 0.34, 0.6, 0.68]],
+  [[0, 0, 0, 1], [0, 1, -0.7, 0.66], [0, 1, 0.7, 0.66]], [[0, 0, 0, 1], [0, 0.52, -0.7, 1], [0, 0.52, 0.7, 1]], [[0.4, 1, -0.4, 0.68], [-0.4, 0.68, 0.4, 0.36], [0.4, 0.36, -0.4, 0]], [[-0.6, 0, -0.6, 1], [0.6, 0, 0.6, 1], [-0.6, 1, 0.6, 0.56], [0.6, 1, -0.6, 0.56]],
+  [[0, 0.2, 0.6, 0.6], [0.6, 0.6, 0, 1], [0, 1, -0.6, 0.6], [-0.6, 0.6, 0, 0.2], [0, 0.2, 0.6, 0], [0, 0.2, -0.6, 0]], [[-0.7, 0, -0.7, 1], [0.7, 0, 0.7, 1], [-0.7, 1, 0.7, 0], [0.7, 1, -0.7, 0]], [[-0.4, 0, -0.4, 1], [-0.4, 1, 0.4, 0.75], [0.4, 0.75, -0.4, 0.5], [-0.4, 0.5, 0.4, 0.25], [0.4, 0.25, -0.4, 0]],
+];
+
 export function buildTown(city) {
   const rand = rng(11), pick = (a, b) => a + (b - a) * rand(), any = (l) => l[Math.floor(rand() * l.length)], UP = V(0, 1, 0), group = new THREE.Group(), p = new Pile(), fine = new Pile(), fires = [], deep = new RoofSnow();
+  let cut = 0; const mix = rng(5), rune = () => RUNES[cut = (cut + 1 + Math.floor(mix() * (RUNES.length - 1))) % RUNES.length]; // never the same twice in a row
   const frame = (c) => (u, y, v) => V(c.x + c.ax.x * u + c.az.x * v, y, c.z + c.ax.z * u + c.az.z * v);
   const sides = (c, grow = 0) => { const f = frame(c), w = c.w / 2 + grow, d = c.d / 2 + grow, q = [f(-w, 0, d), f(w, 0, d), f(w, 0, -d), f(-w, 0, -d)], n = [c.az, c.ax, c.az.clone().negate(), c.ax.clone().negate()]; return q.map((a, i) => ({ a, b: q[(i + 1) % 4], n: n[i], w: (i % 2 ? c.d : c.w) + grow * 2 })); };
   const at = (s, t, y, out = 0) => s.a.clone().lerp(s.b, t).addScaledVector(s.n, out).setY(y);
@@ -153,8 +162,8 @@ export function buildTown(city) {
   };
   const menhir = (c) => { // a tall standing stone, rough, leaning in at the top, with snow on its head
     const f = frame(c), w = c.w / 2, d = c.d / 2, H = c.y1, ring = (y, k, l = 0) => [[-1, -0.6], [-0.5, -1], [0.6, -1], [1, -0.4], [1, 0.6], [0.4, 1], [-0.6, 1], [-1, 0.5]].map(([u, v]) => f(u * w * k + l, y, v * d * k)), R = [ring(0, 1.06), ring(H * 0.35, 1), ring(H * 0.75, 0.9, 0.1), ring(H - 0.7, 0.66, 0.25)], tip = f(0.5, H, 0); for (let r = 0; r < 3; r++) for (let i = 0; i < 8; i++) p.off([R[r][i], R[r][(i + 1) % 8], R[r + 1][(i + 1) % 8], R[r + 1][i]], f(0, H / 2, 0), ROCK, 0.86 + 0.16 * ((i * 3 + r) % 4) / 3); for (let i = 0; i < 8; i++) p.off([R[3][i], R[3][(i + 1) % 8], tip], f(0, H / 2, 0), SNOW, 1, true);
-    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { // three big runes cut down each face, one stave and two twigs each
-      const y = H * 0.68 - k * 2.1, line = (u0, y0, u1, y1) => { const o = (u, v, a) => f(u + a, v, s * (d + 0.05)), wide = 0.12; p.off([o(u0, y0, -wide), o(u0, y0, wide), o(u1, y1, wide), o(u1, y1, -wide)], f(0, y, 0), GLOW, 0.95); }, m = rand() < 0.5 ? 1 : -1, t = pick(0.1, 0.5); line(-0.1 * m, y - 0.8, -0.1 * m, y + 0.8); line(-0.1 * m, y + 0.75 - t, 0.65 * m, y + 0.25 - t); line(-0.1 * m, y + (k % 2 ? 0.2 : 0.35) - t, (k % 2 ? -0.75 : 0.65) * m, y - 0.25 - t);
+    for (const s of [-1, 1]) for (let k = 0, n = H > 12 ? 4 : 3; k < n; k++) { // big runes cut down each face
+      const y = H * 0.76 - k * 2.2, wide = 0.12; for (const [u0, v0, u1, v1] of rune()) { const o = (u, v, a, b) => f(u * 0.8 + a, y - 0.8 + v * 1.6 + b, s * (d + 0.05)), steep = Math.abs(u1 - u0) * 0.8 < Math.abs(v1 - v0) * 1.6, a = steep ? wide : 0, b = steep ? 0 : wide; p.off([o(u0, v0, -a, -b), o(u0, v0, a, b), o(u1, v1, a, b), o(u1, v1, -a, -b)], f(0, y, 0), GLOW, 0.95); }
     }
   };
   const ship = (c) => { // a longship on rollers, shields along her sides, a beast's head fore and aft
@@ -175,7 +184,7 @@ export function buildTown(city) {
     if (c.y1 < 30) { beast(f(0, c.y1 - 0.4, 0), c.az, 2); for (const k of [-1, 1]) { beam(f(k * w, 9, 0), f(k * (w + 1.3), 9.5, 0), 0.12, IRON); lantern(f(k * (w + 1.2), 9.5, 0), 1.7, p); } } else for (const s of sides(c)) if (Math.abs(s.n.x) < 0.5) brazier(at(s, 0.5, 0, 1.9), 1.35);
   };
   const stone = (c) => { // a runestone: an upright slab with a snake and runes cut into it and rubbed with red
-    const f = frame(c), O = [[-1.5, 0], [1.6, 0], [1.7, 4.4], [1.1, 6.9], [-0.3, 7.6], [-1.4, 5.9], [-1.7, 3]], hub = f(0, 3.8, 0), d = c.d / 2; for (const s of [-1, 1]) { p.off(O.map(([x, y]) => f(x, y, s * d * (1 - y * 0.03))), hub, STONE, 1.05); const S = O.map(([x, y]) => [x * 0.74, 3.7 + (y - 3.7) * 0.76]), q = (x, y) => f(x, y, s * (d * (1 - y * 0.03) + 0.03)); for (let i = 1; i < S.length; i++) { const [a, b] = [S[i], S[(i + 1) % S.length]], k = (v) => [v[0] * 0.84, 3.7 + (v[1] - 3.7) * 0.88]; if (i < S.length) p.off([q(...a), q(...b), q(...k(b)), q(...k(a))], hub, OCHRE, 1); } const bar = (x0, y0, x1, y1) => p.off([q(x0 - 0.07, y0), q(x0 + 0.07, y0), q(x1 + 0.07, y1), q(x1 - 0.07, y1)], hub, OCHRE, 1.05); for (let r = 0; r < 3; r++) for (let u = 0; u < 3; u++) { const x = -0.6 + u * 0.55, y = 1.9 + r * 1.25; bar(x, y, x, y + 0.95); bar(x, y + pick(0.5, 0.9), x + 0.3, y + pick(0.2, 0.7)); if (rand() < 0.5) bar(x, y + 0.4, x + 0.3, y + pick(0, 0.3)); } }
+    const f = frame(c), O = [[-1.5, 0], [1.6, 0], [1.7, 4.4], [1.1, 6.9], [-0.3, 7.6], [-1.4, 5.9], [-1.7, 3]], hub = f(0, 3.8, 0), d = c.d / 2; for (const s of [-1, 1]) { p.off(O.map(([x, y]) => f(x, y, s * d * (1 - y * 0.03))), hub, STONE, 1.05); const S = O.map(([x, y]) => [x * 0.74, 3.7 + (y - 3.7) * 0.76]), q = (x, y) => f(x, y, s * (d * (1 - y * 0.03) + 0.03)); for (let i = 1; i < S.length; i++) { const [a, b] = [S[i], S[(i + 1) % S.length]], k = (v) => [v[0] * 0.84, 3.7 + (v[1] - 3.7) * 0.88]; if (i < S.length) p.off([q(...a), q(...b), q(...k(b)), q(...k(a))], hub, OCHRE, 1); } const bar = (x0, y0, x1, y1) => p.off([q(x0 - 0.07, y0), q(x0 + 0.07, y0), q(x1 + 0.07, y1), q(x1 - 0.07, y1)], hub, OCHRE, 1.05); for (let r = 0; r < 3; r++) for (let u = 0; u < 3; u++) { const x = -0.6 + u * 0.55, y = 1.9 + r * 1.25; for (const [u0, v0, u1, v1] of rune()) bar(x + 0.05 + u0 * 0.21, y + v0 * 0.95, x + 0.05 + u1 * 0.21, y + v1 * 0.95); } }
     O.forEach((a, i) => { const b = O[(i + 1) % O.length]; if (!i) return; const K = (v, s) => f(v[0], v[1], s * d * (1 - v[1] * 0.03)); p.off([K(a, -1), K(b, -1), K(b, 1), K(a, 1)], hub, i > 1 && i < 5 ? SNOW : STONE, 0.95, i > 1 && i < 5); });
   };
 
@@ -224,8 +233,29 @@ export function buildTown(city) {
       const m = a.clone().lerp(b, south ? 0.16 : 0.5), P = (x, y, z) => m.clone().addScaledVector(ax, x).addScaledVector(n, z).setY(y); beam(P(-5, H - 6, 0.6), P(5, H - 6, 0.6), 0.45, TRIM); for (const x of [-4, 0, 4]) { beam(P(x, H - 6.2, 0), P(x, H - 6.2, 2.6), 0.28, TRIM); beam(P(x, H - 9.4, 0), P(x, H - 6.3, 2.4), 0.24, LOG[2]); beam(P(x, H - 6, 2.4), P(x, H - 2.4, 2.4), 0.2, TRIM); } for (let k = 0; k < 4; k++) beam(P(-5, H - 5.8, 0.4 + k * 0.62), P(5, H - 5.8, 0.4 + k * 0.62), 0.3, LOG[k % 3]); beam(P(-4.8, H - 4, 2.4), P(4.8, H - 4, 2.4), 0.16, TRIM); beam(P(-5.4, H - 2.2, 2.6), P(5.4, H - 2.2, 2.6), 0.35, SNOW); beam(P(0, H - 3.4, 2.75), P(0, H - 2.7, 2.75), 0.34, LIT);
     }
   }
+  // The harbor's water gate: two log towers with fires on top, and between them a great grating, frozen solid, with the sea's ice heaped against it.
+  const seaGate = (side, u) => {
+    const n = inward[side], a = joint(side, 0), ax = dir(joint(side + 1, 0).sub(a)), o = a.clone().addScaledVector(ax, u), P = (x, y, d) => o.clone().addScaledVector(ax, x).addScaledVector(n, d).setY(y), c = { ax, az: n }, box = (x, w, d, deep, y0, y1, col, k = 1, top = col, under = true) => bit(c, P(x, 0, d), w, deep, y0, y1, col, k, under, top), F = T;
+    for (const e of [-1, 1]) {
+      const X = e * 15.6; box(X, 8.6, 0.5, T * 2 + 0.4, 0, H + 7, DARK, 0.8);
+      for (const s of [-1, 1]) for (let i = 0; i < 5; i++) beam(P(X - 3.7 + i * 1.85, 0, s * T + 0.5 - s * 0.5), P(X - 3.7 + i * 1.85, H + 7.2 + (i % 2) * 0.2, s * T + 0.5 - s * 0.5), 0.94, STAKE[(i + side + e) % 5]);
+      for (const y of [8, 24, 41, H + 4]) { box(X, 9.5, 0.5, T * 2 + 1.5, y, y + 1.2, IRON, 1.1); box(X, 9.6, 0.5, T * 2 + 1.6, y + 1.2, y + 1.45, SNOW, 1, SNOW, false); }
+      box(X, 10.8, 0.5, T * 2 + 2.4, H + 7, H + 8.2, TRIM, 1); box(X, 10.4, 0.5, T * 2 + 2, H + 8.2, H + 9, SNOW, 1, SNOW, false); basket(P(X, H + 11, 1), 2.4, p); for (const x of [-3, 0, 3]) icicles(P(X + x - 1.4, H + 7, F + 1.7), P(X + x + 1.4, H + 7, F + 1.7), 3, 1.8);
+      shield(P(X, 33, F + 1.6), n, 2.7, PAINT[e > 0 ? 0 : 1], PAINT[3]); beast(P(e * 10.2, 41.6, F + 0.8), n, 2.6);
+    }
+    box(0, 23, 0, T * 2 + 0.6, 40, 42.6, LOG[1]); box(0, 23, 0, T * 2 + 0.8, 42.6, 43.1, SNOW, 1, SNOW, false); for (let i = 0; i < 12; i++) for (const s of [-1, 1]) beam(P(-10.2 + i * 1.86, 43, s * (T - 0.9)), P(-10.2 + i * 1.86, H + (i % 2 ? 0.6 : 1.1), s * (T - 0.9)), 0.94, STAKE[(i * 3 + 1) % 5]); box(0, 22.5, 0, T * 2 - 2, 43, H + 0.8, DARK, 0.8, SNOW, false); // the walk over the gate
+    // The grating: panes of ice, darker low down, with the timbers standing out of them.
+    const nx = 8, ny = 10, K = Array.from({ length: ny + 1 }, (_, j) => Array.from({ length: nx + 1 }, (_, i) => P(-11 + i * 22 / nx + (i % nx ? pick(-0.7, 0.7) : 0), j * 4 + (j % ny ? pick(-1, 1) : 0), F - 1.5 + pick(0, 0.9) + 1.6 * Math.max(0, 1 - j / 3)))), core = P(0, 20, -20), back = P(0, 20, 20);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const q = [K[j][i], K[j][i + 1], K[j + 1][i + 1], K[j + 1][i]], tone = j < 2 ? FROST : (i * 3 + j * 5) % 7 < 2 ? RIME : (i + j * 2) % 5 < 2 ? DEEPICE : ICE; for (const t of (i + j) % 2 ? [[0, 1, 2], [0, 2, 3]] : [[0, 1, 3], [1, 2, 3]]) p.off(t.map((k) => q[k]), core, tone, pick(0.92, 1.08), true); }
+    p.off([P(-11, 0, -T + 1), P(11, 0, -T + 1), P(11, 40, -T + 1), P(-11, 40, -T + 1)], back, ICE, 1, true);
+    for (const x of [-7.4, -3.7, 0, 3.7, 7.4]) { beam(P(x, 1.5, F - 0.4), P(x, 40, F - 0.4), 0.52, LOG[Math.abs(Math.round(x)) % 2 ? 3 : 1]); beam(P(x, 1, -T + 0.8), P(x, 40, -T + 0.8), 0.5, LOG[3]); } for (const y of [7, 15, 23, 31]) { beam(P(-11, y, F), P(11, y, F), 0.5, TRIM); beam(P(-11, y + 0.56, F), P(11, y + 0.56, F), 0.2, SNOW); beam(P(-11, y, -T + 0.4), P(11, y, -T + 0.4), 0.45, TRIM); for (const x of [-7.4, -3.7, 0, 3.7, 7.4]) beam(P(x, y, F + 0.45), P(x, y, F + 0.75), 0.3, IRON); for (let i = 0; i < 5; i++) if (rand() < 0.7) icicles(P(-9 + i * 4, y - 0.5, F + 0.1), P(-6.5 + i * 4, y - 0.5, F + 0.1), 3, 2.2); }
+    for (const x of [-9.2, 9.2]) for (let y = 40; y > 9; y -= 1.7) beam(P(x, y, F + 0.5), P(x + (Math.round(y) % 2 ? 0.25 : -0.25), y - 1.3, F + 0.5), 0.2, IRON); // the chains it was raised with
+    for (let i = 0; i < 26; i++) { const x = pick(-13, 13), k = 1 - Math.abs(x) / 16; shard(P(x, 0, F + pick(0.2, 2.2)), pick(1, 2.4), pick(1.2, 6) * k + 0.6, i % 3 ? ICE : SNOW); }
+    { const q = [P(-15, 0.05, -T), P(15, 0.05, -T), P(60, 0.05, -90), P(120, 0.05, -330), P(-120, 0.05, -330), P(-60, 0.05, -90)]; p.off(q, P(0, -99, -60), FROST, 1, true); for (let i = 0; i < 40; i++) { const d = pick(12, 200), x = pick(-0.55, 0.55) * d; shard(P(x, 0, -T - d), pick(1.5, 6), pick(1, 7), i % 2 ? ICE : SNOW); } } // the frozen sea outside
+  };
   // Rock and ice that the wall was built up against: steep toward the town, sloping away outside.
   for (const [side, u, w] of CRAGS) {
+    if (side === SEAGATE) { seaGate(side, u); continue; }
     const n = inward[side], a = joint(side, 0), ax = dir(joint(side + 1, 0).sub(a)), M = 11, rows = Array.from({ length: M + 1 }, (_, i) => { const t = i / M * 2 - 1, env = Math.max(0, 1 - Math.abs(t) ** 2.4), x = u + t * w / 2, crest = 16 + env * (H + pick(-2, 20) - 16) + (Math.abs(t) < 0.75 ? 9 : 0); return [[T + 2.2 * env + 0.4, -0.5], [T + 1.9 * env + pick(0, 1) * env, crest * pick(0.22, 0.3)], [T + 1.2 * env + 0.2, crest * pick(0.52, 0.62)], [T - 1 + env * 0.8, crest * pick(0.8, 0.88)], [pick(-3, 0), crest], [-T - 10 * env - 1, crest * 0.55], [-T - 26 * env - 2, -1]].map(([d, y], j) => a.clone().addScaledVector(ax, x + (j && j < 5 && i && i < M ? pick(-1.4, 1.4) : 0)).addScaledVector(n, d).setY(y)); }), hub = a.clone().addScaledVector(ax, u).addScaledVector(n, -T).setY(8);
     for (let i = 0; i < M; i++) { const frozen = i % 4 === 2; for (let j = 0; j < 6; j++) { const A = rows[i][j], B = rows[i + 1][j], D = rows[i + 1][j + 1], E = rows[i][j + 1]; for (const q of (i + j) % 2 ? [[A, B, D], [A, D, E]] : [[A, B, E], [B, D, E]]) { const m = q[1].clone().sub(q[0]).cross(q[2].clone().sub(q[0])).normalize(), snowy = Math.abs(m.y) > (j > 3 ? 0.4 : 0.5); p.off(q, hub.clone().setY(q[0].y * 0.7), snowy ? SNOW : frozen && j < 4 ? ICE : j % 2 ? ROCK : STONE, snowy ? 1 : pick(0.86, 1.08), snowy); } } icicles(rows[i][2], rows[i + 1][2], 2, 2.4); }
   }
@@ -274,8 +304,18 @@ export function buildTown(city) {
   for (let i = 0; i < sheet.count; i += 3) ice.face([0, 1, 2].map((k) => V(sheet.getX(i + k), 0.012, sheet.getZ(i + k))), UP, RIME, 1, true);
   const G = 13, node = new Map(), knot = (i, j) => { const k = i + ',' + j; if (!node.has(k)) node.set(k, [50 + (i + (j % 2) * 0.5 + pick(-0.3, 0.3)) * G, 40 + (j + pick(-0.3, 0.3)) * G]); return node.get(k); };
   for (let i = 0; i < 11; i++) for (let j = 0; j < 11; j++) for (const t of j % 2 ? [[[i, j], [i + 1, j + 1], [i, j + 1]], [[i, j], [i + 1, j], [i + 1, j + 1]]] : [[[i, j], [i + 1, j], [i, j + 1]], [[i + 1, j], [i + 1, j + 1], [i, j + 1]]]) {
-    const P = t.map((q) => knot(...q)), x = (P[0][0] + P[1][0] + P[2][0]) / 3, z = (P[0][1] + P[1][1] + P[2][1]) / 3, gap = pick(0.965, 0.985), q = P.map(([a, b]) => [x + (a - x) * gap, z + (b - z) * gap]); if (!q.every(([a, b]) => inBay(a, b))) continue;
-    ice.auto(q.map(([a, b]) => V(a, 0.02, b)).reverse(), rand() < 0.5 ? DEEPICE : FROST, pick(0.9, 1.1), true); if (rand() < 0.4) { const r = q.map(([a, b]) => [x + (a - x) * 0.55 + pick(-1, 1), z + (b - z) * 0.4]); ice.auto(r.map(([a, b]) => V(a, 0.03, b)).reverse(), BANK, 1, true); }
+    const q = t.map((k) => knot(...k)); if (!q.every(([a, b]) => inBay(a, b))) continue; const [x, z] = q[0], deepness = 0.5 + 0.5 * Math.sin(x * 0.045 + 1) * Math.cos(z * 0.06); // big soft patches of darker and paler ice
+    ice.auto(q.map(([a, b]) => V(a, 0.02, b)).reverse(), FROST.clone().lerp(DEEPICE, deepness), pick(0.975, 1.02), true);
+  }
+  const crack = (x, z, turn, long, wide, depth = 0) => { // a jagged line, thinner toward its end, throwing off smaller ones
+    let left = null; for (let gone = 0; gone < long;) {
+      const w = wide * (1 - gone / long) ** 0.7, side = V(-Math.sin(turn), 0, Math.cos(turn)), step = pick(2.5, 7), a = left || [V(x, 0.03, z).addScaledVector(side, w), V(x, 0.03, z).addScaledVector(side, -w)]; turn += pick(-0.75, 0.75); x += Math.cos(turn) * step; z += Math.sin(turn) * step; gone += step; if (!inBay(x, z)) return;
+      const w2 = wide * Math.max(0, 1 - gone / long) ** 0.7 * pick(0.6, 1.3), s2 = V(-Math.sin(turn), 0, Math.cos(turn)), b = [V(x, 0.03, z).addScaledVector(s2, w2), V(x, 0.03, z).addScaledVector(s2, -w2)]; ice.off([a[0], b[0], b[1], a[1]], V(x, -9, z), RIME, 1, true); left = b; if (depth < 2 && rand() < 0.3) crack(x, z, turn + (rand() < 0.5 ? 1 : -1) * pick(0.6, 1.2), long * pick(0.25, 0.5), w * 0.6, depth + 1);
+    }
+  };
+  for (const [x, z, a, l, w] of [[163, 118, 3.0, 110, 0.8], [96, 56, 1.2, 80, 0.45], [70, 128, -0.3, 60, 0.35], [128, 160, -1.9, 55, 0.5], [112, 104, 0.4, 40, 0.3]]) crack(x, z, a, l, w);
+  for (const [x, z, r, long] of [[92, 66, 6, 2], [120, 84, 8.5, 1.7], [75, 94, 4, 1.5], [104, 122, 6, 2.4], [128, 112, 3.6, 1.6], [92, 134, 5, 1.8], [118, 142, 4.5, 2.2], [140, 78, 4, 1.4], [150, 128, 5.5, 1.6], [114, 66, 2.6, 2], [86, 114, 2.4, 1.8]]) { // snow blown across it, all one way
+    const n = 13, ring = Array.from({ length: n }, (_, i) => { const t = -i / n * 6.283, k = r * pick(0.62, 1.12), u = Math.cos(t) * k * long, v = Math.sin(t) * k * 0.62; return V(x + u * 0.86 - v * 0.5, 0.04, z + u * 0.5 + v * 0.86); }), hub = V(x, 0.05, z); for (let i = 0; i < n; i++) if (inBay(ring[i].x, ring[i].z) && inBay(ring[(i + 1) % n].x, ring[(i + 1) % n].z)) ice.off([ring[i], ring[(i + 1) % n], hub], V(x, -9, z), BANK, i % 3 ? 1 : 0.98, true);
   }
   for (let i = 1; i < SHORE.length; i++) { const [a, b] = [SHORE[i - 1], SHORE[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(l / 2.2), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l; for (let k = 0; k < n; k++) { const e = (j, o, y) => V(a[0] + dx * l * j / n - dz * o * -1, y, a[1] + dz * l * j / n + dx * o * -1), w = (j) => 1.2 + 0.7 * Math.sin((i * 7 + j) * 1.7); ice.off([e(k, -0.5, 0.47), e(k + 1, -0.5, 0.47), e(k + 1, w(k + 1), 0.015), e(k, w(k), 0.015)], V(a[0], -9, a[1]), BANK, 1 - 0.04 * (k % 2), true); if (rand() < 0.3) shard(e(k + 0.5, 0.6, 0), pick(0.5, 1.3), pick(0.4, 1.2), rand() < 0.5 ? ROCK : ICE, 5); } }
   group.add(ice.mesh(false));
@@ -283,7 +323,7 @@ export function buildTown(city) {
   // Past the wall: a snowfield, pine woods and peaks.
   const land = new THREE.Shape(Array.from({ length: 40 }, (_, i) => new THREE.Vector2(Math.cos(i / 40 * 6.283) * 1000, Math.sin(i / 40 * 6.283) * 1000))); land.holes.push(new THREE.Path(RING.map((_, i) => { const v = joint(i, -T); return new THREE.Vector2(v.x, -v.z); })));
   const far = new THREE.Mesh(new THREE.ShapeGeometry(land).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xe9eff9 })); far.position.y = -0.05; group.add(far);
-  const woods = []; for (let i = 0; i < 420; i++) { const a = rand() * 6.283, d = 235 + rand() ** 1.6 * 260; woods.push({ x: Math.cos(a) * d, y: -0.4, z: Math.sin(a) * d, h: pick(24, 46), turn: rand() * 6 }); } group.add(pineTrees(woods, false));
+  const woods = []; for (let i = 0; i < 420; i++) { const a = rand() * 6.283, d = 235 + rand() ** 1.6 * 260; if (Math.abs(Math.atan2(Math.sin(a - 0.6), Math.cos(a - 0.6))) < 0.42) continue; woods.push({ x: Math.cos(a) * d, y: -0.4, z: Math.sin(a) * d, h: pick(24, 46), turn: rand() * 6 }); } group.add(pineTrees(woods, false));
   const peaks = new Pile(); for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283 + rand() * 0.1, d = pick(520, 760), x = Math.cos(a) * d, z = Math.sin(a) * d, r = pick(80, 150), h = pick(70, 190) + H * 0.6, m = 7, turn = rand() * 6, tip = V(x + pick(-15, 15), h + 20, z + pick(-15, 15)), P = Array.from({ length: m }, (_, k) => V(x + Math.cos(turn - k / m * 6.283) * r * pick(0.8, 1.1), -4, z + Math.sin(turn - k / m * 6.283) * r * pick(0.8, 1.1))); for (let k = 0; k < m; k++) { const A = P[k], B = P[(k + 1) % m], s = pick(0.35, 0.6), t = pick(0.35, 0.6), A1 = A.clone().lerp(tip, s), B1 = B.clone().lerp(tip, t); peaks.auto([A, B, B1, A1], C(0x8fa3c8), k % 2 ? 1 : 1.08, true); peaks.auto([A1, B1, tip], SNOW, k % 2 ? 0.96 : 1.02, true); } }
   const ridge = peaks.mesh(false); ridge.receiveShadow = false; ridge.frustumCulled = false; group.add(ridge);
   group.userData.snow = { field: new THREE.ShapeGeometry(field).rotateX(-Math.PI / 2), lane: road.mesh(false).geometry, bare: new THREE.ShapeGeometry(new THREE.Shape(SHORE.map(([x, z]) => new THREE.Vector2(x, -z)))).rotateX(-Math.PI / 2), roofs: deep.geometry() }; // drawn by snow.js

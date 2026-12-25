@@ -12,6 +12,7 @@ export const CAVE = { half: 7.4, high: 19, deep: 7.5 }; // the hole each one lea
 
 // Where rock and ice break through the wall: which side of the ring, how far along it, and how wide.
 export const CRAGS = [[1, 60, 60], [4, 48, 52], [5, 66, 40], [7, 68, 54], [9, 48, 56]];
+export const SEAGATE = 9; // the one on this side is the harbor's water gate: two towers, a frozen grating between them
 
 // Streets: half their width, then the points they run through.
 export const STREETS = [
@@ -42,6 +43,9 @@ export const inValley = (x, z) => { let d = 1e9; RING.forEach(([ax, az], i) => {
 
 // How far outside an open place a spot is, for one whose corners go round like the ones above. Below zero is inside.
 const outside = (x, z, P) => { let d = 1e9, odd = false; P.forEach((a, i) => { const b = P[(i + 1) % P.length]; d = Math.min(d, toLine(x, z, a, b)); if ((a[1] > z) !== (b[1] > z) && x < a[0] + (z - a[1]) / (b[1] - a[1]) * (b[0] - a[0])) odd = !odd; }); return odd ? -d : d; };
+// The wood in the southwest: tall pines on both sides of the lane, with a carved post in a clearing and hardly a house.
+export const WOOD = [[-172, 70], [-112, 62], [-78, 92], [-44, 128], [-52, 210], [-118, 210], [-166, 152]], CLEARING = { x: -122, z: 146, r: 13 };
+export const offWood = (x, z) => outside(x, z, WOOD);
 export const offIce = (x, z) => outside(x, z, SHORE), offGraves = (x, z) => outside(x, z, GRAVES);
 
 const foot = (c, grow = 0) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [c.x + c.ax.x * u * (c.w / 2 + grow) + c.az.x * v * (c.d / 2 + grow), c.z + c.ax.z * u * (c.w / 2 + grow) + c.az.z * v * (c.d / 2 + grow)]);
@@ -53,7 +57,7 @@ function overlap(a, b, gap) { // do two footprints come closer than `gap`?
 }
 
 export function layTown() {
-  const rand = rng(32), pick = (a, b) => a + (b - a) * rand(), houses = [], extras = [], pines = [];
+  const rand = rng(42), pick = (a, b) => a + (b - a) * rand(), houses = [], extras = [], pines = [];
   const free = (c, gap = 1.4, graves = false) => {
     const e = foot(c), pts = [...e, ...e.map((p, i) => [(p[0] + e[(i + 1) % 4][0]) / 2, (p[1] + e[(i + 1) % 4][1]) / 2]), [c.x, c.z]];
     return pts.every(([x, z]) => offStreet(x, z) > 0.6 && inValley(x, z) > 7 && offIce(x, z) > 1.5 && (graves || offGraves(x, z) > 0.5)) && ![...houses, ...extras].some((o) => overlap(c, o, gap)) && !pines.some((o) => overlap(c, o, 0.5));
@@ -77,7 +81,7 @@ export function layTown() {
     const c = add({ kind: 'ship', iced: true, x, z, yaw, w: 26, d: 6, y1: 4.4 }, extras); add({ kind: 'mast', x, z, yaw, w: 1.3, d: 1.3, y1: 36 }, extras); add({ kind: 'yard', x, z, yaw: c.yaw + Math.PI / 2, w: 24, d: 1.5, y0: 28.8, y1: 30.6 }, extras);
   }
   for (const [x, z, yaw, w] of [[72, 107, 0, 28], [150, 70, Math.PI / 2, 20], [84, 149, 0.9, 20]]) add({ kind: 'jetty', x, z, yaw, w, d: 4.6, y0: 0.8, y1: 1.5 }, extras);
-  add({ kind: 'beacon', x: 60, z: 76, yaw: 0.3, w: 6.4, d: 6.4, y1: 36 }); add({ kind: 'berg', x: 153, z: 119, yaw: 0.5, w: 13, d: 11, y1: 5, roof: 15, taper: true }, extras); add({ kind: 'berg', x: 121, z: 156, yaw: 1.1, w: 9, d: 8, y1: 3, roof: 9, taper: true }, extras);
+  add({ kind: 'beacon', x: 60, z: 76, yaw: 0.3, w: 6.4, d: 6.4, y1: 36 }); add({ kind: 'berg', x: 145, z: 153, yaw: 0.5, w: 9, d: 8, y1: 4, roof: 11, taper: true }, extras); add({ kind: 'berg', x: 121, z: 156, yaw: 1.1, w: 9, d: 8, y1: 3, roof: 9, taper: true }, extras);
   // The burial ground: mounds you can run up, and a ring of standing stones round a fire.
   for (const [x, z, yaw, w, h] of [[-90, -92, 0.3, 24, 7.5], [-56, -39, 0.75, 19, 6.5], [-88, -18, -0.15, 19, 5.5]]) add({ kind: 'mound', x, z, yaw, w, d: w * 0.86, y1: 0.4, roof: h, taper: true }, extras);
   for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + 0.3, h = [15, 11, 13, 10, 16, 12, 10, 14, 11][i]; add({ kind: 'menhir', x: RINGSTONES.x + Math.cos(a) * RINGSTONES.r, z: RINGSTONES.z + Math.sin(a) * RINGSTONES.r, yaw: Math.PI / 2 - a, w: 3.6, d: 2, y1: h }, extras); }
@@ -96,6 +100,7 @@ export function layTown() {
   for (const [x, z] of [[-84, -82], [148, 0], [-128, 84]]) { const c = beside(x, z, (x, z, yaw) => ({ kind: 'beacon', x, z, yaw, w: 5.6, d: 5.6, y1: 32, tint: rand() })); if (c) houses.push(c); }
   for (const [x, z] of [[-20, -128], [92, -84], [112, 22], [-108, 0], [100, 118], [-66, -100], [-60, 150], [-48, -58], [60, -62]]) { const c = beside(x, z, (x, z, yaw) => ({ kind: 'pillar', x, z, yaw, w: 2.2, d: 2.2, y1: 27, tint: rand() })); if (c) extras.push(c); }
 
+  add({ kind: 'pillar', x: CLEARING.x, z: CLEARING.z, yaw: 0.6, w: 3, d: 3, y1: 25 }, extras); let cabins = 0;
   // Halls along both sides of every street, most with their gable to it.
   for (const [half, line] of STREETS) for (const side of [1, -1]) for (const row of [0, 1]) for (let i = 1; i < line.length; i++) {
     const [ax, az] = line[i - 1], [bx, bz] = line[i], l = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / l, dz = (bz - az) / l, nx = -dz * side, nz = dx * side;
@@ -103,6 +108,7 @@ export function layTown() {
       const tall = rand() < 0.3, long = pick(18, 25) * k, wide = pick(11.5, 15) * Math.max(0.8, k), turn = rand() < 0.2 && k === 1, w = long, d = wide, deep = turn ? d : w;
       const out = half + pick(1.2, 2.6) + deep / 2 + row * pick(23, 28), yaw = Math.atan2(-nz, nx) + (turn ? Math.PI / 2 : 0) + pick(-0.05, 0.05);
       const c = { kind: 'hall', x: ax + dx * t + nx * out, z: az + dz * t + nz * out, yaw, w, d, y1: tall ? pick(14, 18) : pick(8.5, 12), roof: d * pick(0.62, 0.8) };
+      if (offWood(c.x, c.z) < 4 && !(offWood(c.x, c.z) < -8 && cabins < 3 && k === 0.6 && cabins++ < 3)) continue; // the wood keeps a cabin or two
       if (free(prism(c))) { add(c); break; }
     }
   }
@@ -111,7 +117,8 @@ export function layTown() {
   // Pines fill the gaps: tall ones to hook, right up to the street in places.
   const pine = (x, z, h, graves) => { const c = prism({ kind: 'pine', x, z, yaw: rand() * 1.5, w: h * 0.27, d: h * 0.27, y0: h * 0.12, y1: h * 0.16, roof: h * 0.84, taper: true, tint: rand(), h }); if (free(c, 0.4, graves)) pines.push(c); };
   for (let i = 0, n = 0; i < 900 && n < 17; i++) { const x = pick(-116, -36), z = pick(-116, -4), d = offGraves(x, z), was = pines.length; if (d < -1 && d > -9 && Math.hypot(x - RINGSTONES.x, z - RINGSTONES.z) > RINGSTONES.r + 7) { pine(x, z, pick(22, 32), true); n += pines.length - was; } }
-  for (let i = 0; i < 5000 && pines.length < 120; i++) pine(pick(-178, 178), pick(-200, 205), i < 1500 ? pick(20, 31) : pick(13, 20));
+  for (let i = 0, top = pines.length + 52; i < 3000 && pines.length < top; i++) { const x = pick(-172, -44), z = pick(62, 208); if (offWood(x, z) < -1 && Math.hypot(x - CLEARING.x, z - CLEARING.z) > CLEARING.r && !pines.some((o) => Math.hypot(o.x - x, o.z - z) < 8.5)) pine(x, z, pick(21, 35)); }
+  for (let i = 0; i < 5000 && pines.length < 158; i++) pine(pick(-178, 178), pick(-200, 205), i < 1500 ? pick(20, 31) : pick(13, 20));
   // Tall carved pillars inside the square, so you can hook your way in from any street.
   for (const [x, z] of [[-17, 24], [17, 24], [-29, -6], [30, -5]]) add({ kind: 'pillar', x, z, w: 2.4, d: 2.4, y1: 30 }, extras);
   return { houses, extras, pines };
