@@ -14,3 +14,15 @@ domain, https://creativecommons.org/publicdomain/zero/1.0/), checked on its page
 | clank.wav | Metallic clunk | michael_grinnell | https://freesound.org/s/512475/ |
 | clonk.wav | clonk1 | Jetrod | https://freesound.org/s/362506/ |
 | latch.wav | Closing the metal drawer 005 | AudioPapkin | https://freesound.org/s/816651/ |
+| icebite.wav | Ice Hit 8 | ecfike | https://freesound.org/s/177225/ |
+| icecrack.wav | Ice_Bending_01 | wwstudioswastaken | https://freesound.org/s/621138/ |
+| icesnap.wav | Ice Crack 1 | j_p_higgins | https://freesound.org/s/262635/ |
+| icesmash.wav | SFX_Destruction_Ice_x04 | Euphrosyyn | https://freesound.org/s/380493/ |
+| icesmash2.wav | SFX_Destruction_Ice_x04 (a later take) | Euphrosyyn | https://freesound.org/s/380493/ |
+| icefall.wav | Breaking icicles 3 | AugustSandberg | https://freesound.org/s/677717/ |
+| icecrunch.wav | Ice - Break 02 | Vrymaa | https://freesound.org/s/785104/ |
+| icedeep.wav | Ice - Lake fractures | Vrymaa | https://freesound.org/s/737896/ |
+| bear.wav | Bear Angry Growl | celldroid | https://freesound.org/s/763026/ |
+| beast.wav | Roar (a person's growl, pitched) | waxsocks | https://freesound.org/s/410343/ |
+| camel.wav | G12-05-Camel Grunt | craigsmith | https://freesound.org/s/437937/ |
+| bull.wav | Bovines - Cattle; Loud Bellow from Hereford Bull | TheKingOfGeeks360 | https://freesound.org/s/827111/ |

@@ -48,6 +48,9 @@ export const SLASH = {
   range: 30,
 };
 
+// How good a kill was: speed, a clean line, clean timing, and whether the titan knew about you.
+export const RANK = { speed: [17, 50], share: { speed: 0.4, line: 0.25, timing: 0.2, danger: 0.15 }, iced: 0.45, shattered: 0.8, hold: { melted: 0.04, iced: 0.07, shattered: 0.12, cut: 0.025 } };
+
 export const CAMERA = {
   fov: 60, fovExtra: 10, near: 3, far: 8, trail: 0.58, offsetX: 0.55, offsetY: 0.4, pitchMax: 80,
   degreesPerPixel: 0.1,
