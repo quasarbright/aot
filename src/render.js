@@ -133,11 +133,22 @@ export class View {
     const spot = this.player.group.position, carry = spot.clone().sub(this.spot || spot); this.spot = spot.clone(); if (carry.length() > 5) carry.set(0, 0, 0);
     this.trails.forEach((t, i) => { const on = !dead && (this.player.cutting || p.evade || p.spin); t.update(dt, on ? this.player.hands[i].clone().lerp(this.player.tips[i], 0.25) : null, this.player.tips[i], carry); });
     this.cables.forEach((c, i) => this.cable(c, p.hooks[i], this.player.reelPoint[i], p, dead, dt, p.hooks[1 - i], i ? 1 : -1)); this.player.stowed.forEach((s, i) => { s.visible = p.hooks[i].state === 'idle'; });
-    chase.apply(this.camera); this.stage(game, chase, dt); this.camera.position.y = Math.max(this.camera.position.y, DEEP + 0.3); // never under the snow
+    chase.apply(this.camera); this.stage(game, chase, dt); this.floor(game, chase, dt); this.camera.position.y = Math.max(this.camera.position.y, DEEP + 0.3); // never under the snow
     for (const [t, a] of this.titans) { a.halos.points.visible = a.group.visible = !a.broken && !(a.melt > 0.995); a.halos.tall(this.renderer.domElement.height / 2); a.material.userData.near.value = t.holding ? 0.3 : a.rank === 'shattered' ? 1.7 : 1.7 + (t.dead ? 7 * clamp01(t.deadFor / 0.3) : 0); } // near the lens a giant dissolves, so it never blocks the view
     this.wounds.update(dt, this.camera.position); this.puffs.update(dt, this.camera.position); this.snowfall.update(this.camera.position, dt);
     const f = this.camera.position, snap = 150 / 2048 * 8, x = Math.round((f.x + chase.look.x * 32) / snap) * snap, z = Math.round((f.z + chase.look.z * 32) / snap) * snap;
     this.sun.target.position.set(x, 0, z); this.sun.position.set(x, 0, z).addScaledVector(SUN, 170);
+  }
+  // Knocked down, the picture looks down at you from behind, from wherever the giant isn't in the way. Your aim stays where it was.
+  floor(game, chase, dt) {
+    const p = game.player, st = !p.grabbed && !p.dead && p.stun, on = st && (st.down || st.kind === 'stomp') && st.t < st.time - 0.25; let s = this.fallen; if (!s) { if (!on) return; s = this.fallen = { k: 0, turn: null }; }
+    s.k = clamp01(s.k + (on ? dt / 0.22 : -dt / 0.3)); if (!s.k && !on) { this.fallen = null; return; }
+    const look = this.player.group.position.clone().setY(this.player.group.position.y * 0.5 + 0.7), far = Math.max(1, 1.25 / this.camera.aspect) ** 0.8, spot = (turn, up) => look.clone().add(V(0, 0, 4.3 * far).applyAxisAngle(UP, chase.yaw + turn)).add(V(0, up, 0));
+    if (s.turn === null) { let best = -9; for (const up of [2, 3.4]) for (const turn of [0, 0.5, -0.5, 1, -1, 1.5, -1.5]) { // how far round to stand
+      const at = spot(turn, up), w = at.clone().sub(look), l = w.length(), hit = game.world.raycast(look, w.divideScalar(l), l + 0.4); let room = 1.2; for (const t of game.titans) if (!t.dead) for (const c of t.capsules()) for (const u of [0.35, 0.55, 0.75, 1]) { const q = look.clone().lerp(at, u); room = Math.min(room, q.distanceTo(closestOnSegment(q, c.a, c.b)) - c.r); }
+      const score = room - Math.abs(turn) * 0.5 - (up > 3 ? 0.3 : 0) - (hit ? 2 : 0); if (score > best) { best = score; s.turn = turn; s.up = up; } } }
+    const at = spot(s.turn, s.up), w = at.clone().sub(look), l = w.length(), hit = game.world.raycast(look, w.divideScalar(l), l + 0.4); if (hit) at.lerpVectors(look, at, Math.max(0.35, (hit.dist - 0.4) / l));
+    const k = s.k * s.k * (3 - 2 * s.k), c = this.camera, from = c.quaternion.clone(); c.position.lerp(at, k); c.quaternion.copy(from).slerp(c.quaternion.clone().setFromRotationMatrix(new THREE.Matrix4().lookAt(at, look, UP)), k);
   }
   // In a giant's fist the camera comes round to its face, close enough to see you in there and to see you go in. The mouse still swings it round.
   stage(game, chase, dt) {

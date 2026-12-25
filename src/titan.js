@@ -427,6 +427,7 @@ export class Titan {
       const f = 'foot' + s, r = clamp(Math.hypot(aim.x, aim.z), 0.8, TITAN.reach * 0.715), d = dir(flat(aim));
       const tx = d.x * r, tz = clamp(d.z * r + 0.55, -4.5, 3); setRate(0.2); // the middle of the foot comes down on you, in front, beside or behind
       if (t < 0.9) { q[f].set(clamp(tx, x < 0 ? -4 : -0.6, x < 0 ? 0.6 : 4), t < 0.45 ? 3.4 : 0, tz); q.pelvisZ = -0.7; q.pelvisY -= 0.5; q.roll = x * 0.12; }
+      else { const away = V(1.1 * x - aim.x, 0, -aim.z), l = away.length(); q[f].addScaledVector(l > 0.1 ? away.divideScalar(l) : V(-x, 0, 0), Math.max(0, 2.6 - l)); q[f].y = t < 1.1 ? 1.3 : 0; } // then steps off you
       q.pitch = 0.3; q.headPitch = 0.4; return;
     }
     if (a.kind === 'kick') { // the leg swings back where you can see it, then through you

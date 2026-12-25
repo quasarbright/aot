@@ -256,7 +256,7 @@ export class PlayerArt {
     const st = !p.grabbed && p.stun; let felled = 0, rise = 0; if (st) {
       if (!this.fell) this.fell = { way: p.vel.clone().applyQuaternion(rot.clone().invert()).z < -2 ? -1 : 1, turn: 0, flat: 0, up: Math.max(0.5, 2 * p.vel.y / GRAVITY) }; // over once, and on her back as she comes down
       const f = this.fell; if (!st.down) f.turn = 7.85 * Math.min(1, st.air / f.up); else { if (!f.flat) f.from = f.turn % (Math.PI * 2); f.flat = Math.min(1, f.flat + dt / (st.kind === 'stomp' ? 0.07 : 0.14)); f.turn = lerp(f.from > Math.PI * 1.2 ? f.from - Math.PI * 2 : f.from, Math.PI / 2, smooth(f.flat)); rise = smooth((st.t - (st.time - 0.42)) / 0.4); }
-      felled = f.way * f.turn * (1 - rise); pos.y -= 0.74 * smooth(f.flat) * (1 - rise);
+      felled = f.way * f.turn * (1 - rise); pos.y -= 0.6 * smooth(f.flat) * (1 - rise);
     } else this.fell = null;
     rot.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(lean.x + over + felled, 0, lean.z, 'XYZ')));
     const slicing = p.primed || p.attacking || this.swing >= 0 || p.heldSlash, dash = !p.grabbed && !p.grounded && !p.wall && !p.evade && p.dash ? p.dash : null, dashing = dash && dash.t + (alpha - 1) * TICK, spinning = !p.grabbed && p.spin ? clamp01((p.spin.t + (alpha - 1) * TICK) / SPIN.time) : -1;
