@@ -9,6 +9,7 @@ import { Sound, quietFall } from './sound.js';
 import { Stage } from './stage.js';
 import { SCENES } from './scenes.js';
 import { listed } from './moves.js';
+import { keyName } from './keys.js';
 
 const $ = (id) => document.getElementById(id), make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const ICONS = { prev: 'M19 5v14L9 12zM5 5v14', next: 'M5 5v14l10-7zM19 5v14', back: 'M15 6l-6 6 6 6', on: 'M9 6l6 6-6 6', play: 'M7 4l13 8-13 8z', pause: 'M8 5v14M16 5v14', again: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5', slower: 'M5 12h14', faster: 'M5 12h14M12 5v14', loud: 'M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14', quiet: 'M11 5L6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6', close: 'M6 6l12 12M18 6L6 18', list: 'M4 6h16M4 12h16M4 18h16', out: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6' };
@@ -20,7 +21,7 @@ const touch = matchMedia('(hover: none)').matches, calm = matchMedia('(prefers-r
 const ANGLES = { Front: [0, 0.08], Behind: [Math.PI, 0.12], Left: [-Math.PI / 2, 0.05], Right: [Math.PI / 2, 0.05], Above: [Math.PI, 1.35] };
 const ROOM = { hero: 4, giant: 12 }; // how far around the subject nothing in between is cut away
 class Orbit {
-  constructor() { this.focus = V(0, 8, 85); this.face = 0; this.turn = 0; this.tilt = 0.1; this.far = 20; this.room = 12; this.lift = 0; this.position = V(); }
+  constructor() { this.focus = V(0, 8, 85); this.face = 0; this.turn = 0; this.tilt = 0.1; this.far = 20; this.room = 12; this.lift = 0; this.free = true; this.position = V(); }
   get yaw() { return this.face + this.turn + Math.PI; } // it looks back at what it's in front of
   get look() { const c = Math.cos(this.tilt); return V(-Math.sin(this.yaw) * c, -Math.sin(this.tilt), -Math.cos(this.yaw) * c); }
   place() { this.position.copy(this.focus).addScaledVector(this.look, -this.far); this.position.y = Math.max(0.7, this.position.y); }
@@ -63,7 +64,7 @@ function aim() {
   const on = target(), first = stage.game.titans[0] || info.stage.game.titans[0], p = stage.game.player, small = on === 'hero' || on === 'hook', own = !follow || on === scene.on;
   orbit.face = on === 'lineup' ? 0 : small || !first ? heading(p) : stage.game.titans[0] ? first.yaw : 0;
   const [turn, tilt, far] = scene.cam, preset = ANGLES[angle]; [orbit.turn, orbit.tilt] = preset || (own ? [turn, tilt] : [0.7, 0.1]);
-  orbit.far = own ? far : small ? 7 : 24; if (innerWidth < innerHeight) orbit.far *= on === 'lineup' ? 1.9 : small ? 1.15 : 1.35; orbit.room = small ? ROOM.hero : on === 'lineup' ? 16 : ROOM.giant; orbit.jump = true; centerPicture(); dirty = true;
+  orbit.far = own ? far : small ? 7 : 24; if (innerWidth < innerHeight) orbit.far *= on === 'lineup' ? 1.9 : small ? 1.15 : 1.35; orbit.room = small ? (giants() && on === 'hero' ? ROOM.giant : ROOM.hero) : on === 'lineup' ? 16 : ROOM.giant; orbit.jump = true; centerPicture(); dirty = true;
 }
 function focusOn(dt) {
   const g = stage.game, p = g.player, on = target(), t = g.titans[0]; let at;
@@ -72,12 +73,13 @@ function focusOn(dt) {
   if (orbit.jump || on === 'hero') orbit.focus.copy(at); else orbit.focus.lerp(at, 1 - Math.exp(-7 * dt)); orbit.jump = false; orbit.place();
 }
 // The words and frost run on the page's own animations. They follow the scene's clock, so they pause, slow and wind back with it.
-const animations = () => [...$('hud').getAnimations({ subtree: true }), ...$('view').getAnimations()];
+// Plain fades (transitions) are left alone: they only follow what's showing.
+const animations = () => [...$('hud').getAnimations({ subtree: true }), ...$('view').getAnimations()].filter((x) => !(window.CSSTransition && x instanceof CSSTransition));
 function windAnimations() { for (const a of animations()) { if (!started.has(a)) { started.set(a, clockTime); a.pause(); } const at = Math.max(0, clockTime - started.get(a)) * 1000, end = a.effect.getComputedTiming().endTime; if (at >= end) a.finish(); else a.currentTime = at; } }
 function happened(e, quiet) {
   const g = stage.game, p = g.player, chase = stage.chase; view.react(e, g); hud.react(e, g); if (sound && !quiet) sound.play(e, p);
   const size = e.type === 'kill' ? e.rank : ['eyes', 'knee', 'evade'].includes(e.type) ? 'cut' : null;
-  if (size && !calm) { if (!quiet) clock.hold(RANK.hold[size]); chase.punch({ melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }
+  if (size && !calm) { if (!quiet) clock.hold(RANK.hold[size] * Math.min(1, speed)); /* no longer to the eye in slow motion, where it would look stuck */ chase.punch({ melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'spin') chase.jolt(1);
   if (e.type === 'walljump' && !calm) chase.punch(e.kind === 'flip' ? 5 : 3);
   if (e.type === 'step') { const d = e.titan.pos.distanceTo(p.pos); if (p.grounded && d < 70 && !quietFall(e)) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed' || e.type === 'stun') chase.jolt(1.4); else if (e.type === 'tug') chase.jolt(0.35);
@@ -86,7 +88,7 @@ function step(quiet = false) { for (const e of stage.tick()) happened(e, quiet);
 const lastTick = () => Math.round(scene.time * 50);
 // Shows one moment. `dt` is how much of the scene's own time has passed since the picture before.
 function draw(dt, real) {
-  const g = stage.game, p = g.player, chase = stage.chase, a = playing ? clock.part : 1, game = inGame(), cam = view.camera; document.body.classList.toggle('ingame', game); document.body.dataset.screen = game ? 'play' : 'gym';
+  const g = stage.game, p = g.player, chase = stage.chase, a = playing ? clock.part : 1, game = inGame(), cam = view.camera; document.body.classList.toggle('ingame', game); document.body.classList.toggle('over', !!g.over); document.body.dataset.screen = game ? 'play' : 'gym';
   chase.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); if (!game) focusOn(real); else if (cam.near !== 0.2) { cam.near = 0.2; cam.updateProjectionMatrix(); }
   view.update(g, game ? chase : orbit, a, dt); hud.update(g, view, dt); windAnimations(); if (sound) { if (playing) sound.update(p, !!g.over); else sound.hush(); } view.render(); $('seek').value = stage.ticks; $('seek').style.setProperty('--p', stage.ticks / lastTick() * 100 + '%');
 }
@@ -113,7 +115,7 @@ function resize() { view.resize(innerWidth, innerHeight, ratio); side = parseFlo
 
 // --- the controls ----------------------------------------------------------------------------------------
 const pause = (on = playing) => { playing = !on; if (sound) { if (playing) sound.start(); else sound.pause(); } refresh(); };
-const nudge = (by) => { if (playing) pause(true); wantTick = stage.ticks + by; };
+const nudge = (by) => { if (playing) pause(true); wantTick = (wantTick ?? stage.ticks) + by; };
 const go = (by) => open(scenes[(scenes.indexOf(scene) + by + scenes.length) % scenes.length]);
 const faster = (by) => { speed = SPEEDS[clamp(SPEEDS.indexOf(speed) + by, 0, SPEEDS.length - 1)]; refresh(); };
 const pick = (name) => { angle = name; chosen = name === 'Default' ? null : name; aim(); centerPicture(); refresh(); };
@@ -130,7 +132,7 @@ function controls() {
   const bar = (...kids) => make('div', { className: 'bar' }, ...kids), views = bar(); views.id = 'views'; ui.angles = {};
   for (const [name, tip] of [['Default', 'This scene’s own angle (0)'], ['Game', 'What you see while playing (G)'], ['Front', 'From the front (1)'], ['Behind', 'From behind (2)'], ['Left', 'From its left (3)'], ['Right', 'From its right (4)'], ['Above', 'From above (5)']]) views.append(ui.angles[name] = button(name, tip, () => pick(name), name));
   ui.hero = button('Follow the hero', 'Keep the hero in the middle', () => { follow = 'hero'; aim(); refresh(); }, 'Hero'); ui.giant = button('Follow the giant', 'Keep the giant in the middle', () => { follow = scene.on === 'hero' ? 'giant' : scene.on; aim(); refresh(); }, 'Giant'); ui.who = bar(ui.hero, ui.giant); ui.who.id = 'who';
-  ui.own = make('a', { className: 'key bar', id: 'own' }, 'Play It Yourself', icon('out')); ui.own.dataset.tooltip = 'Start the real game at this moment'; $('angles').append(views, ui.who, ui.own);
+  ui.own = make('a', { className: 'link bar', id: 'own' }, 'Play It Yourself', icon('out')); ui.own.dataset.tooltip = 'Start the real game at this moment'; $('angles').append(views, ui.who, ui.own);
   ui.play = button('Play', '', () => pause()); ui.play.id = 'go'; ui.slower = button('Slower', 'Half the speed (−)', () => faster(-1), icon('slower')); ui.faster = button('Faster', 'Twice the speed (+)', () => faster(1), icon('faster')); ui.sound = button('Sound', '', setSound);
   $('run').append(bar(button('Previous scene', 'Previous scene (↑)', () => go(-1), icon('prev', true)), button('Next scene', 'Next scene (↓)', () => go(1), icon('next', true))), bar(button('Back one step', 'Back one step (←)', () => nudge(-1), icon('back')), ui.play, button('Forward one step', 'Forward one step (→)', () => nudge(1), icon('on'))), bar(ui.slower, make('output', { id: 'speed' }), ui.faster), bar(ui.sound));
   $('open').append(icon('list')); $('open').onclick = () => { document.body.classList.add('listing'); const on = document.querySelector('[aria-current=true]'); if (on) on.scrollIntoView({ block: 'center' }); }; $('close').append(icon('close')); $('close').onclick = () => document.body.classList.remove('listing');
@@ -138,7 +140,7 @@ function controls() {
   // The list, one group open at a time.
   ui.items = [];
   for (const { group, scenes: list } of groups) {
-    const box = make('div', { className: 'items' }), own = !!list[0].play; if (own) box.append(make('p', { textContent: 'These open the real game, with you at the controls.' }));
+    const box = make('div', { className: 'moves' }), own = !!list[0].play; if (own) box.append(make('p', { textContent: 'These open the real game, with you at the controls.' }));
     for (const s of list) { const e = own ? make('a', { href: `index.html?scene=${s.id}` }, s.name, icon('out')) : make('button', { type: 'button', textContent: s.name, onclick: () => { open(s); document.body.classList.remove('listing'); } }); box.append(e); if (!own) ui.items.push([s, e]); }
     const d = make('details', { name: 'groups' }, make('summary', {}, make('span', { textContent: group }), make('small', { textContent: list.length }), icon('on')), box); $('groups').append(d);
   }
@@ -170,7 +172,7 @@ function hold(el) {
 const wait = (text) => { $('wait').hidden = !text; $('wait').textContent = text; };
 async function boot() {
   // The game's own words, frost and marks, from the game's own page, so they can't drift apart from it.
-  const page = new DOMParser().parseFromString(await (await fetch('index.html')).text(), 'text/html'); $('view').after(document.adoptNode(page.getElementById('hud')));
+  const page = new DOMParser().parseFromString(await (await fetch('index.html')).text(), 'text/html'); $('view').after(document.adoptNode(page.getElementById('hud'))); document.querySelector('#grip kbd').textContent = keyName('slash'); document.querySelectorAll('#burst kbd').forEach((k, i) => { k.textContent = keyName(['jump', 'burstDown'][i]); });
   city = buildCity(); try { view = new View($('view'), city); } catch (e) { console.error(e); return wait('This browser can’t draw 3D graphics (WebGL). Try another browser, or turn on hardware acceleration.'); }
   const { Hud } = await import('./hud.js'); hud = new Hud(false); view.calm = hud.effects.calm = calm; controls(); resize(); addEventListener('resize', resize);
   const find = () => scenes.find((s) => s.id === location.hash.slice(1)); open(find() || scenes[0]); addEventListener('hashchange', () => { const s = find(); if (s && s.id !== scene.id) open(s); });
