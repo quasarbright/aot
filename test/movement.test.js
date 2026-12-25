@@ -41,3 +41,7 @@ function play(fps) {
   return path;
 }
 test('The same swing goes the same way at 30, 60 and 144 frames a second', () => { const a = play(60); for (const f of [30, 144]) { const b = play(f), n = Math.min(a.length, b.length) - 1; assert.ok(a[n].distanceTo(b[n]) < 1.5, `${f} fps ends ${a[n].distanceTo(b[n]).toFixed(2)} m away`); } });
+test('Letting go of slash during a wall run still swings', () => {
+  const g = fresh(V(-3, 9, 120)), p = g.player; p.vel.set(-22, 6, -34); let on = 0;
+  const log = run(g, 120, () => { if (p.wall === 1) on++; return { slash: on === 0 }; }); assert.ok(on > 0, 'never reached the wall'); assert.ok(has(log, 'slash'));
+});

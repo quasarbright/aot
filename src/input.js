@@ -6,7 +6,7 @@ export const CONTROLS = [
   { keys: ['F'], does: 'Hold to ready, release to slash' },
   { keys: ['Shift'], does: 'Aim the hooks wide apart (hold)' },
   { keys: ['E', 'Q'], does: 'Burst up or down' },
-  { keys: ['W', 'W'], does: 'Burst that way (any move key)' },
+  { keys: ['W', 'W'], does: 'Tap twice to burst that way' },
   { keys: ['C'], does: 'Hook only titans (hold)' },
   { keys: ['Esc'], does: 'Pause' },
 ];

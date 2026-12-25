@@ -435,7 +435,7 @@ export class Player {
   // --- slash: hold to ready, release to cut ---------------------------------------------------
   checkSlash() {
     const { input, dt } = this;
-    const can = this.height > SLASH.minHeight && !this.grounded && this.wall === WALL.none;
+    const can = this.height > SLASH.minHeight && !this.grounded && this.wall !== WALL.stop;
     if (this.slash >= 0) { this.slash += dt; if (this.slash > SLASH.releaseTime) { this.slash = -1; } else return; }
     if (input.slash && can) {
       if (!this.primed) { this.primed = true; this.emit('ready'); }

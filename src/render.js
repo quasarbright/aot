@@ -1,25 +1,33 @@
 // Draws a game: town, titans, player, cables, gas, blade trails and dust.
 import { THREE, V, clamp01, lerp, rng } from './math.js';
+import { closestOnSegment } from './world.js';
 import { buildTown } from './art/town.js';
 import { TitanArt } from './art/titan.js';
 import { PlayerArt } from './art/player.js';
 
 const SKY = 0xa9cbd9, SUN = V(-0.55, 0.95, 0.42).normalize();
 
-// Soft camera-facing puffs: steam, gas, dust and blood all come from one pool.
+// Shades each face by how far up it points, so a puff reads as a solid little shape.
+function facets(g) {
+  const n = g.attributes.position.count, c = new Float32Array(n * 3), p = g.attributes.position;
+  for (let i = 0; i < n; i += 3) { const y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3; for (let k = 0; k < 3; k++) c.set([0.9 + y * 0.12, 0.92 + y * 0.1, 0.95 + y * 0.06], (i + k) * 3); }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g;
+}
+
+// Low poly puffs: steam, gas, dust and blood all come from one pool.
 class Puffs {
   constructor(scene, n = 420) {
     this.n = n; this.i = 0; this.list = Array.from({ length: n }, () => ({ life: 0 }));
-    this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }), n);
+    this.mesh = new THREE.InstancedMesh(facets(new THREE.IcosahedronGeometry(1, 0)), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }), n);
     this.fade = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); this.mesh.geometry.setAttribute('fade', this.fade);
     this.mesh.material.onBeforeCompile = (s) => { s.vertexShader = 'attribute float fade; varying float vFade;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFade = fade;'); s.fragmentShader = 'varying float vFade;\n' + s.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a *= vFade;'); };
     this.mesh.frustumCulled = false; this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); scene.add(this.mesh); this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.c = new THREE.Color();
   }
   add(p, v, { size = 0.3, grow = 1, life = 0.6, color = 0xffffff, alpha = 0.8, drop = 0, drag = 2, puff = false }) { const o = this.list[this.i = (this.i + 1) % this.n]; Object.assign(o, { p: p.clone(), v: v.clone(), size, grow, life, max: life, color, alpha, drop, drag, puff, spin: Math.random() * 6 }); }
-  update(dt) {
+  update(dt, eye) {
     this.list.forEach((o, i) => {
       if (o.life > 0) { o.life -= dt; o.v.multiplyScalar(Math.exp(-o.drag * dt)); o.v.y -= o.drop * dt; o.p.addScaledVector(o.v, dt); if (o.p.y < 0.05) { o.p.y = 0.05; o.v.set(0, 0, 0); } }
-      const t = o.life > 0 ? 1 - o.life / o.max : 1, s = o.life > 0 ? (o.puff ? (o.size + o.grow * Math.min(1, t * 4)) * (1 - t) ** 0.7 : o.size + o.grow * t) : 0;
+      const t = o.life > 0 ? 1 - o.life / o.max : 1, near = o.life > 0 ? clamp01((o.p.distanceTo(eye) - 1.5) / 6) : 1, s = o.life > 0 ? near * (o.puff ? (o.size + o.grow * Math.min(1, t * 4)) * (1 - t) ** 0.7 : o.size + o.grow * t) : 0;
       this.q.setFromAxisAngle(V(0.6, 0.8, 0), (o.spin || 0) + t); this.m.compose(o.p || V(), this.q, V(s, s, s)); this.mesh.setMatrixAt(i, this.m); this.fade.array[i] = o.life > 0 ? (o.puff ? o.alpha : o.alpha * (1 - t)) : 0; if (o.color !== undefined) this.mesh.setColorAt(i, this.c.set(o.color));
     });
     this.mesh.instanceMatrix.needsUpdate = this.fade.needsUpdate = this.mesh.instanceColor.needsUpdate = true;
@@ -38,7 +46,7 @@ class Ribbon {
     for (const p of this.points) p.age += dt; this.points = this.points.filter((p) => p.age < this.life);
     if (a) { this.points.unshift({ a: a.clone(), b: b.clone(), age: 0 }); this.points.length = Math.min(this.points.length, this.n); }
     const P = this.geo.attributes.position, C = this.geo.attributes.color, last = this.points[this.points.length - 1];
-    for (let i = 0; i < this.n; i++) { const p = this.points[i] || last, al = this.points[i] ? (1 - p.age / this.life) * 0.85 : 0; for (const [k, v] of [[0, p && p.a], [1, p && p.b]]) { P.setXYZ(i * 2 + k, v ? v.x : 0, v ? v.y : 0, v ? v.z : 0); C.setXYZW(i * 2 + k, this.color.r, this.color.g, this.color.b, al * (k ? 1 : 0.15)); } }
+    for (let i = 0; i < this.n; i++) { const p = this.points[i] || last, al = this.points[i] ? (1 - p.age / this.life) * 0.7 : 0; for (const [k, v] of [[0, p && p.a], [1, p && p.b]]) { P.setXYZ(i * 2 + k, v ? v.x : 0, v ? v.y : 0, v ? v.z : 0); C.setXYZW(i * 2 + k, this.color.r, this.color.g, this.color.b, al * (k ? 1 : 0.15)); } }
     P.needsUpdate = C.needsUpdate = true; this.mesh.visible = this.points.length > 1;
   }
 }
@@ -51,7 +59,7 @@ export class View {
     this.scene.add(new THREE.HemisphereLight(0xd6e6f3, 0xa29584, 2.0));
     this.sun = new THREE.DirectionalLight(0xffedcf, 2.3); this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0008; this.sun.shadow.normalBias = 0.12;
     const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 1; c.far = 330; this.scene.add(this.sun, this.sun.target);
-    this.scene.add(sky(), buildTown(city)); this.player = new PlayerArt(this.scene); this.titans = new Map(); this.puffs = new Puffs(this.scene); this.trails = [0, 1].map(() => new Ribbon(this.scene, 26, 0xeaf6ff, 0.16));
+    this.scene.add(sky(), buildTown(city)); this.player = new PlayerArt(this.scene); this.titans = new Map(); this.puffs = new Puffs(this.scene); this.trails = [0, 1].map(() => new Ribbon(this.scene, 26, 0xeaf6ff, 0.1));
     this.cables = [0, 1].map(() => { const g = new THREE.CylinderGeometry(1, 1, 1, 5, 14, true).translate(0, 0.5, 0); g.userData = { base: g.attributes.position.array.slice() }; const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x111214 })); m.frustumCulled = false; const tip = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.32, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x55595c })); this.scene.add(m, tip); return { m, tip, slack: 0 }; });
     this.gasLeft = 0;
   }
@@ -77,9 +85,12 @@ export class View {
       for (const s of ['L', 'R']) if (t.injured[s] > 0 && Math.random() < dt * 9) this.puffs.add(t.hand(s), V(0, 2.5, 0), { size: 0.15, grow: 0.8, life: 1, color: 0xf2f2ee, alpha: 0.4, drag: 0.3 }); if (t.injured.knee > 0 && !t.dead && Math.random() < dt * 12) this.puffs.add(t.point('knee' + t.kneeSide), V(0, 2.5, 0), { size: 0.2, grow: 1, life: 1, color: 0xf2f2ee, alpha: 0.4, drag: 0.3 }); }
     for (const [t, a] of this.titans) if (!game.titans.includes(t)) { a.dispose(); this.titans.delete(t); }
     if (!dead && (p.gas || p.burst)) { this.gasLeft += dt * (p.burst ? 80 : 32); while (this.gasLeft > 1) { this.gasLeft--; const k = Math.random(); this.puffs.add(this.player.gasPoint.clone().addScaledVector(p.vel, -dt * k), p.vel.clone().multiplyScalar(0.25).addScaledVector(V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), 1.4), { size: 0.04, grow: p.burst ? 0.28 : 0.16, life: p.burst ? 0.75 : 0.5, color: 0xffffff, alpha: 0.92, puff: true }); } }
-    this.trails.forEach((t, i) => { const on = !dead && (p.attacking || p.evade); t.update(dt, on ? this.player.hands[i] : null, this.player.tips[i]); });
+    this.trails.forEach((t, i) => { const on = !dead && (p.attacking || p.evade); t.update(dt, on ? this.player.hands[i].clone().lerp(this.player.tips[i], 0.6) : null, this.player.tips[i]); });
     this.cables.forEach((c, i) => this.cable(c, p.hooks[i], this.player.reelPoint[i], p, dead));
-    this.puffs.update(dt); chase.apply(this.camera);
+    chase.apply(this.camera);
+    // Don't draw a titan while the camera is passing through it.
+    for (const [t, a] of this.titans) a.group.visible = !t.capsules().some((c) => closestOnSegment(this.camera.position, c.a, c.b).distanceTo(this.camera.position) < c.r + 0.55);
+    this.puffs.update(dt, this.camera.position);
     const f = this.camera.position, snap = 150 / 2048 * 8, x = Math.round((f.x + chase.look.x * 32) / snap) * snap, z = Math.round((f.z + chase.look.z * 32) / snap) * snap;
     this.sun.target.position.set(x, 0, z); this.sun.position.set(x, 0, z).addScaledVector(SUN, 170);
   }
