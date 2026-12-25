@@ -193,7 +193,7 @@ function build() {
 function hatchet() {
   return solid((s, w) => {
     const bar = (z0, z1, x, y, c, dy = 0) => s.loft([z0, z1].map((z) => ringAt(z, [[-x, -y + dy], [x, -y + dy], [x, y + dy], [-x, y + dy]], w)), () => c), slab = (y, t, z0, z1) => ({ w, pts: [V(-t, y, z0), V(t, y, z0), V(t, y, z1), V(-t, y, z1)] });
-    bar(-0.9, -0.08, 0.013, 0.019, C.wood); bar(-0.07, 0.1, 0.018, 0.022, C.belt); bar(0.1, 0.125, 0.024, 0.03, C.iron); for (const z of [-0.2, -0.24]) bar(z - 0.018, z, 0.016, 0.022, C.scarf);
+    bar(-0.9, -0.06, 0.013, 0.019, C.wood); bar(-0.07, 0.1, 0.018, 0.022, C.belt); bar(0.1, 0.125, 0.024, 0.03, C.iron); for (const z of [-0.2, -0.24]) bar(z - 0.018, z, 0.016, 0.022, C.scarf);
     bar(-0.86, -0.72, 0.026, 0.04, C.iron);
     s.loft([slab(-0.03, 0.02, -0.85, -0.73), slab(-0.12, 0.014, -0.89, -0.69), slab(-0.19, 0.009, -0.95, -0.62)], (i, k) => C.steelDark.clone().multiplyScalar(k % 2 ? 1.12 : 0.92)); s.loft([slab(-0.19, 0.009, -0.95, -0.62), slab(-0.235, 0.001, -0.98, -0.585)], () => C.edge);
     s.spike([V(-0.016, 0.035, -0.83), V(0.016, 0.035, -0.83), V(0.016, 0.035, -0.75), V(-0.016, 0.035, -0.75)], V(0, 0.17, -0.77), w, C.steel);
@@ -295,7 +295,7 @@ function burstPose(q, key, t) {
 
 // After the last fight one axe stands on its head on whatever she stands on, and the other hangs at her hip: where the
 // grip is (feet at -1), which way the head points and which way the edge faces.
-export const PLANTED = { at: V(0, -0.05, -0.27), way: V(0, -1, 0), edge: V(1, 0, 0) }, HUNG = { at: V(-0.24, -0.62, 0.36), way: V(0.02, 0.8, -0.55), edge: V(0, -0.55, -0.8) };
+export const PLANTED = { at: V(0, -0.09, -0.27), way: V(0, -1, 0), edge: V(1, 0, 0) }, HUNG = { at: V(-0.24, -0.62, 0.36), way: V(0.02, 0.8, -0.55), edge: V(0, -0.55, -0.8) };
 
 export class PlayerArt {
   constructor(scene) {

@@ -18,7 +18,7 @@ test('The song is in the game, small, and credited as Mike’s own', () => {
 test('After the win you stand with feet apart and both hands on top of an axe whose head is on the ground', () => {
   const art = new PlayerArt(new THREE.Scene()), p = { prevPos: V(), pos: V(), prevRot: new THREE.Quaternion(), rot: new THREE.Quaternion(), time: 0, runSpeed: 0, grounded: true, speed: 0, vel: V(), wall: 0, hooks: [], victor: true }; for (let i = 0; i < 90; i++) { p.time += 1 / 60; art.update(p, 1, 1 / 60); }
   const j = art.joints, axe = art.blades[1], down = V(0, 0, -1).applyQuaternion(axe.quaternion), box = new THREE.Box3().setFromBufferAttribute(axe.geometry.attributes.position), top = axe.position.clone().addScaledVector(down, -box.max.z), low = axe.position.y + down.y * -box.min.z;
-  assert.ok(down.y < -0.99, 'the axe stands straight, its head down'); assert.ok(Math.abs(low + 1) < 0.08, `its head is on the ground, not at ${low.toFixed(2)}`);
+  assert.ok(down.y < -0.99, 'the axe stands straight, its head down'); assert.ok(low < -1.02 && low > -1.14, `its head is stuck in the ground, not at ${low.toFixed(2)}`);
   for (const s of ['L', 'R']) { const d = j['wrist' + s].clone().sub(top); assert.ok(d.length() < 0.24 && d.y > -0.05, `hand ${s} is ${d.toArray().map((n) => n.toFixed(2))} from the end of the axe`); }
   assert.ok(j.ankleR.x - j.ankleL.x > 0.4, 'feet apart'); assert.ok(PLANTED.at.z < -0.15, 'the axe is in front');
 });

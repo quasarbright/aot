@@ -10,10 +10,11 @@ import { YmirShow } from './art/ymirpose.js';
 export const BEAT = 0.484, REVEAL = BEAT * 8;
 export const SHOT = {
   at: [0, 0, 6], turn: Math.PI * 0.45, // where his head stands and which way it looks, in the middle of the square
-  sunk: 24.9, tilt: 0.05, roll: 0.045, stand: 2.55, // how much of him is under the snow, how the head leans, and how far forward on it you stand
-  body: { at: [15, 0, -34], turn: 0.5 },
+  size: 0.88, sunk: 24.6, tilt: 0.05, roll: 0.19, stand: 2.3, // a little smaller than on his shoulders, so you both fit the picture; how much of him is under the snow, how the head leans, and how far forward on it you stand
+  body: { at: [-10, 0, -14], turn: 0.5 }, // the rest of him, flat on his back in the snow behind
   near: { eye: [0.55, 0.0, 1.9], to: [0, -0.35, 0], fov: 40 }, // from the middle of your body: right, up, toward the camera
   far: { eye: [-0.9, -2.2, 9.7], to: [0, -1.62, 0], fov: 41 }, tall: { eye: [-1.0, -2.6, 11.5], to: [0, -1.1, 0], fov: 44 }, // tall: a window taller than it's wide
+  fit: [1.2, -4.9], // there, what has to show: from the tips of your helmet's horns down to his eyes
 };
 const DAWN = { sun: 0xffc98a, power: 3.2, fill: 1.55, sky: [1.12, 0.98, 0.9], fog: [60, 700] }, WIND = V(-7, 0.5, 2.5), TALL = 1.05;
 const smooth = (x) => { const c = clamp01(x); return c * c * c * (c * (c * 6 - 15) + 10); };
@@ -26,15 +27,24 @@ export class VictoryScene {
     const was = { sun: sun.color.clone(), power: sun.intensity, fill: fill.intensity, fog: fog.color.clone(), near: fog.near, far: fog.far };
     sun.color.set(DAWN.sun); sun.intensity = DAWN.power; fill.intensity = DAWN.fill; for (const m of sky) m.color.setRGB(...DAWN.sky); fog.color.multiply(new THREE.Color().setRGB(...DAWN.sky)); [fog.near, fog.far] = DAWN.fog;
     // He is long dead: no light left in his eyes or his armor.
-    const lying = (at, turn) => { const y = new YmirShow(V(...at), turn, [[99, { dead: true }]]); for (let i = 0; i < 200; i++) y.tick(0.02); y.pos.copy(y.home); y.prevPos.copy(y.home); y.cold = true; return y; };
-    this.head = { art: new YmirArt(scene), y: lying(s.at, s.turn) }; this.body = { art: new YmirArt(scene), y: lying(V(...s.at).add(this.out(s.body.at)).toArray(), s.turn - Math.PI + s.body.turn) }; this.head.art.near = this.body.art.near = 0.2; /* no melting away near the lens */
-    this.place = new THREE.Matrix4().makeTranslation(0, -s.sunk, 0).multiply(new THREE.Matrix4().makeTranslation(0, 26, 0)).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(s.tilt, 0, s.roll))).multiply(new THREE.Matrix4().makeTranslation(0, -26, 0));
+    const lying = (at, turn) => { const y = new YmirShow(V(...at), turn, [[99, { dead: true }]]); for (let i = 0; i < 200; i++) y.tick(0.02); y.pos.copy(y.home); y.prevPos.copy(y.home); y.cold = true; y.blind = 1; return y; };
+    this.head = { art: new YmirArt(scene), y: lying(s.at, s.turn) }; this.body = { art: new YmirArt(scene), y: lying(V(...s.at).add(this.out(s.body.at)).toArray(), s.turn - Math.PI + s.body.turn) }; this.head.art.near = this.body.art.near = 0.2; /* no melting away near the lens */ this.head.art.armor.color.setScalar(1.7); // his horns catch the low sun
+    this.place = new THREE.Matrix4().makeTranslation(0, -s.sunk, 0).multiply(new THREE.Matrix4().makeTranslation(0, 26, 0)).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(s.tilt, 0, s.roll))).multiply(new THREE.Matrix4().makeScale(s.size, s.size, s.size)).multiply(new THREE.Matrix4().makeTranslation(0, -26, 0));
     this.pose(0); const skull = new THREE.Mesh(this.head.art.model.body, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); skull.matrixAutoUpdate = false; skull.matrixWorld.multiplyMatrices(this.head.art.group.matrixWorld, this.place);
-    const foot = V(...s.at).add(this.out([0, 40, s.stand])), hit = new THREE.Raycaster(foot, V(0, -1, 0)).intersectObject(skull)[0]; skull.material.dispose();
+    const foot = V(...s.at).add(this.out([0, 40, s.stand])), hit = new THREE.Raycaster(foot, V(0, -1, 0)).intersectObject(skull)[0];
     p.reset(hit.point.clone().add(V(0, 1, 0)), s.turn); p.rot.setFromEuler(new THREE.Euler(0, s.turn, 0)); p.prevRot.copy(p.rot); p.prevPos.copy(p.pos); Object.assign(p, { grounded: true, victor: true }); p.vel.copy(this.out(WIND.toArray())); this.at = p.pos.clone();
     const axe = view.player.blades[1], steel = axe.material; axe.material = steel.clone(); axe.material.color.setScalar(1.3); // bright steel, so the planted axe reads from afar
-    this.undo = () => { axe.material.dispose(); axe.material = steel; sun.color.copy(was.sun); sun.intensity = was.power; fill.intensity = was.fill; for (const m of sky) m.color.set(0xffffff); fog.color.copy(was.fog); fog.near = was.near; fog.far = was.far; this.head.art.dispose(); this.body.art.dispose(); view.camera.clearViewOffset(); view.reset(); };
+    this.cracks = this.crack(skull); scene.add(this.cracks); skull.material.dispose();
+    this.undo = () => { scene.remove(this.cracks); this.cracks.geometry.dispose(); this.cracks.material.dispose(); axe.material.dispose(); axe.material = steel; sun.color.copy(was.sun); sun.intensity = was.power; fill.intensity = was.fill; for (const m of sky) m.color.set(0xffffff); fog.color.copy(was.fog); fog.near = was.near; fog.far = was.far; this.head.art.dispose(); this.body.art.dispose(); view.camera.clearViewOffset(); view.reset(); };
     for (let i = 0; i < 60; i++) view.player.update(p, 1, 1 / 30); // already standing there, not getting into it
+  }
+  // Where the axe went in: dark cracks running out over his skull, and chips of ice knocked loose.
+  crack(skull) {
+    const ray = new THREE.Raycaster(), at = [], color = [], dark = new THREE.Color(0x24405e), chip = new THREE.Color(0xe4f1ff), put = (c, ...v) => { for (const p of v) { at.push(p.x, p.y, p.z); color.push(c.r, c.g, c.b); } };
+    const on = (x, z, up = 0.012) => { const p = this.spot([x, 1, z]); ray.set(p, V(0, -1, 0)); const h = ray.intersectObject(skull)[0]; return h ? h.point.add(V(0, up, 0)) : p; }, X = -0.13, Z = 0.27;
+    for (const [turn, long] of [[0.3, 0.6], [1.15, 0.42], [2.1, 0.75], [3.3, 0.5], [4.2, 0.62], [5.3, 0.45]]) { let a = turn, x = X, z = Z, w = 0.04; for (let i = 0; i < 4; i++) { const l = long / 4, nx = x + Math.cos(a) * l, nz = z + Math.sin(a) * l, n = w * 0.72, s = Math.sin(a), c = Math.cos(a), A = on(x - s * w, z + c * w), B = on(x + s * w, z - c * w), C = on(nx + s * n, nz - c * n), D = on(nx - s * n, nz + c * n); put(dark, A, B, C, A, C, D); x = nx; z = nz; w = i === 2 ? 0.004 : n; a += i % 2 ? 0.55 : -0.5; } }
+    for (const [x, z, r] of [[-0.36, 0.42, 0.05], [-0.02, 0.5, 0.065], [0.13, 0.4, 0.035], [-0.27, 0.58, 0.035], [-0.42, 0.24, 0.04], [0.05, 0.62, 0.03]]) { const p = on(x, z, 0), top = p.clone().add(V(r * 0.4, r * 1.3, 0)), k = [0, 1, 2, 3].map((i) => p.clone().add(V(Math.cos(i * 1.6 + x * 9) * r, 0, Math.sin(i * 1.6 + x * 9) * r))); k.forEach((v, i) => put(chip, v, top, k[(i + 1) % 4])); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(color, 3)); g.computeVertexNormals(); return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }));
   }
   leave() { if (this.undo) this.undo(); this.undo = null; }
   pose(dt) { for (const { art, y } of [this.head, this.body]) art.update(y, 1, dt); this.head.art.loose(this.place); this.body.art.beheaded(); this.head.art.group.updateMatrixWorld(true); }
@@ -50,7 +60,11 @@ export class VictoryScene {
   // Stands in for the chase camera.
   apply(c) {
     const a = this.aspect = c.aspect, k = this.back, to = this.spot(SHOT.near.to).lerp(this.spot(this.end.to), k); c.position.copy(this.position); c.fov = lerp(SHOT.near.fov, this.end.fov, k);
-    const x = 0.5 + (a < TALL ? 0 : Math.min(0.2, a * 0.13)) * k, y = 0.5 + (a < TALL ? 0.05 : 0) * k;
+    const x = 0.5 + (a < TALL ? 0 : Math.min(0.215, a * 0.14)) * k; let y = 0.5;
+    if (a < TALL) { // a tall window: back off until you and his eyes both fit between the words and the buttons
+      const edge = (q, side) => document.querySelector(q).getBoundingClientRect()[side] / innerHeight, top = edge('.for-won dl', 'bottom') + 0.02, foot = edge('#keepGoing', 'top') - 0.01, room = Math.max(0.25, foot - top), [high, low] = SHOT.fit, far = c.position.distanceTo(to);
+      c.fov = lerp(c.fov, 2 * Math.atan((high - low) / room / 2 / far) * 180 / Math.PI, k); to.y = lerp(to.y, this.at.y + (high + low) / 2, k); y = lerp(0.5, (top + foot) / 2, k);
+    }
     c.lookAt(to); c.setViewOffset(a, 1, (0.5 - x) * a, 0.5 - y, a, 1); c.updateMatrixWorld();
   }
 }

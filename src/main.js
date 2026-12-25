@@ -123,9 +123,9 @@ function finish() {
 function won() {
   input.clear(); game.player.primed = false; game.player.dropHooks(); const best = bestBefore; keepBest(); settle(); const fresh = game.score > best; $('wonName').textContent = fresh ? 'New best score' : 'Score'; $('wonBestRow').hidden = fresh || !best; $('wonBest').textContent = best.toLocaleString('en-US');
   for (const [id, v] of [['wonScore', game.score.toLocaleString('en-US')], ['wonKills', game.kills], ['wonTime', clock(game.won.time)]]) $(id).textContent = v;
-  document.body.classList.remove('told'); victory.enter(view); show('won'); if (document.pointerLockElement) document.exitPointerLock();
+  document.body.classList.remove('told'); document.querySelector('.for-won').inert = true; victory.enter(view); show('won'); if (document.pointerLockElement) document.exitPointerLock();
 }
-function told() { document.body.classList.add('told'); const go = $('keepGoing'); if (!go.closest('.screen').contains(document.activeElement)) go.focus({ preventScroll: true }); }
+function told() { document.body.classList.add('told'); document.querySelector('.for-won').inert = false; stale = new Set(input.held); settle(); /* you may still be tapping */ const go = $('keepGoing'); if (!go.closest('.screen').contains(document.activeElement)) go.focus({ preventScroll: true }); }
 function keepGoing() { capture(() => { sound.hush(); victory.leave(); steps.reset(); show('play'); }); }
 
 const quiet = { x: 0, y: 0, stop: false, reel: true, jumpPressed: false, hooks: [false, false], vertical: 0, taps: [], slash: false };
