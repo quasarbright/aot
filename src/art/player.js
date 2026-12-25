@@ -209,7 +209,7 @@ export class PlayerArt {
     } else if (side) { // along a wall: feet planting on it, the near hand dragging behind you with its axe
       feet = 45; this.phase += dt * clamp(p.speed / 1.7, 5, 9) * Math.PI; const w = Math.sin(this.phase), near = side > 0 ? 'R' : 'L', far = side > 0 ? 'L' : 'R';
       q.footL = cycle(-1, 0.52, 0.42); q.footR = cycle(1, 0.52, 0.42); for (const n of ['footL', 'footR']) { q[n].x = q[n].x * 0.5 - side * 0.3 * Math.max(0, q[n].y + 1); } q.y = -0.05 + 0.05 * Math.abs(w); q.pitch = 0.3; q.twist = -side * 0.22 + 0.16 * w; q.hips = 0.2; q.head = 0.06; q.look = side * 0.12;
-      q['hand' + near].copy(wallAt(side * 0.43, 0.3 + 0.03 * w, 0.02)); q['blade' + near].copy(wallDir(-side * 0.16, -0.1, 1)); q['elbow' + near].set(0, 0.2, 0.5);
+      q['hand' + near].copy(wallAt(side * 0.43, 0.3 + 0.03 * w, 0.02)); q['blade' + near].copy(wallDir(-side * 0.32, -0.1, 1)); q['elbow' + near].set(0, 0.2, 0.5);
       q['hand' + far].set(-side * 0.4, 0.06, 0.02 - side * 0.2 * w); q['blade' + far].set(-side * 0.62, -0.25, -0.72);
     } else if (climb) { // straight up: high steps that slow as you tire, arms low and trailing
       feet = 45; this.phase += dt * clamp(p.speed / 1.7, 3.2, 8) * Math.PI; const w = Math.sin(this.phase), step = (k) => { const a = this.phase + (k > 0 ? Math.PI : 0), up = Math.sin(a), off = Math.max(0, Math.cos(a)); return wallAt(k * 0.1, -0.68 + 0.27 * up, -0.44 + 0.17 * off); };
