@@ -390,6 +390,8 @@ export class Titan {
       const s = this.holding.side, m = clamp01((EAT.raise - (this.eatAt - this.t)) / 0.4); // m: lifts you over its face, head back and mouth wide, to drop you in
       const mouth = this.local.mouth, x = s === 'L' ? -1 : 1;
       q['hand' + s] = V(x * lerp(0.9, 1.25, m), lerp(12.6, 15, m), lerp(-3.4, -3.3, m)); q.headPitch = lerp(0.15, -1, m); q.headYaw = 0; q.jaw = Math.max(0.25, m); handRate[s] = m ? 0.14 : this.t < EAT.close ? 0.008 : 0.06; q.curl = 1.1;
+      if (this.t < 0.1) this.caughtBehind = this.pose['hand' + s].z > 0.6; // caught at its back: it holds you there while the fingers close, then brings you round its shoulder, not through it
+      if (this.caughtBehind && this.t < 1.5) { const out = this.pose['hand' + s].x * x, round = out > 4.6 || this.pose['hand' + s].z < 0.2; if (round && this.t > EAT.close) this.caughtBehind = this.pose['hand' + s].z > -0.6; if (this.t > EAT.close) { q['hand' + s] = round ? V(x * 5.4, 12.6, -2.4) : V(x * 6.4, 12.6, 1.6); handRate[s] = 0.11; } const back = clamp01(1.5 - this.t); q.twist = -x * 0.7 * Math.min(1, back * 1.6); q.headYaw = -x * 0.9 * Math.min(1, back * 1.6); }
     }
     if (this.state === 'eat' && !this.holding && this.ate && this.t >= this.eatAt) { // you're in: it stays like that while the mouth shuts, then lowers its arm and head slowly
       const s = this.ate, e = this.t - this.eatAt, x = s === 'L' ? -1 : 1, m = 1 - clamp01((e - 0.2) / 0.8); if (e < 0.2) q['hand' + s] = V(x * 1.25, 15, -3.3); handRate[s] = e < 0.2 ? 0.14 : 0.05; q.headPitch = -m; q.headYaw = 0; q.jaw = 0; q.curl = 0.5; q.pitch *= 1 - m;
@@ -435,6 +437,7 @@ export class Titan {
       const o = s === 'L' ? 'R' : 'L', away = V(-x * 4.4, 8.6, -1.6), back = V(-x * 3.4, 7.4, 2.2); // the other arm swings against the leg, to keep its balance
       if (w < TITAN.kickWindup) { const u = clamp01(w / TITAN.kickWindup); q[f].set(x * 1.3, 2.4, 3.4); q.pitch = 0.3; q.pelvisY -= 0.55; q.pelvisX = -x * 0.5; q.twist = x * -0.34; q.roll = -x * 0.06; q['hand' + o].copy(back); q['hand' + s] = V(x * 3.6, 8.4, -2.4); setRate(0.16 + 0.06 * u); }
       else if (w > TITAN.kickEnd + 0.06 && w < TITAN.kickEnd + 0.26) { q[f].set(tx, 4.4, -5.4); q.pitch = -0.24; q.pelvisZ = -0.5; q.pelvisX = -x * 0.4; q.twist = x * 0.42; q['hand' + o].copy(away); q['hand' + s] = V(x * 3.8, 7.6, 2.4); setRate(0.16); }
+      else if (w >= TITAN.kickEnd + 0.26 && w < TITAN.kickEnd + 0.62) { const u = clamp01((w - TITAN.kickEnd - 0.26) / 0.34), e = u * u * (3 - 2 * u), home = q[f].clone(); q[f].set(lerp(tx, home.x, e), lerp(4.4, 0, e), lerp(-5.4, home.z, e)); q.pitch = lerp(-0.24, 0.08, e); q.twist = x * 0.42 * (1 - e); setRate(0.14); } // and comes down again
       else if (w < TITAN.kickEnd + 0.12) { const u = clamp01((w - TITAN.kickWindup) / (TITAN.kickEnd - TITAN.kickWindup)); q[f].set(tx, lerp(0.5, 2.6, u * u), lerp(1, clamp(aim.z - 1.4, -5.8, -3), u)); q.pitch = -0.12; q.pelvisZ = -0.4; q.pelvisX = -x * 0.4; q.twist = x * 0.3; q['hand' + o].copy(away); }
       q.headPitch = 0.35; return;
     }
