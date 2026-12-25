@@ -2,7 +2,7 @@
 // The rules and their order follow the reference game step by step, because the order is part of
 // the feel. No drawing here.
 import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards, curve } from './math.js';
-import { STRUGGLE, HANDS, TICK, GRAVITY, SPEED, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, STUN, CAMERA, FEEL, EASE, AIR, KNEE, SNAP, SPIN } from './config.js';
+import { STRUGGLE, HANDS, TICK, GRAVITY, SPEED, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, STUN, CAMERA, FEEL, EASE, AIR, KNEE, SNAP, CHOP } from './config.js';
 import { SOLID, OBSTACLE, HOOKABLE, nearestToRay } from './world.js';
 import { pushOff, tickWallRun } from './wallrun.js';
 
@@ -46,7 +46,7 @@ export class Player {
     this.runSpeed = 0; this.landDir = V(0, 0, -1); this.wasGrounded = false;
     this.axisX = 0; this.lowPass = 0; this.gasTime = 0;
     this.tank = BURST.tank; this.tankWait = 0; this.heldVertical = 0;
-    this.burst = this.dash = this.spin = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
+    this.burst = this.dash = this.chop = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
     this.wallRun = this.flip = this.kick = this.wallUsed = this.leftWall = null; this.slipped = [false, false]; this.snappedTo = null; this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
     this.primed = this.charged = this.heavy = false; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.jumpAgain = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false, false]; this.heldSlash = false; this.cutHands = [false, false]; this.wantCut = -9;
@@ -339,7 +339,7 @@ export class Player {
     const along = this.vel.dot(d), out = BURST.out[key] ?? BURST.out.level;
     this.vel.addScaledVector(d, Math.max(0, along) + out - along); this.capSpeed();
     this.vel.addScaledVector(d, BURST.surge); this.burst = { key, d, t: 0, surge: BURST.surge };
-    this.dash = { key, t: 0, face: key === 'up' || key === 'down' ? dir(flat(this.forward)) : look }; this.spin = null;
+    this.dash = { key, t: 0, face: key === 'up' || key === 'down' ? dir(flat(this.forward)) : look }; this.chop = null;
     this.burstAt = this.time; this.tank -= BURST.cost; this.tankWait = 0;
     this.emit('burst', { key, dir: d.clone() });
   }
@@ -366,7 +366,7 @@ export class Player {
   // --- slash: hold to ready, release to cut ---------------------------------------------------
   checkSlash() {
     const { input, dt } = this;
-    if (!input.slash && this.time > this.freedAt + STRUGGLE.after) this.waitSlash = false; const can = this.wall !== WALL.stop && !this.stun && !this.waitSlash && !(this.spin && this.spin.t < SPIN.busy); // taps left over from breaking out of a giant's hand don't cut
+    if (!input.slash && this.time > this.freedAt + STRUGGLE.after) this.waitSlash = false; const can = this.wall !== WALL.stop && !this.stun && !this.waitSlash && !this.chop; // taps left over from breaking out of a giant's hand don't cut
     this.heldSlash = input.slash; if (!this.primed) { this.wound = 0; this.charged = false; } // every cut earns its charge again
     if (this.slash >= 0) {
       this.slash += dt; if (this.slash > SLASH.releaseTime) { this.slash = -1; this.cutHands = [false, false]; this.heavy = false; } else { if (this.slash <= HANDS.late + 1e-6) for (const i of [0, 1]) if (this.free(i)) this.cutHands[i] = true; return; }
@@ -637,7 +637,7 @@ export class Player {
       if (this.hooked) this.hookForces();
     }
     this.tickBurst(); if (this.wallRun || this.flip || this.kick) this.dash = null;
-    if (this.spin && ((this.spin.t += this.dt) >= SPIN.time || this.grounded || this.wallRun)) this.spin = null;
+    if (this.chop && ((this.chop.t += this.dt) >= CHOP.hit + CHOP.after || this.grounded || this.wallRun)) this.chop = null;
     this.fillTank();
   }
 
@@ -664,7 +664,7 @@ export class Player {
   }
   turn() {
     const { input } = this;
-    if (this.locked || this.wall !== WALL.none || this.flip || this.spin) {
+    if (this.locked || this.wall !== WALL.none || this.flip || this.chop) {
       if (this.landing) { const f = flat(this.forward); this.face(f, 20); }
       return;
     }
@@ -687,7 +687,7 @@ export class Player {
   // A kick or a wild arm throws you, a stomp flattens you. You lie there for a moment and can't do anything about it.
   get canStun() { return !this.stun && !this.grabbed && !this.evade && !this.dead && this.time >= this.stunSafe; }
   knock(kind, out) {
-    this.dropHooks(); this.wallRun = this.flip = this.kick = this.leftWall = null; this.burst = this.dash = this.spin = this.jump = this.landing = this.wallStop = this.wallJump = null; this.wall = WALL.none; this.perched = this.takeOff = this.sliding = false; this.primed = false; this.slash = -1;
+    this.dropHooks(); this.wallRun = this.flip = this.kick = this.leftWall = null; this.burst = this.dash = this.chop = this.jump = this.landing = this.wallStop = this.wallJump = null; this.wall = WALL.none; this.perched = this.takeOff = this.sliding = false; this.primed = false; this.slash = -1;
     if (kind === 'stomp') { this.vel.set(0, Math.min(0, this.vel.y), 0); this.runSpeed = 0; } else { this.vel.copy(dir(flat(out))).multiplyScalar(STUN.out).setY(STUN.up); this.grounded = false; this.pos.y += 0.15; this.next.copy(this.pos); }
     this.stun = { kind, t: 0, time: STUN[kind] ?? STUN.kick, down: kind === 'stomp', air: 0 };
   }
@@ -701,7 +701,7 @@ export class Player {
   // --- being caught ---------------------------------------------------------------------------------
   startEvade() { // a slash at the instant of a grab cuts the hand and carries you through
     const v = (this.slashVel || this.vel).clone();
-    this.evade = { t: 0, v }; this.burst = this.dash = this.spin = null; this.primed = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1;
+    this.evade = { t: 0, v }; this.burst = this.dash = this.chop = null; this.primed = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1;
     this.turned = null; if (v.lengthSq() > 1) this.rot.copy(lookRotation(v));
   }
   tickEvade() {
@@ -715,11 +715,11 @@ export class Player {
   grab(by) {
     this.dropHooks(); this.hooks.forEach((h) => { h.state = 'idle'; });
     this.grabbed = by; this.stun = null; this.vel.set(0, 0, 0); this.accel.set(0, 0, 0);
-    this.wallRun = this.flip = this.kick = null; this.burst = this.dash = this.spin = this.jump = this.landing = this.wallStop = this.wallJump = null; this.wall = WALL.none; this.primed = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.reeling = this.steering = false;
+    this.wallRun = this.flip = this.kick = null; this.burst = this.dash = this.chop = this.jump = this.landing = this.wallStop = this.wallJump = null; this.wall = WALL.none; this.primed = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.reeling = this.steering = false;
     this.emit('grabbed');
   }
-  // Out of a giant's hand: thrown clear, spinning with both axes out. They cut any hand that comes at you meanwhile.
-  breakFree(out) { this.letGo(); this.vel.copy(out); this.rot.copy(lookRotation(flat(out))); this.turned = null; this.base = this.rot.clone(); this.spin = { t: 0 }; this.emit('spin', { dir: dir(out) }); }
+  // Out of a giant's hand: away from it, still facing it while the axe comes round to the front.
+  breakFree(out, chop = null) { const at = this.rot.clone(); this.letGo(); this.vel.copy(out); this.rot.copy(at); this.turned = null; this.base = at; this.chop = chop && { t: chop.t, arm: chop.arm }; }
   letGo() { this.waitSlash = true; this.freedAt = this.time; this.grabbed = null; this.grounded = false; this.vel.set(0, 0, 0); this.next.copy(this.pos); this.emit('freed'); }
 }
 export { CAMERA };

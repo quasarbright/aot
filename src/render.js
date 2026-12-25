@@ -7,6 +7,7 @@ import { PlayerArt } from './art/player.js';
 import { YmirArt } from './art/ymir.js';
 import { Wounds, Snowfall } from './art/effects.js';
 import { EAT } from './titan.js';
+import { CHOP } from './config.js';
 import { closestOnSegment } from './world.js';
 import { Snow, DEEP } from './art/snow.js';
 import { setBeat, SUN, LIGHT, addLights } from './art/look.js';
@@ -93,6 +94,7 @@ export class View {
     } else if (e.type === 'knee') { w.cut(e.point, way, { k: 1.25, chips: 30, chunks: 4, drops: 26, up: 6, speed: 9 }); w.slice(e.point, sweep, 3, cross); if (art) { art.crack(2, 'calf' + e.titan.kneeSide, 3.2, 0.3); art.roar(); }
     } else if (e.type === 'glance') { w.cut(e.point, way, { k: 0.45, chips: 9, drops: 0, up: 3, speed: 9 }); w.slice(e.point, sweep, 1.2); // one axe only scratches a neck
     } else if (e.type === 'evade') { w.cut(e.point, way, { k: 0.9, chips: 22, chunks: 4, drops: 34, speed: 12 }); w.slice(e.point, sweep, 3, cross); if (art) { for (const [i, s] of [[3, 'L'], [4, 'R']]) if (e.titan.injured[s] > 0) art.crack(i, 'wrist' + s, 2, 0.25); art.roar(); }
+    } else if (e.type === 'sever') { w.cut(e.point, way, { k: 1, chips: 26, chunks: 4, drops: 34, speed: 12 }); if (art) { art.crack(e.side === 'L' ? 3 : 4, 'wrist' + e.side, 2, 0.2); art.roar(); }
     } else if (e.type === 'escape') { w.cut(e.point, e.dir, { k: 0.8, chips: 18, drops: 20 }); if (art) art.letGo(e.side || (e.titan.hand('L').distanceTo(e.point) < e.titan.hand('R').distanceTo(e.point) ? 'L' : 'R')); }
     else if (e.type === 'dead') { const by = game.over && game.over.by === 'eaten' && this.eater; const near = (a, b) => (a[0].joints.mouth.distanceTo(e.point) < b[0].joints.mouth.distanceTo(e.point) ? a : b); if (by) by.swallow(); else if (game.over && game.over.by === 'bitten' && this.titans.size) this.bitten = { art: [...this.titans].reduce(near)[1], t: 0 }; else this.wounds.snow(e.point, 10, 1); }
     else if (e.type === 'stun') { const at = p.pos.clone().setY(0.4); w.snow(at, e.kind === 'stomp' ? 26 : 12, e.kind === 'stomp' ? 2 : 1.2); if (e.kind === 'stomp') { w.ring(at, 7, 0.45); this.snow.stamp(at, at, 2.6); } }
@@ -163,7 +165,7 @@ export class View {
     if (!dead) this.scuff(p, dt);
     this.tread(game, p, dead);
     const spot = this.player.group.position, carry = spot.clone().sub(this.spot || spot); this.spot = spot.clone(); if (carry.length() > 5) carry.set(0, 0, 0);
-    this.trails.forEach((t, i) => { const on = !dead && (this.player.cutting && !(p.attacking && p.slash > 0.2) || p.evade || p.spin); const hand = this.player.hands[i], tip = this.player.tips[i], big = p.heavy && this.player.cutting ? 1.75 : 1; t.life = big > 1 ? 0.21 : 0.15; t.mesh.material.color.setHex(big > 1 ? [0xff8a2a, 0xffc233][i] : [0xff7a1f, 0xffb52e][i]); // a charged cut sweeps a bigger, brighter crescent
+    this.trails.forEach((t, i) => { const on = !dead && (this.player.cutting && !(p.attacking && p.slash > 0.2) || p.evade || (p.grabbed && p.grabbed.chop || p.chop) && i === ((p.chop || p.grabbed.chop).arm > 0 ? 1 : 0) && (p.chop || p.grabbed.chop).t > CHOP.hit - 0.1 && (p.chop || p.grabbed.chop).t < CHOP.hit + 0.14); const hand = this.player.hands[i], tip = this.player.tips[i], big = p.heavy && this.player.cutting ? 1.75 : 1; t.life = big > 1 ? 0.21 : 0.15; t.mesh.material.color.setHex(big > 1 ? [0xff8a2a, 0xffc233][i] : [0xff7a1f, 0xffb52e][i]); // a charged cut sweeps a bigger, brighter crescent
       t.update(dt, on ? hand.clone().lerp(tip, 0.25) : null, hand.clone().lerp(tip, big), carry); });
     this.cables.forEach((c, i) => this.cable(c, p.hooks[i], this.player.reelPoint[i], p, dead, dt, p.hooks[1 - i], i ? 1 : -1)); this.player.stowed.forEach((s, i) => { s.visible = p.hooks[i].state === 'idle'; });
     chase.apply(this.camera); if (!chase.free) this.stage(game, chase, dt); this.floor(game, chase, dt); /* the gym's own camera stays where you put it */ this.camera.position.y = Math.max(this.camera.position.y, DEEP + 0.3); // never under the snow

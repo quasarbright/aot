@@ -18,7 +18,7 @@ export function doing(p) {
   if (p.grabbed) out.push('grabbed'); if (p.dead) out.push('dead'); if (p.evade) out.push('evade'); if (p.primed) out.push(p.slashSide < 0 ? 'ready-left' : 'ready-right'); if (p.attacking) out.push(p.slashSide < 0 ? 'cut-left' : 'cut-right');
   if (p.wallRun) out.push(p.wallRun.kind === 'up' ? 'climb' : p.wallRun.side > 0 ? 'wall-right' : 'wall-left'); if (p.wallStop) out.push('thump'); if (p.flip) out.push('flip'); if (p.kick) out.push('kick-off'); if (p.perched) out.push('perch');
   const on = p.hooks.map((h) => h.state === 'attached'); if (on[0] && on[1]) out.push('both-hooks'); else if (on[0]) out.push('left-hook'); else if (on[1]) out.push('right-hook');
-  if (p.burst) out.push(`burst-${p.burst.key}`); if (p.spin) out.push('spin'); if (p.stun) out.push('stunned'); if (p.landing) out.push(`land-${p.landing.kind}`); if (p.jump) out.push(p.jump.run ? 'jump-run' : 'jump-stand');
+  if (p.burst) out.push(`burst-${p.burst.key}`); if (p.chop || p.grabbed && p.grabbed.chop) out.push('chop'); if (p.stun) out.push('stunned'); if (p.landing) out.push(`land-${p.landing.kind}`); if (p.jump) out.push(p.jump.run ? 'jump-run' : 'jump-stand');
   if (p.grounded) out.push(p.sliding ? `slide-${p.slide}` : p.runSpeed > 1 ? 'run' : 'stand'); else if (!p.wallRun) out.push(p.vel.y < 0 ? 'fall' : 'rise');
   return out;
 }
@@ -158,7 +158,7 @@ export const MOVES = [
 const own = { group: 'Play It Yourself', play: true };
 export const ABOUT = {
   unaware: own, feel: own, street: own, gas: own, empty: own, wall: own, six: { ...own, name: 'Six giants at once' },
-  reach: { group: 'Getting Caught', time: 5, on: 'hero', cam: [2.3, 0.12, 15], view: 'game' }, turn: { group: 'Giants Moving', hide: true }, grab: { hide: true }, grab2: { hide: true }, grab3: { group: 'Getting Caught', name: 'Swallowed', time: 7, on: 'hero', view: 'game', cam: [2.4, 0.1, 13] }, spin: { group: 'Getting Caught', name: 'Grabbed, then spinning free', time: 5, on: 'hero', cam: [2.4, 0.1, 12], shows: ['grabbed', 'spin'] },
+  reach: { group: 'Getting Caught', time: 5, on: 'hero', cam: [2.3, 0.12, 15], view: 'game' }, turn: { group: 'Giants Moving', hide: true }, grab: { hide: true }, grab2: { hide: true }, grab3: { group: 'Getting Caught', name: 'Swallowed', time: 7, on: 'hero', view: 'game', cam: [2.4, 0.1, 13] }, chop: { group: 'Getting Caught', name: 'Grabbed, then chopping free', time: 5, on: 'hero', cam: [2.4, 0.1, 12], shows: ['grabbed', 'chop'] },
   ...Object.fromEntries(['w', 's', 'a', 'd', 'up', 'down'].map((k) => [`burst-${k}`, { group: 'Bursts', time: 2.4, on: 'hero', cam: [2.2, 0.15, 5], shows: [`burst-${k}`] }])),
   stomp: { hide: true }, kick: { group: 'Getting Caught', time: 5, on: 'hero', cam: [2.2, 0.12, 12], shows: ['stunned'] }, crush: { group: 'Getting Caught', time: 6, on: 'hero', cam: [2.2, 0.15, 12], shows: ['stunned'] }, back: { group: 'Getting Caught', time: 10, on: 'giant', cam: [2.4, 0.15, 20] },
   bite: { group: 'Getting Caught', name: 'Bitten', time: 2.5, on: 'hero', cam: [1.9, 0.05, 11] }, facebite: { group: 'Getting Caught', name: 'Bitten, flying at its face', time: 3.2, on: 'eyes', cam: [1.2, 0.05, 14] }, handcut: { group: 'Kills and Cuts', name: 'Cutting the hand that grabs you', time: 3, on: 'hero', cam: [1.8, 0.1, 11] }, eyes: { group: 'Kills and Cuts', name: 'Flying in and cutting its eyes', time: 3.6, on: 'eyes', cam: [0.9, 0.05, 14] },

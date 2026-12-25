@@ -88,7 +88,7 @@ export const STEPS = [
     start(t) { t.quiet = 0; t.giant.clock.attack = Math.min(t.giant.clock.attack, 0.3); },
     tick(t, g, input, events) {
       waiting(t, g, 5, 'Let go, and get right in front of it');
-      for (const e of events) if (e.type === 'evade' || e.type === 'escape' && !e.dropped) t.done(CHEER); else if (e.type === 'escape') t.tell('In a real run, it would have eaten you. Tap faster.', 4);
+      for (const e of events) if (e.type === 'evade' || e.type === 'sever') t.done(CHEER); else if (e.type === 'escape' && e.dropped) t.tell('In a real run, it would have eaten you. Tap faster.', 4);
     } },
   { id: 'legs', giant: true, line: ['Now it has lost you. Get behind its legs and hold', k('slash'), 'until the ring on a leg turns red, then let go.'], fact: 'It’s down on one knee for a few seconds', ...slash('knee', 'That killed it. Cut the back of a leg this time') },
   { id: 'eyes', giant: true, line: ['Now its eyes. Hook its head from the front, let the hook pull you in, and cut the same way.'], fact: 'It’s blind. In a real run it goes wild, so get clear.', ...slash('eyes', 'That killed it. Cut its eyes this time') },
@@ -142,9 +142,8 @@ export class Tutorial {
     if (this.finished) return; this.now = g.time;
     if (this.giant.dead && this.ending === null && this.giant.deadFor > 2) this.addGiant(g);
     if (this.note && g.time > this.noteEnd) this.note = null;
-    for (const e of events) if (e.type === 'escape' && !(this.giant.injured.L + this.giant.injured.R)) e.dropped = true; // it let go by itself
     if (this.ending === null) this.step.tick(this, g, input, events);
-    if (this.step.awake && this.ending === null) { this.giant.injured.L = this.giant.injured.R = 0; g.grip = 0; } // both hands stay good for another try, and breaking out stays easy
+    if (this.step.awake && this.ending === null) { for (const s of ['L', 'R']) if (!this.giant.severed[s]) this.giant.injured[s] = 0; g.grip = 0; } // both hands stay good for another try, and breaking out stays easy
     if (this.ending === null || g.time < this.ending) return;
     if (this.index === STEPS.length - 1) this.finished = true; else { this.index++; if (this.step.id === 'hand' && this.broke && !this.jumped) this.index++; this.enter(g); }
   }
