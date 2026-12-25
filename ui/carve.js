@@ -58,12 +58,11 @@ export function carve(text, cap, tint = 'ice') {
   return `<svg class="carve" aria-hidden="true" width="${(wide * k).toFixed(1)}" height="${cap.toFixed(1)}" viewBox="0 0 ${wide} 100"><defs><clipPath id="${id}">${all.replace(/<path/g, '<path clip-rule="evenodd"')}</clipPath></defs>${shell(RIM, P + 9)}${shell(N, P)}<g clip-path="url(#${id})"><rect x="-4" y="-4" width="${wide + 8}" height="118" fill="${mid}"/>${faces}</g></svg>`;
 }
 const both = (d) => `<g stroke-linejoin="round"><path d="${d}" fill="${N}" stroke="${RIM}" stroke-width="12"/><path d="${d}" fill="${N}" stroke="${N}" stroke-width="7"/></g>`;
-// The grappling hook that marks your choice, on a rope that comes from the left edge of the window. `w` is how far its tips reach.
-const PICK = 'M0-150L70-158L140-122L188-44L204 74L170 22L156 30L146-20L126-14L112-58L0-84Z', UNDER = 'M0-116L74-120L124-90L162-32L204 74L170 22L156 30L146-20L126-14L112-58L0-84Z', MIDDLE = 'M-34-160L34-160L38-56L24-34L28-14L0 48L-28-14L-24-34L-38-56Z';
+// The grappling hook that marks your choice, on a rope that comes from the left edge of the window. `w` is how far its
+// tips reach. The head is a picture of the game's own hook (ui/hook.webp, drawn by tools/hook-picture.html), and it rolls as it flies.
 export function hook(w, size = 0.24) {
-  const h = 420 * size, y = h / 2, r = w - 330 * size, all = [PICK, MIDDLE], line = (c, t) => `<path d="M0 ${y}H${r}" stroke="${c}" stroke-width="${t}"/>`, shell = (c, t) => `<g fill="${c}" stroke="${c}" stroke-width="${t / size}" stroke-linejoin="round">${all.map((d) => `<path d="${d}"/>`).join('')}<path transform="scale(-1 1)" d="${PICK}"/><circle cy="140" r="30"/><path d="M0 40V112" stroke-width="${t / size + 30}"/></g>`;
-  const head = (inner) => `<g transform="translate(${w - 168 * size} ${y}) rotate(90) scale(${size})">${inner}</g>`; let twist = ''; for (let x = 6; x < r; x += 13) twist += `M${x} ${y + 3}l5-6`;
-  return `<svg class="hook" aria-hidden="true" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${line(RIM, 17)}${head(shell(RIM, 11))}${line(N, 12.5)}${head(shell(N, 7))}${line('#e2492c', 6.5)}<path d="${twist}" stroke="#ff8a5a" stroke-width="2"/>${head(`<path d="M0 40V112" stroke="#8cc7e6" stroke-width="28"/><circle cy="140" r="24" fill="none" stroke="#ffb52e" stroke-width="20"/><path d="${PICK}" fill="#cfeaf6"/><path d="${UNDER}" fill="#8cc7e6"/><g transform="scale(-1 1)"><path d="${PICK}" fill="#f4faff"/><path d="${UNDER}" fill="#b5dcef"/></g><path d="${MIDDLE}" fill="#f4faff" stroke="${N}" stroke-width="16" paint-order="stroke"/><path d="M0-160L34-160L38-56L24-34L28-14L0 48Z" fill="#a9d6ec"/>`)}</svg>`;
+  const h = 420 * size, y = h / 2, r = w - h * 0.6, line = (c, t) => `<path d="M0 ${y}H${r}" stroke="${c}" stroke-width="${t}"/>`; let twist = ''; for (let x = 6; x < r; x += 13) twist += `M${x} ${y + 3}l5-6`;
+  return `<svg class="hook" aria-hidden="true" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${line(RIM, 16.5)}${line(N, 12.5)}${line('#e2492c', 6.5)}<path d="${twist}" stroke="#ff8a5a" stroke-width="2"/></svg><b class="hook-head" style="left:${w - h * 0.8}px;width:${h}px;height:${h}px"></b>`;
 }
 // The board behind settings, controls and results: one flat slab with chipped corners.
 export function board(el) {

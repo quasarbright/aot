@@ -3,7 +3,7 @@
 A browser game about swinging through a walled town on two hooks and cutting down frost giants. Its movement is
 modeled on Roark's RAoTFG.
 
-Play it at https://quasarbright.github.io/aot/ on a computer with a keyboard and mouse.
+Play it at https://quasarbright.github.io/aot/ on a computer or a phone.
 
 To run it yourself, serve this folder:
 
