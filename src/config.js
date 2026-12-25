@@ -44,6 +44,8 @@ export const RUNWALL = {
 export const KNEE = { start: 19, end: 11.5, steer: 50 }; // landing this fast slides you on your knees down to a run
 
 export const HOOK = { speed: 250 };
+// Hooks snap a little: to the neck, or else to any part of a giant, when you aim this many degrees off it, and no more than this many meters. With a building in reach under the crosshair, the `wall` pair is used for the body. `keep` holds on a bit longer so it doesn't flicker.
+export const SNAP = { neck: 4, neckMost: 2.2, body: 3, bodyMost: 1.5, wall: 1.5, wallMost: 0.5, keep: 1.35 };
 
 export const BURST = { tank: 100, drain: 110, refill: 75, refillDelay: 1.5, doubleTap: 0.2 };
 

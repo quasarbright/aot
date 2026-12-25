@@ -37,6 +37,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Camera distance at 10, 20, 40 and 60 m/s | 3, 6, 8, 10 | same | Ours stopped at 8.5 until my note that gassing felt different |
 | Wall runs | speed only, no key needed, gas jumps off | a key held toward the wall, run along or up it, wall jump and backflip | I wanted a parkour wall run (2026-12-25) |
 | Reeling into a wall | stops you dead at the hook | W held carries your speed along or up it, and a hook you ran past lets go | Hitting a wall killed the flow. No key held still stops you |
+| Hooks near a giant | go exactly where you aim | snap to a neck within 4 degrees, or a body within 3, unless you turn it off | I asked for a little snap (2026-12-25). Lines in `SNAP` |
 | Knee slide | from 45 m/s down to 25 | from 19 m/s down to 11.5, and you can steer it | I wanted it on any fast landing |
 | Camera lag in the air | a tenth of the way to where you were 0.6 seconds ago | same, but never through a wall | Same note. Ours only lagged 0.2 seconds |
 
