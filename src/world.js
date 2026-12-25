@@ -1,0 +1,107 @@
+// Solid things: convex shapes made of planes, a ground plane, and titans (moving capsules).
+import { V, dir, THREE } from './math.js';
+
+export const OBSTACLE = 1, GROUND = 2, TITAN = 4;
+export const SOLID = OBSTACLE | GROUND, HOOKABLE = OBSTACLE | GROUND | TITAN;
+
+// A house-like prism: a yawed box of w (x) by d (z), y0 to y1, with an optional gable roof whose
+// ridge runs along x. `taper` turns the roof into a pyramid (for towers).
+export function prism({ x, z, yaw = 0, w, d, y0 = 0, y1, roof = 0, taper = false, kind = 'house', ...rest }) {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const ax = V(c, 0, -s), az = V(s, 0, c), center = V(x, 0, z);
+  const planes = [];
+  const add = (n, p) => planes.push({ n, d: n.dot(p) });
+  const at = (u, y, v) => center.clone().addScaledVector(ax, u).addScaledVector(az, v).setY(y);
+  add(ax.clone(), at(w / 2, 0, 0)); add(ax.clone().negate(), at(-w / 2, 0, 0));
+  add(az.clone(), at(0, 0, d / 2)); add(az.clone().negate(), at(0, 0, -d / 2));
+  add(V(0, -1, 0), at(0, y0, 0));
+  if (roof) {
+    const slope = (axis, half) => {
+      for (const k of [1, -1]) add(dir(axis.clone().multiplyScalar(k * roof).add(V(0, half, 0))), center.clone().addScaledVector(axis, k * half).setY(y1));
+    };
+    slope(az, d / 2);
+    if (taper) slope(ax, w / 2);
+  } else add(V(0, 1, 0), at(0, y1, 0));
+  const r = Math.abs(c) * w / 2 + Math.abs(s) * d / 2, q = Math.abs(s) * w / 2 + Math.abs(c) * d / 2;
+  return { kind, x, z, yaw, w, d, y0, y1, roof, taper, ax, az, planes, min: V(x - r, y0, z - q), max: V(x + r, y1 + roof, z + q), ...rest };
+}
+
+export function rayConvex(o, d, max, c) {
+  let t0 = 0, t1 = max;
+  for (const k of ['x', 'y', 'z']) {
+    if (Math.abs(d[k]) < 1e-9) { if (o[k] < c.min[k] || o[k] > c.max[k]) return null; continue; }
+    let a = (c.min[k] - o[k]) / d[k], b = (c.max[k] - o[k]) / d[k];
+    if (a > b) [a, b] = [b, a];
+    if (a > t0) t0 = a; if (b < t1) t1 = b;
+    if (t0 > t1) return null;
+  }
+  let near = 0, far = max, n = null;
+  for (const p of c.planes) {
+    const nd = p.n.dot(d), dist = p.d - p.n.dot(o);
+    if (Math.abs(nd) < 1e-9) { if (dist < 0) return null; continue; }
+    const t = dist / nd;
+    if (nd < 0) { if (t > near) { near = t; n = p.n; } } else if (t < far) far = t;
+    if (near > far) return null;
+  }
+  return n ? { dist: near, normal: n } : null; // rays that start inside hit nothing, as in Unity
+}
+
+export function rayCapsule(o, d, max, a, b, r) {
+  const ba = b.clone().sub(a), oa = o.clone().sub(a);
+  const baba = ba.dot(ba), bard = ba.dot(d), baoa = ba.dot(oa), rdoa = d.dot(oa), oaoa = oa.dot(oa);
+  const A = baba - bard * bard; let B = baba * rdoa - baoa * bard, C = baba * oaoa - baoa * baoa - r * r * baba;
+  let h = B * B - A * C, t = -1;
+  if (h >= 0 && A > 1e-9) {
+    t = (-B - Math.sqrt(h)) / A;
+    const y = baoa + t * bard;
+    if (!(y > 0 && y < baba)) {
+      const oc = y <= 0 ? oa : o.clone().sub(b);
+      B = d.dot(oc); C = oc.dot(oc) - r * r; h = B * B - C;
+      t = h > 0 ? -B - Math.sqrt(h) : -1;
+    }
+  } else if (A <= 1e-9) { B = rdoa; C = oaoa - r * r; h = B * B - C; t = h > 0 ? -B - Math.sqrt(h) : -1; }
+  return t > 0 && t <= max ? t : null;
+}
+
+export function closestOnSegment(p, a, b) {
+  const ab = b.clone().sub(a), l = ab.lengthSq();
+  return a.clone().addScaledVector(ab, l ? Math.min(1, Math.max(0, p.clone().sub(a).dot(ab) / l)) : 0);
+}
+
+export class World {
+  constructor(convexes = [], bounds = null) { this.convexes = convexes; this.bounds = bounds; this.titans = []; }
+
+  raycast(o, d, max, mask = SOLID) {
+    let best = null;
+    const take = (dist, normal, kind, extra) => { if (!best || dist < best.dist) best = { dist, normal, kind, ...extra }; };
+    if ((mask & GROUND) && d.y < 0 && o.y > 0) { const t = -o.y / d.y; if (t <= max) take(t, V(0, 1, 0), GROUND); }
+    if (mask & OBSTACLE) for (const c of this.convexes) {
+      const h = rayConvex(o, d, best ? best.dist : max, c);
+      if (h) take(h.dist, h.normal, OBSTACLE, { convex: c });
+    }
+    if (mask & TITAN) for (const titan of this.titans) {
+      const to = titan.pos.clone().sub(o); to.y = 0;
+      const along = Math.max(0, to.dot(d)); if (along > max + 12) continue;
+      for (const s of titan.capsules()) {
+        const t = rayCapsule(o, d, best ? best.dist : max, s.a, s.b, s.r);
+        if (t !== null) { const p = o.clone().addScaledVector(d, t); take(t, dir(p.clone().sub(closestOnSegment(p, s.a, s.b))), TITAN, { titan, bone: s.bone }); }
+      }
+    }
+    if (best) best.point = o.clone().addScaledVector(d, best.dist);
+    return best;
+  }
+
+  blocked(a, b, mask = OBSTACLE) { const d = b.clone().sub(a), l = d.length(); return l > 1e-6 && !!this.raycast(a, d.divideScalar(l), l, mask); }
+
+  // Push a sphere out of everything solid. Calls hit(normal, depth) for each contact.
+  collideSphere(p, r, hit) {
+    if (p.y < r) hit(V(0, 1, 0), r - p.y);
+    for (const c of this.convexes) {
+      if (p.x < c.min.x - r || p.x > c.max.x + r || p.z < c.min.z - r || p.z > c.max.z + r || p.y < c.min.y - r || p.y > c.max.y + r) continue;
+      let best = -Infinity, n = null;
+      for (const pl of c.planes) { const s = pl.n.dot(p) - pl.d; if (s > best) { best = s; n = pl.n; } if (s > r) break; }
+      if (best < r) hit(n, r - best, c);
+    }
+  }
+}
+export { THREE };

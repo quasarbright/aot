@@ -1,0 +1,670 @@
+// The player's movement: running, jumping, two hooks, reeling, air gas, bursts and wall runs.
+// The rules and their order follow the reference game step by step, because the order is part of
+// the feel. No drawing here.
+import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards, curve } from './math.js';
+import { TICK, GRAVITY, SPEED, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, CAMERA } from './config.js';
+import { SOLID, OBSTACLE, HOOKABLE, TITAN } from './world.js';
+
+const forceCurve = curve([[0, 1, 0, 0], [1, 0, -2.423, -2.423]]);
+const sideCurve = curve([[0, 0, 5.106, 5.106], [0.5, 1, 0, 0], [1, 0.5, 0, 0]]);
+const wallStopCurve = curve([[0, 0, 3.203, 3.203], [1, 1, 0, 0]]);
+const wallSlowCurve = curve([[0, 0, 0, 0], [1, 1, 2, 2]]);
+
+export const WALL = { none: 0, run: 1, jump: 2, stop: 3 };
+
+// How hard reeling pulls at a given speed: strong from a standstill, weak near top speed,
+// a little stronger when you are moving away from the hook.
+const reelCurve = (() => {
+  const { max: B, quadratic, linear: L1 } = REEL_CURVE, M = LIMIT.horizontal;
+  const Q = quadratic * quadratic * B / (M * M), L2 = 1 / (L1 * B) - 1;
+  const b = L1 * L2 * B / M, c = L1 * B - B;
+  const cross = (-b + Math.sqrt(b * b - 4 * Q * c)) / (2 * Q);
+  return { B, Q, L1, L2, M, cross };
+})();
+export function reelAcceleration(speed, angleToHook) {
+  const { B, Q, L1, L2, M, cross } = reelCurve;
+  const base = Math.max(1, speed < cross ? B - Q * speed * speed : L1 * B * (L2 * speed / M + 1));
+  return Math.min(B, base + B * Math.max(0, angleToHook) / 360);
+}
+
+const makeHook = () => ({ state: 'idle', target: V(), length: 0, max: 0, titan: null, bone: null, local: null, impulse: false });
+
+export class Player {
+  constructor(world, pos = V(0, 1, 0), yaw = 0) {
+    this.world = world;
+    this.events = [];          // things that happened this tick, for sound and effects
+    this.reset(pos, yaw);
+  }
+
+  reset(pos, yaw = 0) {
+    this.pos = pos.clone(); this.prevPos = pos.clone(); this.next = pos.clone();
+    this.vel = V(); this.lastVel = V(); this.accel = V();
+    this.rot = new THREE.Quaternion().setFromAxisAngle(UP, yaw); this.prevRot = this.rot.clone();
+    this.hooks = [makeHook(), makeHook()];
+    this.aim = [{ ok: false, inRange: false }, { ok: false, inRange: false }];
+    this.grounded = false; this.sloped = false; this.height = 99; this.takeOff = false; this.takeOffTimer = 0;
+    this.stationary = false; this.stillTicks = 0;
+    this.jump = null; this.landing = null; this.slide = null; this.sliding = false; this.slideRise = 0;
+    this.runSpeed = 0; this.landDir = V(0, 0, -1); this.wasGrounded = false;
+    this.axisX = 0; this.lowPass = 0;
+    this.tank = BURST.tank; this.tankDrain = 0; this.tankWait = 0;
+    this.burst = null; this.burstTurn = null; this.burstAnim = 0; this.burstAt = -9; this.tap = { key: null, at: -9 }; this.burstKind = 0;
+    this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.wallEntered = false; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
+    this.primed = false; this.slash = -1; this.slashSide = -1; this.slashSpeed = 0; this.slashTarget = null;
+    this.gas = false; this.grabbed = null; this.dead = false; this.evade = null;
+    this.time = 0;
+  }
+
+  // --- small queries -----------------------------------------------------------------------
+  get left() { return this.hooks[0].state === 'attached'; }
+  get right() { return this.hooks[1].state === 'attached'; }
+  get hooked() { return this.left || this.right; }
+  get both() { return this.left && this.right; }
+  get forward() { return V(0, 0, -1).applyQuaternion(this.rot); }
+  get side() { return V(1, 0, 0).applyQuaternion(this.rot); }
+  get speed() { return this.vel.length(); }
+  get speedXZ() { return Math.hypot(this.vel.x, this.vel.z); }
+  get attacking() { return this.slash >= 0; }
+  get slashFrames() { return this.slash < 0 ? -1 : this.slash * 60; }
+  get locked() { return !!this.landing || this.wall === WALL.stop; } // landing recovery
+  hookRange(look) { return LIMIT.hookRange + project(flat(this.vel), flat(look)).length() / 2; }
+  hookDirection() {
+    const d = V();
+    this.hooks.forEach((h) => { if (h.state === 'attached') d.add(h.target).sub(this.pos); });
+    return dir(d);
+  }
+  steerDirection() {
+    const s = this.axisX > 0 ? this.side : this.axisX < 0 ? this.side.negate() : V();
+    return dir(s.multiplyScalar(this.both ? 0.15 : 0.21).add(this.hookDirection()));
+  }
+  emit(type, data = {}) { this.events.push({ type, ...data }); }
+
+  // input: { x, y, reel, reelPressed, hooks:[bool,bool], hookPressed, split, lock, vertical (1/-1/0),
+  //          taps: [keys], slash, look (unit vector), eye (where aiming rays start) }
+  tick(input) {
+    const dt = TICK;
+    this.time += dt;
+    this.prevPos.copy(this.pos); this.prevRot.copy(this.rot);
+    if (this.dead) return;
+    if (this.grabbed) { this.prevPos.copy(this.pos); return; }
+    this.input = input; this.dt = dt;
+    if (this.evade) { this.tickEvade(); return; }
+
+    const target = input.x;
+    this.axisX = target === 0 ? Math.sign(this.axisX) * Math.max(0, Math.abs(this.axisX) - 3 * dt)
+      : (this.axisX * target < 0 ? 0 : clamp(this.axisX + target * 3 * dt, -1, 1));
+
+    this.checkGround(); this.checkStill(); this.checkJump(); this.checkLanding();
+    this.checkWall(); this.checkGas(); this.checkBurstKeys(); this.checkSlash();
+    this.aimHooks(); this.controlHooks();
+    this.turn();
+
+    this.reelProjection();
+    this.moveHooks();
+    this.integrate();
+    this.afterStep();
+    this.capSpeed();
+    this.next.copy(this.pos).addScaledVector(this.vel, dt);
+    this.lastVel.copy(this.vel);
+  }
+
+  // --- standing, jumping, landing -----------------------------------------------------------
+  checkGround() {
+    const { input, dt } = this;
+    const down = V(0, -1, 0);
+    const hit = this.world.raycast(this.pos, down, 500, SOLID);
+    this.height = hit ? hit.dist : 500;
+    this.wasGrounded = this.grounded;
+
+    // HookLowPass: 1 when skimming the ground fast, 0 when clear of it.
+    let want = this.height >= 2.5 ? 0 : this.height > 1.5 ? 1 - (this.height - 1.5) : 1;
+    if (this.height >= 1.5 && this.speedXZ <= 30) want = 0;
+    this.lowPass = lerp(this.lowPass, want, lerpPerFrame(0.1, dt));
+    if ((want === 0 && this.lowPass <= 0.05) || (want === 1 && this.lowPass >= 0.95)) this.lowPass = want;
+
+    let air = !!this.jump && this.jump.t > this.jump.leave;
+    if (this.hooked && this.takeOff) {
+      if (this.height > 2 || !input.reel) { this.takeOffTimer += dt; if (this.takeOffTimer > 0.25) this.takeOff = false; }
+      air = true;
+    } else this.takeOffTimer = 0;
+    if (!this.hooked) this.takeOff = false;
+    if (this.hooked && input.reel && this.lowPass > 0) air = true;
+
+    this.sloped = false;
+    if (air) this.grounded = false;
+    else if (this.height <= 1.1) this.grounded = true;
+    else if (this.height <= 1.5) {
+      const f = this.forward, r = this.side;
+      const feet = [f, f.clone().negate(), r.clone().negate(), r].map((o) => this.pos.clone().addScaledVector(o, 0.25));
+      this.grounded = this.sloped = feet.some((o) => this.world.raycast(o, down, 1.2, SOLID));
+    } else this.grounded = false;
+    if (this.grounded) this.pos.y += 1.025 - this.height;
+    else { this.sliding = false; this.landDir = dir(flat(this.vel)).lengthSq() ? dir(flat(this.vel)) : this.landDir; this.landVy = this.vel.y; }
+  }
+
+  checkStill() {
+    if (Math.round(this.speed) <= 3) { if (this.stillTicks++ >= 8) this.stationary = true; } else { this.stationary = false; this.stillTicks = 0; }
+  }
+
+  checkJump() {
+    const { input, dt } = this;
+    if (input.reelPressed && this.grounded && !this.jump && !this.hooked && !this.landing) {
+      const run = input.x !== 0 || input.y !== 0;
+      this.jump = { t: 0, run, at: run ? JUMP.runDelay : JUMP.idleDelay, leave: run ? 0.23 : 0.14, end: run ? JUMP.runTime : JUMP.idleTime, fired: false };
+    } else if (input.reel && this.grounded && this.hooked) { this.takeOff = true; this.grounded = false; }
+    if (this.jump) {
+      const j = this.jump; j.t += dt;
+      if (!j.fired && j.t >= j.at) {
+        j.fired = true;
+        if (j.run || !this.hooked) { this.vel.y += j.run ? SPEED.runJump : SPEED.idleJump; this.emit('jump'); }
+      }
+      if (j.t >= j.end || this.hooked && j.fired) this.jump = null;
+    }
+  }
+
+  checkLanding() {
+    const { input, dt } = this;
+    const moving = input.x !== 0 || input.y !== 0;
+    if (this.grounded && !this.wasGrounded) {
+      const fall = -(this.landVy || 0);
+      if (fall > 3) this.emit('land', { fall });
+      this.startRunning();
+      if (!this.sliding && !moving && !this.jump && !this.hooked) {
+        this.landing = fall > LAND.fallSpeed ? { kind: 'fall', t: 0, end: Infinity } : fall > LAND.hardSpeed ? { kind: 'hard', t: 0, end: LAND.hard } : { kind: 'soft', t: 0, end: LAND.soft };
+      }
+    }
+    if (this.landing) {
+      const l = this.landing; l.t += dt;
+      if (l.kind === 'fall' && moving) { l.kind = 'rise'; l.t = 0; l.end = LAND.rise; }
+      if (l.t >= l.end || !this.grounded || this.hooked) this.landing = null;
+    }
+  }
+
+  // --- running and sliding ------------------------------------------------------------------
+  startRunning() {
+    const a = angle(flat(this.forward), this.landDir);
+    const v = dir(flat(this.vel)).lengthSq() ? dir(flat(this.vel)) : this.landDir;
+    this.slide = a <= 60 ? 'front' : a <= 120 ? (angle(this.side, v) > 90 ? 'right' : 'left') : 'back';
+    this.runSpeed = this.speedXZ;
+    if (this.runSpeed < this.slideStart()) this.runSpeed *= a <= 135 ? 1 - a / 135 : 0;
+  }
+  slideStart() { return LIMIT.horizontal * (this.slide === 'front' ? 0.75 : this.slide === 'back' ? 0.5 : 0.625); }
+  slideEnd() { return SPEED.run * (this.slide === 'front' ? 2.5 : this.slide === 'back' ? 2 : 2.25); }
+
+  runOnGround() {
+    const { input, dt } = this;
+    const wasSliding = this.sliding;
+    const moving = (input.x !== 0 || input.y !== 0) && !this.locked;
+    const target = moving || this.sliding ? SPEED.run : 0;
+    this.sliding = this.sliding ? this.runSpeed > this.slideEnd() : this.runSpeed >= this.slideStart();
+    if (wasSliding && !this.sliding) this.slideRise = 0.45;
+    if (this.slideRise > 0) this.slideRise -= dt;
+    const slideAnim = this.sliding || this.slideRise > 0;
+    let rate = target === 0 ? 0.2 : this.runSpeed >= SPEED.run ? 0.04 : 0.1;
+    if (slideAnim) {
+      const face = this.slide === 'front' ? this.landDir : this.slide === 'back' ? this.landDir.clone().negate()
+        : this.slide === 'right' ? rightOf(this.landDir) : rightOf(this.landDir).negate();
+      rate = this.slide === 'front' ? 0.0275 : this.slide === 'back' ? 0.06 : 0.0375;
+      this.rot.copy(lookRotation(rotateTowards(dir(flat(this.forward)), face, THREE.MathUtils.degToRad(120) * dt)));
+    }
+    if (slideAnim && !this.sliding) rate /= 4;
+    if (Math.abs(target - this.runSpeed) <= 1) this.runSpeed = target;
+    let s = lerp(this.runSpeed, target, rate);
+    if (slideAnim && !this.sliding) s = Math.max(s, SPEED.run);
+    this.runSpeed = s;
+
+    let d = slideAnim ? this.landDir.clone() : flat(this.forward);
+    if (this.sloped || this.onSlope(d)) {
+      const down = V(0, -1, 0), n = dir(d);
+      const a = this.world.raycast(this.pos.clone().addScaledVector(n, 0.25), down, 2, SOLID);
+      const b = this.world.raycast(this.pos.clone().addScaledVector(n, -0.25), down, 2, SOLID);
+      if (a && b) d = a.point.clone().sub(b.point);
+    }
+    this.vel.copy(dir(d).multiplyScalar(this.runSpeed));
+  }
+  onSlope() { const h = this.world.raycast(this.pos, V(0, -1, 0), 2, SOLID); return !!h && h.normal.y < 0.99; }
+
+  // --- walls --------------------------------------------------------------------------------
+  findWall() {
+    const o = V(this.next.x, this.pos.y - 0.7, this.next.z);
+    const reach = Math.hypot(o.x - this.pos.x, o.z - this.pos.z);
+    const v = dir(flat(this.vel)); if (!v.lengthSq()) return null;
+    const l = rightOf(v).negate(), r = rightOf(v);
+    for (const [d, m] of [[v, 0.9375], [dir(v.clone().add(l)), 1.25], [dir(v.clone().add(r)), 1.25]]) {
+      const h = this.world.raycast(o, d, m + reach, OBSTACLE);
+      if (h) return h;
+    }
+    return null;
+  }
+  checkWall() {
+    const { input, dt } = this;
+    const before = this.wall;
+    this.wall = this.wallState();
+    if (this.wall === WALL.none) { this.wallEntered = false; this.wallTime = 0; } else if (before === WALL.none) this.wallTime = 0;
+    if (this.wall !== WALL.none) this.wallTime += dt;
+    if (this.wall === WALL.run && before !== WALL.run) this.emit('wallrun');
+
+    // Hanging still against a wall on a cable.
+    if (this.hooked && this.stationary && !this.grounded) {
+      const f = dir(flat(this.forward));
+      const touching = this.world.raycast(V(this.pos.x, this.pos.y - 0.7, this.pos.z), f, 1, OBSTACLE);
+      if (touching && !this.takeOff) { if (++this.perchTicks > (this.both ? 9 : 0) && !input.reel) this.perched = true; }
+    } else { this.perchTicks = 0; this.perched = false; }
+    if (input.reelPressed) this.perched = false;
+  }
+  wallState() {
+    const { input, dt } = this;
+    if (this.wallJump) {
+      const hit = this.findWall() || this.wallHit;
+      if (!hit) { this.wallJump = null; return WALL.none; }
+      if (this.wallJump.ticks++ >= this.wallJump.wait) {
+        const up = clamp01(this.wallJump.up);
+        const v = hit.normal.clone().addScaledVector(UP, up).addScaledVector(dir(this.vel), 1 - up);
+        this.vel.addScaledVector(v, 3 + 4 * (1 - up));
+        this.wallJump = null; this.wallHit = null; this.emit('walljump');
+      }
+      return WALL.jump;
+    }
+    if (this.wallStop) {
+      const s = this.wallStop;
+      if (this.hooked) { this.wallStop = null; return WALL.none; }
+      if (input.reelPressed) { this.wallStop = null; this.wallJump = { ticks: 0, wait: 16, up: 1 }; return WALL.jump; }
+      this.vel.copy(s.from.clone().lerp(V(), clamp01(wallStopCurve(s.ticks / 28))));
+      this.face(s.normal.clone().negate(), 5);
+      if (s.ticks++ >= 28) { this.wallStop = null; return WALL.none; }
+      return WALL.stop;
+    }
+    if (this.grounded || this.perched) return WALL.none;
+    const hit = this.findWall();
+    if (!hit || Math.abs(hit.normal.y) > 0.5) return WALL.none;
+    this.wallHit = hit;
+    if (this.wall === WALL.run && input.reelPressed) { this.wallJump = { ticks: 0, wait: 6, up: this.wallUp }; return WALL.jump; }
+    const v = dir(this.vel), a = angle(UP, v);
+    const up = a < 90 ? 1 - ratio(a, 0, 90) : -ratio(a, 90, 135);
+    const fast = ratio(Math.max(Math.abs(this.vel.y) / LIMIT.vertical, this.speedXZ / LIMIT.horizontal), this.wall === WALL.none ? 0.4 : 0.25, 0.75);
+    if (up <= -1 || fast <= 0) return WALL.none;
+    if (!this.wallEntered) {
+      this.wallEntered = true;
+      if (angle(v, hit.normal) >= 160) { this.wallStop = { ticks: 0, from: this.vel.clone().multiplyScalar(0.5), normal: hit.normal.clone() }; this.emit('land', { fall: 12 }); return WALL.stop; }
+    }
+    this.wallUp = up; this.wallNormal = hit.normal;
+    this.wallSide = Math.sign(rightOf(dir(flat(this.vel))).dot(hit.normal)) || 1;
+    const facing = up > 0 ? dir(flat(this.vel)).lerp(dir(flat(hit.normal)).negate(), up) : dir(flat(this.vel));
+    this.face(facing, 5);
+    if (!this.hooked || !input.reel) {
+      this.vel.multiplyScalar(perFrame(0.99 - 0.02 * wallSlowCurve(clamp01(this.wallTime)), dt));
+      const p = hit.point.clone().addScaledVector(hit.normal, 0.3);
+      const k = lerpPerFrame(0.1, dt);
+      this.pos.x = lerp(this.pos.x, p.x, k); this.pos.z = lerp(this.pos.z, p.z, k);
+    }
+    return WALL.run;
+  }
+
+  // --- gas and bursts -----------------------------------------------------------------------
+  checkGas() {
+    const { input } = this;
+    const moving = input.x !== 0 || input.y !== 0;
+    this.gas = !(this.grounded || this.perched || (this.wall !== WALL.none && !this.hooked) || !input.reel) && (this.hooked || moving);
+  }
+
+  checkBurstKeys() {
+    const { input, time } = this;
+    if (this.grounded || this.tank <= 0) { this.burst = null; this.burstTurn = null; this.tankDrain = 0; return; }
+    if (time <= this.burstAt + LIMIT.burstCooldown || this.wall === WALL.stop) return;
+    for (const key of input.taps || []) {
+      if (this.tap.key === key && time - this.tap.at <= BURST.doubleTap + 0.01) {
+        this.tap = { key: null, at: -9 };
+        if (!this.burst) return this.startBurst(key);
+      } else this.tap = { key, at: time };
+    }
+    if (input.vertical && !this.burst) this.startBurst(input.vertical > 0 ? 'up' : 'down');
+  }
+
+  startBurst(key) {
+    const look = this.input.look;
+    this.burstAt = this.time;
+    this.emit('burst', { key });
+    if (key === 'up' || key === 'down') {
+      const d = V(0, key === 'up' ? 1 : -1, 0).addScaledVector(dir(flat(this.forward)), 0.1);
+      this.burstKind = key;
+      this.burst = this.verticalBurst(dir(d), key === 'down');
+      this.burstTurn = this.turnTo(dir(d), 0.875, false);
+      return;
+    }
+    const r = rightOf(dir(flat(look)));
+    const want = flat({ w: look, s: look.clone().negate(), a: r.clone().negate(), d: r }[key]);
+    const v = this.speedXZ < 1 ? dir(flat(look)) : dir(flat(this.vel));
+    const vr = rightOf(v), a = angle(v, want), sign = want.dot(vr) >= 0 ? 1 : -1;
+    // Snap to one of eight directions around the way you are already going.
+    const slot = a < 18 ? 0 : a < 63 ? 1 : a < 108 ? 2 : a < 153 ? 3 : 4;
+    const d = [v, dir(v.clone().addScaledVector(vr, sign)), vr.clone().multiplyScalar(sign), dir(v.clone().negate().addScaledVector(vr, sign)), v.clone().negate()][slot].clone();
+    this.burstKind = slot * (slot === 4 ? 1 : sign);
+    this.burst = this.horizontalBurst(slot, d);
+    this.burstTurn = this.turnTo(slot >= 3 ? d.clone().negate() : d, 0.5, true, slot >= 3 ? 0.825 : 0.584);
+  }
+
+  *turnTo(d, full, hold, animTime = 0) {
+    const from = this.rot.clone(), to = lookRotation(d);
+    const time = Math.max(full * angle(this.forward, d) / 180, 1e-3);
+    for (let t = 0; t < 1;) { t += this.dt / time; this.rot.copy(from).slerp(to, clamp01(t)); yield; }
+    if (hold && !this.hooked) for (let t = time; t < animTime; t += this.dt) yield;
+  }
+
+  damp(along, k) { const p = project(this.vel, along); this.vel.sub(p).multiplyScalar(k).add(p); }
+  push(d, a) { this.accel.addScaledVector(d, a); }
+  setXZ(v) { this.vel.x = v.x; this.vel.z = v.z; }
+
+  *horizontalBurst(slot, d) {
+    const pre = this.speedXZ, preDir = dir(flat(this.vel)), y0 = this.vel.y, y1 = y0 / 3, max = LIMIT.horizontal, F = SPEED.burst;
+    let n = 0;
+    const flatten = (t) => { this.vel.y = lerp(y0, y1, t); };
+    if (slot <= 1) {
+      for (; n < 15; n++) {
+        const t = n / 15; flatten(t);
+        if (slot === 1) this.damp(d, 0.93);
+        this.push(d, F * (slot ? 2.5 : 4) * (1 - this.speedXZ / max) * forceCurve(t));
+        this.tankDrain = BURST.drain; yield;
+      }
+      this.tankDrain = 0;
+      const post = this.speedXZ;
+      if (post > pre) {
+        const keep = pre + (post - pre) * (slot ? 0.33 : 0.5) * (1 - pre / max);
+        for (let t = 0; n < 22; n++, t += 2 / 15) { this.setXZ(dir(flat(this.vel)).multiplyScalar(lerp(post, keep, t))); yield; }
+      }
+    } else if (slot === 2) {
+      for (; n < 15; n++) {
+        const t = n / 15;
+        const v = preDir.clone().multiplyScalar(lerp(pre, pre * 0.5, sideCurve(t))).add(project(this.vel, d));
+        this.setXZ(v); flatten(t);
+        this.push(d, F * 2.5 * forceCurve(t)); this.tankDrain = BURST.drain; yield;
+      }
+      this.tankDrain = 0;
+    } else if (slot === 3) {
+      for (let i = 0; i < 5; i++) yield;
+      for (; n < 15; n++) { const t = n / 15; this.damp(d, 0.97); flatten(t); this.push(d, F * 3 * forceCurve(t)); this.tankDrain = BURST.drain; yield; }
+      this.tankDrain = 0;
+    } else {
+      for (let i = 0; i < 5; i++) yield;
+      const brake = Math.round(22 * ratio(pre, 0, max * 0.75));
+      for (let m = 1; n < brake; n++, m -= 1 / brake) {
+        if (this.speedXZ < SPEED.run / 3) break;
+        this.setXZ(preDir.clone().multiplyScalar(lerp(pre, pre * 0.2, forceCurve(m)))); flatten(1 - m);
+        this.tankDrain = BURST.drain; yield;
+      }
+      const step = 1 / Math.max(1, 22 - brake);
+      for (let m = 1; n < 22; n++, m -= step) {
+        flatten(1 - m);
+        this.push(d, F * 2 * 0.33 * (1 - ratio(this.speedXZ, SPEED.run, max) + forceCurve(clamp01(1 - m))));
+        this.tankDrain = BURST.drain; yield;
+      }
+      this.tankDrain = 0;
+    }
+    for (; n < 22; n++) { if (slot === 2) this.damp(preDir, lerp(1, 0.9, ratio(this.speedXZ, SPEED.run, max))); yield; }
+  }
+
+  *verticalBurst(d, downward) {
+    const F = SPEED.burst, y = this.vel.y, reversing = downward ? y >= 0 : y < 0;
+    let n = 0;
+    if (reversing) while (n < 24) {
+      this.damp(d, 0.97); this.push(d, F * 2); this.tankDrain = BURST.drain; n++; yield;
+      if (downward ? this.vel.y <= 0 : this.vel.y >= 0) { this.vel.y = 0; break; }
+    }
+    const settle = 24 - n - Math.round(2 * (24 - n) / 3);
+    const pre = this.vel.y;
+    while (this.input.vertical !== 0 && this.tank > 0) {
+      this.damp(d.clone().addScaledVector(dir(this.vel), 0.5), 0.975);
+      let mod = clamp01(1 - Math.abs(this.vel.y) / LIMIT.vertical); if (downward) mod /= 2;
+      this.push(d, F * clamp(1.5 * mod, 1, 1.5) * (this.hooked ? 0.5 : 1));
+      const k = downward ? 0.985 : 0.98; this.vel.y *= k + (1 - k) * mod;
+      this.tankDrain = BURST.drain; yield;
+    }
+    this.tankDrain = 0;
+    const post = this.vel.y, keep = pre + (post - pre) * 0.66;
+    const slow = (pre <= 0 && post <= 0 && pre > post) || (pre >= 0 && post >= 0 && pre < post);
+    for (let i = 0; i < settle; i++) { if (slow) this.vel.y = lerp(post, keep, i / settle); yield; }
+  }
+
+  fillTank() {
+    if (this.tankDrain > 0) { this.tank -= this.tankDrain * this.dt; this.tankWait = 0; } else if (this.tank < BURST.tank) {
+      this.tankWait += this.dt;
+      if (this.tankWait >= BURST.refillDelay) this.tank += BURST.refill * this.dt;
+    }
+    this.tank = clamp(this.tank, 0, BURST.tank);
+  }
+
+  // --- slash: hold to ready, release to cut ---------------------------------------------------
+  checkSlash() {
+    const { input, dt } = this;
+    const can = this.height > SLASH.minHeight && !this.grounded && this.wall === WALL.none;
+    if (this.slash >= 0) { this.slash += dt; if (this.slash > SLASH.releaseTime) { this.slash = -1; } else return; }
+    if (input.slash && can) {
+      if (!this.primed) { this.primed = true; this.emit('ready'); }
+      const t = this.slashTarget = this.nearestTitan();
+      if (t) this.slashSide = t.side;
+    } else if (this.primed) {
+      this.primed = false;
+      if (can && !this.burst) this.releaseSlash();
+    }
+    // A press and release that both land between two ticks still cuts.
+    if (input.slashTap && can && !this.primed && this.slash < 0) this.releaseSlash();
+  }
+  releaseSlash() {
+    this.slashTarget = this.nearestTitan();
+    this.slash = 0; this.slashSpeed = this.lastVel.length(); this.slashVel = this.lastVel.clone();
+    this.emit('slash');
+  }
+  nearestTitan() {
+    let best = null;
+    for (const titan of this.world.titans) {
+      if (titan.dead) continue;
+      for (const part of ['nape', 'kneeL', 'kneeR']) {
+        const p = titan.point(part), d = p.distanceTo(this.pos);
+        if (d < SLASH.range && (!best || d < best.dist)) best = { titan, part, dist: d, point: p, side: this.side.dot(p.clone().sub(this.pos)) < 0 ? -1 : 1 };
+      }
+    }
+    return best;
+  }
+
+  // --- hooks ----------------------------------------------------------------------------------
+  aimHooks() {
+    const { input } = this;
+    const range = this.hookRange(input.look);
+    const mask = input.lock ? TITAN : HOOKABLE;
+    const camRight = rightOf(dir(flat(input.look)));
+    const f = dir(flat(this.forward));
+    for (const i of [0, 1]) {
+      const sign = i ? 1 : -1, aim = this.aim[i];
+      let hit = null;
+      if (input.split) {
+        for (let k = 0, s = 0.05; k < 15 && !hit; k++, s += 0.025) hit = this.world.raycast(this.pos, dir(input.look.clone().addScaledVector(camRight, s * sign)), range, mask);
+      } else hit = this.world.raycast(input.eye.clone().addScaledVector(camRight, 0.05 * sign), input.look, range, mask);
+      aim.ok = !!hit;
+      if (hit) { aim.point = hit.point; aim.titan = hit.titan || null; aim.bone = hit.bone; aim.normal = hit.normal; aim.kind = hit.kind; }
+      aim.inRange = false;
+      if (hit) {
+        const to = hit.point.clone().sub(this.pos), h = dir(flat(to));
+        const side = rightOf(f).dot(h) * sign; // hooks refuse targets hard on the other side
+        aim.inRange = to.length() <= range && angle(h, f) <= 110 && side >= -0.9;
+      }
+      aim.dist = hit ? hit.point.distanceTo(this.pos) : 0;
+    }
+  }
+
+  controlHooks() {
+    const { input } = this;
+    this.hooks.forEach((h, i) => {
+      if (this.attacking && this.slashTarget) { if (h.state === 'attached') this.releaseHook(i); return; }
+      if (this.locked && !this.sliding) return;
+      const aim = this.aim[i];
+      if (input.hooks[i] && h.state === 'idle' && aim.ok && aim.inRange && !this.burst) {
+        Object.assign(h, { state: 'flying', target: aim.point.clone(), length: 0, titan: aim.titan, bone: aim.bone, normal: aim.normal, kind: aim.kind });
+        h.local = aim.titan ? aim.titan.toLocal(aim.bone, aim.point) : null;
+        this.emit('fire', { side: i });
+      } else if (!input.hooks[i] && h.state === 'attached') this.releaseHook(i);
+    });
+  }
+  releaseHook(i) {
+    const h = this.hooks[i];
+    if (h.state !== 'attached' && h.state !== 'flying') return;
+    h.state = 'returning'; h.titan = null; this.emit('release', { side: i });
+  }
+  dropHooks() { this.releaseHook(0); this.releaseHook(1); }
+
+  moveHooks() {
+    const step = HOOK.speed * this.dt;
+    this.hooks.forEach((h, i) => {
+      if (h.state === 'idle') return;
+      if (h.titan) {
+        if (h.titan.gone) { this.releaseHook(i); return; }
+        h.target.copy(h.titan.toWorld(h.bone, h.local));
+      }
+      const dist = h.target.distanceTo(this.pos);
+      if (h.state === 'flying') {
+        h.length += step;
+        if (h.length >= dist) { h.state = 'attached'; h.length = h.max = dist; h.current = dist; this.emit('attach', { side: i, point: h.target.clone(), normal: h.normal, titan: h.titan, kind: h.kind }); }
+      } else if (h.state === 'returning') { h.length = Math.min(h.length, dist) - step; if (h.length <= 0) h.state = 'idle'; } else h.length = dist;
+    });
+  }
+
+  // While reeling, speed across the line you are being pulled along bleeds off, more so with two hooks.
+  reelProjection() {
+    if (this.burst || !this.hooked || !this.input.reel || !this.vel.lengthSq()) return;
+    const steer = this.steerDirection();
+    const away = Math.max(90, angle(flat(this.vel), flat(steer))) / 90 - 1;
+    const along = project(this.vel, steer);
+    let across = this.vel.clone().sub(along);
+    const [xz, y] = this.both ? [0.92 + 0.08 * away, 0.925] : [0.97 + 0.03 * away, 0.97];
+    across.x *= xz; across.z *= xz; across.y *= y;
+    if (across.lengthSq() > 1e-9 && along.lengthSq() > 1e-9) across = rotateTowards(across, along, 0.0019634955);
+    this.vel.copy(across.add(along));
+  }
+
+  hookForces() {
+    const { input } = this;
+    if (this.perched || this.burst || this.burstTurn) return;
+    if (input.reel) {
+      const pull = reelAcceleration(this.speed, angle(this.vel, this.hookDirection()));
+      this.push(this.steerDirection(), pull * (this.both ? SPEED.reelDouble : SPEED.reelSingle));
+    }
+    this.accel.y -= !input.reel ? SPEED.reelGravBrake : this.both ? SPEED.reelGravDouble : SPEED.reelGravSingle;
+  }
+
+  airGas() {
+    if (this.burst || this.burstTurn) return;
+    const d = dir(flat(this.forward));
+    this.damp(d, 0.99);
+    const room = clamp01(1 - this.speedXZ / (0.8 * LIMIT.horizontal)), turn = angle(this.forward, flat(this.vel)) / 180;
+    this.push(d, LIMIT.freeGas * Math.min(1, room + turn));
+  }
+
+  // --- the physics step -------------------------------------------------------------------------
+  integrate() {
+    const { dt, input } = this;
+    const freeFall = !this.grounded && !this.hooked && this.wall === WALL.none;
+    if (freeFall || (this.grounded && this.height > 1.1)) this.accel.y -= GRAVITY;
+    if (this.perched) { this.accel.y -= GRAVITY; this.vel.multiplyScalar(Math.max(0, 1 - 0.5 * dt)); }
+    this.vel.addScaledVector(this.accel, dt); this.accel.set(0, 0, 0);
+    if (this.hooked && !input.reel && this.height <= 2.5 && !this.grounded) this.vel.multiplyScalar(perFrame(0.99, dt));
+
+    // Cables only ever get shorter: they hold you at the closest you have been.
+    this.hooks.forEach((h) => { if (h.state === 'attached') this.holdCable(h, false); });
+    const steps = Math.max(1, Math.ceil(this.speed * dt / 0.25)), s = dt / steps;
+    for (let i = 0; i < steps; i++) { this.pos.addScaledVector(this.vel, s); this.collide(); }
+    this.hooks.forEach((h) => { if (h.state === 'attached') this.holdCable(h, true); });
+    this.collide();
+    if (this.world.bounds) this.world.bounds(this.pos, this.vel);
+  }
+  holdCable(h, fix) {
+    const out = this.pos.clone().sub(h.target), d = out.length(); if (d < 1e-3) return;
+    out.divideScalar(d);
+    const v = this.vel.dot(out);
+    if (!fix) { const room = Math.max(0, h.max - d) / this.dt; if (v > room) this.vel.addScaledVector(out, room - v); return; }
+    if (this.grounded) { h.max = Math.min(d + 1, this.hookRange(this.input.look)); return; }
+    if (d > h.max) this.pos.addScaledVector(out, Math.max(h.max - d, -0.6)); else h.max = d;
+    h.current = d;
+  }
+  collide() {
+    const body = this.grounded ? [[-0.2, 0.2], [0.35, 0.25]] : [[-0.72, 0.32], [-0.2, 0.32], [0.35, 0.28]];
+    for (const [y, r] of body) {
+      const p = this.pos.clone(); p.y += y;
+      this.world.collideSphere(p, r, (n, depth) => {
+        this.pos.addScaledVector(n, depth); p.addScaledVector(n, depth);
+        const into = this.vel.dot(n); if (into < 0) this.vel.addScaledVector(n, -into);
+      });
+    }
+  }
+
+  afterStep() {
+    if (this.grounded && this.wall === WALL.none) this.runOnGround();
+    if (this.wall === WALL.none) {
+      if (!this.hooked && this.gas) this.airGas();
+      if (this.hooked) this.hookForces();
+    }
+    for (const k of ['burst', 'burstTurn']) if (this[k] && this[k].next().done) this[k] = null;
+    if (this.grounded) { this.burst = this.burstTurn = null; this.tankDrain = 0; }
+    this.fillTank();
+  }
+
+  capSpeed() {
+    this.vel.y = clamp(this.vel.y, -LIMIT.vertical, LIMIT.vertical);
+    const s = this.speedXZ; if (s > LIMIT.horizontal) { this.vel.x *= LIMIT.horizontal / s; this.vel.z *= LIMIT.horizontal / s; }
+  }
+
+  // --- facing -------------------------------------------------------------------------------------
+  face(d, rate, roll = 0) {
+    if (d.lengthSq() < 1e-9) return;
+    const q = lookRotation(d);
+    if (roll) q.multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), THREE.MathUtils.degToRad(roll)));
+    this.rot.slerp(q, clamp01(rate * this.dt));
+  }
+  lean() {
+    const h = this.hookDirection(), hf = flat(h);
+    const side = angle(flat(this.side), hf);
+    const a = Math.min(37.5, angle(flat(this.vel), hf) / 2) + 37.5 - Math.min(37.5, angle(h, hf) / 2);
+    const low = this.height < LIMIT.takeOffHeight ? 0.33 : 1;
+    return Math.min(75, a) * low * (side <= 88.5 ? -1 : side < 91.5 ? 0 : 1);
+  }
+  turn() {
+    const { input } = this;
+    if (this.locked || this.wall !== WALL.none || this.burst || this.burstTurn) {
+      if (this.landing) { const f = flat(this.forward); this.face(f, 20); }
+      return;
+    }
+    const toHook = () => { const h = flat(this.hookDirection()); return h.lengthSq() > 1e-4 ? h : flat(this.forward); };
+    if (this.perched) return this.face(toHook(), 5);
+    if (!this.grounded && this.hooked) {
+      if (this.stationary) return this.face(toHook(), 5);
+      const d = input.reel ? dir(this.vel) : this.hookDirection().addScaledVector(this.vel, 0.1);
+      return this.face(d, 5, this.lean());
+    }
+    if (this.sliding || this.slideRise > 0 && this.grounded) return;
+    const l = dir(flat(input.look));
+    let d = l.clone().multiplyScalar(input.y).addScaledVector(rightOf(l), input.x);
+    if (!d.lengthSq()) d = flat(this.forward);
+    this.face(d, 5);
+  }
+
+  // --- being caught ---------------------------------------------------------------------------------
+  startEvade() { // a slash at the instant of a grab cuts the hand and carries you through
+    const v = (this.slashVel || this.vel).clone();
+    this.evade = { t: 0, v }; this.dropHooks(); this.burst = this.burstTurn = null; this.primed = false; this.slash = -1;
+    if (v.lengthSq() > 1) this.rot.copy(lookRotation(v));
+    this.emit('evade');
+  }
+  tickEvade() {
+    const e = this.evade; e.t += this.dt * 1.4925;
+    this.accel.set(0, 0, 0);
+    this.vel.copy(e.v).multiplyScalar(lerp(1, 0.4, e.t));
+    this.moveHooks(); this.integrate(); this.accel.set(0, 0, 0); this.checkGround(); this.grounded = false;
+    this.next.copy(this.pos).addScaledVector(this.vel, this.dt); this.lastVel.copy(this.vel);
+    if (e.t >= 1) this.evade = null;
+  }
+  grab(by) {
+    this.dropHooks(); this.hooks.forEach((h) => { h.state = 'idle'; });
+    this.grabbed = by; this.vel.set(0, 0, 0); this.accel.set(0, 0, 0);
+    this.burst = this.burstTurn = this.jump = this.landing = this.wallStop = this.wallJump = null; this.wall = WALL.none; this.primed = false; this.slash = -1; this.gas = false; this.tankDrain = 0;
+    this.emit('grabbed');
+  }
+  letGo() { this.grabbed = null; this.grounded = false; this.vel.set(0, 0, 0); this.next.copy(this.pos); this.emit('freed'); }
+}
+export { CAMERA };

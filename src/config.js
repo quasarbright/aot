@@ -1,0 +1,51 @@
+// Every number that decides how the game feels. The values come from the reference game
+// (docs/reference.md lists them side by side). Units are meters, seconds and degrees.
+
+export const TICK = 1 / 50;          // physics step
+export const FRAME = 60;             // frame rate assumed for the reference's per-frame rules
+export const GRAVITY = 13;
+
+export const SPEED = {
+  run: 10, idleJump: 7, runJump: 8,
+  reelDouble: 3.15, reelSingle: 2.7,                       // multiply the acceleration curve
+  reelGravDouble: 4, reelGravSingle: 6, reelGravBrake: 15, // downward pull while hooked
+  burst: 35,
+};
+
+export const LIMIT = {
+  horizontal: 60, vertical: 50, freeGas: 25,
+  hookRange: 70, burstCooldown: 0.75, takeOffHeight: 1,
+};
+
+export const REEL_CURVE = { max: 45, quadratic: 3, linear: 0.25 };
+
+export const HOOK = { speed: 250 };
+
+export const BURST = { tank: 100, drain: 110, refill: 75, refillDelay: 1.5, doubleTap: 0.2 };
+
+export const JUMP = { idleDelay: 0.327, runDelay: 0.308, idleTime: 0.42, runTime: 0.82 };
+
+export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, rise: 3.5 };
+
+export const SLASH = {
+  minHeight: 1.25,
+  releaseTime: 0.28,       // how long the cut itself lasts
+  napeFrames: 14, kneeFrames: 8, evadeFrames: 6, // 60ths of a second after release
+  napeSpeed: 20, kneeSpeed: 15,
+  range: 30,
+};
+
+export const CAMERA = {
+  fov: 60, fovExtra: 10, near: 3, far: 8, offsetX: 0.55, offsetY: 0.4, pitchMax: 80,
+  degreesPerPixel: 0.1,
+};
+
+export const TITAN = {
+  reach: 7.1, chaseSpeed: 8, wanderSpeed: 6.7,
+  attackCooldown: 1, turnCooldown: 2, walkCooldown: 2, predictFrames: 18,
+  aggroLimit: 50, aggroMax: 60,
+  handHeals: 15, kneeHeals: 30,
+  eatTime: 5.417 * 0.85,
+};
+
+export const SPAWN = { max: 6, maxWait: 80, minWait: 10, killsToMin: 15 };
