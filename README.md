@@ -1,6 +1,6 @@
-# Jotunheim Offensive
+# Midgard Offensive
 
-A browser game about swinging through a walled town on a grappling hook and cutting down frost giants. Its movement is
+A browser game about swinging through a walled town on a grappling hook and cutting down ice giants. Its movement is
 inspired by Roark's RAoTFG.
 
 Play it at https://quasarbright.github.io/jotunheim-offensive/ on a computer or a phone.
