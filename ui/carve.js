@@ -61,8 +61,8 @@ const both = (d) => `<g stroke-linejoin="round"><path d="${d}" fill="${N}" strok
 // The grappling hook that marks your choice, on a rope that comes from the left edge of the window. `w` is how far its
 // tips reach. The head is a picture of the game's own hook (ui/hook.webp, drawn by tools/hook-picture.html), and it rolls as it flies.
 export function hook(w, size = 0.24) {
-  const h = 420 * size, y = h / 2, r = w - h * 0.6, line = (c, t) => `<path d="M0 ${y}H${r}" stroke="${c}" stroke-width="${t}"/>`; let twist = ''; for (let x = 6; x < r; x += 13) twist += `M${x} ${y + 3}l5-6`;
-  return `<svg class="hook" aria-hidden="true" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${line(RIM, 16.5)}${line(N, 12.5)}${line('#e2492c', 6.5)}<path d="${twist}" stroke="#ff8a5a" stroke-width="2"/></svg><b class="hook-head" style="left:${w - h * 0.8}px;width:${h}px;height:${h}px"></b>`;
+  const h = 420 * size, y = h / 2, r = w - h * 0.73, line = (c, t) => `<path d="M0 ${y}H${r}" stroke="${c}" stroke-width="${t}"/>`; let twist = ''; for (let x = 6; x < r; x += 13) twist += `M${x} ${y + 3}l5-6`;
+  return `<svg class="hook" aria-hidden="true" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${line(RIM, 16.5)}${line(N, 12.5)}${line('#e2492c', 6.5)}<path d="${twist}" stroke="#ff8a5a" stroke-width="2"/></svg><b class="hook-head" style="left:${w - h * 0.838}px;width:${h}px;height:${h}px"></b>`;
 }
 // The board behind settings, controls and results: one flat slab with chipped corners.
 export function board(el) {
