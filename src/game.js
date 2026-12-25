@@ -96,8 +96,8 @@ export class Game {
   }
   // Several parts at once: the one you're going for, the same one the ring shows, then the neck from behind, then the closest.
   closer(t) { const p = this.player, aim = p.slashTarget, behind = p.vel.dot(t.forward) > 0.4 * p.speed, meant = (c) => !!aim && aim.titan === (c.t || t) && aim.part === c.part; return (a, b) => meant(b) - meant(a) || (behind ? (b.part === 'nape') - (a.part === 'nape') : 0) || a.d - b.d; }
-  // A slice you aimed at the eyes only ever takes the eyes, however close the neck is.
-  wanted(c) { const aim = this.player.slashTarget; return !(c.part === 'nape' && aim && aim.part === 'eyes' && aim.titan === c.t); }
+  // A slice you aimed at the eyes only ever takes the eyes, however close the neck is. And letting go on a red ring cuts what the ring was on.
+  wanted(c) { const aim = this.player.slashTarget, sure = this.swing && this.swing.sure; if (sure && sure.titan === c.t) return c.part === sure.part; return !(c.part === 'nape' && aim && aim.part === 'eyes' && aim.titan === c.t); }
   checkSlash() {
     const p = this.player, speed = Math.max(p.ownSpeed, this.lastSpeed || 0); this.lastSpeed = p.ownSpeed;
     if (p.grabbed) { this.finishSwing(); this.swing = null; this.passes = []; return; }
@@ -180,7 +180,7 @@ export class Game {
     if (p.grabbed || p.evade) return;
     for (const t of this.titans) {
       if (t.dead) continue;
-      if (t.biting && t.joints.mouth.distanceTo(closestOnSegment(t.joints.mouth, p.prevPos, p.pos)) < REACH.mouth) return this.die('eaten', t, 'bitten');
+      if (t.biting && t.joints.mouth.distanceTo(closestOnSegment(t.joints.mouth, p.prevPos, p.pos)) < (t.attack.low && t.in(p.pos).z < t.local.nape.z ? TITAN.biteLow : REACH.mouth)) return this.die('eaten', t, 'bitten');
       const s = t.stomping;
       if (s && p.pos.y < 2.2) { const f = closestOnSegment(p.pos, t.joints['heel' + s], t.joints['toe' + s]); if (Math.hypot(f.x - p.pos.x, f.z - p.pos.z) < REACH.foot && f.y < 1.6 && p.canStun) return this.knock('stomp', t); }
       const k = t.kicking;

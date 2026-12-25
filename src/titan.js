@@ -191,9 +191,20 @@ export class Titan {
     const to = this.out(m).sub(player.pos), when = clamp(to.dot(player.vel) / player.vel.lengthSq(), 0, 1.6);
     return to.addScaledVector(player.vel, -when).length() < TITAN.bitePath ? when : null;
   }
+  // How soon your path brings you close enough to cut the front of its neck. It only counts from in front, and when you come from further out than it can judge, it starts late.
+  throatPass(player) {
+    const v = player.vel, s2 = v.lengthSq(), spot = this.point('nape', player.pos), to = spot.clone().sub(player.pos); if (player.grounded || s2 < 36 || this.in(player.pos).z > this.local.mouth.z || to.length() > TITAN.biteSees) return null;
+    const when = to.dot(v) / s2, off = (p) => { const d = p.clone().sub(player.pos); return d.addScaledVector(v, -clamp(d.dot(v) / s2, 0, 1.6)).length(); }, gap = off(spot); if (when < 0 || gap > TITAN.throat || gap > off(this.point('eyes'))) return null;
+    return Math.max(0, when - TITAN.biteLunge / Math.sqrt(s2));
+  }
   // Too close to the mouth, whether it had noticed you or not. Only from the front.
   tryBite(player) {
     this.saving = false; if (this.clock.bite > 0 || player.grabbed || player.evade || player.stun) return false;
+    const low = this.aggro ? this.throatPass(player) : null;
+    if (low !== null) { // going for the front of its neck: it snaps down at you just before you get there
+      if (low > TITAN.biteWindup) { this.saving = true; return false; }
+      this.attack = { kind: 'bite', low: true, side: 'L', aim: this.in(player.pos), hit: false }; this.go('attack'); this.emit('attack', { kind: 'bite', low: true }); return true;
+    }
     const when = this.aggro ? this.mouthPass(player) : null;
     if (when !== null) { // coming right at its mouth: it keeps its hands down and times the bite
       if (when > TITAN.biteWindup + 0.14) { this.saving = true; return false; }
@@ -336,7 +347,7 @@ export class Titan {
   // The hand coming for you, from the moment it starts forward.
   get reaching() { const a = this.attack; return this.activeHand || (this.handOut && (a.kind === 'back' ? this.backAt > 0.48 && this.backAt <= TITAN.backGrab[1] : this.t > TITAN.windup && this.swingTime <= 0.67) ? a.side : null); }
   get kicking() { return this.state === 'attack' && this.attack.kind === 'kick' && this.t >= TITAN.kickWindup && this.t <= TITAN.kickEnd ? this.attack.side : null; }
-  get biting() { return this.state === 'attack' && this.attack.kind === 'bite' && this.t > TITAN.biteWindup + 0.04 && this.t <= TITAN.biteWindup + 0.3; }
+  get biting() { return this.state === 'attack' && this.attack.kind === 'bite' && this.t > TITAN.biteWindup + (this.attack.low ? 0 : 0.04) && this.t <= TITAN.biteWindup + 0.3; }
   get stomping() { return this.state === 'attack' && this.attack.kind === 'stomp' && this.swingTime >= 0.45 && this.swingTime < 0.75 ? this.attack.side : null; }
   tickAttack(player, dt) {
     const a = this.attack, end = a.kind === 'stomp' ? 1.5 : 1.208;

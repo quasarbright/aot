@@ -439,14 +439,15 @@ export class Player {
       return d < 2.5 || (along > 0 && to.addScaledVector(look, -along).length() < 5 + c.r);
     }));
   }
-  // What you're obviously going for: near, and close to where you look. It's the neck, unless something else is much closer. In front of its face, it's whichever of the eyes and the neck you look closest to.
+  // What you're obviously going for: near, and close to where you look. It's the neck, unless something else is much closer. In front of its face, it's whichever of the eyes and the neck you look and fly closest to.
   nearestTitan() {
     let best = null, kept = null; const held = this.primed ? this.slashTarget : null; // while you hold, it stays on one spot unless another is clearly nearer
     for (const titan of this.world.titans) {
       if (titan.dead) continue;
       const mine = held && held.titan === titan ? held.part : null, front = titan.in(this.pos).z < titan.local.eyes.z || mine === 'eyes' && titan.point('eyes').distanceTo(this.pos) < 5; // still the eyes as you brush past them
-      const beside = (part) => { const eye = this.input ? this.input.eye : this.pos, look = this.input ? this.input.look : this.forward, to = titan.point(part, this.pos).sub(eye); return to.addScaledVector(look, -to.dot(look)).length(); };
-      const face = front && titan.blind <= 0 && dir(this.input ? this.input.look : this.forward).dot(titan.forward) < 0 && (this.favor?.includes('eyes') || beside('eyes') < beside('nape') * (mine === 'eyes' ? 1.4 : mine === 'nape' ? 0.7 : 1)); // while you hold, it only changes when that's clear
+      const off = (from, d, at) => { const to = at.clone().sub(from); return to.addScaledVector(d, -to.dot(d)).length(); }, look = this.input ? this.input.look : this.forward, path = dir(this.vel);
+      const beside = (part) => { const at = titan.point(part, this.pos); return off(this.input ? this.input.eye : this.pos, look, at) + (this.speed > 5 && path.dot(titan.forward) < 0 ? 0.5 * off(this.pos, path, at) : 0); }; // where you look, and half as much where you're flying
+      const face = front && titan.blind <= 0 && look.dot(titan.forward) < 0 && (this.favor?.includes('eyes') || beside('eyes') < beside('nape') * (mine === 'eyes' ? 1.4 : mine === 'nape' ? 0.7 : 1)); // while you hold, it only changes when that's clear
       for (const part of front ? [face ? 'eyes' : 'nape'] : titan.down || titan.injured.knee > 0 ? ['nape'] : ['nape', 'calfL', 'calfR']) {
         const p = titan.point(part, this.pos), d = p.distanceTo(this.pos);
         if (d >= SLASH.range) continue; const off = 1 - dir(p.clone().sub(this.pos)).dot(this.input ? this.input.look : this.forward), c = { titan, part, dist: d, rank: d * (1 + off) * (part !== 'nape' ? 1 : 0.7) * (this.favor && this.favor.includes(part) ? 0.2 : 1), point: p, side: this.side.dot(p.clone().sub(this.pos)) < 0 ? -1 : 1 };
