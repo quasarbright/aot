@@ -3,20 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Titan Slayer</title>
+<!-- The only place the page takes its name from. The start screen reads it from the title. -->
+<title>Ymirfall</title>
 <meta name="theme-color" content="#14171a">
-<meta name="description" content="Swing through a walled town on two hooks and cut down titans.">
+<meta name="description" content="Swing through a snowy town on two grapple hooks and cut down ice giants.">
+<meta property="og:type" content="website"><meta property="og:title" content="Ymirfall"><meta property="og:description" content="Swing through a snowy town on two grapple hooks and cut down ice giants."><meta property="og:url" content="https://quasarbright.github.io/aot/">
+<meta property="og:image" content="https://quasarbright.github.io/aot/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A hero with two hatchets swings at a horned ice giant in a snowy timber town.">
 <link rel="icon" type="image/png" sizes="512x512" href="favicon.png"><link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://quasarbright.github.io/sketches/shared/cohesion.css">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="https://quasarbright.github.io/sketches/shared/cohesion.js"></script>
 </head>
 <body data-screen="loading">
-<canvas id="view" aria-label="Titan Slayer"></canvas>
+<canvas id="view"></canvas>
 
 <div id="hud" aria-hidden="true">
+  <canvas id="streaks"></canvas><div id="pop"></div><div id="frost"></div>
   <div id="grip"></div>
-  <div class="tally top-left"><div><span>Time</span><b id="time">00:00</b></div><div><span>Titans</span><b id="titans">0</b></div><div><span>Nearest</span><b id="nearest">-</b></div></div>
+  <div class="tally top-left"><div><span>Time</span><b id="time">00:00</b></div><div><span>Giants</span><b id="titans">0</b></div><div><span>Nearest</span><b id="nearest">-</b></div></div>
   <div class="tally top-right"><div><span>Score</span><b id="score">0</b></div><div><span>Kills</span><b id="kills">0</b></div><div><span>Streak</span><b id="streak">0</b></div><i class="thin" id="streakLine"><i id="streakBar"></i></i></div>
   <div id="burst"><span>Burst</span><i><i id="burstFill"></i></i></div>
   <svg id="cross" viewBox="-20 -20 40 40"><circle r="2.6"/></svg>
@@ -24,6 +28,7 @@
   <svg id="markR" class="mark" viewBox="-20 -20 40 40"><path class="reach" d="M9-10h7v20h-7"/><path class="miss" d="M17-4l-7 8M10-4l7 8"/></svg>
   <svg id="nape" viewBox="-24 -24 48 48"><path d="M0-18A18 18 0 1 1-.1-18"/></svg>
   <svg id="finder" viewBox="-12 -12 24 24"><path d="M-8-6L8-6L0 8Z"/><path class="far" d="M0 13L10-11L0-5L-10-11Z"/></svg>
+  <div id="cutword" role="status"></div>
   <div id="shout" role="status"></div>
   <div id="note"></div>
   <div id="hint"></div>
@@ -32,10 +37,10 @@
 
 <main id="menus">
   <section class="sheet for-loading"><p>Loading</p></section>
-  <section class="sheet for-fail"><h1>Titan Slayer</h1><p id="failText"></p><button class="go" id="reload" hidden>Reload</button></section>
+  <section class="sheet for-fail"><h1 class="gamename">Couldn’t Start</h1><p id="failText"></p><button class="go" id="reload" hidden>Reload</button></section>
   <section class="sheet for-menu">
-    <h1>Titan Slayer</h1>
-    <p>Cut the back of a titan’s neck to kill it.</p>
+    <h1 class="gamename"></h1>
+    <p>Cut the back of a giant’s neck to kill it.</p>
     <button class="go" id="play">Play</button>
     <div class="settings"></div>
     <dl class="keys"></dl>
@@ -49,7 +54,7 @@
   </section>
   <section class="sheet for-over">
     <h2 id="overTitle"></h2><p id="overTip"></p>
-    <dl class="sums"><div><dt>Score</dt><dd id="endScore"></dd></div><div><dt>Titans killed</dt><dd id="endKills"></dd></div><div><dt>Longest streak</dt><dd id="endStreak"></dd></div><div><dt>Time survived</dt><dd id="endTime"></dd></div><div><dt>Best score <em id="newBest" hidden>New</em></dt><dd id="endBest"></dd></div></dl>
+    <dl class="sums"><div><dt>Score</dt><dd id="endScore"></dd></div><div><dt>Giants killed</dt><dd id="endKills"></dd></div><div><dt>Longest streak</dt><dd id="endStreak"></dd></div><div><dt>Time survived</dt><dd id="endTime"></dd></div><div><dt>Best score <em id="newBest" hidden>New</em></dt><dd id="endBest"></dd></div></dl>
     <div class="row"><button class="go" id="again">Play Again</button><button id="menu2">Main Menu</button></div>
   </section>
   <mike-footer overlay></mike-footer>

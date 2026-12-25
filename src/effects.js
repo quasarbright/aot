@@ -1,0 +1,55 @@
+// What the screen itself does on a good hit: ice lettering, frost in the corners, a pop of color, and
+// streaks at high speed. `calm` (Reduced Effects) keeps the words and drops the flashes and motion.
+import { rng, clamp01 } from './math.js';
+import { word } from './letters.js';
+
+const $ = (id) => document.getElementById(id);
+// What each cut says. These lines are settled: don't add more puns.
+export const WORDS = { melted: 'Melted', iced: 'Sliced and Iced', shattered: 'Shattered', eyes: 'Blinded', knee: 'Cold Feet', evade: 'Frostbite' };
+const LENGTH = { melted: 1500, iced: 1700, shattered: 2100, cut: 1300 };
+const FROST = { melted: 0.45, iced: 0.75, shattered: 1, cut: 0.25 };
+
+// Ice crystals growing in from the edges and corners, as a few dozen flat shards.
+function frost() {
+  const r = rng(12); let out = '';
+  for (let i = 0; i < 56; i++) {
+    const side = i % 4, corner = r() < 0.7, along = corner ? (r() < 0.5 ? r() ** 2 * 26 : 100 - r() ** 2 * 26) : r() * 100, near = 1 - Math.min(along, 100 - along) / 50, len = (3 + r() * 9) * (0.35 + near * 1.25), w = 1.2 + r() * 3.2, lean = (50 - along) * 0.1 * r();
+    const at = (a, b) => (side === 0 ? [a, b] : side === 1 ? [100 - b, a] : side === 2 ? [a, 100 - b] : [b, a]).map((n) => n.toFixed(2)).join(' ');
+    out += `<path class="s${i % 3}" d="M${at(along - w, -1)}L${at(along + lean, len)}L${at(along + w, -1)}Z"/>`;
+  }
+  return `<svg viewBox="0 0 100 100" preserveAspectRatio="none">${out}</svg>`;
+}
+
+export class Effects {
+  constructor() {
+    this.calm = false; $('frost').innerHTML = frost(); this.canvas = $('streaks'); this.pen = this.canvas.getContext('2d'); this.fast = 0;
+    const r = rng(5); this.lines = Array.from({ length: 44 }, () => ({ a: r() * 6.283, d: r(), v: 0.7 + r() * 0.8, w: 0.6 + r() }));
+    $('cutword').onanimationend = (e) => { if (e.target === $('cutword')) this.clear(); };
+  }
+  clear() { const e = $('cutword'); e.className = ''; e.innerHTML = ''; }
+  reset() { this.clear(); this.fast = 0; for (const id of ['frost', 'pop']) $(id).getAnimations().forEach((a) => a.cancel()); $('view').getAnimations().forEach((a) => a.cancel()); this.pen.clearRect(0, 0, this.canvas.width, this.canvas.height); }
+  // `size` is a kill's rank, or 'cut' for everything smaller.
+  hit(kind, size, line, count = 0) {
+    const e = $('cutword'), ms = LENGTH[size]; e.className = ''; e.innerHTML = word(WORDS[kind], size === 'iced');
+    const small = document.createElement('div'); small.className = 'under'; small.textContent = line;
+    if (count > 1) { const x = document.createElement('b'); x.textContent = `x${count}`; small.append(x); }
+    e.append(small); void e.offsetWidth; e.style.setProperty('--ms', `${ms}ms`); e.className = `on ${size} ${kind}${this.calm ? ' calm' : ''}`;
+    const k = FROST[size]; $('frost').getAnimations().forEach((a) => a.cancel());
+    $('frost').animate(this.calm ? [{ opacity: 0 }, { opacity: 0.35 * k, offset: 0.2 }, { opacity: 0 }] : [{ opacity: 0, transform: 'scale(1.35)' }, { opacity: 0.9 * k, transform: `scale(${1.22 - 0.22 * k})`, offset: 0.12, easing: 'ease-out' }, { opacity: 0.8 * k, transform: `scale(${1.2 - 0.2 * k})`, offset: 0.5 }, { opacity: 0, transform: 'scale(1.12)' }], { duration: ms * 0.9 });
+    if (this.calm) return;
+    $('pop').animate([{ opacity: 0.75 * k }, { opacity: 0 }], { duration: 260 + 240 * k, easing: 'ease-out' });
+    if (size !== 'cut') $('view').animate([{ filter: `saturate(${1 + 0.9 * k}) contrast(${1 + 0.28 * k})` }, { filter: 'saturate(1) contrast(1)' }], { duration: 380 + 320 * k, easing: 'ease-out' });
+  }
+  // Thin streaks rushing outward once you're really moving. They fade in slowly, so they never flicker.
+  update(speed, dt, on) {
+    const c = this.canvas, want = on && !this.calm ? clamp01((speed - 34) / 22) : 0, was = this.fast; this.fast += (want - this.fast) * Math.min(1, dt * 3); if (this.fast < 0.01) { if (was >= 0.01) this.pen.clearRect(0, 0, c.width, c.height); return; }
+    const w = innerWidth, h = innerHeight; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const g = this.pen, far = Math.hypot(w, h) / 2; g.clearRect(0, 0, w, h); g.fillStyle = '#f4faff';
+    for (const l of this.lines) {
+      l.d += dt * l.v * (0.5 + speed / 60); if (l.d > 1) { l.d = 0; l.a = (l.a + 2.4) % 6.283; }
+      const from = 0.62 + l.d * 0.5, to = from + 0.12 + 0.14 * this.fast, x = Math.cos(l.a), y = Math.sin(l.a), s = l.w * 1.3; g.globalAlpha = 0.34 * this.fast * Math.sin(Math.PI * l.d);
+      g.beginPath(); g.moveTo(w / 2 + x * far * from, h / 2 + y * far * from); g.lineTo(w / 2 + x * far * to - y * s, h / 2 + y * far * to + x * s); g.lineTo(w / 2 + x * far * to + y * s, h / 2 + y * far * to - x * s); g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+}

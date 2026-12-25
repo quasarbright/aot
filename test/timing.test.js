@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, fresh, run, has } from './help.js';
 import { rng } from '../src/math.js';
+import { gradeKill } from '../src/game.js';
 
 // Flies level past the neck and lets go `off` seconds after the closest point (before it when negative).
 const past = (speed, off, dx = 0.9, dy = 0.4) => { const g = fresh(), t = g.addTitan(V(0, 0, 85), 0), n = t.point('nape').clone(), p = g.player; t.roam = () => {}; p.reset(V(n.x + dx, n.y + dy, n.z + speed * 0.7)); p.vel.set(0, 0, -speed); g.events.length = 0; const when = Math.round((0.7 + off) * 50), log = []; for (let i = 0; i < 80; i++) { if (p.pos.z > n.z - 1) p.vel.y = 0.26; log.push(...run(g, 1, () => ({ slash: i < when }))); } return log; };
@@ -17,4 +18,8 @@ test('A miss gives the true reason', () => {
   const why = (off, dx, dy) => past(35, off, dx, dy).find((e) => e.type === 'miss')?.why;
   assert.equal(why(-0.1, 3.4, 0), 'Too far to the side'); assert.equal(why(-0.1, -3.4, 0), 'Too far to the side'); assert.equal(why(0, 4.2, 0.2), 'Too far to the side'); assert.equal(why(-0.55, 0.5, 0.2), 'Too early'); assert.equal(why(-0.1, 0, 3.4), 'Too high');
   for (const off of [-0.5, -0.2, 0, 0.1]) for (const dx of [-4, -2.6, 0.9, 2.6, 4]) assert.notEqual(why(off, dx, 0.3), 'Come from behind', `${off} ${dx}`);
+});
+test('A clean fast kill on an alert titan shatters it, a scrappy one melts it, and a late one never shatters', () => {
+  assert.equal(gradeKill({ speed: 46, off: 0.5, early: 0.05, danger: 0.5 }).rank, 'shattered'); assert.equal(gradeKill({ speed: 32, off: 0.8, early: 0.08 }).rank, 'iced'); assert.equal(gradeKill({ speed: 20, off: 1.9, early: 0.28 }).rank, 'melted');
+  for (let speed = 17; speed <= 60; speed++) assert.notEqual(gradeKill({ speed, off: 0, late: 0.02, danger: 1 }).rank, 'shattered');
 });
