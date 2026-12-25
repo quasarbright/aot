@@ -92,7 +92,7 @@ export const STEPS = [
     } },
   { id: 'legs', giant: true, line: ['Now it has lost you. Get behind its legs and hold', k('slash'), 'until the ring on a leg turns red, then let go.'], fact: 'It’s down on one knee for a few seconds', ...slash('knee', 'That killed it. Cut the back of a leg this time') },
   { id: 'eyes', giant: true, line: ['Now its eyes. Hook its head from the front, let the hook pull you in, and cut the same way.'], fact: 'It’s blind. In a real run it goes wild, so get clear.', ...slash('eyes', 'That killed it. Cut its eyes this time') },
-  { id: 'neck', giant: true, line: ['Only the back of the neck kills it, and you can go straight for it. Come in from behind, hold', k('slash'), 'and let go when the ring turns red.'], start() {}, tick(t, g, input, events) { if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
+  { id: 'neck', giant: true, line: ['Only the back of the neck kills it, and that takes both axes. Come in from behind with no hooks out, hold', k('slash'), 'and let go when the ring turns red.'], start() {}, tick(t, g, input, events) { if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
 ];
 
 export class Tutorial {
