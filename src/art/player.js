@@ -217,21 +217,23 @@ function flip(q) {
 
 // A burst: something yanks you that way by the body, and your arms and legs are left streaming behind.
 // `tip` is how the whole body turns for it [forward or back, sideways]. Up and down are the forward one, turned to face the sky or the ground.
-const DIVE = 1.0, TIP = { w: [-DIVE, 0], up: [0.78, 0], down: [-Math.PI / 2 - DIVE, 0], s: [0.3, 0], d: [-0.12, -0.42], a: [-0.12, 0.42] };
+const DIVE = 1.0, TIP = { w: [-DIVE, 0], up: [0.52, 0], down: [-2.75, 0], s: [0.12, 0], d: [-0.12, -0.42], a: [-0.12, 0.42] };
 function burstPose(q, key, t) {
-  const late = smooth(t / 0.16), whip = Math.sin(t * 34) * Math.exp(-t * 5), w2 = Math.sin(t * 34 + 2.1) * Math.exp(-t * 5); // they snap straight, then shudder
+  const late = smooth(t / 0.16), flap = (rate, at) => Math.sin(t * rate + at) * (0.75 + 0.6 * Math.exp(-t * 6)) * late, whip = flap(31, 0), w2 = flap(27, 2.1), k1 = flap(24, 1.2), k2 = flap(29, 4); // they snap straight, then flutter in the wind, each to its own beat
   q.twist = 0; q.roll = 0; q.toe = 1; q.hips = 0.3; q.y = 0;
-  if (key === 's') { // folded round the pull at your hips, hands and feet thrown out in front
-    q.pitch = 0.62; q.head = -0.3; q.handL.set(-0.36, 0.3 + 0.07 * whip, -0.74); q.handR.set(0.38, 0.2 + 0.07 * w2, -0.7); q.bladeL.set(-0.22, 0.2 + 0.2 * whip, -1); q.bladeR.set(0.26, -0.05 + 0.2 * w2, -1);
-    q.footL.set(-0.17, -0.62 + 0.06 * w2, -0.6); q.footR.set(0.16, -0.76 + 0.06 * whip, -0.42); return;
+  if (key === 's') { // pulled back by the belt: round back, chin tucked, arms and legs thrown out in front
+    q.pitch = 0.8; q.head = 0.3; q.handL.set(-0.34, 0.16 + 0.08 * whip, -0.86); q.handR.set(0.36, 0.06 + 0.08 * w2, -0.84); q.bladeL.set(-0.22, 0.15 + 0.2 * whip, -1); q.bladeR.set(0.26, -0.1 + 0.2 * w2, -1);
+    q.footL.set(-0.17, -0.2 + 0.08 * k1, -0.95); q.footR.set(0.16, -0.42 + 0.08 * k2, -0.88); return;
   }
   if (key === 'a' || key === 'd') { // drawn as a burst to the right: that shoulder leads, everything else trails off to the left
     q.pitch = 0.22; q.roll = -0.28; q.twist = 0.35; q.look = -0.35; q.handL.set(-0.66, 0.2 + 0.07 * whip, 0.12); q.bladeL.set(-1, 0.05 + 0.2 * whip, 0.25); q.handR.set(-0.06, 0.2 + 0.05 * w2, -0.52); q.bladeR.set(-1, 0.12 + 0.2 * w2, -0.42); q.elbowR.set(0, 0, 0);
-    q.footL.set(-0.62, -0.72 + 0.05 * w2, 0.2); q.footR.set(-0.36, -0.88 + 0.05 * whip, -0.06); if (key === 'a') flip(q); return;
+    q.footL.set(-0.62, -0.72 + 0.06 * k1, 0.2 + 0.05 * k2); q.footR.set(-0.36, -0.88 + 0.06 * k2, -0.06 + 0.05 * k1); if (key === 'a') flip(q); return;
   }
-  q.pitch = lerp(0.1, -0.26, late); q.head = -0.5; q.handL.set(-0.5, 0.02 + 0.06 * whip, 0.4); q.handR.set(0.5, 0.02 + 0.06 * w2, 0.4); q.bladeL.set(-0.42 + 0.1 * whip, -0.62, 0.78); q.bladeR.set(0.42 + 0.1 * w2, -0.62, 0.78);
-  if (key === 'up') { q.pitch = lerp(0.1, -0.24, late); q.head = 0; q.handL.set(-0.6, 0.02 + 0.06 * whip, 0.34); q.handR.set(0.6, 0.02 + 0.06 * w2, 0.34); q.bladeL.set(-0.5 + 0.1 * whip, -0.42, 0.9); q.bladeR.set(0.5 + 0.1 * w2, -0.42, 0.9); q.footL.set(-0.27 - 0.05 * whip, -0.5, 0.78); q.footR.set(0.25 + 0.05 * w2, -0.7, 0.62); return; }
-  q.footL.set(-0.2 - 0.05 * whip, -0.72, 0.62 + 0.08 * w2); q.footR.set(0.19 + 0.05 * w2, -0.92, 0.36 + 0.08 * whip);
+  const line = key !== 'w'; // up and down: chest, hips and legs in one line, only just arched
+  q.pitch = lerp(0.1, line ? -0.1 : -0.26, late); q.head = key === 'up' ? -0.25 : -0.5; const out = line ? 0.46 : 0.5, back = line ? 0.3 : 0.4;
+  q.handL.set(-out - 0.05 * k1, 0.02 + 0.08 * whip, back); q.handR.set(out + 0.05 * k2, 0.02 + 0.08 * w2, back); q.bladeL.set(-0.42 + 0.16 * whip, -0.62 + 0.1 * k1, 0.78); q.bladeR.set(0.42 + 0.16 * w2, -0.62 + 0.1 * k2, 0.78);
+  if (line) { q.footL.set(-0.17 - 0.05 * k2, -0.86, 0.32 + 0.09 * k1); q.footR.set(0.16 + 0.05 * k1, -0.97, 0.12 + 0.09 * k2); return; }
+  q.footL.set(-0.2 - 0.05 * k2, -0.72 + 0.05 * k1, 0.62 + 0.1 * k1); q.footR.set(0.19 + 0.05 * k1, -0.92 + 0.04 * k2, 0.36 + 0.11 * k2);
 }
 
 export class PlayerArt {
@@ -317,7 +319,7 @@ export class PlayerArt {
       if (p.hooked) { q.pitch = lerp(0.3, 0.6, s); arms([0.35, -0.04, 0.0], [0.42, -0.36, -0.83]); q.roll = 0.06; }
       if (dash && dashing < BURST.hold) { burstPose(q, dash.key, Math.max(0, dashing)); fast = 34; feet = 26; rate = 30; } else if (dash) { fast = 10; feet = 8; rate = 9; } // snaps into it, and floats out of it
       if (spinning >= 0) { // both axes held straight out, legs drawn in, like a top
-        fast = 40; feet = 24; rate = 24; q.pitch = 0.05; q.twist = 0; q.head = 0; q.handL.set(-0.72, 0.3, 0.05); q.handR.set(0.72, 0.3, -0.05); q.bladeL.set(-1, 0.04, 0.12); q.bladeR.set(1, 0.04, -0.12); q.edgeL.set(0, 0, 1); q.edgeR.set(0, 0, -1); q.footL.set(-0.09, -0.62, 0.34); q.footR.set(0.1, -0.86, 0.12);
+        fast = 40; feet = 24; rate = 24; q.pitch = 0.05; q.twist = 0; q.head = 0; q.handL.set(-0.7, 0.16, 0.05); q.handR.set(0.7, 0.16, -0.05); q.bladeL.set(-1, -0.06, 0.12); q.bladeR.set(1, -0.06, -0.12); q.edgeL.set(0, 0, 1); q.edgeR.set(0, 0, -1); q.footL.set(-0.09, -0.62, 0.34); q.footR.set(0.1, -0.86, 0.12);
       }
     }
     // On the ground a slash can't cut, but the swords still move.

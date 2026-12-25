@@ -48,7 +48,7 @@ export const SNAP = { neck: 4, neckMost: 2.2, body: 3, bodyMost: 1.5, wall: 1.5,
 
 // A burst is one kick: `out` is the speed it leaves you with that way, on top of any you had. `surge` is more on top, gone again within `time` seconds.
 // The pose is held for `hold` seconds and over after `show`. LIMIT.burstCooldown is the gap before another one can cancel it.
-export const BURST = { tank: 100, cost: 100 / 3, refill: 75, refillDelay: 1.5, quickTap: 0.2, doubleTap: 0.28, out: { level: 18, up: 18, down: 20 }, surge: 16, time: 0.2, hold: 0.32, show: 0.55 };
+export const BURST = { tank: 100, cost: 100 / 3, refill: 75, refillDelay: 1.5, quickTap: 0.2, doubleTap: 0.28, out: { level: 18, up: 18, down: 20 }, surge: 16, time: 0.2, hold: 0.45, show: 0.65 };
 // Breaking out of a hand: thrown out and up (m/s), spinning this many whole turns in `time`. No slash for the first `busy` seconds, so the last taps don't break the spin.
 export const SPIN = { out: 13, up: 10, time: 0.6, turns: 2, busy: 0.45 };
 

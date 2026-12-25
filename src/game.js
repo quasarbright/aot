@@ -95,7 +95,7 @@ export class Game {
   // Several parts at once: the one you're going for, the same one the ring shows, then the neck from behind, then the closest.
   closer(t, going = true) { const p = this.player, aim = going && p.slashTarget, behind = p.vel.dot(t.forward) > 0.4 * p.speed, meant = (c) => !!aim && aim.titan === (c.t || t) && aim.part === c.part; return (a, b) => meant(b) - meant(a) || (behind ? (b.part === 'nape') - (a.part === 'nape') : 0) || a.d - b.d; }
   checkSlash() {
-    const p = this.player, speed = Math.max(p.speed, this.lastSpeed || 0); this.lastSpeed = p.speed;
+    const p = this.player, speed = Math.max(p.ownSpeed, this.lastSpeed || 0); this.lastSpeed = p.ownSpeed;
     if (p.grabbed) { this.swing = null; this.passes = []; return; }
     // Remember the closest point of each pass, with the speed you had, so letting go a moment late still cuts.
     this.passes = this.passes.filter((w) => this.time - w.at < 0.5 && !w.t.dead && !w.used);
