@@ -19,7 +19,7 @@ const SHAPES = {
 };
 export const LETTERS = Object.keys(SHAPES);
 const GAP = 10, SPACE = 34, PAD = 30, TOP = 58, END = 42; // the slice runs from TOP on the left to END on the right
-const TUCK = { LT: -22, AT: -6, TA: -6 }; // pairs that would leave a hole between them
+const TUCK = { LT: -22, HA: -4, TT: -8, TE: -4 }; // pairs that would leave a hole between them
 let made = 0;
 // A letter's box broken into pieces round an off-center point, as outlines.
 function pieces(w, i) {

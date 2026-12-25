@@ -52,7 +52,7 @@ export class Game {
   // --- arrivals --------------------------------------------------------------------------------
   spawn() {
     const p = this.player.pos, alive = this.titans.filter((t) => !t.dead).length, now = arrivals(this.time), d = (n) => Math.hypot(n.x - p.x, n.z - p.z);
-    const add = (n) => { this.addTitan(V(n.x, 0, n.z), Math.atan2(p.x - n.x, p.z - n.z)); this.lastSpawn = this.city.titanSpawns.indexOf(n); this.spawned++; this.spawnIn = now.wait; };
+    const add = (n) => { this.addTitan(V(n.x, 0, n.z), n.yaw ?? Math.atan2(p.x - n.x, p.z - n.z)); this.lastSpawn = this.city.titanSpawns.indexOf(n); this.spawned++; this.spawnIn = now.wait; };
     for (const t of this.titans) t.lure = p;
     if (!this.spawned) { // the first few are already in town with their backs to you, so a run starts quickly
       for (let i = 0; i < SPAWN.start; i++) { const near = this.city.nodes.filter((n) => d(n) > 120 + 40 * i && d(n) < 190 + 40 * i && !this.crowded(n, SPAWN.apart)); if (near.length) add(near[Math.floor(this.rand() * near.length)]); }

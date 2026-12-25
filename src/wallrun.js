@@ -1,0 +1,85 @@
+// Running on walls, the way parkour games do it: along a wall, straight up one, and jumping off either.
+import { V, UP, clamp, clamp01, lerp, ratio, dir, flat, rightOf, perFrame, lerpPerFrame } from './math.js';
+import { TICK, GRAVITY, RUNWALL as R } from './config.js';
+import { OBSTACLE } from './world.js';
+
+const steep = (hit) => hit && Math.abs(hit.normal.y) < 0.3;
+// Where the movement keys point, or null with none held.
+function wish(p) { const l = dir(flat(p.input.look)), d = l.clone().multiplyScalar(p.input.y).addScaledVector(rightOf(l), p.input.x); return d.lengthSq() ? dir(d) : null; }
+const free = (p) => !p.grounded && !p.perched && !(p.hooked && p.input.reel) && !p.burst && p.height > R.minHeight;
+
+// The wall you're flying into or skimming, if you're holding a key that way.
+function touch(p) {
+  const want = wish(p), v = flat(p.vel), s = v.length(); if (!want || s < R.start && p.vel.y < R.start) return null;
+  const go = s > 1 ? dir(v) : want, o = V(p.pos.x, p.pos.y - 0.4, p.pos.z);
+  for (const d of [go, rightOf(go), rightOf(go).negate(), dir(go.clone().add(rightOf(go))), dir(go.clone().sub(rightOf(go)))]) {
+    const hit = p.world.raycast(o, d, R.reach + Math.max(0, d.dot(v)) * TICK * 2, OBSTACLE); if (!steep(hit)) continue;
+    const n = dir(flat(hit.normal)); if (want.dot(n) < R.away && v.dot(n) < 1 && steep(p.world.raycast(o, n.clone().negate(), R.reach + 2, OBSTACLE))) return { hit, n };
+  }
+  return null;
+}
+// One tick of it. Returns true while you're on the wall.
+export function tickWallRun(p) {
+  const { input } = p;
+  if (p.grounded || p.hooked) { p.wallUsed = null; p.leftWall = null; }
+  if (p.flip && (p.flip.t += TICK) > p.flip.time || p.flip && (p.grounded || p.hooked)) p.flip = null;
+  if (p.kick && (p.kick.t += TICK) > p.kick.time || p.kick && (p.grounded || p.hooked)) p.kick = null;
+  let w = p.wallRun;
+  // Space on the wall jumps, and still does for a moment after it runs out. With a hook holding, it reels as always.
+  if (w && input.reelPressed && !p.hooked) { jumpOff(p, w); return false; }
+  if (!w && p.leftWall && !p.grounded) { if (p.time - p.leftWall.at > R.grace) p.leftWall = null; else if (input.reelPressed && !p.hooked) { jumpOff(p, p.leftWall); return false; } }
+  if (!free(p) || p.kick && p.kick.t < 0.2 || p.flip) { if (w) leave(p); return false; }
+  if (!w) {
+    const t = touch(p); if (!t) return false;
+    const v = flat(p.vel), into = Math.max(0, -v.dot(t.n)), along = v.clone().addScaledVector(t.n, -v.dot(t.n)), a = along.length(), up = into > a * R.steep && wish(p).dot(t.n) < -0.5;
+    const same = p.wallUsed && p.wallUsed.n.dot(t.n) > 0.9 ? p.wallUsed : null;
+    if (up) {
+      if (same && same.up) return false; // one climb of the same wall until you land, hook on or use another wall
+      p.vel.copy(UP).multiplyScalar(clamp(Math.max(p.vel.y, 0) * 0.6 + into * R.lift + R.hop, R.hop, R.climb));
+    } else {
+      if (a < R.start) return false;
+      if (same && same.t > R.time * 0.8) return false; // coming back to the same wall, you carry on tiring where you left off
+      p.vel.copy(dir(along)).multiplyScalar(Math.min(v.length() * R.keep, 55)).setY(clamp(p.vel.y * 0.5, -1, 4) + R.pop);
+    }
+    const heading = up ? t.n.clone().negate() : dir(along);
+    w = p.wallRun = { kind: up ? 'up' : 'side', n: t.n, t: 0, tired: !up && same ? same.t : 0, stride: 0, heading, side: Math.sign(rightOf(heading).dot(t.n)) * -1 || 1 }; // side 1: the wall is on your right
+    p.emit('wallrun', { kind: w.kind });
+  }
+  w.t += TICK;
+  // Still there, still wanted?
+  const chest = V(p.pos.x, p.pos.y - 0.4, p.pos.z), hit = p.world.raycast(chest, w.n.clone().negate(), R.reach + (w.t < 0.2 ? 2 : 0.5), OBSTACLE), want = wish(p);
+  if (!steep(hit)) {
+    if (w.kind === 'up' && p.vel.y > 0) { p.vel.y = Math.max(p.vel.y, R.vault); p.vel.addScaledVector(w.n, -R.vault * 0.8); } // over the top and onto the roof
+    leave(p, w.kind === 'up'); return false;
+  }
+  const n = dir(flat(hit.normal)); if (!want || want.dot(n) > R.away) { leave(p); return false; }
+  if (w.kind === 'side') {
+    w.heading = dir(w.heading.clone().addScaledVector(n, -w.heading.dot(n))); w.n = n;
+    const s = p.speedXZ * perFrame(p.speedXZ > R.cruise ? R.drag : 1, TICK); if (w.t + w.tired > R.time || s < R.stop) { leave(p); return false; }
+    p.vel.set(w.heading.x * s, p.vel.y - GRAVITY * lerp(R.light, R.heavy, ratio(w.t + w.tired, R.time * 0.3, R.time)) * TICK, w.heading.z * s);
+  } else {
+    w.n = n; w.heading = n.clone().negate(); p.vel.set(0, p.vel.y - GRAVITY * R.climbGravity * TICK, 0); if (p.vel.y < 0.5) { leave(p); return false; }
+  }
+  const at = hit.point.clone().addScaledVector(n, R.gap), k = lerpPerFrame(0.25, TICK); p.pos.x = lerp(p.pos.x, at.x, k); p.pos.z = lerp(p.pos.z, at.z, k);
+  if ((w.stride += p.speed * TICK) > R.stride) { w.stride = 0; p.emit('wallstep'); }
+  p.face(w.heading, 12); p.wallNormal = n;
+  return true;
+}
+const used = (p, w) => { p.wallUsed = { n: w.n, t: w.t + w.tired, up: w.kind === 'up' || !!(p.wallUsed && p.wallUsed.up && p.wallUsed.n.dot(w.n) > 0.9) }; };
+function leave(p, over = false) { const w = p.wallRun; used(p, w); p.wallRun = null; if (!over) p.leftWall = { ...w, at: p.time }; p.emit('wallend'); }
+// Off a side run: up and away, keeping your speed. Off a climb: aim or steer away from the wall for a backflip, or hop higher.
+function jumpOff(p, w) {
+  const want = wish(p), look = flat(p.input.look), away = w.kind === 'up' && (want ? want.dot(w.n) > -0.2 : look.dot(w.n) > -0.2); if (p.wallRun) used(p, w); p.wallRun = p.leftWall = null;
+  if (w.kind === 'side') { const s = Math.max(p.speedXZ, R.start); p.vel.copy(w.heading).multiplyScalar(s + R.push).addScaledVector(w.n, R.off).setY(Math.max(p.vel.y, 0) + R.up); p.kick = { t: 0, time: 0.45, side: w.side }; } else if (away) { p.vel.copy(w.n).multiplyScalar(R.flipOut).setY(R.flipUp); p.flip = { t: 0, time: R.flipTime, n: w.n.clone() }; } else { p.vel.copy(w.n).multiplyScalar(R.hopOut).setY(Math.max(p.vel.y * 0.5, 0) + R.hopUp); p.kick = { t: 0, time: 0.45, side: 0 }; }
+  p.emit('walljump', { kind: w.kind === 'side' ? 'side' : away ? 'flip' : 'hop' });
+}
+// A long, tall, flat wall in this town, for the gym and the tests: a point at its foot, the way out from it, and the way along it.
+export function plainWall(city, half = 9, tall = 13) {
+  for (const n of city.nodes) for (const out of [V(1, 0, 0), V(-1, 0, 0), V(0, 0, 1), V(0, 0, -1)]) {
+    const along = rightOf(out), into = out.clone().negate(), far = (s, y) => { const h = city.world.raycast(V(n.x, y, n.z).addScaledVector(along, s), into, 22, OBSTACLE); return h && Math.abs(h.normal.dot(out)) > 0.99 ? h.dist : -1; }, d = far(0, 3); if (d < 6) continue;
+    if ([-1, -0.5, 0.5, 1].every((s) => [1.2, tall / 2, tall].every((y) => Math.abs(far(s * half, y) - d) < 0.15))) return { foot: V(n.x, 0, n.z).addScaledVector(into, d), out, along };
+  }
+  return null;
+}
+// How much the picture should tip: toward 1 with the wall on your right, -1 on your left.
+export const wallLean = (p) => (p.wallRun && p.wallRun.kind === 'side' ? p.wallRun.side * clamp01(p.wallRun.t / 0.15) : 0);
