@@ -70,7 +70,7 @@ function leave(p, over = false) { const w = p.wallRun; used(p, w); p.wallRun = n
 // Off a side run: up and away, keeping your speed. Off a climb: aim or steer away from the wall for a backflip, or hop higher.
 function jumpOff(p, w) {
   const want = wish(p), look = flat(p.input.look), away = w.kind === 'up' && (want ? want.dot(w.n) > -0.2 : look.dot(w.n) > -0.2); if (p.wallRun) used(p, w); p.wallRun = p.leftWall = null;
-  if (w.kind === 'side') { const s = Math.max(p.speedXZ, R.start); p.vel.copy(w.heading).multiplyScalar(s + R.push).addScaledVector(w.n, R.off).setY(Math.max(p.vel.y, 0) + R.up); p.kick = { t: 0, time: 0.45, side: w.side }; } else if (away) { p.vel.copy(w.n).multiplyScalar(R.flipOut).setY(R.flipUp); p.flip = { t: 0, time: R.flipTime, n: w.n.clone() }; } else { p.vel.copy(w.n).multiplyScalar(R.hopOut).setY(Math.max(p.vel.y * 0.5, 0) + R.hopUp); p.kick = { t: 0, time: 0.45, side: 0 }; }
+  if (w.kind === 'side') { const s = Math.max(p.speedXZ, R.start), most = Math.min(Math.hypot(s + R.push, R.off), Math.max(s, R.topJump)); p.vel.copy(w.heading).multiplyScalar(Math.sqrt(most ** 2 - R.off ** 2)).addScaledVector(w.n, R.off).setY(Math.max(p.vel.y, 0) + R.up); p.kick = { t: 0, time: 0.45, side: w.side }; } else if (away) { p.vel.copy(w.n).multiplyScalar(R.flipOut).setY(R.flipUp); p.flip = { t: 0, time: R.flipTime, n: w.n.clone() }; } else { p.vel.copy(w.n).multiplyScalar(R.hopOut).setY(Math.max(p.vel.y * 0.5, 0) + R.hopUp); p.kick = { t: 0, time: 0.45, side: 0 }; }
   p.emit('walljump', { kind: w.kind === 'side' ? 'side' : away ? 'flip' : 'hop' });
 }
 // A long, tall, flat wall in this town, for the gym and the tests: a point at its foot, the way out from it, and the way along it.

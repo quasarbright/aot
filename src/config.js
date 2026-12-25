@@ -36,6 +36,7 @@ export const RUNWALL = {
   steep: 1.2, // you run up when you hit it more head-on than this, along it otherwise
   keep: 0.97, drag: 0.996, cruise: 12, pop: 2.5, light: 0.1, heavy: 0.9, time: 1.8, // along: most of your speed kept, gravity light at first
   lift: 0.45, hop: 7, climb: 18, climbGravity: 1.25, vault: 5, // up: your speed turned into height, then it runs out
+  topJump: 30, // a wall jump only adds speed up to here, so bouncing between two walls never beats the hooks
   grace: 0.2, push: 2, off: 9, up: 7.5, hopUp: 8.5, hopOut: 2, flipOut: 10, flipUp: 8.5, flipTime: 0.7, stride: 1.7,
 };
 export const KNEE = { start: 19, end: 11.5, steer: 50 }; // landing this fast slides you on your knees down to a run
