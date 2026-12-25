@@ -33,7 +33,7 @@ const burst = (key, name) => ({
       t.tried = true; // until then the keys play the rhythm by themselves
       const gap = now - t.tapAt; t.tapAt = now; t.slipAt = null;
       if (gap > late) { t.taps = 1; t.slip = gap < 1 ? 'slow' : null; } // late, but it still counts as a first tap
-      else { t.taps = 0; t.slip = g.player.grounded ? 'ground' : g.player.tank <= 1 ? 'empty' : null; }
+      else { t.taps = 0; t.slip = g.player.grounded ? 'ground' : g.player.tank < BURST.cost - 0.01 ? 'empty' : null; }
     }
     if (t.slip) t.slipAt ??= now; else t.slipAt = null;
     if (t.taps === 1 && now - t.tapAt > late) t.taps = 0;
@@ -54,7 +54,7 @@ export const STEPS = [
     tick(t, g, input) { const p = g.player; if (p.hooked && !p.grounded && !p.perched && t.stopped(input) && (t.coast += t.dt) > COAST) t.done(); } },
   burst('d', 'right'),
   burst('a', 'left'),
-  { id: 'gas', line: ['A full gas bar is three bursts, and it refills by itself.', k('burstUp'), 'and', k('burstDown'), 'burst up and down.'], start() {}, tick(t, g) { if (g.time - t.since > 5) t.done(0); } },
+  { id: 'gas', line: ['A full gas bar is three bursts, and it refills by itself.', k('jump'), 'and', k('burstDown'), 'burst up and down.'], start() {}, tick(t, g) { if (g.time - t.since > 5) t.done(0); } },
   { id: 'dodge', giant: true, line: ['That giant has seen you. Stay in the air, and burst away when it reaches for you.'],
     start(t) { t.wake(); t.dodged = false; },
     tick(t, g, input, events) { // a burst while it reaches, and then it closes its hand on air

@@ -10,7 +10,7 @@ const CLOSEST = 2.1; // backed against a wall it stops here, inside the wall if 
 
 export class ChaseCamera {
   constructor(world) { this.world = world; this.yaw = 0; this.pitch = 0; this.reset(V()); }
-  reset(pos, yaw = 0, pitch = -0.2) { this.yaw = this.aimYaw = yaw; this.pitch = this.aimPitch = pitch; this.trail = pos.clone(); this.past = []; this.now = { lag: V(), slide: 0, dist: CAMERA.near, fov: CAMERA.fov, roll: 0, low: 0 }; this.was = this.now; this.dist = CAMERA.near; this.fov = CAMERA.fov; this.shake = 0; this.kick = 0; this.eye = null; this.position = pos.clone(); this.target = pos.clone(); }
+  reset(pos, yaw = 0, pitch = -0.2) { this.yaw = this.aimYaw = yaw; this.pitch = this.aimPitch = pitch; this.trail = pos.clone(); this.past = []; this.now = { lag: V(), slide: 0, dist: CAMERA.near, fov: CAMERA.fov, roll: 0, low: 0 }; this.was = this.now; this.dist = CAMERA.near; this.fov = CAMERA.fov; this.shake = 0; this.kick = 0; this.spring = { v: V(), at: V(), wide: 0, open: 0 }; this.eye = null; this.position = pos.clone(); this.target = pos.clone(); }
   // The mouse turns the aim one physics step at a time. The picture adds whatever moved since, so it never waits.
   turn(dx, dy) { [this.aimYaw, this.aimPitch] = this.turned(dx, dy); this.peek(0, 0); return this.look; }
   peek(dx, dy) { [this.yaw, this.pitch] = this.turned(dx, dy); }
@@ -18,6 +18,8 @@ export class ChaseCamera {
   get look() { return this.pointing(this.yaw, this.pitch); }
   pointing(yaw, pitch) { const c = Math.cos(pitch); return V(-Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c); }
   punch(k) { this.kick = Math.max(this.kick, k); } // a touch of zoom on a hit
+  // A burst throws you out ahead of the camera. It springs back within a third of a second, only in the picture, so your aim never moves.
+  burst(d) { if (this.calm) return; this.spring.v.copy(d).multiplyScalar(-1); this.spring.wide = 1; }
   jolt(k) { if (this.calm) return; this.shake = Math.max(this.shake, k); }
   base(pos, look) { const right = rightOf(dir(flat(look))), up = right.clone().cross(look); return { right, base: pos.clone().addScaledVector(up, CAMERA.offsetY).addScaledVector(right, CAMERA.offsetX) }; }
   // Moves the camera along with one physics step. Aiming goes by where it is here, never by when the screen draws.
@@ -59,6 +61,10 @@ export class ChaseCamera {
     this.target.copy(base).addScaledVector(was.lag.clone().lerp(now.lag, part), 1).addScaledVector(right, -Math.min(mix('slide'), 0.75));
     this.fov = mix('fov'); this.dist = mix('dist'); this.position.copy(this.place(player, this.target, look, this.dist));
     this.kick *= Math.exp(-7 * dt); this.fov -= this.kick;
+    const s = this.spring; if (s.wide > 0.001 || s.open > 0.001 || s.at.lengthSq() > 1e-6) { // each eases toward an impulse that is itself dying away
+      const die = Math.exp(-9 * dt), go = 1 - Math.exp(-26 * dt); s.v.multiplyScalar(die); s.wide *= die; s.at.lerp(s.v, go); s.open = lerp(s.open, s.wide, go); this.fov += CAMERA.burst.fov * s.open; this.roll += CAMERA.burst.roll * s.at.dot(right);
+      const off = right.clone().multiplyScalar(-0.45 * s.at.dot(right)).add(s.at).multiplyScalar(CAMERA.burst.back), l = off.length(), hit = l > 0.01 && this.world.raycast(this.position, dir(off), l + 0.3, this.mask ?? HOOKABLE, slim); if (hit) off.setLength(Math.max(0, hit.dist - 0.3)); this.position.add(off);
+    }
     this.shake = Math.max(0, this.shake - dt * 2.5);
     if (this.shake > 0) { const t = performance.now() / 1000, a = this.shake * 0.12; this.position.addScaledVector(right, Math.sin(t * 71) * a).addScaledVector(UP, Math.sin(t * 83 + 1) * a); }
   }
