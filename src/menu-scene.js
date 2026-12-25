@@ -19,7 +19,7 @@ export class MenuScene {
     game.titans = [t]; this.giant = t; t.roam = () => {};
     // Ready the axes for real, out over open ground, then hold that pose here.
     const look = t.point('nape').sub(at(shot.hero)).normalize(); p.reset(V(0, 40, 100)); p.vel.copy(at(shot.vel));
-    for (let i = 0; i < 16; i++) p.tick({ x: 0, y: 0, reel: false, reelPressed: false, hooks: [false, false], split: false, vertical: 0, taps: [], slash: i > 2, look, eye: p.pos.clone() });
+    for (let i = 0; i < 16; i++) p.tick({ x: 0, y: 0, reel: false, reelPressed: false, hooks: [false], vertical: 0, taps: [], slash: i > 2, look, eye: p.pos.clone() });
     p.rot.setFromEuler(new THREE.Euler(shot.dive, shot.turn, 0, 'YXZ')); // facing the neck, coming down on it
     for (let i = 0; i < 40; i++) t.tick(null, []);
     p.events.length = 0; game.events.length = 0; t.events.length = 0; this.hold();
@@ -28,7 +28,7 @@ export class MenuScene {
     const p = this.game.player, t = this.giant, s = this.shot;
     p.slashSide = p.slice.side = s.side; p.slice.tilt = s.tilt; p.slice.pitch = s.pitch; p.slice.cross = 0; p.slice.was = { ...p.slice, was: null }; p.slashTarget = null; p.pos.copy(at(s.hero)); p.prevPos.copy(p.pos); p.prevRot.copy(p.rot); p.vel.copy(at(s.vel));
     const bite = t.out(t.local.nape.clone().add(at(s.hook)));
-    Object.assign(p.hooks[0], { state: 'attached', target: bite, normal: V(0, 0, 1).applyAxisAngle(V(0, 1, 0), s.giant[2]), length: p.pos.distanceTo(bite), max: 20, current: 10, titan: null }); p.hooks[1].state = 'idle';
+    Object.assign(p.hooks[0], { state: 'attached', target: bite, normal: V(0, 0, 1).applyAxisAngle(V(0, 1, 0), s.giant[2]), length: p.pos.distanceTo(bite), max: 20, current: 10, titan: null });
   }
   // The models are run until they settle into the pose, and after that only the camera is set, so it fits a window that changes size.
   frame(view) {

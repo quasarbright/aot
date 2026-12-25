@@ -7,8 +7,8 @@ export const GRAVITY = 13;
 
 export const SPEED = {
   run: 10, idleJump: 7, runJump: 8,
-  reelDouble: 3.15, reelSingle: 2.7,                       // multiply the acceleration curve
-  reelGravDouble: 4, reelGravSingle: 6, reelGravBrake: 15, // downward pull while hooked
+  reel: 2.7,                       // multiplies the acceleration curve
+  reelGrav: 6, reelGravBrake: 15, // downward pull while hooked
 };
 
 export const LIMIT = {
@@ -56,10 +56,10 @@ export const JUMP = { idleDelay: 0.327, runDelay: 0.308, idleTime: 0.42, runTime
 
 export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2 };
 
-// Each hand throws its own hook, and that hand's axe hangs at the hip until the hook is let go. One axe cuts eyes, legs and hands. A neck takes both.
+// The hook comes out of her left wrist, and the left axe hangs on her back until it's let go. The right one cuts eyes, legs and hands meanwhile. A neck takes both.
 export const HANDS = {
-  late: 0.15,  // letting go of a hook this long (s) after the slash still counts: the axe jumps to the hand and joins the swing
-  busy: 0.12,  // a hand in mid-swing throws its hook this long after the swing began
+  late: 0.15,  // letting go of the hook this long (s) after the slash still counts: the axe jumps to the hand and joins the swing
+  busy: 0.12,  // in the middle of a two-handed swing the hook only goes out this long after it began
 };
 
 export const SLASH = {

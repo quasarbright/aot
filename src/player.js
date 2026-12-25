@@ -1,4 +1,4 @@
-// The player's movement: running, jumping, two hooks, reeling, air gas, bursts and wall runs.
+// The player's movement: running, jumping, the hook, reeling, air gas, bursts and wall runs.
 // The rules and their order follow the reference game step by step, because the order is part of
 // the feel. No drawing here.
 import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards, curve } from './math.js';
@@ -38,8 +38,8 @@ export class Player {
     this.pos = pos.clone(); this.prevPos = pos.clone(); this.next = pos.clone();
     this.vel = V(); this.lastVel = V(); this.accel = V();
     this.rot = new THREE.Quaternion().setFromAxisAngle(UP, yaw); this.prevRot = this.rot.clone();
-    this.hooks = [makeHook(), makeHook()];
-    this.aim = [{ ok: false, inRange: false }, { ok: false, inRange: false }];
+    this.hooks = [makeHook()]; // just one, on her left wrist. Still a list, so nothing else has to care how many there are
+    this.aim = [{ ok: false, inRange: false }];
     this.grounded = false; this.sloped = false; this.height = 99; this.takeOff = false; this.takeOffTimer = 0;
     this.stationary = false; this.stillTicks = 0;
     this.jump = null; this.landing = null; this.slide = null; this.sliding = false; this.slideRise = 0;
@@ -47,18 +47,15 @@ export class Player {
     this.axisX = 0; this.lowPass = 0; this.gasTime = 0;
     this.tank = BURST.tank; this.tankWait = 0; this.heldVertical = 0;
     this.burst = this.dash = this.spin = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
-    this.wallRun = this.flip = this.kick = this.wallUsed = this.leftWall = null; this.slipped = [false, false]; this.snappedTo = null; this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
+    this.wallRun = this.flip = this.kick = this.wallUsed = this.leftWall = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
     this.primed = this.charged = this.heavy = false; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.jumpAgain = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
-    this.heldHooks = [false, false]; this.heldSlash = false; this.cutHands = [false, false]; this.wantCut = -9;
+    this.heldHooks = [false]; this.heldSlash = false; this.cutHands = [false, false];
     this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
   }
 
   // --- small queries -----------------------------------------------------------------------
-  get left() { return this.hooks[0].state === 'attached'; }
-  get right() { return this.hooks[1].state === 'attached'; }
-  get hooked() { return this.left || this.right; }
-  get both() { return this.left && this.right; }
+  get hooked() { return this.hooks[0].state === 'attached'; }
   get forward() { return V(0, 0, -1).applyQuaternion(this.rot); }
   get side() { return V(1, 0, 0).applyQuaternion(this.rot); }
   get speed() { return this.vel.length(); }
@@ -68,23 +65,19 @@ export class Player {
   get attacking() { return this.slash >= 0; }
   get slashFrames() { return this.slash < 0 ? -1 : this.slash * 60; }
   get locked() { return !!this.landing || this.wall === WALL.stop; } // landing recovery
-  // A hand is free unless its hook is out and still held. On a touch screen the slice itself lets go, so there both always are.
-  free(i) { const s = this.hooks[i].state, n = this.input; return s !== 'flying' && s !== 'attached' || !!n && (n.cutDrops || !n.hooks[i]); }
+  // Hands are 0 left, 1 right. The right one is always free, the left one unless the hook is out and still held. On a touch screen the slice itself lets go.
+  free(i) { const s = this.hooks[0].state, n = this.input; return i === 1 || s !== 'flying' && s !== 'attached' || !!n && (n.cutDrops || !n.hooks[0]); }
   get freeHands() { return this.free(0) + this.free(1); }
   get twoHanded() { return this.cutHands[0] && this.cutHands[1]; } // the swing that's going has both axes in it
   hookRange(look) { return LIMIT.hookRange + project(flat(this.vel), flat(look)).length() / 2; }
-  hookDirection() {
-    const d = V();
-    this.hooks.forEach((h) => { if (h.state === 'attached') d.add(h.target).sub(this.pos); });
-    return dir(d);
-  }
+  hookDirection() { return this.hooked ? dir(this.hooks[0].target.clone().sub(this.pos)) : V(); }
   steerDirection() {
     const s = this.axisX > 0 ? this.side : this.axisX < 0 ? this.side.negate() : V();
-    return dir(s.multiplyScalar((this.both ? 0.15 : 0.21) * (1 + AIR.steer * FEEL.control)).add(this.hookDirection()));
+    return dir(s.multiplyScalar(0.21 * (1 + AIR.steer * FEEL.control)).add(this.hookDirection()));
   }
   emit(type, data = {}) { this.events.push({ type, ...data }); }
 
-  // input: { x, y, stop (hold the reel), reel (the opposite), jumpPressed, hooks:[bool,bool], snap, vertical (1/-1/0),
+  // input: { x, y, stop (hold the reel), reel (the opposite), jumpPressed, hooks:[bool], snap, vertical (1/-1/0),
   //          taps: [keys], slash, look (unit vector), eye (where aiming rays start) }
   tick(input) {
     const dt = TICK;
@@ -265,7 +258,7 @@ export class Player {
     if (this.hooked && this.stationary && !this.grounded) {
       const f = dir(flat(this.forward));
       const touching = this.world.raycast(V(this.pos.x, this.pos.y - 0.7, this.pos.z), f, 1, OBSTACLE);
-      if (touching && !this.takeOff) { if (++this.perchTicks > (this.both ? 9 : 0) && (!input.reel || !this.moving)) this.perched = true; }
+      if (touching && !this.takeOff) { if (++this.perchTicks && (!input.reel || !this.moving)) this.perched = true; }
     } else { this.perchTicks = 0; this.perched = false; }
     if (this.perched && input.jumpPressed) { this.perched = false; this.jumpUsed = true; pushOff(this); }
     if (input.reel && this.moving) this.perched = false; // a key held carries on along the wall
@@ -372,7 +365,7 @@ export class Player {
       this.slash += dt; if (this.slash > SLASH.releaseTime) { this.slash = -1; this.cutHands = [false, false]; this.heavy = false; } else { if (this.slash <= HANDS.late + 1e-6) for (const i of [0, 1]) if (this.free(i)) this.cutHands[i] = true; return; }
     }
     // Every cut has a wind-up. Let go early, or press and let go between two ticks, and it still finishes, then swings.
-    if (can && (input.slash || input.slashTap && !this.primed && this.wantCut < 0 || this.primed && this.wound < SLASH.windup - 1e-6)) {
+    if (can && (input.slash || input.slashTap && !this.primed && !this.attacking || this.primed && this.wound < SLASH.windup - 1e-6)) {
       const fresh = !this.primed; if (fresh) { this.primed = true; this.emit('ready'); }
       this.wound += dt; this.waited = input.slash ? 0 : this.wound; // a tap is judged from when you pressed
       if (input.slash && !this.charged && this.wound >= SLASH.charge - 1e-6) { this.charged = true; this.emit('charged'); }
@@ -381,15 +374,13 @@ export class Player {
       if (can) this.releaseSlash();
       this.primed = false;
     }
-    // With both hands on ropes the swing waits a moment for one to come free.
-    if (this.wantCut >= 0 && this.slash < 0) { if (this.freeHands && can) this.releaseSlash(); else if (this.time > this.wantCut + HANDS.late + 1e-6 || !can) { this.wantCut = -9; this.heavy = false; if (can) this.emit('nohands'); } }
   }
   // How much further a charged cut reaches, from the moment it's charged until the swing is over.
-  get reach() { return this.primed && this.charged || this.heavy && (this.attacking || this.wantCut >= 0) ? SLASH.bigger : 1; }
+  get reach() { return this.primed && this.charged || this.heavy && this.attacking ? SLASH.bigger : 1; }
   // Which side the blades wind up on: 1 is your right, -1 your left. It's the side the target will be on
   // as you pass it, and it only changes when the target is clearly across, so it doesn't flicker.
   pickSide(fresh = false) {
-    const hand = this.reachingHand(), t = hand ? { point: hand } : this.slashTarget, own = this.free(0) && !this.free(1) ? -1 : 1; if (fresh && this.freeHands === 1) this.slashSide = own; if (!t) { if (fresh) this.slashSide = own; return; } // nothing near: right to left, or outward in from the only hand that's free
+    const hand = this.reachingHand(), t = hand ? { point: hand } : this.slashTarget, one = this.freeHands === 1; if (fresh && (one || !t)) this.slashSide = 1; if (!t) return; // nothing near: right to left, which is outward in for the right hand on its own
     const to = flat(t.point.clone().sub(this.pos)), v = dir(flat(this.vel)), dist = to.length();
     if (!hand && this.speedXZ > 5 && to.dot(v) > 0) to.addScaledVector(v, -to.dot(v)); // where it is at the closest point
     const across = to.dot(rightOf(dir(flat(this.input.look)))); // left or right as you see it
@@ -402,9 +393,7 @@ export class Player {
     return best;
   }
   releaseSlash() {
-    if (this.wantCut < 0) this.heavy = this.charged;
-    if (!this.freeHands) { this.wantCut = this.time; return; }
-    this.wantCut = -9; this.cutHands = [this.free(0), this.free(1)];
+    this.heavy = this.charged; this.cutHands = [this.free(0), true];
     this.slashTarget = this.nearestTitan(); this.pickSide(!this.primed); // fixed from here until the cut is over
     this.slashGap = this.time - this.releasedAt; this.releasedAt = this.time;
     this.slash = 0; this.slashSpeed = this.lastVel.length(); this.slashVel = this.lastVel.clone();
@@ -492,11 +481,9 @@ export class Player {
   aimHooks() {
     const { input } = this;
     const range = this.hookRange(input.look);
-    const camRight = rightOf(dir(flat(input.look)));
     const snap = input.snap ? this.snapAim(range) : null, snapped = snap && snap.hit; this.snappedTo = snapped && snapped.titan; this.snappedNeck = !!(snap && snap.neck);
-    for (const i of [0, 1]) {
-      const sign = i ? 1 : -1, aim = this.aim[i];
-      const hit = snapped || this.world.raycast(input.eye.clone().addScaledVector(camRight, 0.05 * sign), input.look, 500, HOOKABLE);
+    for (const aim of this.aim) {
+      const hit = snapped || this.world.raycast(input.eye, input.look, 500, HOOKABLE);
       aim.ok = !!hit; aim.snapped = !!snapped;
       if (hit) { aim.point = hit.point; aim.titan = hit.titan || null; aim.bone = hit.bone; aim.normal = hit.normal; aim.kind = hit.kind; }
       aim.inRange = false;
@@ -528,7 +515,7 @@ export class Player {
     if (h.state !== 'attached' && h.state !== 'flying') return;
     h.state = 'returning'; h.titan = null; this.emit('release', { side: i });
   }
-  dropHooks() { this.releaseHook(0); this.releaseHook(1); }
+  dropHooks() { this.releaseHook(0); }
 
   moveHooks() {
     const step = HOOK.speed * this.dt;
@@ -546,14 +533,14 @@ export class Player {
     });
   }
 
-  // While reeling, speed across the line you are being pulled along bleeds off, more so with two hooks.
+  // While reeling, speed across the line you are being pulled along bleeds off.
   reelProjection() {
     if (this.burst || this.wallRun || !this.hooked || !this.input.reel || !this.vel.lengthSq()) return;
     const steer = this.steerDirection();
     const away = Math.max(90, angle(flat(this.vel), flat(steer))) / 90 - 1;
     const along = project(this.vel, steer);
     let across = this.vel.clone().sub(along);
-    const [xz, y] = this.both ? [0.92 + 0.08 * away, 0.925] : [0.97 + 0.03 * away, 0.97];
+    const xz = 0.97 + 0.03 * away, y = 0.97;
     across.x *= xz; across.z *= xz; across.y *= y;
     if (across.lengthSq() > 1e-9 && along.lengthSq() > 1e-9) across = rotateTowards(across, along, 0.0019634955);
     this.vel.copy(across.add(along));
@@ -567,10 +554,10 @@ export class Player {
     if (this.perched || this.burst) return;
     if (input.reel) {
       const pull = reelAcceleration(this.pullSpeed, this.pullAngle) * this.reelShare() * (input.y < 0 ? 1 - Math.min(0.9, AIR.brake * FEEL.control) : 1);
-      this.push(this.steerDirection(), pull * (this.both ? SPEED.reelDouble : SPEED.reelSingle));
+      this.push(this.steerDirection(), pull * SPEED.reel);
       this.airKeys(1);
     } else this.airKeys(AIR.free);
-    this.accel.y -= !input.reel ? SPEED.reelGravBrake : this.both ? SPEED.reelGravDouble : SPEED.reelGravSingle;
+    this.accel.y -= !input.reel ? SPEED.reelGravBrake : SPEED.reelGrav;
   }
 
   // A reel softer than the reference also builds up over its first moments instead of kicking.
@@ -695,7 +682,7 @@ export class Player {
     const s = this.stun; this.landing = null; if (!s.down) { s.air += TICK; if (this.grounded && s.air > 0.15 || s.air > STUN.longest) { s.down = true; this.emit('land', { fall: 20 }); } } else s.t += TICK;
     if (s.t >= s.time) { this.stun = null; this.stunSafe = this.time + STUN.safe; this.emit('up'); return input; }
     if (s.down) this.runSpeed *= 0.85; this.heldHooks = [...input.hooks];
-    return { ...input, x: 0, y: 0, reel: true, stop: false, jumpPressed: false, hooks: [false, false], vertical: 0, taps: [], slash: false, slashTap: false };
+    return { ...input, x: 0, y: 0, reel: true, stop: false, jumpPressed: false, hooks: [false], vertical: 0, taps: [], slash: false, slashTap: false };
   }
 
   // --- being caught ---------------------------------------------------------------------------------

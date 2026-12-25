@@ -22,7 +22,7 @@ export function arrivals(time) {
 
 // Whether letting go right now would cut, if you keep going the way you are.
 export function cutsNow({ part, point }, p) {
-  if (part === 'nape' ? p.freeHands < 2 : !p.freeHands) return false; // a neck takes both axes
+  if (part === 'nape' && p.freeHands < 2) return false; // a neck takes both axes
   if (p.primed && p.wound < SLASH.windup - 1e-6) return false; // still winding up
   const to = point.clone().sub(p.pos), v = p.vel, s2 = v.lengthSq(), when = clamp(to.dot(v) / Math.max(1, s2), 0, SLASH.releaseTime);
   return to.addScaledVector(v, -when).length() <= (part === 'nape' ? REACH.nape : part === 'eyes' ? REACH.eyes : REACH.calf) * p.reach;
