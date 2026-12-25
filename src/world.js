@@ -76,7 +76,7 @@ export function nearestToRay(o, d, a, b) {
 }
 
 export class World {
-  constructor(convexes = [], bounds = null) { this.convexes = convexes; this.bounds = bounds; this.titans = []; }
+  constructor(convexes = [], bounds = null) { this.convexes = convexes; this.bounds = bounds; this.titans = []; this.trunks = []; }
 
   // `past` says which solids to look straight past.
   raycast(o, d, max, mask = SOLID, past = null) {
@@ -106,6 +106,10 @@ export class World {
   // Push a sphere out of everything solid. Calls hit(normal, depth) for each contact.
   collideSphere(p, r, hit) {
     if (p.y < r) hit(V(0, 1, 0), r - p.y);
+    if (p.y - r < 5) for (const t of this.trunks) { // bare tree trunks, and the stumps they leave
+      const x = p.x - t.x, z = p.z - t.z, far = t.r + r; if (x > far || x < -far || z > far || z < -far || p.y > t.top) continue;
+      const d = Math.hypot(x, z); if (d < far) hit(d > 1e-4 ? V(x / d, 0, z / d) : V(1, 0, 0), far - d, t);
+    }
     for (const c of this.convexes) {
       if (p.x < c.min.x - r || p.x > c.max.x + r || p.z < c.min.z - r || p.z > c.max.z + r || p.y < c.min.y - r || p.y > c.max.y + r) continue;
       let best = -Infinity, n = null;

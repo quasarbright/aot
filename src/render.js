@@ -5,6 +5,7 @@ import { buildTown } from './art/town.js';
 import { TitanArt } from './art/titan.js';
 import { PlayerArt } from './art/player.js';
 import { YmirArt } from './art/ymir.js';
+import { Timber } from './art/timber.js';
 import { Wounds, Snowfall } from './art/effects.js';
 import { TICK } from './config.js';
 import { EAT } from './titan.js';
@@ -70,14 +71,14 @@ export class View {
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(60, 1, 0.2, 1100); this.scene.fog = new THREE.Fog(SKY, 60, 900); this.scene.background = new THREE.Color(SKY);
     this.sun = addLights(this.scene).sun; this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0008; this.sun.shadow.normalBias = 0.12;
     const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 1; c.far = 330; 
-    const town = buildTown(city); this.scene.add(sky(), town); this.snow = new Snow(this.renderer, this.scene, town.userData.snow); this.player = new PlayerArt(this.scene); this.titans = new Map(); this.puffs = new Puffs(this.scene); this.wounds = new Wounds(this.scene, this.puffs); this.trails = [0xff7a1f, 0xffb52e].map((c) => new Ribbon(this.scene, 26, c, 0.15));
+    const town = buildTown(city); this.scene.add(sky(), town); this.snow = new Snow(this.renderer, this.scene, town.userData.snow); this.player = new PlayerArt(this.scene); this.titans = new Map(); this.puffs = new Puffs(this.scene); this.wounds = new Wounds(this.scene, this.puffs); this.timber = new Timber(this.scene, town.getObjectByName('pines'), city.pines, this.wounds, this.puffs, this.snow); this.trails = [0xff7a1f, 0xffb52e].map((c) => new Ribbon(this.scene, 26, c, 0.15));
     this.cables = [0, 1].map(() => { const g = new THREE.CylinderGeometry(1, 1, 1, 5, 14, true).translate(0, 0.5, 0); g.userData = { base: g.attributes.position.array.slice() }; const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xc8321e })); m.frustumCulled = false; this.scene.add(m); return { m, hook: new Hook(this.scene) }; });
     this.gasLeft = 0; this.snowfall = new Snowfall(this.scene);
   }
   resize(w, h, ratio) { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   // Fewer pieces and no flash, for people who want it calmer.
   set calm(on) { this.still = on; this.wounds.few = on ? 0.3 : 1; }
-  reset() { this.snow.clear(); this.puffs.clear(); this.wounds.clear(); this.trails.forEach((t) => { t.points = []; }); for (const a of this.titans.values()) a.dispose(); this.titans.clear(); }
+  reset() { this.timber.clear(); this.snow.clear(); this.puffs.clear(); this.wounds.clear(); this.trails.forEach((t) => { t.points = []; }); for (const a of this.titans.values()) a.dispose(); this.titans.clear(); }
 
   // What just happened, as things to see.
   react(e, game) {
@@ -108,6 +109,7 @@ export class View {
       const n = p.wallNormal || UP, hard = e.type === 'wallstep' ? 1 : 3, at = p.pos.clone().addScaledVector(n, -0.42).add(V(0, -0.85, 0));
       for (let i = 0; i < 3 * hard * w.few; i++) w.chip(at, n.clone().multiplyScalar(1.5 + Math.random() * 3).addScaledVector(rand(), 4), 0.04 + Math.random() * 0.06, { color: WOOD[i % 3], life: 0.6 }); for (let i = 0; i < hard; i++) this.puffs.add(at, n.clone().multiplyScalar(1.2).addScaledVector(rand(), 2), { size: 0.03, grow: 0.09, life: 0.4, color: 0xffffff, alpha: 0.8, puff: true });
     }
+    else if (e.type === 'treehit') this.timber.hit(e); else if (e.type === 'treegoes') this.timber.goes(e); else if (e.type === 'treelands') this.timber.lands(e); else if (e.type === 'treebreaks') this.timber.breaks(e);
     else if (e.type === 'burst') { // a jet out the other way from each hip, and an open hoop left hanging where you were, wide enough to see you go through it
       const few = this.still ? 0.5 : 1;
       for (let i = 0; i < 16 * few; i++) this.jet(p, e.dir, 1.4);
@@ -159,7 +161,7 @@ export class View {
       if (!t.dead) this.weep(t, a, dt); }
     for (const [t, a] of this.titans) if (!game.titans.includes(t)) { a.dispose(); this.titans.delete(t); }
     this.king(game.boss, alpha, dt);
-    this.shades(game);
+    this.shades(game); this.timber.update(game, alpha, dt);
     if (!dead && p.burst) { this.gasLeft += dt * (this.still ? 70 : 150); while (this.gasLeft > 1) { this.gasLeft--; this.jet(p, p.burst.d, 1, p.vel.clone().multiplyScalar(-dt * Math.random())); } }
     if (!dead) this.scuff(p, dt);
     this.tread(game, p, dead);

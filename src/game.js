@@ -4,6 +4,7 @@ import { TICK, SLASH, HANDS, TITAN, SPAWN, RANK, SCORE, STRUGGLE, SPIN } from '.
 import { Player } from './player.js';
 import { Titan, EAT, sweepDistance } from './titan.js';
 import { closestOnSegment } from './world.js';
+import { Trees } from './trees.js';
 
 export const REACH = { nape: 2.5, calf: 1.6, eyes: 1.9, sure: 4.2, hand: 1.35, back: 2, swipe: 2.4, mouth: 1.2, foot: 1.9, kick: 2, step: 2.4 };
 // `off` is how far your line runs from the center of the neck.
@@ -32,11 +33,11 @@ export function cutsNow({ titan, part, point }, p) {
 export class Game {
   constructor(city, { seed = Date.now(), titans = true } = {}) {
     this.city = city; this.world = city.world; this.seed = seed; this.spawning = titans;
-    this.player = new Player(this.world, city.playerSpawn, 0);
+    this.player = new Player(this.world, city.playerSpawn, 0); this.trees = new Trees(city);
     this.reset();
   }
   reset() {
-    this.rand = rng(this.seed);
+    this.rand = rng(this.seed); this.trees.reset();
     this.player.reset(this.city.playerSpawn, 0); this.player.events.length = 0;
     this.titans = []; this.world.titans = this.titans; this.events = [];
     this.time = 0; this.kills = 0; this.score = 0; this.streak = 0; this.streakLeft = 0; this.bestStreak = 0; this.over = null;
@@ -50,7 +51,8 @@ export class Game {
     if (!this.over) p.tick(input);
     for (const t of this.titans) t.tick(this.over ? null : p, this.titans);
     this.titans = this.world.titans = this.titans.filter((t) => !t.gone);
-    if (!this.over) { this.checkGrab(input); this.checkSlash(); this.checkTitanHits(); }
+    if (!this.over) { this.checkGrab(input); this.checkSlash(); this.trees.swing(this); this.checkTitanHits(); }
+    this.trees.tick(this);
     if (this.spawning) this.spawn();
     if (this.streak && !this.over && (this.streakLeft -= TICK) <= 0) { this.streak = 0; this.streakLeft = 0; }
     for (const e of p.events) this.events.push({ ...e, who: 'player' });
@@ -113,7 +115,7 @@ export class Game {
     }
     if (!p.attacking) { // a swing that ended close to a neck without touching it says why
       const w = this.swing; this.finishSwing(); this.swing = null;
-      if (w && !w.hit && !p.stun) { const why = this.missReason(w); if (why) this.miss(why); }
+      if (w && !w.hit && !w.wood && !p.stun) { const why = this.missReason(w); if (why) this.miss(why); }
       return;
     }
     const frames = p.slashFrames;

@@ -1,6 +1,6 @@
 # Recordings
 
-Cut short and leveled from recordings on Freesound. Every one is Creative Commons Zero (public
+Cut short and leveled from recordings on Freesound, OpenGameArt and the Internet Archive. Every one is Creative Commons Zero (public
 domain, https://creativecommons.org/publicdomain/zero/1.0/), checked on its page on 2026-12-25.
 
 | File | Recording | By | Source |
@@ -25,3 +25,8 @@ domain, https://creativecommons.org/publicdomain/zero/1.0/), checked on its page
 | bear.wav | Bear Angry Growl | celldroid | https://freesound.org/s/763026/ |
 | beast.wav | Roar (a person's growl, pitched) | waxsocks | https://freesound.org/s/410343/ |
 | camel.wav | G12-05-Camel Grunt | craigsmith | https://freesound.org/s/437937/ |
+| chop1.wav | WOODImpt_Two people chopping a tree with axes (SSE Library: Wood, one of its hits) | SSE Library, uploaded to the Internet Archive | https://archive.org/details/SSE_Library_WOOD |
+| chop2.wav | WOODImpt_Two people chopping a tree with axes (SSE Library: Wood, one of its hits) | SSE Library, uploaded to the Internet Archive | https://archive.org/details/SSE_Library_WOOD |
+| treecreak.wav | Tree Creaking | AntumDeluge | https://opengameart.org/node/132362 |
+| treecrack.wav | R22-44-Tree Falls and Hits Ground (the cracks before it goes) | craigsmith | https://freesound.org/s/486263/ |
+| treecrash.wav | R22-44-Tree Falls and Hits Ground (the crash) | craigsmith | https://freesound.org/s/486263/ |
