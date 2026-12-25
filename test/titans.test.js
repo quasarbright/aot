@@ -9,7 +9,7 @@ test('Cutting the nape kills, from a quick release to a slightly early one', () 
 test('Passing a little beside the nape still counts', () => { for (const [dx, dy] of [[1.4, 0], [-1.4, 0], [0, 1.4], [1, 1]]) assert.ok(has(pass({ dx, dy }).log, 'kill'), `${dx},${dy}`); });
 test('A release far too early misses, and so does never letting go', () => { assert.ok(!has(pass({ frames: 24 }).log, 'kill')); assert.ok(!has(pass({ frames: -60 }).log, 'kill')); });
 test('A quick tap of slash cuts too', () => assert.ok(has(pass({ tap: true }).log, 'kill')));
-test('Too slow a cut says so and does not kill', () => { const { log } = pass({ speed: 14, frames: 3 }); assert.ok(!has(log, 'kill')); assert.equal(log.find((e) => e.type === 'miss')?.why, 'Too Slow'); });
+test('Too slow a cut says so and does not kill', () => { const { log } = pass({ speed: 14, frames: 3 }); assert.ok(!has(log, 'kill')); assert.equal(log.find((e) => e.type === 'miss')?.why, 'Too slow'); });
 test('One cut never kills the same titan twice', () => assert.equal(pass({}).log.filter((e) => e.type === 'kill').length, 1));
 test('Cutting a knee drops the titan without killing it', () => { const { log, t } = pass({ part: 'kneeL', speed: 35 }); assert.ok(has(log, 'knee')); assert.ok(!t.dead); assert.ok(t.injured.knee > 0); });
 test('A titan turns to face you wherever you stand near it', () => {

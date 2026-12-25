@@ -23,7 +23,7 @@ const show = (name) => { screen = name; document.body.dataset.screen = name; if 
 const fail = (msg, reload = false) => { $('failText').textContent = msg; $('reload').hidden = !reload; show('fail'); };
 
 function boot() {
-  const touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; if (touch) return fail('This game needs a keyboard and mouse.');
+  const touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; if (touch) return fail('This game needs a keyboard and mouse. Open it on a computer.');
   city = buildCity(); game = new Game(city);
   try { view = new View(canvas, city); } catch (e) { console.error(e); return fail('This browser can’t draw 3D graphics (WebGL). Try another browser, or turn on hardware acceleration.'); }
   chase = new ChaseCamera(city.world); input = new Input(canvas); sound = new Sound(store.get('volume', 70) / 100); hud = new Hud(!scene); input.drag = params.has('drag');
@@ -37,8 +37,8 @@ function boot() {
   addEventListener('blur', () => { if (screen === 'play') pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') pause(); });
   $('reload').onclick = () => location.reload();
   for (const type of ['keydown', 'keyup']) addEventListener(type, (e) => { if (screen === 'play' || !stale.has(e.code)) return; e.preventDefault(); e.stopPropagation(); if (type === 'keyup') stale.delete(e.code); }, true);
-  addEventListener('keydown', (e) => { if (e.code === 'Escape' && !e.repeat && screen === 'pause' && performance.now() - pausedAt > 250) capture(() => show('play'), true); });
-  addEventListener('keydown', (e) => { if (e.code === 'Escape' && screen === 'play' && !document.pointerLockElement) pause(); });
+  // Chrome may refuse to take the mouse back without a click. Then it just stays paused.
+  addEventListener('keydown', (e) => { if (e.code !== 'Escape' || e.repeat) return; if (screen === 'play') { if (!document.pointerLockElement) pause(); } else if (screen === 'pause' && performance.now() - pausedAt > 250) capture(() => show('play'), true); });
   addEventListener('keydown', (e) => { if (e.code === 'Tab') document.body.classList.add('keyboard'); }); addEventListener('mousedown', () => document.body.classList.remove('keyboard'));
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('The 3D view stopped working. Reload to keep playing.', true); });
   if (dev) { $('devRow').hidden = false; $('copyRun').onclick = () => navigator.clipboard.writeText(tape ? tape.text(game) : '').then(() => { $('copyRun').textContent = 'Copied'; setTimeout(() => { $('copyRun').textContent = 'Copy State and Moves'; }, 1500); }); }

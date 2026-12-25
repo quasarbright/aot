@@ -29,9 +29,10 @@ export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, rise:
 
 export const SLASH = {
   minHeight: 1.25,
-  releaseTime: 0.28,       // how long the cut itself lasts
-  napeFrames: 14, kneeFrames: 8, evadeFrames: 6, // 60ths of a second after release
-  eyeFrames: 12, evadeGap: 0.5, // no hand cut if you slashed just before, so mashing doesn't work
+  releaseTime: 0.32,       // how long the cut itself lasts
+  napeFrames: 18, kneeFrames: 14, evadeFrames: 6, // how early you can let go, in 60ths of a second
+  late: 0.1, lateReach: 7, // and how late: this long after the closest point of a good pass, and this far from it
+  eyeFrames: 14, evadeGap: 0.5, // no hand cut if you slashed just before, so mashing doesn't work
   napeSpeed: 20, kneeSpeed: 15,
   range: 30,
 };

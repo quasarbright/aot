@@ -19,7 +19,7 @@ export class Game {
     this.player.reset(this.city.playerSpawn, 0); this.player.events.length = 0;
     this.titans = []; this.world.titans = this.titans; this.events = [];
     this.time = 0; this.kills = 0; this.score = 0; this.streak = 0; this.streakLeft = 0; this.bestStreak = 0; this.over = null;
-    this.spawned = 0; this.spawnIn = 0; this.lastSpawn = -1; this.lastEscape = -Infinity; this.escapes = 0; this.grabTime = 0; this.eatAt = TITAN.eatTime; this.playerContact = 0; this.swing = null;
+    this.spawned = 0; this.spawnIn = 0; this.lastSpawn = -1; this.lastEscape = -Infinity; this.escapes = 0; this.grabTime = 0; this.eatAt = TITAN.eatTime; this.playerContact = 0; this.swing = null; this.passes = []; this.lastSpeed = 0;
   }
   emit(type, data = {}) { this.events.push({ type, ...data }); }
 
@@ -57,49 +57,62 @@ export class Game {
   addTitan(pos, yaw = 0) { const t = new Titan(this.city, pos, yaw, this.rand); this.titans.push(t); this.emit('spawn', { titan: t }); return t; }
 
   // --- cuts ---------------------------------------------------------------------------------------
+  // The parts of a titan you're close enough to cut right now, from the side where it counts.
+  // The whole path since the last step is checked, so nothing is too fast to hit.
+  partsInReach(t) {
+    const p = this.player, by = (part) => sweepDistance(p.prevPos, p.pos, t.point(part)), now = t.in(p.pos).z, was = t.in(p.prevPos).z, out = [];
+    if (Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) > 14) return out;
+    // From behind or beside the neck, never through the throat.
+    const nape = by('nape'); if (nape <= REACH.nape && Math.max(now, was) > t.local.nape.z - 0.6) out.push({ part: 'nape', d: nape });
+    const eyes = by('eyes'); if (t.blind <= 0 && eyes <= REACH.eyes && Math.min(now, was) < t.local.eyes.z + 0.2) out.push({ part: 'eyes', d: eyes });
+    // The back of the leg, from the knee down to the heel.
+    if (t.injured.knee <= 0 && !t.down) for (const s of ['L', 'R']) { const d = Math.min(by('knee' + s), by('calf' + s), by('heel' + s)); if (d <= REACH.calf && Math.max(now, was) > t.local['calf' + s].z - 1.2) out.push({ part: 'calf' + s, d }); }
+    return out;
+  }
   checkSlash() {
-    const p = this.player;
-    if (!p.attacking || p.grabbed) { // a swing that ended close to a nape without touching it says why
+    const p = this.player, speed = Math.max(p.speed, this.lastSpeed || 0); this.lastSpeed = p.speed;
+    if (p.grabbed) { this.swing = null; this.passes = []; return; }
+    // Remember the closest point of each pass, with the speed you had, so letting go a moment late still cuts.
+    this.passes = this.passes.filter((w) => this.time - w.at < 0.5 && !w.t.dead && !w.used);
+    const reached = [];
+    for (const t of this.titans) if (!t.dead) for (const c of this.partsInReach(t)) {
+      reached.push({ t, ...c }); const w = this.passes.find((x) => x.t === t && x.part === c.part);
+      if (!w) this.passes.push({ t, ...c, at: this.time, speed }); else { w.speed = Math.max(w.speed, speed); if (c.d < w.d - 0.01) { w.d = c.d; w.at = this.time; } }
+    }
+    if (!p.attacking) { // a swing that ended close to a neck without touching it says why
       const w = this.swing; this.swing = null;
-      if (w && !w.hit && !p.grabbed && w.near < 9) this.miss(w.front ? 'Wrong Side' : 'Too Far');
+      if (w && !w.hit && (w.late || w.near < 9)) this.miss(w.late ? 'Too late' : w.front ? 'Come from behind' : 'Too far');
       return;
     }
-    if (!this.swing || p.slashFrames < this.swing.frames) this.swing = { near: Infinity, front: false, hit: false };
-    this.swing.frames = p.slashFrames;
-    for (const t of this.titans) { if (t.dead) continue; const d = t.point('nape').distanceTo(p.pos); if (d < this.swing.near) { this.swing.near = d; this.swing.front = t.in(p.pos).z < t.local.nape.z - 0.6; } }
-    const frames = p.slashFrames, speed = Math.max(p.speed, p.slashSpeed);
-    for (const t of this.titans) {
-      if (t.dead || t.contact > 0) continue;
-      const by = (part) => sweepDistance(p.prevPos, p.pos, t.point(part));
-      // The cut has to land from behind or beside the neck, never through the throat.
-      if (by('nape') <= REACH.nape && Math.max(t.in(p.pos).z, t.in(p.prevPos).z) > t.local.nape.z - 0.6) {
-        t.contact = 1; this.swing.hit = true;
-        if (speed < SLASH.napeSpeed) this.miss(t.bump > 0 ? 'You Hit Its Body First' : 'Too Slow');
-        else if (frames > SLASH.napeFrames) this.miss('Too Early'); else this.killTitan(t, speed, frames);
-        return;
-      }
-      if (t.blind <= 0 && by('eyes') <= REACH.eyes && Math.min(t.in(p.pos).z, t.in(p.prevPos).z) < t.local.eyes.z + 0.2) {
-        t.contact = 1; this.swing.hit = true;
-        if (speed < SLASH.kneeSpeed) this.miss('Too Slow');
-        else if (frames > SLASH.eyeFrames) this.miss('Too Early');
-        else { t.hurtEyes(); this.renew(5); this.emit('eyes', { titan: t, point: t.point('eyes').clone(), dir: dir(p.vel) }); }
-        return;
-      }
-      // The back of the leg, from the knee down to the heel.
-      for (const s of ['L', 'R']) if (t.injured.knee <= 0 && !t.down && Math.max(t.in(p.pos).z, t.in(p.prevPos).z) > t.local['calf' + s].z - 1.2 && Math.min(by('knee' + s), by('calf' + s), by('heel' + s)) <= REACH.calf) {
-        t.contact = 1; this.swing.hit = true;
-        if (speed < SLASH.kneeSpeed) this.miss('Too Slow');
-        else if (frames > SLASH.kneeFrames) this.miss('Too Early');
-        else { t.hurtKnee(s); this.renew(5); this.emit('knee', { titan: t, point: t.point('calf' + s).clone(), dir: dir(p.vel) }); }
-        return;
+    const frames = p.slashFrames;
+    if (!this.swing || frames < this.swing.frames) { // just let go
+      this.swing = { near: Infinity, front: false, hit: false, late: false };
+      const good = this.passes.filter((w) => !reached.some((c) => c.t === w.t && c.part === w.part) && w.t.contact <= 0 && w.speed >= this.slowest(w.part)).sort((a, b) => (b.part === 'nape') - (a.part === 'nape') || a.d - b.d)[0];
+      if (good) {
+        const late = this.time - good.at;
+        if (late <= SLASH.late + 0.025 && good.t.point(good.part).distanceTo(p.pos) <= SLASH.lateReach) { this.swing.frames = frames; this.cut(good.t, good.part, good.speed, 4 + late * 60); return; }
+        if (good.part === 'nape') this.swing.late = true;
       }
     }
+    this.swing.frames = frames;
+    for (const t of this.titans) { if (t.dead) continue; const d = t.point('nape').distanceTo(p.pos); if (d < this.swing.near) { this.swing.near = d; this.swing.front = t.in(p.pos).z < t.local.nape.z - 0.6; } }
+    const c = reached.find((x) => x.t.contact <= 0); if (c) { const w = this.passes.find((x) => x.t === c.t && x.part === c.part); this.cut(c.t, c.part, w && this.time - w.at <= SLASH.late + 0.011 + frames / 60 ? Math.max(speed, w.speed) : speed, frames, !!w && w.speed >= this.slowest(c.part)); }
+  }
+  slowest(part) { return part === 'nape' ? SLASH.napeSpeed : SLASH.kneeSpeed; }
+  cut(t, part, speed, frames, passed = false) {
+    const p = this.player, early = { nape: SLASH.napeFrames, eyes: SLASH.eyeFrames }[part] || SLASH.kneeFrames;
+    t.contact = 1; this.swing.hit = true; for (const w of this.passes) if (w.t === t) w.used = true;
+    if (speed < this.slowest(part)) return this.miss(passed ? 'Too late' : t.bump > 0 ? 'You hit its body first' : 'Too slow');
+    if (frames > early) return this.miss('Too early');
+    if (part === 'nape') return this.killTitan(t, speed, frames);
+    if (part === 'eyes') t.hurtEyes(); else t.hurtKnee(part.slice(-1));
+    this.renew(5); this.emit(part === 'eyes' ? 'eyes' : 'knee', { titan: t, point: t.point(part).clone(), dir: dir(p.vel) });
   }
   miss(why) { this.emit('miss', { why }); }
   killTitan(t, speed, frames) {
     const p = this.player, max = LIMIT.horizontal;
     const fast = 1 + 0.5 * ratio(speed, SLASH.napeSpeed, 0.8 * (Math.abs(p.vel.y) > p.speedXZ ? LIMIT.vertical : max));
-    const strike = 1 + 0.5 * (1 - ratio(frames, 4, 15));
+    const strike = 1 + 0.5 * (1 - ratio(frames, 4, 18));
     const hands = (t.injured.L > 0) + (t.injured.R > 0), knee = t.injured.knee > 0;
     const base = 600 + 150 * hands + (hands === 2 ? 100 : 0) + (knee ? 200 : 0) + (t.blind > 0 ? 200 : 0) + (hands === 2 && knee ? 400 : 0);
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
