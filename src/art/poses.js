@@ -35,11 +35,12 @@ export function injuryPose(titan, q, rate) {
     let lean = 0;
     for (const [s, x] of SIDES) {
       const a = arms[s];
-      if (sway > a.until || !a.at) { a.until = sway + 0.8 + r() * 0.8; a.at = V(x * lerp(0.4, 3.4, r()), lerp(6, 10, r()), -lerp(2, 3.8, r())); }
-      q['hand' + s] = eased(titan.pose['hand' + s], a.at.clone().add(V(wobble(sway + x, 3, 5, 2) * 0.4, wobble(sway - x, 4, 3, 6) * 0.4, 0)), 1.6); rate.hand[s] = 0.07; if (injured[s] <= 0) lean += a.at.x * 0.045;
+      if (sway > a.until) { a.until = sway + 0.8 + r() * 0.8; a.at = r() < 0.28 && arms[s === 'L' ? 'R' : 'L'].rub !== true ? null : V(x * lerp(0.6, 4.4, r()), lerp(5.5, 14, r()), -lerp(1.4, 4.2, r())); a.rub = !a.at; }
+      q['hand' + s] = eased(titan.pose['hand' + s], (a.rub ? local.face.clone().add(V(x * 0.7 + Math.sin(sway * 11) * 0.3, -0.3, -0.3)) : a.at.clone()).add(V(wobble(sway + x, 3, 5, 2) * 0.6, wobble(sway - x, 4, 3, 6) * 0.6, 0)), a.rub ? 1.9 : 1.8); rate.hand[s] = a.rub ? 0.1 : 0.08; if (injured[s] <= 0 && a.at) lean += a.at.x * 0.06; // now and then it wipes at its eyes
     }
-    q.twist = clamp(-lean, -0.5, 0.5) + 0.1 * wobble(sway, 3.1, 4.7, 2.3); q.pitch = Math.max(q.pitch, 0.2 + 0.12 * wobble(sway, 2.7, 4.1, 3.3)); q.roll = 0.12 * wobble(sway, 2.1, 3.7, 5.3);
-    q.headYaw = arms.look; q.headPitch = 0.25 * wobble(sway, 3.9, 2.2, 6.1); q.headRoll = 0.3 * wobble(sway, 2.9, 5.1, 1.9); q.jaw = 0.35 + 0.4 * wobble(sway, 5.3, 8.1, 3.1); q.curl = 0.1 + 0.5 * wobble(sway, 6, 4, 9); rate.body = 0.15;
+    const spin = clamp((titan.spin || 0) * 0.13, -0.3, 0.3); // it leans out as it whirls round, like someone about to fall over
+    q.twist = clamp(-lean, -0.6, 0.6) + 0.25 * wobble(sway, 3.1, 4.7, 2.3); q.pitch = Math.max(q.pitch, 0.24 + 0.34 * wobble(sway, 2.7, 4.1, 3.3)); q.roll = 0.32 * wobble(sway, 2.1, 3.7, 5.3) + spin; if (!titan.down) { q.pelvisY -= 0.75 + 0.4 * wobble(sway, 2.3, 3.4, 4.9); q.pelvisX += 0.7 * wobble(sway, 1.9, 3.3, 2.6) - spin * 1.5; for (const [s, x] of SIDES) q['foot' + s].x += x * 0.6; }
+    q.headYaw = arms.look; q.headPitch = -0.12 + 0.6 * wobble(sway, 3.9, 2.2, 6.1); q.headRoll = 0.5 * wobble(sway, 2.9, 5.1, 1.9); q.jaw = 0.6 + 0.4 * wobble(sway, 5.3, 8.1, 3.1); q.curl = 0.1 + 0.5 * wobble(sway, 6, 4, 9); rate.body = 0.15;
     if (!(titan.down) && titan.speed < 1) for (const [s, x] of SIDES) { const step = Math.max(0, Math.sin(sway * 4.4 + x * 1.57)); q['foot' + s].y = step * 0.7; q['foot' + s].z += Math.sin(sway * 1.9 + x) * 0.7; q['foot' + s].x += x * 0.35; } // shuffles to keep its balance
   } else if (titan.flail) titan.flail = null;
 

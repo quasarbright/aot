@@ -409,8 +409,8 @@ export class Titan {
   sweepHand(q, handRate, s) {
     if (this.injured[s] > 0) return; const { t, aim: at, back, side } = this.swipe, k = s === 'L' ? -1 : 1, aim = s === side ? at : V(-at.x, Math.min(14, at.y + 1.5), at.z), W = TITAN.swipeBack;
     const out = -aim.z + 0.8, on = (u) => { const a = lerp(2.95, -1.15, back ? 1 - u : u) * k; return V(aim.x * 0.5 + Math.sin(a) * out * 1.15, aim.y, -Math.cos(a) * out); };
-    if (t < W) { q['hand' + s] = eased(this.pose['hand' + s], on(0).add(V(k * 0.4, 0.4, 0)), 3.6); handRate[s] = 0.24; q.curl = -0.25; q.twist = k * (back ? 0.6 : -0.6); }
-    else if (t < TITAN.swipeEnd) { const u = (t - W) / (TITAN.swipeEnd - W); q['hand' + s] = on(u); handRate[s] = 0.5; q.curl = 0.6; q.twist = k * (back ? 0.6 - u * 1.4 : u * 1.4 - 0.6); }
+    if (t < W) { q['hand' + s] = eased(this.pose['hand' + s], on(0).add(V(k * 0.4, 0.4, 0)), 3.6); handRate[s] = 0.24; q.curl = -0.25; q.twist = k * (back ? 0.85 : -0.85); }
+    else if (t < TITAN.swipeEnd) { const u = (t - W) / (TITAN.swipeEnd - W); q['hand' + s] = on(u); handRate[s] = 0.5; q.curl = 0.6; q.twist = k * (back ? 0.85 - u * 1.9 : u * 1.9 - 0.85); q.roll += k * (back ? 0.2 : -0.2) * Math.sin(u * Math.PI); }
     const low = clamp01((9.5 - aim.y) / 8.5); q.pitch = Math.max(q.pitch, 0.1 + low); q.pelvisY -= low * (this.down ? 0.8 : 3); q.pelvisZ = low * -0.4;
   }
   animateAttack(q, handRate, setRate) {

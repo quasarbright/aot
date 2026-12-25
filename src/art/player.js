@@ -1,7 +1,7 @@
 // The player's figure: joints for each thing you can be doing, and the look on top of them.
 import { THREE, V, clamp, clamp01, lerp, dir, rng } from '../math.js';
 import { reach } from '../titan.js';
-import { SLASH, TICK } from '../config.js';
+import { SLASH, TICK, GRAVITY } from '../config.js';
 import { pace } from '../wallrun.js';
 import { Skin, Body, mirror, around } from './body.js';
 import { poly } from './look.js';
@@ -235,7 +235,7 @@ export class PlayerArt {
     const lean = this.lean, ease = 1 - Math.exp(-13 * dt); lean.z = lerp(lean.z, side * 0.46, ease); lean.x = lerp(lean.x, climb * 0.3, ease); const over = flipping < 0 ? 0 : (flipping * 0.45 + 0.55 * flipping * flipping * (3 - 2 * flipping)) * Math.PI * 2;
     // Knocked down: thrown head over heels, then flat in the snow, then up again.
     const st = !p.grabbed && p.stun; let felled = 0, rise = 0; if (st) {
-      if (!this.fell) this.fell = { way: p.vel.clone().applyQuaternion(rot.clone().invert()).z < -2 ? -1 : 1, turn: 0, flat: 0, up: Math.max(0.5, 2 * p.vel.y / FALL) }; // over once, and on her back as she comes down
+      if (!this.fell) this.fell = { way: p.vel.clone().applyQuaternion(rot.clone().invert()).z < -2 ? -1 : 1, turn: 0, flat: 0, up: Math.max(0.5, 2 * p.vel.y / GRAVITY) }; // over once, and on her back as she comes down
       const f = this.fell; if (!st.down) f.turn = 7.85 * Math.min(1, st.air / f.up); else { if (!f.flat) f.from = f.turn % (Math.PI * 2); f.flat = Math.min(1, f.flat + dt / (st.kind === 'stomp' ? 0.07 : 0.14)); f.turn = lerp(f.from > Math.PI * 1.2 ? f.from - Math.PI * 2 : f.from, Math.PI / 2, smooth(f.flat)); rise = smooth((st.t - (st.time - 0.42)) / 0.4); }
       felled = f.way * f.turn * (1 - rise); pos.y -= 0.74 * smooth(f.flat) * (1 - rise);
     } else this.fell = null;
