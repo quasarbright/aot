@@ -50,7 +50,7 @@ export function solvePose(p) {
   for (const [s, k] of [['L', -1], ['R', 1]]) {
     const sh = j['shoulder' + s] = torso(V(k * B.shoulder, B.spine - B.shoulderDrop, 0));
     const hand = p['hand' + s];
-    const arm = reach(sh, hand, B.upperArm, B.foreArm, V(k * 0.7, -0.5, 0.9));
+    const up = clamp01((hand.y - sh.y + 1) / 3), arm = reach(sh, hand, B.upperArm, B.foreArm, rotY(V(k * lerp(0.7, 1, up), -0.5, lerp(0.9, -0.15, up)), p.twist)); // elbows point back, then out to the side as the hand goes up
     j['elbow' + s] = arm.mid; j['wrist' + s] = arm.end;
     const along = dir(arm.end.clone().sub(arm.mid)).addScaledVector(V(-k * 0.6, 0, -0.5), p.curl);
     j['fingers' + s] = arm.end.clone().addScaledVector(dir(along), B.hand);

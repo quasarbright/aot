@@ -45,8 +45,6 @@ function build(look) {
   for (const k of [-1, 1]) {
     const at = (x, y, z) => P(x * k, y, z), s = back(3.1)[3][1];
     skin.spike([at(0.28, 3.62, s - 0.02), at(1.12, 3.5, s - 0.16), at(0.92, 2.45, s - 0.12), at(0.4, 2.6, s - 0.04)], at(0.74, 3.05, s + 0.13), chest, tone(1.03)); // shoulder blades
-    if (look.limb < 1) skin.spike([at(0.1, 4.12, -0.58), at(0.14, 3.94, -0.72), at(1.35, 3.92, -0.36), at(1.3, 4.1, -0.22)], at(0.6, 4.02, -0.86), chest, tone(1.06)); // collarbones
-    { const f = back(3); skin.spike([at(0.08, 3.55, f[0][1] + 0.16), at(1.3, 3.5, f[1][1] + 0.5), at(1.2, 2.6, f[1][1] + 0.5), at(0.12, 2.5, f[0][1] + 0.16)], at(0.74, look.heavyBrow ? 2.86 : 2.7, f[1][1] - 0.16), chest, tone(1.03)); }
   }
 
   // Head. The eye row is set back under the brow, so the face is mostly shadow and stare.
@@ -131,7 +129,7 @@ export class TitanArt {
     this.hole = strip(1, 0, dark); this.mouth.add(this.hole);
     this.rows = [1, -1].map((s) => {
       const g = new THREE.Group(), c = 10, r = rng(i * 7 + s + 2);
-      for (let t = 0; t < c; t++) { const d = ((t + 0.5) / c * 2 - 1) * W * 0.93, p = spot(d), small = 1 - (Math.abs(d) / W) ** 3 * 0.55, tooth = new THREE.Mesh(new THREE.BoxGeometry(W * 2 / c * 0.86, 0.15 * small * (0.9 + r() * 0.25), 0.07), white); tooth.position.set(p.x, rise(d), p.z - 0.01); tooth.rotation.y = -p.turn; tooth.rotation.z = (r() - 0.5) * 0.1; g.add(tooth); }
+      for (let t = 0; t < c; t++) { const d = ((t + 0.5) / c * 2 - 1) * W * 0.93, p = spot(d), small = 1 - (Math.abs(d) / W) ** 3 * 0.55, tooth = new THREE.Mesh(new THREE.BoxGeometry(W * 2 / c * 0.9, 0.155 * small * (0.96 + r() * 0.08), 0.07), white); tooth.position.set(p.x, rise(d), p.z - 0.01); tooth.rotation.y = -p.turn; tooth.rotation.z = (r() - 0.5) * 0.03; g.add(tooth); }
       this.mouth.add(g); return { g, s };
     });
     this.lips = [1, -1].map((s) => { const q = strip(0.05, 0.05, lip); this.mouth.add(q); return { q, s }; }); this.W = W; this.lids = this.addLids(m); this.shut = 0;
