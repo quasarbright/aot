@@ -1,5 +1,5 @@
 // The menus' behavior: draws the carved titles, buttons, hooks and boards, moves the choice with the mouse or arrow keys,
-// opens Controls and Settings from the main menu and from Pause, and fits each screen to the window.
+// opens the gym's page, opens Controls and Settings from the main menu and from Pause, and fits each screen to the window.
 import { carve, hook, board, shard } from './carve.js';
 
 const body = document.body, $$ = (q, at = document) => [...at.querySelectorAll(q)], shown = (e) => e.offsetParent !== null;
@@ -61,7 +61,7 @@ export function startMenus() {
     const b = r && (r.matches('button') ? r : r.querySelector('input, button')); if (b && document.activeElement !== b && !body.dataset.asking) b.focus({ preventScroll: true });
   });
   document.addEventListener('mousedown', (e) => { if (body.dataset.screen !== 'play' && !e.target.closest('button, input, label, a')) e.preventDefault(); }); // a click on nothing keeps your place
-  document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.open) open(b.dataset.open, b); else if (b.classList.contains('back')) close(); tracks(); });
+  document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.page) location.href = b.dataset.page; else if (b.dataset.open) open(b.dataset.open, b); else if (b.classList.contains('back')) close(); tracks(); });
   document.addEventListener('input', tracks);
   // Esc goes back one screen before it does anything else.
   addEventListener('keydown', (e) => {
