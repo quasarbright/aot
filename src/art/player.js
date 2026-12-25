@@ -556,7 +556,7 @@ export class PlayerArt {
       const s = i ? 'R' : 'L', side = i ? 1 : -1; r.stow = clamp01(r.stow + (roped[i] ? dt / 0.09 : -dt / (cutting ? 0.06 : r.stow > 0.5 ? 0.12 : 0.26))); r.on = clamp01(r.on + (roped[i] ? (r.stow > 0.5 ? dt / 0.06 : 0) : -dt / 0.05)); // over the shoulder: the hand leaves its axe on her back on the way to the rope, and goes by there for it again
       if (roped[i]) { const way = ways[i]; r.way = r.way && r.on > 0.2 ? dir(r.way.lerp(way, k(32))) : way; }
       if (r.stow && this.grab[i]) { const w = r.stow <= 0.5 ? smooth(r.stow / 0.5) : roped[i] ? 1 : smooth((1 - r.stow) / 0.42), g = this.grab[i]; shown['hand' + s] = o['hand' + s].clone().lerp(V(g.x / 0.88, g.y + 0.08, g.z / 0.9), w); shown['elbow' + s] = o['elbow' + s].clone().multiplyScalar(1 - w); }
-      if (!r.on || !r.way) return; const at = V(side * B.shoulder, B.spine, -0.03).addScaledVector(r.way, this.brace.k ? clamp(r.near - 0.08, 0.3, ARM) : ARM).applyQuaternion(chest).add(hips);
+      if (!r.on || !r.way) return; const at = V(side * B.shoulder, B.spine, -0.03).addScaledVector(r.way, r.reach = clamp(this.brace.k ? clamp(r.near - 0.08, 0.3, ARM) : ARM, (r.reach || ARM) - 2.6 * dt, (r.reach || ARM) + 2.6 * dt)).applyQuaternion(chest).add(hips);
       if (wr && p.wallNormal) { const n = p.wallNormal.clone().applyQuaternion(rot.clone().invert()); at.addScaledVector(n, Math.max(0, -0.34 - at.dot(n))); } // never into the wall she's running on
       const from = shown['hand' + s] || o['hand' + s]; shown['hand' + s] = from.clone().lerp(V(at.x / 0.88, at.y + 0.08, at.z / 0.9), smooth(r.on)); shown['elbow' + s] = shown['elbow' + s].clone().multiplyScalar(1 - r.on);
     });
