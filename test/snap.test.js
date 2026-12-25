@@ -16,6 +16,9 @@ test('Aiming just off a giant’s side snaps to its body, and well off it does n
   const edge = (t) => t.point('pelvis'); let first = null, last = null; for (let off = 0; off < 14; off += 0.25) { const { t, aim, both } = look(edge, off); if (aim.titan === t) { last = off; if (both[0].snapped) first ??= off; } } const plain = Array.from({ length: 56 }, (_, i) => i / 4).filter((off) => { const { t, aim } = look(edge, off, { o: { snap: false } }); return aim.titan === t; }).pop();
   assert.ok(last - plain >= 1 && last - plain <= 4, `snaps from ${first}, holds to ${last} degrees, without it ${plain}`);
 });
+test('From the front a hook never snaps to the neck, only from behind or beside', () => {
+  for (const [from, want] of [[V(0, 16, 55), false], [V(12, 16, 62), false], [V(0, 16, 115), true], [V(24, 16, 92), true]]) { const { t, aim } = look(nape, 1, { from }); assert.equal(!!aim.snapped && aim.point.distanceTo(nape(t)) < 1.6, want, `${from.toArray()}`); }
+});
 test('With the setting off, or hooks spread, or a dead giant, nothing snaps', () => { for (const o of [{ snap: false }, { split: true }]) assert.ok(!look(nape, 3, { o }).aim.snapped); assert.ok(!look(nape, 3, { prep: (t) => t.kill() }).aim.snapped); });
 test('It never snaps to a giant behind a wall, or to one far behind the wall you are aiming at', () => {
   let blocked = 0; const g = fresh(V(0, 5, 120)), p = g.player; for (const n of city.nodes) { g.titans.length = 0; p.reset(V(0, 5, 120)); const t = g.addTitan(V(n.x, 0, n.z), 0), d = t.point('nape').sub(p.pos); if (d.length() > 70 || !city.world.blocked(p.pos, t.point('nape'))) continue; g.tick(input(p, { look: d.normalize(), snap: true })); const h = p.aim[0]; blocked++; if (h.titan) assert.ok(!city.world.blocked(p.pos, h.point.clone().lerp(p.pos, 0.02))); } assert.ok(blocked > 3, `${blocked}`);
