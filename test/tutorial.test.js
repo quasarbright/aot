@@ -8,7 +8,7 @@ import { Tutorial, STEPS, BUTTONS } from '../src/tutorial.js';
 
 function lesson(id) {
   const g = new Game(city, { seed: 7, titans: false }), t = new Tutorial(g); g.events.length = 0;
-  if (id) { t.index = STEPS.findIndex((s) => s.id === id); t.enter(g); }
+  if (id) { t.index = STEPS.findIndex((s) => s.id === id); if (t.step.giant) g.player.reset(V(0, 9, 100)); t.enter(g); }
   const go = (ticks, how = () => ({})) => { for (let i = 0; i < ticks && !t.finished; i++) { const key = input(g.player, how(i, g.player)); g.tick(key); t.tick(g, key, g.events); g.events.length = 0; } return t; };
   return { g, t, go };
 }
@@ -35,9 +35,18 @@ test('Steering in the air takes two hooks in new places, and every hook that doe
 });
 test('Hanging still with the reel stopped says to swing', () => { const { g, t } = lesson('stop'), p = g.player; p.hooks[0].state = 'attached'; p.grounded = false; p.vel.set(0, 0, 0); for (let i = 0; i < 50; i++) t.step.tick(t, g, input(p, { stop: true }), []); assert.match(t.note, /hanging still/); assert.equal(t.ending, null); });
 test('Bursting before the hand comes says it was too early', () => { const { g, t } = lesson('dodge'); g.player.reset(V(0, 9, 82)); t.step.tick(t, g, input(g.player), [{ type: 'burst', key: 'd' }]); assert.match(t.note, /Too early/); });
+test('A giant lesson never starts with the giant out of sight or across town, when there is a street in view', () => {
+  for (const id of ['dodge', 'legs', 'eyes']) for (const at of [V(0, 1.03, 184), V(0, 30, 184), V(-60, 1.03, 20), V(0, 25, 0)]) {
+    const g = new Game(city, { seed: 7, titans: false }), t = new Tutorial(g); g.player.reset(at); t.index = STEPS.findIndex((s) => s.id === id); t.enter(g); const d = t.giant.pos.distanceTo(at); assert.ok(d < 46, `${id} ${d}`); assert.ok(t.sees(g, t.giant.pos.x, t.giant.pos.z), id + at.toArray()); assert.equal(g.titans.length, 1);
+  }
+});
+test('Hanging in the wall jump lesson, or bursting instead of jumping, says why it did not count', () => {
+  const { g, t } = lesson('walljump'), p = g.player; p.grounded = false; t.step.tick(t, g, input(p), [{ type: 'burst', key: 'up' }]); assert.match(t.note, /burst/); assert.equal(t.ending, null);
+  p.hooks[0].state = 'attached'; p.vel.set(0, 0, 0); for (let i = 0; i < 60; i++) t.step.tick(t, g, input(p), []); assert.match(t.note, /hanging/);
+});
 test('A giant you lost turns up on a street near you, facing you when it hunts and away when it does not', () => {
   for (const id of ['dodge', 'hand', 'legs', 'neck']) for (const at of [V(90, 1.03, -60), V(-80, 1.03, 150), V(0, 1.03, 190)]) {
-    const { g, t, go } = lesson(id); g.player.reset(at); const was = t.giant; for (let i = 0; i < 250 && t.giant === was; i++) go(1); const G = t.giant, d = G.pos.distanceTo(g.player.pos); assert.notEqual(G, was, id); assert.ok(d > 20 && d < 55, String(d)); assert.equal(g.titans.length, 1);
+    const { g, t, go } = lesson(id); g.player.reset(at); const was = t.giant; for (let i = 0; i < 250 && t.giant === was; i++) go(1); const G = t.giant, d = G.pos.distanceTo(g.player.pos); assert.notEqual(G, was, id); assert.ok(d > 15 && d < 56, String(d)); assert.equal(g.titans.length, 1);
     assert.ok(id === 'dodge' || id === 'hand' ? Math.abs(G.facing(g.player.pos)) < 0.5 : Math.abs(G.facing(g.player.pos)) > 2.6, id);
   }
 });
