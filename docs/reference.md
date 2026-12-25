@@ -18,7 +18,9 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Jump windup, standing / running | 0.33 / 0.31 | 0.327 / 0.308 | |
 | Hook range | 70, plus half your forward speed | same | |
 | Hook flight speed | 250 | 250 | |
+| Where a hook can go | ahead of the body | anywhere you aim, in range | |
 | Reel pull from a standstill | 45 | 34, starting at 45% of that and all there after 0.3 | My note: reeling pulled too hard |
+| Reeling | hold Space | by itself, hold C to stop | My ask |
 | Reel multiplier, two hooks / one | 3.15 / 2.7 | 3.15 / 2.7 | |
 | Downward pull while reeling, two hooks / one | 4 / 6 | 4 / 6 | |
 | Downward pull while hooked, not reeling | 15 | 15 | |
@@ -26,11 +28,11 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | A and D while gassing on a hook | bend the pull a little | bend it twice as much | Same |
 | Sideways speed kept each step while reeling, two hooks / one | 0.92 / 0.97 | 0.92 / 0.97 | |
 | Letting go of a hook | keeps your speed | keeps your speed | |
-| Air gas push | 25 | 25 | |
+| Free air push | 25, uses gas | 25, but only adds speed up to 16 m/s after 1 second off a hook. No gas | Air movement is free, and it shouldn't be faster than hooking |
 | Main gas tank | 1,000 units, no gauge, running out does nothing | none | It never mattered in play |
 | Burst | a push of 35 over 0.3 s, turned toward the way you fly, that slows your other speed | one kick: 18 (20 down) on top of the speed you had that way, cancels speed the other way, leaves the rest alone. 16 more for 0.2 s | Mike's ask: instant and punchy |
 | Burst up and down | rises for as long as you hold | one press, one kick | Mike's ask |
-| Burst tank, use, refill, wait | 100, 110 a second, 75, 1.5 | 100, a third at once, 75, 1.5 | |
+| Burst tank, use, refill, wait | 100, 110 a second, 75, 1.5 | 100, a third at once, 75, 1.5, and only on the ground, a wall or a hook | Refilling in free air let up bursts fly forever |
 | Time between bursts | 0.75 | 0.18 | One burst can cancel another |
 | Double tap window | 0.2 | 0.2 | |
 | Hard landing starts at | 20 | 20 | |
@@ -39,7 +41,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Wall runs | speed only, no key needed, gas jumps off | a key held toward the wall, run along or up it, wall jump and backflip | I wanted a parkour wall run (2026-12-25) |
 | Reeling into a wall | stops you dead at the hook | W held carries your speed along or up it, and a hook you ran past lets go | Hitting a wall killed the flow. No key held still stops you |
 | Hooks near a giant | go exactly where you aim | snap to a neck within 4 degrees, or a body within 3, unless you turn it off | I asked for a little snap (2026-12-25). Lines in `SNAP` |
-| Knee slide | from 45 m/s down to 25 | from 19 m/s down to 11.5, and you can steer it | I wanted it on any fast landing |
+| Knee slide | from 45 m/s down to 25 | from 19 m/s down to 11.5, and you can steer it hard, brake it or stretch it | I wanted it on any fast landing, with more freedom in it |
 | Camera lag in the air | a tenth of the way to where you were 0.6 seconds ago | same, but never through a wall | Same note. Ours only lagged 0.2 seconds |
 
 ## Slash
@@ -53,10 +55,11 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Hook button still held after a slash | fires again | same | |
 | Releasing during a burst | the burst cancels the slash | it cuts | A release should always cut |
 | Side the slash comes from | the side the target is on | the side it will be on as you pass, and it only flips when that's clear | My ask, without flicker |
-| Letting go early on the nape | up to 14 frames | up to 21 frames (0.35) | My ask: neck timing was too tight |
-| Letting go late | misses | cuts up to 0.2 after the closest point | Same. Most misses were a moment late |
-| Letting go early on a heel or the eyes | 8 / none | up to 14 frames | Same |
-| Slowest speed that cuts, nape / knee | 20 / 15 | 17 / 15 | A softer reel makes you a little slower |
+| Letting go early | up to 14 frames on the nape, 8 on a heel | up to 19 frames (0.32) on anything | My ask: spacing decides, not timing |
+| Letting go late | misses | cuts up to 0.2 after the closest point | Same |
+| Letting go on a red ring | | always cuts, even if the giant shifts aside | What you see should be what you get |
+| Angle of the slash | sideways | sideways flying level, up to straight up or down when you climb or dive | My ask |
+| Slowest speed that cuts, nape / knee | 20 / 15 | none, and you can cut from the ground | My ask |
 | Nape test | when you enter a trigger zone | swept path within 2.5 m, every step | The zone could be skipped at high speed, and I asked for more room |
 | Refresh rate | some rules ran once per frame | every rule runs 50 times a second, and presses count from the moment they happened | My rule: physics never depend on refresh rate. Only a frame longer than 0.1 seconds slows the game down |
 
@@ -74,17 +77,19 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Hand follows you for | the whole swing | the first 0.55 | Flying straight gets you caught, a burst in the windup saves you |
 | Bite | when you're within 3.9 of the mouth, once it has noticed you | within 3.4 even if it hasn't noticed you, with half a second of warning | My ask: going near its mouth should get you bitten |
 | Coming straight at its face | often grabs first | keeps its hands down and times the bite | Same. The grab always won, so nobody got bitten in flight |
-| Heel cut | falls to a knee for 30, still grabs in front | same, from the back of the knee down to the heel | |
+| Heel cut | falls to a knee for 30, still grabs in front | up again after 5, from the back of the knee down to the heel | Shorter keeps it exciting |
 | Hand cut | release within 6 frames of the grab, 15 to heal | same, but not if you slashed in the last 0.5 | Mashing slash shouldn't work |
-| Eye cut | none | holds its face for 1.2, then swings blind for 7 | My ask |
-| Time held when you can't break free | 4.6 | 2.6 | Nothing to do but wait |
+| Eye cut | none | holds its face for 0.8, then swings wild for 5 | My ask |
+| Getting out of its hand | often impossible | tap F fast: 8 taps the first time, 22 the second, 40 the third, easing off over a minute each | My ask |
 | Rest between grabs | 1.5 | 1.5 | |
 | Cutting the nape from the front | the head blocks it | not allowed | |
 | Time held before being eaten | 4.6 | 4.6 | |
-| First grab of a run | can be broken after 1.5 | same | |
+| Kick and stomp | none | both stun you, and it can pick you up while you are. It grabs instead about a third of the time | My ask |
+| Hanging around its body | nothing | after 3.5 it reaches back for you | My ask |
 | Hitting a titan's body | halves your speed | halves your speed | |
 
 ## Controls
 
-Same keys as the reference: WASD, left and right mouse for the hooks, Space to jump and reel, left Shift
-to split the hooks, Q and E for down and up bursts, F to attack. C holds the titan-only hook aim, which the reference also has.
+WASD, left and right mouse for the hooks and F to slash are the reference's keys. Space jumps, and in the air it bursts
+up. Shift bursts down, a double tap on a direction bursts that way, and C stops the reel. Reeling, hook spread and the
+giants-only aim have no key. Every key can be changed under Controls, and the choice is saved (`src/keys.js`).

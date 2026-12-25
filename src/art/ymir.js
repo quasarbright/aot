@@ -44,9 +44,11 @@ function build() {
       last = { p, end };
     }
   };
-  const FAINT = col(0xffffff).multiplyScalar(0.8), FULL = col(0xffffff);
+  const FAINT = col(0xffffff).multiplyScalar(0.8), FULL = col(0xffffff), DIM = col(0xffffff).multiplyScalar(0.36);
   const crack = (R, k, v0, v1, lean = 1) => { const bend = [0, 0.42, -0.3, 0.34, 0].map((b) => b * lean), path = bend.map((b, i) => [k + b, lerp(v0, v1, i / 4)]); line(R, path, CRACKS.width / K, FULL); for (const [i, d] of [[1, 1], [2, -1], [3, 1]]) line(R, [path[i], [path[i][0] + d * lean * 0.6, path[i][1] + 0.1], [path[i][0] + d * lean * 0.95, path[i][1] + 0.02]], CRACKS.width / K * 0.55, FULL); };
   const hair = (R, k, v0, v1) => { if (!CRACKS.hairlines) return; const n = 3, path = [[k, v0]]; for (let i = 1; i <= n; i++) path.push([k += (rand() - 0.5) * 1.3, lerp(v0, v1, i / n)]); line(R, path, CRACKS.width / K * CRACKS.fine, FAINT); };
+  // Thin dim lightning down the front of a limb, with a fork or two. The one to cut is always the bright one beside it.
+  const bolt = (R, v0, v1) => { const k = toward(R, V(0, 0, -1)), w = CRACKS.width / K * 0.5, side = rand() < 0.5 ? 1 : -1, path = [0, 0.4, -0.25, 0.3, -0.1].map((b, i) => [k + b * side, lerp(v0, v1, i / 4)]); line(R, path, w, DIM); for (const [i, d] of [[1, 1], [2, -1]]) line(R, [path[i], [path[i][0] + d * side * 0.5, path[i][1] + 0.08], [path[i][0] + d * side * 0.8, path[i][1] + 0.22]], w * 0.7, DIM); };
   // Broken slabs of old ice that overlap a plate like scales and stick out past its edge.
   const scales = (R, v, n, len, wide, { up = 1, out = 0.45, clear = null, bone = null } = {}) => {
     const sk = plate.ice, m = R[0].pts.length, ax = dir(R.axis[R.axis.length - 1].clone().sub(R.axis[0])).multiplyScalar(up);
@@ -74,7 +76,7 @@ function build() {
   scales(breast, 0.12, 11, 2.2, 1.05, { up: -1, out: 0.3 }); scales(breast, 0.62, 9, 1.87, 1.0, { out: 0.7, clear: [V(0, 0, -1), V(0, 0, 1)] });
   for (const [k, a, b] of [[-0.9, 0.95, 0.15], [0.95, 0.85, 0.3], [4.4, 0.8, 0.25]]) { const path = [[front + k, a], [front + k * 0.72, lerp(a, b, 0.3)], [front + k * 0.98, lerp(a, b, 0.62)], [front + k * 0.7, b]]; line(breast, path, CRACKS.width / K * 0.8, FULL); line(breast, [path[1], [path[1][0] + 0.55, path[1][1] - 0.06], [path[1][0] + 0.9, path[1][1] - 0.2]], CRACKS.width / K * 0.5, FULL); }
   for (const k of [-1, 1]) { const R = wrap('pelvis', hips, [[V(k * 1.25, 10.7, -0.1), 1.05, 2.0], [V(k * 1.2, 13.2, -0.1), 1.15, 1.85]], { n: 6, rough: 0.12 }); scales(R, 0.25, 6, 2.0, 0.85, { up: -1, out: 0.22 }); }
-  for (const [x, y, z, a, l, r] of [[5.5, 21.9, 0.2, [0.7, 1, 0.3], 3.2, 0.9], [3.4, 21.8, 1, [0.3, 1, 0.8], 2.6, 0.8]]) for (const k of [-1, 1]) chunk('chest', () => shard(plate.ice, chest, V(k * x, y, z), V(k * a[0], a[1], a[2]), l * (k < 0 ? 0.85 : 1.1), r)); // peaks behind the shoulders, clear of the neck
+  for (const [x, y, z, a, l, r] of [[4.0, 21.5, 0.5, [0.55, 1, 0.4], 2.6, 0.9], [3.4, 21.8, 1, [0.3, 1, 0.8], 2.6, 0.8]]) for (const k of [-1, 1]) chunk('chest', () => shard(plate.ice, chest, V(k * x, y, z), V(k * a[0], a[1], a[2]), l * (k < 0 ? 0.85 : 1.1), r)); // peaks behind the shoulders, clear of the neck
 
   for (const [s, k] of SIDES) {
     const X = (x, y, z) => V(k * x, y, z), sh = X(5.9, 21.3, 0), el = X(8.0, 15.4, 1.2), wr = X(7.4, 9.2, -1.6), kn = X(7.2, 7.2, -2.2), hip = X(1.8, 12.4, 0), knee = X(2.3, 6.8, -0.9), an = X(2.5, 1.1, 0.4);
@@ -84,15 +86,16 @@ function build() {
 
     // The body under the ice: long bones with knots at the joints.
     const limb = (a, b, r0, r1, w, wa, wb, bulge = 1.12) => slab(pale, [[at(a, b, -0.05), r0 * 0.92, r0 * 0.92, wa], [at(a, b, 0.06), r0, r0], [at(a, b, 0.42), lerp(r0, r1, 0.45) * bulge, lerp(r0, r1, 0.45) * bulge], [at(a, b, 0.95), r1, r1], [at(a, b, 1.04), r1 * 0.94, r1 * 0.94, wb]], w, { n: 7 });
-    limb(sh, el, 1.3, 1.04, U, { chest: 0.5, ['upperArm' + s]: 0.5 }, { ['upperArm' + s]: 0.5, ['foreArm' + s]: 0.5 }); limb(el, wr, 1.12, 0.92, F, { ['upperArm' + s]: 0.5, ['foreArm' + s]: 0.5 }, { ['foreArm' + s]: 0.6, ['hand' + s]: 0.4 }); limb(hip, knee, 1.7, 1.22, T, { pelvis: 0.5, ['thigh' + s]: 0.5 }, { ['thigh' + s]: 0.5, ['shin' + s]: 0.5 }); limb(knee, an, 1.26, 0.95, S, { ['thigh' + s]: 0.5, ['shin' + s]: 0.5 }, { ['shin' + s]: 0.6, ['foot' + s]: 0.4 });
+    slab(pale, [[at(sh, el, -0.3).add(V(-k * 1.4, -0.9, 0)), 1.1, 1.3, chest], [at(sh, el, -0.12), 1.4, 1.45], [at(sh, el, 0.08), 1.72, 1.72], [at(sh, el, 0.32), 1.35, 1.35, U]], { chest: 0.4, ['upperArm' + s]: 0.6 }, { n: 8, rough: 0.08 }); { const E = { ['upperArm' + s]: 0.5, ['foreArm' + s]: 0.5 }; slab(pale, [[at(sh, el, 0.88), 1.0, 1.0, U], [el.clone(), 1.5, 1.45], [at(el, wr, 0.1), 1.1, 1.1, F]], E, { n: 6, rough: 0.14 }); shard(pale, E, el.clone().add(V(k * 0.4, 0, 0.7)), V(k * 0.3, 0.1, 1), 1.3, 0.6, PALE[2]); } // the round of the shoulder and a bony elbow
+    limb(sh, el, 1.3, 1.04, U, { chest: 0.5, ['upperArm' + s]: 0.5 }, { ['upperArm' + s]: 0.5, ['foreArm' + s]: 0.5 }); limb(el, wr, 1.2, 0.86, F, { ['upperArm' + s]: 0.5, ['foreArm' + s]: 0.5 }, { ['foreArm' + s]: 0.6, ['hand' + s]: 0.4 }, 1.42); limb(hip, knee, 1.7, 1.22, T, { pelvis: 0.5, ['thigh' + s]: 0.5 }, { ['thigh' + s]: 0.5, ['shin' + s]: 0.5 }); limb(knee, an, 1.26, 0.95, S, { ['thigh' + s]: 0.5, ['shin' + s]: 0.5 }, { ['shin' + s]: 0.6, ['foot' + s]: 0.4 });
     slab(pale, [[knee.clone().add(V(0, 0.9, -0.9)), 0.7, 0.4], [knee.clone().add(V(0, 0, -1.25)), 0.85, 0.45], [knee.clone().add(V(0, -0.9, -0.95)), 0.6, 0.35]], { ['thigh' + s]: 0.5, ['shin' + s]: 0.5 }, { n: 6 });
 
-    const shell = (bone, w, a, b, t0, t1, r0, r1, aim) => { const R = wrap(bone, w, [[at(a, b, t0), r0 * 0.88, r0 * 0.92], [at(a, b, lerp(t0, t1, 0.3)), r0 * 1.06, r0 * 1.08], [at(a, b, lerp(t0, t1, 0.75)), r1 * 1.04, r1 * 1.06], [at(a, b, t1), r1 * 0.86, r1 * 0.9]], { n: 6, rough: 0.24 }), clear = aim && [aim]; scales(R, 0.14, 8, r0, r0 * 0.55, { up: -1, out: 0.55, clear }); scales(R, 0.55, 5, r0 * 0.95, r0 * 0.5, { up: -1, out: 0.5, clear }); scales(R, 0.95, 5, r0 * 0.8, r0 * 0.42, { out: 0.25, clear }); return R; };
+    const shell = (bone, w, a, b, t0, t1, r0, r1, aim) => { const R = wrap(bone, w, [[at(a, b, t0), r0 * 0.88, r0 * 0.92], [at(a, b, lerp(t0, t1, 0.3)), r0 * 1.06, r0 * 1.08], [at(a, b, lerp(t0, t1, 0.75)), r1 * 1.04, r1 * 1.06], [at(a, b, t1), r1 * 0.86, r1 * 0.9]], { n: 6, rough: 0.24 }), clear = [aim, V(0, 0, -1)].filter(Boolean); scales(R, 0.14, 8, r0, r0 * 0.55, { up: -1, out: 0.55, clear }); scales(R, 0.55, 5, r0 * 0.95, r0 * 0.5, { up: -1, out: 0.5, clear }); scales(R, 0.95, 5, r0 * 0.8, r0 * 0.42, { out: 0.25, clear }); return R; };
     // Arm: shoulder, upper arm, forearm and the back of the hand. The crack runs along the outside of the forearm.
     plate = plates['arm' + s]; const outside = dir(V(k, 0, -0.42)), pad = { chest: 0.35, ['upperArm' + s]: 0.65 };
     const P = wrap('upperArm' + s, pad, [[at(sh, el, -0.26), 1.61, 1.72], [at(sh, el, 0), 2.48, 2.48], [at(sh, el, 0.27), 2.07, 2.07]], { n: 7, rough: 0.24 }); scales(P, 0.2, 7, 2.2, 1.15, { up: -1, out: 0.8 }); scales(P, 0.8, 7, 1.84, 0.97, { out: 0.35 });
-    const A = shell('upperArm' + s, U, sh, el, 0.36, 0.86, 1.69, 1.48, null); hair(A, toward(A, outside), 0.15, 0.95);
-    const B = shell('foreArm' + s, F, el, wr, 0.12, 0.92, 1.8, 1.7, outside); crack(B, toward(B, outside), 0.06, 0.9, k); hair(B, toward(B, V(-k, 0, 0.3)), 0.3, 0.85);
+    const A = shell('upperArm' + s, U, sh, el, 0.36, 0.86, 1.69, 1.48, null); hair(A, toward(A, outside), 0.15, 0.95); bolt(A, 0.1, 0.95);
+    const B = shell('foreArm' + s, F, el, wr, 0.12, 0.92, 1.8, 1.7, outside); crack(B, toward(B, outside), 0.06, 0.9, k); hair(B, toward(B, V(-k, 0, 0.3)), 0.3, 0.85); bolt(B, 0.1, 0.9);
     chunk('foreArm' + s, () => shard(plate.ice, F, el.clone(), at(sh, el, 1).sub(wr).setY(1.2).add(V(k * 1.2, 0, 2)), 2.4, 0.7));
 
     // Hand: a long palm, four fingers and a thumb in two joints each, all bony.
@@ -108,8 +111,8 @@ function build() {
     for (let i = 0; i < 4; i++) { const n = `digit${s}${i}a`, c = 0.54 - i * 0.36; chunk(n, () => shard(plate.ice, { [n]: 1 }, q(0.98, 0.2, c), d.clone().addScaledVector(out, 0.12), 1.7, 0.36)); }
 
     // Leg: thigh and shin. The crack is on the outside of the calf.
-    plate = plates['leg' + s]; const calf = dir(V(k, 0, -0.35)), G = shell('thigh' + s, T, hip, knee, 0.16, 0.8, 2.14, 1.78, V(0, 0, -1)); hair(G, toward(G, dir(V(k * 0.4, 0, -1))), 0.2, 0.9); hair(G, toward(G, V(0, 0, 1)), 0.3, 0.9);
-    const N = shell('shin' + s, S, knee, an, 0.12, 0.9, 1.8, 1.46, calf); crack(N, toward(N, calf), 0.05, 0.62, -k); hair(N, toward(N, dir(V(-k, 0, 0.8))), 0.2, 0.8);
+    plate = plates['leg' + s]; const calf = dir(V(k, 0, -0.35)), G = shell('thigh' + s, T, hip, knee, 0.16, 0.8, 2.14, 1.78, V(0, 0, -1)); bolt(G, 0.08, 0.95); hair(G, toward(G, V(0, 0, 1)), 0.3, 0.9);
+    const N = shell('shin' + s, S, knee, an, 0.12, 0.9, 1.8, 1.46, calf); crack(N, toward(N, calf), 0.05, 0.62, -k); hair(N, toward(N, dir(V(-k, 0, 0.8))), 0.2, 0.8); bolt(N, 0.12, 0.9);
     // Foot: broad and bare, with four toes.
     const l = 1.7, fw = { ['foot' + s]: 1 }, f = (z, wd, t) => ({ w: fw, pts: [[-wd, 0], [-wd * 0.8, t], [wd * 0.8, t], [wd, 0]].map(([x, y]) => V(an.x + x + k * 0.1, y, an.z + z)) });
     pale.loft([f(l * 0.9, l * 0.55, 0.77), f(0, l * 0.75, 1.16), f(-l * 1.1, l * 0.95, 0.66), f(-l * 1.35, l * 0.92, 0.55)], () => pick(PALE));
@@ -204,9 +207,9 @@ export class YmirArt {
     const face = p.twist + p.headYaw; this.body.pose(j, { pelvis: p.twist * 0.4, chest: p.twist, neck: p.twist + p.headYaw * 0.4, head: face });
     for (const [s, k] of SIDES) this.hand(s, k, y, j);
     // The beard hangs down whatever the head does, and swings a little late.
-    const head = this.body.bones.head.matrix, tip = Math.asin(Math.max(-1, Math.min(1, -dir(V(0, 0, -1).transformDirection(head)).y))) * (1 - p.fall), hang = Math.max(-0.45, Math.min(0.7, -tip)), jaw = p.jaw * 0.5; for (let i = 0; i < 2; i++) this.lag[i] += (hang - jaw * 0.8 - this.lag[i]) * (1 - Math.exp(-dt * (5 - i * 2)));
+    const head = this.body.bones.head.matrix, jaw = p.jaw * 0.5, lean = -p.pitch - 1.52 * p.fall, to = Math.max(lean + 0.1 + 0.22 * p.jaw, 0.02) * (1 - p.fall) + lean * p.fall; this.lag[0] += (to - this.lag[0]) * (1 - Math.exp(-dt * 7)); this.lag[1] += (this.lag[0] - this.lag[1]) * (1 - Math.exp(-dt * 4)); // angles from straight down; always in front of the chest, however far he leans back
     const X = V(1, 0, 0), hung = (n, from, parent, a) => this.body.bones[n].matrix.copy(parent).multiply(step.compose(B[n].clone().sub(B[from]), turn.setFromAxisAngle(X, a), one));
-    hung('jaw', 'neck', head, -jaw); hung('beardA', 'jaw', this.body.bones.jaw.matrix, -this.lag[0] * 0.8 + Math.sin(this.time * 0.9) * 0.015); hung('beardB', 'beardA', this.body.bones.beardA.matrix, -(this.lag[1] - this.lag[0]) - this.lag[1] * 0.2 + Math.sin(this.time * 0.9 - 0.8) * 0.03);
+    hung('jaw', 'neck', head, -jaw); const nod = Math.asin(Math.max(-1, Math.min(1, V(0, 0, -1).transformDirection(this.body.bones.jaw.matrix).y))); hung('beardA', 'jaw', this.body.bones.jaw.matrix, this.lag[0] - nod + Math.sin(this.time * 0.9) * 0.015); hung('beardB', 'beardA', this.body.bones.beardA.matrix, this.lag[1] - this.lag[0] + Math.sin(this.time * 0.9 - 0.8) * 0.03);
     this.shut += ((y.blind > 0 ? 1 : 0) - this.shut) * (1 - Math.exp(-dt * 12)); this.lids.visible = this.shut > 0.4; this.eyes.visible = !this.lids.visible;
     this.skin.userData.glow.value = y.dead ? Math.max(0, 1 - (y.t || 0) / 1.5) : 1; this.eyes.material.color.setScalar(0.12 + 0.88 * this.skin.userData.glow.value);
     for (const n in this.plates) {
