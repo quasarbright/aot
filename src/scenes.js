@@ -2,7 +2,7 @@
 import { plainWall } from './wallrun.js';
 import { V } from './math.js';
 import { MOVES } from './moves.js';
-const spot = (g, chase, pos, look = 0, pitch = 0) => { g.spawning = false; g.titans.length = 0; g.player.reset(pos); if (chase) chase.reset(g.player.pos, look, pitch); };
+const spot = (g, chase, pos, look = 0, pitch = 0) => { g.spawning = false; g.titans.length = 0; g.player.reset(pos, look); if (chase) chase.reset(g.player.pos, look, pitch); };
 const titan = (g, x, z, yaw = 0, alert = 0) => { const t = g.addTitan(V(x, 0, z), yaw); t.alert = alert; return t; };
 // Where you float to watch each cut: behind the neck for kills, close to the wound for the rest.
 const SEAT = { eyes: [V(1.6, 15, 76), Math.PI], knee: [V(-2.6, 4.5, 93), 0], evade: [V(0, 8.5, 94), 0] }, seat = (k) => SEAT[k] || [V(0, 14, 97), 0];
@@ -51,8 +51,8 @@ export const SCENES = [
   { id: 'grab2', name: 'A second grab: tap out of it, hard', states: ['eat'], set(g, c) { SCENES.find((s) => s.id === 'grab').set(g, c); g.grip = 1; } },
   { id: 'grab3', name: 'A third grab: close to impossible', states: ['eat'], events: ['dead'], set(g, c) { SCENES.find((s) => s.id === 'grab').set(g, c); g.grip = 2; } },
   { id: 'kick', name: 'A kick throws and stuns you', states: ['attack'], events: ['stun'], set(g, c) { spot(g, c, V(0.8, 1.03, -0.4), Math.PI, 0.3); const t = titan(g, 0, 4, 0, 100); t.only = 'kick'; } },
-  { id: 'crush', name: 'A stomp flattens and stuns you', states: ['attack'], events: ['stun'], set(g, c) { spot(g, c, V(2.6, 1.03, 4), Math.PI / 2, 0.4); const t = titan(g, 0, 4, 0, 100); t.only = 'stomp'; } },
-  { id: 'back', name: 'Hanging by its back too long', states: ['attack'], events: ['grabbed'], set(g, c) { spot(g, c, V(0, 12, 6.6), 0, 0); titan(g, 0, 4).roam = () => {}; }, act(g, i) { const p = g.player; if (!p.grabbed && !g.over && g.time < 9) { p.pos.set(0, 12, 6.6); p.vel.set(0, 0, 0); } return { slash: i.slash }; } },
+  { id: 'crush', name: 'A stomp flattens and stuns you', states: ['attack'], events: ['stun'], set(g, c) { spot(g, c, V(2.6, 1.03, 4), Math.PI / 2, 0.05); const t = titan(g, 0, 4, 0, 100); t.only = 'stomp'; } },
+  { id: 'back', name: 'Hanging by its back too long', states: ['attack'], events: ['grabbed'], set(g, c) { spot(g, c, V(0, 12, 6.6), 0, 0); titan(g, 0, 4); }, act(g, i) { const p = g.player; const t = g.titans[0]; if (t && !p.grabbed && !g.over && g.time < 9) { p.pos.copy(t.out(V(0, 12, 2.6))); p.vel.set(0, 0, 0); } return { slash: i.slash }; } },
   { id: 'stomp', name: 'Right at a giant’s feet', states: ['attack'], set(g, c) { spot(g, c, V(0.4, 1.03, 2), Math.PI, 0.5); titan(g, 0, 4, 0, 100); } },
   { id: 'knee', name: 'A cut heel: falls, kneels, gets up', states: ['fall', 'kneel', 'rise'], set(g, c) { spot(g, c, V(-9, 1.03, 24), -0.4, 0.15); const t = titan(g, 0, 4); t.hurtKnee('L'); t.injured.knee = 4; } },
   { id: 'hand', name: 'Two cut hands', states: ['idle'], set(g, c) { spot(g, c, V(0, 1.03, -13), Math.PI, 0.25); const t = titan(g, 0, 6); t.hurtHand('L'); t.hurtHand('R'); } },

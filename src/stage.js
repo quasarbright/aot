@@ -4,7 +4,7 @@ import { Game } from './game.js';
 import { ChaseCamera } from './camera.js';
 import { doing } from './moves.js';
 
-const IDLE = () => ({ x: 0, y: 0, reel: false, stop: false, reelPressed: false, jumpPressed: false, hooks: [false, false], split: false, lock: false, snap: true, vertical: 0, taps: [], slash: false, slashTap: false });
+const IDLE = () => ({ x: 0, y: 0, reel: false, stop: false, reelPressed: false, jumpPressed: false, hooks: [false, false], split: false, snap: true, vertical: 0, taps: [], slash: false, slashTap: false });
 export class Stage {
   constructor(city, scene) { this.city = city; this.scene = scene; this.chase = new ChaseCamera(city.world); this.reset(); }
   // Always the same seed, so a scene plays out the same way every time you watch it.

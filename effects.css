@@ -37,3 +37,5 @@
 #hud .mark.wide { z-index: 1; } #markL.wide .reach { transform: translateX(-15px); } #markR.wide .reach { transform: translateX(15px); }
 /* Stunned stays up until you can move again. */
 #shout.on.held { animation: held .18s both; } @keyframes held { 0% { opacity: 0; transform: scale(1.2); } 100% { opacity: 1; transform: none; } }
+/* The neck ring passes behind the gas bar. */
+#burst { z-index: 1; }

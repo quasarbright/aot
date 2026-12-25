@@ -10,8 +10,7 @@ export const ACTIONS = [
   { id: 'jump', name: 'Jump', code: 'Space' },
   { id: 'slash', name: 'Slash', code: 'KeyF' },
   { id: 'stop', name: 'Stop reeling', code: 'KeyC' },
-  { id: 'giants', name: 'Aim hooks at giants only', code: 'Shift' },
-  { id: 'burstDown', name: 'Burst down', code: MAC ? 'Control' : 'KeyQ' }, // off a Mac, Ctrl and W together close the tab
+  { id: 'burstDown', name: 'Burst down', code: 'Shift' },
 ];
 const SAVED = 'aot.keys', now = new Map(), heard = new Set();
 // The left and right Shift, Ctrl and Alt keys count as one.
@@ -19,6 +18,7 @@ export const plain = (code) => (code || '').replace(/^(Shift|Control|Alt)(Left|R
 function refuse(code) {
   if (!code || code === 'Unidentified') return 'The browser can’t tell which key that is.';
   if (code === 'Escape') return 'Esc always pauses.';
+  if (/^(Numpad)?Enter$/.test(code)) return 'Enter skips lessons in the tutorial.';
   if (/^(Meta|OS)/.test(code)) return `The ${MAC ? 'Command' : 'Windows'} key belongs to your computer.`;
   if (code === 'Control' && !MAC) return 'Ctrl can’t be used here, because Ctrl+W closes the tab.';
   if (/^(F\d+|Tab|PrintScreen|ContextMenu|CapsLock|NumLock|ScrollLock|Fn.*)$/.test(code)) return 'Your browser or computer uses that key.';
