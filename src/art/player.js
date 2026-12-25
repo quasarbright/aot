@@ -164,7 +164,7 @@ function cut(q, e) {
 
 export class PlayerArt {
   constructor(scene) {
-    shared = shared || build(); this.scene = scene; this.pose = rest(); this.phase = 0; this.windup = 0;
+    shared = shared || build(); this.scene = scene; this.pose = rest(); this.phase = 0; this.windup = 0; this.ready = false; this.swing = -1;
     this.body = new Body(shared.geometry, poly({ rim: 0.5 }), PLAYER_PARTS, shared.bind); this.group = this.body.group; scene.add(this.group);
     const c = shared.bind; this.blades = [sword(), sword()]; this.group.add(...this.blades);
     this.boxes = [-1, 1].map((k) => { const g = new THREE.Group(); g.add(caseAndBottle(k)); g.rotation.order = 'YXZ'; g.rotation.y = k * 0.2; return this.body.attach('pelvis', g, c.pelvis.clone().add(V(k * 0.185, 0.0, 0.03))); });
@@ -207,12 +207,18 @@ export class PlayerArt {
       if (p.gas) { q.footL.z += 0.1; q.footR.z += 0.1; }
       if (p.burst) { q.pitch += 0.15; arms([0.36, 0.0, 0.34], [0.35, -0.1, 0.95]); }
     }
-    const coiled = p.primed || p.attacking;
-    if (coiled) { // wound up low on the left, out of the way of the crosshair; the cut unwinds to the right
-      const e = p.attacking ? 1 - (1 - clamp01((p.slash + dt * alpha * 0.5) / 0.15)) ** 2.4 : 0; cut(q, e); this.windup += dt;
+    // On the ground a slash can't cut, but the swords still move.
+    const held = p.heldSlash && !p.primed && !p.attacking && !p.grabbed; if (this.ready && !held && !p.primed && !p.attacking && !p.grabbed) this.swing = 0; this.ready = held; if (this.swing >= 0 && ((this.swing += dt) > SLASH.releaseTime || p.primed || p.attacking || held)) this.swing = -1;
+    const cutting = p.attacking || this.swing >= 0; this.cutting = cutting && (p.attacking ? p.slash : this.swing) < 0.17;
+    if (p.primed || cutting || held) { // wound up low on the left, out of the way of the crosshair; the cut unwinds to the right
+      const legs = [q.footL.clone(), q.footR.clone()], bob = q.y, e = cutting ? 1 - (1 - clamp01(((p.attacking ? p.slash : this.swing) + dt * alpha * 0.5) / 0.15)) ** 2.4 : 0; cut(q, e); this.windup += dt;
       q.pitch = lerp(0.42, 0.3, e); q.head = -0.2; q.y = lerp(-0.08, 0, e); q.toe = 0.8;
       q.footL.set(-0.13, lerp(-0.8, -0.62, e), lerp(0.56, -0.12, e)); q.footR.set(0.13, lerp(-0.56, -0.84, e), lerp(-0.14, 0.5, e));
-      if (p.attacking) { fast = 90; rate = 60; feet = 16; } else { fast = 20; rate = 16; q.twist += 0.05 * (1 - Math.exp(-this.windup * 2)); }
+      if (p.grounded) { // a deep lunge when you're still, or your running legs under the same coil
+        q.toe = 0; q.pitch = lerp(0.4, 0.22, e); q.y = bob - 0.05; q.footL.copy(legs[0]); q.footR.copy(legs[1]);
+        if (run <= 0.02) { q.y = lerp(-0.24, -0.16, e); q.footL.set(-0.24, -1, lerp(0.36, 0.3, e)); q.footR.set(0.22, -1, lerp(-0.34, -0.38, e)); }
+      }
+      if (cutting) { fast = 90; rate = 60; feet = 16; } else { fast = 20; rate = 16; q.twist += 0.05 * (1 - Math.exp(-this.windup * 2)); }
     } else this.windup = 0;
     if (p.evade) { q.pitch = 0.4; q.twist = p.evade.t * 6.28; }
     const o = this.pose, k = (r) => 1 - Math.exp(-r * dt);
