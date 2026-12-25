@@ -51,10 +51,10 @@ export class Hud {
   lessonLine() {
     const l = this.lesson, s = l.step, more = l.note || (l.touch && l.slip && SLIPS[l.slip]) || (s.of ? `${l.count} of ${s.of} ${s.count}` : ''), id = [s.id, more, l.passed].join(); if (id === this.shown) return; this.shown = id;
     const e = $('hint'), words = document.createElement('div'), foot = document.createElement('small'), key = (name) => { const b = document.createElement('kbd'); b.textContent = name; return b; }; e.textContent = ''; e.classList.toggle('passed', l.passed); e.classList.toggle('on', !(l.passed && s.id === 'neck')); // the last kill has its own show
-    if (l.passed) { words.textContent = '✓ Done'; e.append(words); return; }
+    if (l.passed) { words.textContent = '✓ Done'; e.append(words); if (s.fact) { const f = document.createElement('p'); f.textContent = s.fact; e.append(f); } return; }
     let keys = null; for (const part of s.line) { if (!part.key) { keys = null; words.append(part); continue; } if (!keys) { keys = document.createElement('span'); keys.className = 'together'; words.append(keys); } keys.append(key(l.touch ? BUTTONS[part.key] : keyName(part.key))); } // keys side by side stay on one line
     e.append(words); if (more) { const c = document.createElement('b'); c.textContent = more; e.append(c); }
-    if (l.touch) foot.append(`Lesson ${l.number} of ${l.total}`); else foot.append(`Lesson ${l.number} of ${l.total}. Press`, key('Enter'), 'to skip.'); e.append(foot);
+    if (l.touch) document.querySelector('#touch .extra').textContent = `Skip Lesson ${l.number} of ${l.total}`; else { foot.append(`Lesson ${l.number} of ${l.total}. Press`, key('Enter'), 'to skip.'); e.append(foot); } // by thumb the button says it, to leave the view clear
   }
   // On a touch screen the arrow itself shows the rhythm, until you try.
   lessonArrow(key) { const l = this.lesson, beat = (l.now - l.since) % 1.4; for (const a of document.querySelectorAll('#touch [data-arrow]')) a.classList.toggle('show', a.dataset.arrow === key && !l.tried && !l.passed && (beat < 0.12 || beat > 0.24 && beat < 0.36)); }
@@ -62,7 +62,7 @@ export class Hud {
     const l = this.lesson, e = $('taps'), key = l.step.tap; e.hidden = !key || l.touch; if (l.touch) return this.lessonArrow(key); if (!key) return; const [a, b, say] = e.children, name = keyName(key); a.textContent = b.textContent = name;
     const beat = (l.now - l.since) % 1.4, demo = beat < 0.12 ? 'one' : beat > 0.17 && beat < 0.45 ? 'done' : 'waiting';
     const state = l.taps === 2 ? 'done' : !l.tried ? demo : l.slip && l.now - l.slipAt < 0.5 ? 'late' : l.taps === 1 ? 'one' : 'waiting';
-    if (e.dataset.state !== state) e.dataset.state = state; e.classList.toggle('demo', !l.tried && l.taps !== 2); const text = l.slip ? SLIPS[l.slip] : `Burst ${key}`; if (say.textContent !== text) say.textContent = text;
+    if (e.dataset.state !== state) e.dataset.state = state; e.classList.toggle('demo', !l.tried && l.taps !== 2); const text = l.slip ? SLIPS[l.slip] : `Burst ${key}`; if (say.textContent !== text) { say.textContent = text; say.classList.toggle('slip', !!l.slip); }
   }
   place(el, p, cam, w, h) { const v = this.v.copy(p).project(cam); const on = v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1; el.style.transform = `translate(${((v.x + 1) * w / 2).toFixed(1)}px,${((1 - v.y) * h / 2).toFixed(1)}px)`; return on; }
   update(game, view, dt) {

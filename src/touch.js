@@ -25,7 +25,8 @@ export class Touch {
     new MutationObserver(() => { if (document.body.dataset.screen !== 'play') this.clear(); }).observe(document.body, { attributes: true, attributeFilter: ['data-screen'] });
   }
   // One more button, for the tutorial. It keeps its touches to itself, so they never aim or hook.
-  button(name, press) { const b = document.createElement('button'); b.className = 'extra'; b.textContent = name; for (const t of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend']) b.addEventListener(t, (e) => { e.stopPropagation(); if (t === 'touchend') e.preventDefault(); }, { passive: false }); b.addEventListener('pointerup', press); b.addEventListener('click', (e) => { if (!e.detail) press(); }); this.el.append(b); }
+  button(name, press) { const b = document.createElement('button'); b.className = 'extra'; b.textContent = name; for (const t of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend']) b.addEventListener(t, (e) => { e.stopPropagation(); if (t === 'touchend') e.preventDefault(); }, { passive: false }); const over = (e) => { const r = b.getBoundingClientRect(); return e.clientX > r.left - 10 && e.clientX < r.right + 10 && e.clientY > r.top - 10 && e.clientY < r.bottom + 10; }; // slide off it to change your mind
+    for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) b.addEventListener(t, (e) => { b.classList.toggle('on', (t === 'pointerdown' || t === 'pointermove') && over(e)); if (t === 'pointerup' && over(e)) press(); }); b.addEventListener('click', (e) => { if (!e.detail) press(); }); this.el.append(b); }
   use(on) { this.on = on; document.body.classList.toggle('touch', on); this.start(); }
   start() { this.clear(); this.tether.reset(); }
   clear() { this.fingers.clear(); this.dirs.clear(); this.lost = false; this.tether.pause(); this.pairs = new Pairs(); this.left = { dirs: [], at: -9 }; this.draw(); }
