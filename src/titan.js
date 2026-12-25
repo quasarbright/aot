@@ -201,7 +201,7 @@ export class Titan {
   // Too close to the mouth, whether it had noticed you or not. Only from the front.
   tryBite(player) {
     this.saving = false; if (this.clock.bite > 0 || player.grabbed || player.evade || player.stun) return false;
-    const low = this.aggro ? this.throatPass(player) : null;
+    const low = this.aggro || this.point('nape', player.pos).distanceTo(player.pos) < TITAN.biteFeels ? this.throatPass(player) : null; // one that hasn't noticed you still feels you right in front of its throat
     if (low !== null) { // going for the front of its neck: it snaps down at you just before you get there
       if (low > TITAN.biteWindup) { this.saving = true; return false; }
       this.attack = { kind: 'bite', low: true, side: 'L', aim: this.in(player.pos), hit: false }; this.go('attack'); this.emit('attack', { kind: 'bite', low: true }); return true;

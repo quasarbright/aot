@@ -77,7 +77,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Noticing you | builds up over a few seconds, slower from behind | same | |
 | Big turn on the spot | at most every 2 seconds | same | |
 | Hand follows you for | the whole swing | the first 0.55 | Flying straight gets you caught, a burst in the windup saves you |
-| Bite at someone going for the front of its neck | none | once it has noticed you, unless you come faster than about 40 | My ask: going for the front should be a gamble |
+| Bite at someone going for the front of its neck | none | once it has noticed you, unless you come faster than about 40. One that hasn't noticed you only does it within 16, so a fast dive still wins | My ask: going for the front should be a gamble |
 | Bite | when you're within 3.9 of the mouth, once it has noticed you | within 3.4 even if it hasn't noticed you, with half a second of warning | My ask: going near its mouth should get you bitten |
 | Coming straight at its face | often grabs first | keeps its hands down and times the bite | Same. The grab always won, so nobody got bitten in flight |
 | Heel cut | falls to a knee for 30, still grabs in front | up again after 5, from the back of the knee down to the heel | Shorter keeps it exciting |

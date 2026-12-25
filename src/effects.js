@@ -31,7 +31,7 @@ export class Effects {
   // `size` is a kill's rank, or 'cut' for everything smaller. `great` is a very high score: the number itself becomes the show.
   hit(kind, size, line, count = 0, great = false, bonuses = []) {
     const e = $('cutword'), ms = LENGTH[size] + (great ? 500 : 0); e.className = ''; e.innerHTML = word(WORDS[kind], { iced: 'sliced', shattered: 'broken' }[size]);
-    const small = document.createElement('div'); small.className = 'under'; const said = document.createElement('span'); said.className = 'said'; said.textContent = line; small.append(said);
+    const small = document.createElement('div'); small.className = 'under'; const said = document.createElement('span'); said.className = 'gain'; said.textContent = line; small.append(said);
     if (count > 1) { const x = document.createElement('b'); x.textContent = `x${count}`; small.append(x); }
     if (great && !this.calm) for (let i = 0; i < 14; i++) { const c = document.createElement('i'); c.style.setProperty('--a', `${i * 25.7 + (i % 3) * 7}deg`); c.style.setProperty('--far', 1 + (i * 5 % 7) / 7); said.append(c); }
     e.append(small); if (bonuses.length) { const list = document.createElement('div'); list.className = 'bonuses'; bonuses.forEach(([name, n], i) => { const row = document.createElement('span'); row.style.setProperty('--i', i); if (n >= 400 && /hook/i.test(name)) row.className = 'big'; row.append(name, ' '); const v = document.createElement('b'); v.textContent = `+${n.toLocaleString('en-US')}`; row.append(v); list.append(row); }); e.append(list); } void e.offsetWidth; e.style.setProperty('--ms', `${ms}ms`); e.className = `on ${size} ${kind}${great ? ' great' : ''}${this.calm ? ' calm' : ''}`;

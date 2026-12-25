@@ -77,7 +77,7 @@ export class Hud {
   place(el, p, cam, w, h) { const v = this.v.copy(p).project(cam); const on = v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1; el.style.transform = `translate(${((v.x + 1) * w / 2).toFixed(1)}px,${((1 - v.y) * h / 2).toFixed(1)}px)`; return on; }
   update(game, view, dt) {
     const p = game.player, cam = view.camera, w = this.wide || innerWidth, h = innerHeight, alive = game.titans.filter((t) => !t.dead);
-    this.text('time', clock(game.time)); this.text('titans', String(alive.length)); this.text('kills', String(game.kills)); this.text('score', game.score.toLocaleString('en-US')); this.text('streak', String(game.streak));
+    this.text('time', clock(game.over ? game.over.time : game.time)); this.cls('hud', 'dead', !!game.over); this.cls('hud', 'ready', !!this.lesson && p.primed); this.text('titans', String(alive.length)); this.text('kills', String(game.kills)); this.text('score', game.score.toLocaleString('en-US')); this.text('streak', String(game.streak));
     this.cls('streakLine', 'on', game.streak > 0); $('streakBar').style.transform = `scaleX(${game.streak ? clamp(game.streakLeft / 30, 0, 1) : 0})`;
     $('burstFill').style.transform = `scaleX(${p.tank / BURST.tank})`; this.cls('burst', 'low', p.tank < BURST.cost - 0.01);
     this.effects.update(p.speed, dt, !game.over && !p.grabbed); this.cls('cutword', 'off', !!p.primed); // out of the way for the next cut
@@ -94,7 +94,7 @@ export class Hud {
     });
     this.cls('cross', 'under', under);
     // The ring on the neck is red while letting go would cut. Heels and eyes only show while your axes are ready.
-    let near = game.over || p.grabbed || p.attacking ? null : p.nearestTitan(); if (near && near.part !== 'nape' && !p.primed) near = { ...near, part: 'nape', point: near.titan.point('nape', p.pos) }; const knee = near && near.part !== 'nape';
+    let near = game.over || p.grabbed || p.attacking ? null : p.nearestTitan(); if (near && !p.primed && this.lesson && this.lesson.step.id === 'legs') { const [part, point] = ['calfL', 'calfR'].map((c) => [c, near.titan.point(c, p.pos)]).reduce((m, c) => (c[1].distanceTo(p.pos) < m[1].distanceTo(p.pos) ? c : m)); near = { ...near, part, point }; } else if (near && near.part !== 'nape' && !p.primed) near = { ...near, part: 'nape', point: near.titan.point('nape', p.pos) }; const knee = near && near.part !== 'nape';
     const spot = near && near.point, show = near && !game.city.world.blocked(cam.position, spot) && this.place($('nape'), spot, cam, w, h); this.cls('nape', 'on', !!show); if (show) { this.cls('nape', 'knee', !!knee); this.cls('nape', 'no-l', !knee && p.primed && !p.free(0) && !(p.input && p.input.cutDrops)); } if (show) { this.cls('nape', 'fast', true); this.cls('nape', 'now', !p.attacking && cutsNow(near, p)); }
     this.finder(alive, p, cam, w, h, game); this.cls('grip', 'on', !!p.grabbed); if (p.grabbed) $('grip').style.setProperty('--struggle', game.struggle.toFixed(3));
     if (this.lesson) { this.lessonLine(); this.lessonKeys(); return; }
@@ -102,7 +102,7 @@ export class Hud {
     this.hung = !this.killed && !game.over && stuckOn(p) ? (this.hung || 0) + dt : Math.min(0, this.hung || 0); if (this.hung > 1.5) { this.hung = -6; this.tip('Only the neck kills it. Let go and swing at its neck.'); }
     if (p.hooked && !p.grounded && p.input && p.input.stop) { this.reeled += dt; if (this.hint === 2 && this.reeled > 0.6) this.nextHint(); }
     if (this.hint === 0 && p.pos.y < 49) this.nextHint();
-    const reach = p.aim.some((a) => a.ok && a.inRange), ok = [true, !p.hooked && !p.grounded || reach && !p.hooked, p.hooked, !p.grounded && alive.length > 0][this.hint];
+    const reach = p.aim.some((a) => a.ok && a.inRange), ok = [true, !p.hooked && !p.grounded || reach && !p.hooked, p.hooked && p.speed > 2, !p.grounded && alive.length > 0][this.hint];
     const hint = HINTS[this.hint], spare = thumbs() && this.hint > 2 && !this.quiet && !p.grounded && !p.primed && !p.nearestTitan(); // nothing to cut, so there's time for the finer points, until you've done each once
     this.tethered = p.hooked && !p.grounded && !p.primed && p.hooks.some((h) => h.state === 'attached' && h.titan) ? (this.tethered || 0) + dt : 0; const stuck = thumbs() && !this.quiet && this.tethered > 3; // dangling from a giant, so the way off it shows again
     const more = stuck ? 'stop' : thumbs() && !this.jumped && !this.quiet && p.grounded && this.hint > 0 && !p.primed ? 'jump' : !spare ? '' : !p.hooked && p.tank >= BURST.cost && !$('burst').classList.contains('known') ? 'burst' : '';

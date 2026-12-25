@@ -157,8 +157,8 @@ function frame(raw, now = Infinity) {
 }
 function loop(now) {
   requestAnimationFrame(loop); const raw = (now - last) / 1000 || 0; last = now; if (document.hidden) return;
+  if (screen === 'play' && raw < 0.5 && !dev && pace.frame(raw)) resize(); // before drawing, because a new size wipes the picture
   if (!['pause', 'fail', 'taught'].includes(screen)) { frame(raw, now / 1000); const shadows = view.renderer.shadowMap; shadows.autoUpdate = pace.now.shadows === 1; if (drawn++ % pace.now.shadows === 0) shadows.needsUpdate = true; view.render(); }
-  if (screen === 'play' && raw < 0.5 && !dev && pace.frame(raw)) resize();
   if (fps) fps.textContent = `${Math.round(1 / Math.max(pace.mean, 1e-3))} frames a second, sharpness ${pace.now.ratio.toFixed(1)}`;
 }
 requestAnimationFrame(() => setTimeout(boot, 30));

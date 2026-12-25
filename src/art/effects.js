@@ -69,8 +69,8 @@ const BLOT = blot(1);
 
 const PALE = [new THREE.Color(1.35, 1.7, 1.8), new THREE.Color(1.15, 1.6, 1.8)]; // brighter than white, so they shine against shaded snow
 export class Wounds {
-  constructor(scene, puffs) {
-    this.scene = scene; this.puffs = puffs; this.few = 1; this.jets = []; this.flats = [];
+  constructor(scene, puffs, wisps) {
+    this.scene = scene; this.puffs = puffs; this.wisps = wisps; this.few = 1; this.jets = []; this.flats = [];
     this.ice = new Pieces(scene, 140, false); this.shards = new Pieces(scene, 300, false, SPLINTER); this.water = new Pieces(scene, 900, true, DROP); this.streams = new Map(); this.slabs = new Slabs(scene, (p, r) => { this.snow(V(p.x, 0.3, p.z), 3, r + 0.4); for (let i = 0; i < 3 * this.few; i++) this.chip(V(p.x, 0.4, p.z), jit().multiplyScalar(9).add(V(0, 5, 0)), 0.2 + Math.random() * 0.35); });
     this.pool = new THREE.MeshLambertMaterial({ color: 0x2d83ad, emissive: 0x06304a }); this.rim = new THREE.MeshLambertMaterial({ color: 0xd6eef6 }); this.flash = new THREE.Mesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xf4feff })); this.flash.visible = false; this.flash2 = this.flash.clone(); scene.add(this.flash, this.flash2);
   }
@@ -125,7 +125,7 @@ export class Wounds {
   puddle(at, r) { const s = (k) => (a) => { const g = r * k * (1 - (1 - clamp01(a / 2.2)) ** 2) * clamp01((7 - a) / 1.5); return [g, 1, g * 0.8]; }; const turn = this.flats.length; this.flat(BLOT, this.rim, at, 0.05, 7, s(1.13)); this.flat(BLOT, this.pool, at, 0.08, 7, s(1)); this.flats[turn + 1].m.rotation.y = this.flats[turn].m.rotation.y; }
   // A ring of snow knocked outward along the ground: a low, soft wave that thins as it spreads.
   ring(at, r, time = 0.55) { if (this.few < 1) return; const n = Math.round(14 + r * 1.6); for (let i = 0; i < n; i++) { const a = (i + Math.random() * 0.7) / n * 6.28, c = Math.cos(a), s = Math.sin(a), v = r / time * (0.85 + Math.random() * 0.3); this.puffs.add(V(at.x + c * r * 0.12, 0.25, at.z + s * r * 0.12), V(c * v, 0.7 + Math.random() * 1.2, s * v), { size: 0.25, grow: 0.3 + r * 0.045, life: time * (1.1 + Math.random() * 0.4), color: i % 3 ? 0xffffff : 0xd3e2f4, alpha: 0.6, puff: true, drag: 1.6 }); } }
-  snow(at, n, r) { for (let i = 0; i < n * this.few; i++) { const a = Math.random() * 6.28, q = r; r = q * (0.35 + Math.random() * 0.65); this.puffs.add(V(at.x + Math.cos(a) * r * 0.4, Math.max(0.2, Math.min(at.y, 0.8)), at.z + Math.sin(a) * r * 0.4), V(Math.cos(a) * r * 2.4, 1 + Math.random() * 1.8, Math.sin(a) * r * 2.4), { size: 0.3, grow: 0.55 * r, life: 0.7 + Math.random() * 0.7, color: i % 2 ? 0xffffff : 0xd3e2f4, alpha: 0.85, puff: true }); r = q; } }
+  snow(at, n, r) { this.wisps?.round(V(at.x, Math.min(at.y, 0.6), at.z), Math.round(n * 0.4 * this.few), r * 1.2, 0.2); }
   breath(at, way) { this.puffs.add(at.clone().addScaledVector(jit(), 0.7), way.clone().multiplyScalar(7 + Math.random() * 5).addScaledVector(jit(), 2.5), { size: 0.18, grow: 0.95, life: 0.9, color: 0xf4faff, alpha: 0.6, puff: true, drag: 1.6 }); }
   update(dt, eye) {
     this.eye = eye.clone();

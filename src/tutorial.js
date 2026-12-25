@@ -4,7 +4,7 @@ import { V } from './math.js';
 import { BURST } from './config.js';
 
 const START = V(0, 1.03, 184), PLACES = [V(0, 0, 70), V(0, 0, 112), V(0, 0, 28)]; // the giant stands down the street with its back to you, and another takes a free place if you kill it early
-export const DONE = 'Giants never stop coming, so score all you can. Faster, cleaner cuts score more, and so do kills without cutting the legs or eyes first. Watch out for their hands and mouths, and burst away in time.';
+export const DONE = 'Giants never stop coming, so score all you can. Fast, clean cuts score more, and so do kills with no hook. Cutting a leg first halves the score. Watch out for their hands and mouths, and burst away in time.';
 const HOLD = 1, HOOKS = 2, APART = 8, COAST = 0.4, RUN = 0.35, LOST = 55, READ = 1.5, CHEER = 2.8, LINGER = 1.1, REST = 1.6; // `REST` outlasts the wait between bursts, so the next lesson's first try always counts
 const k = (key) => ({ key });
 

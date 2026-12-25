@@ -7,8 +7,8 @@
 #touch .pad { left: calc(var(--in) + env(safe-area-inset-left)); bottom: calc(var(--in) + env(safe-area-inset-bottom)); width: var(--pad); height: var(--pad); }
 /* Hook, Slice, Up and Down, all in reach of one thumb. --k makes the whole group smaller on narrow phones. */
 #touch .acts { position: absolute; right: calc(var(--in) + env(safe-area-inset-right)); bottom: calc(var(--in) + env(safe-area-inset-bottom)); zoom: var(--k); pointer-events: none; }
-#touch .grapple, #touch .slice { width: 92px; height: 92px; } #touch .jump, #touch .drop { width: 68px; height: 68px; }
-#touch .grapple { right: 0px; bottom: 100px; } #touch .slice { right: 0px; bottom: 0px; } #touch .jump { right: 100px; bottom: 96px; } #touch .drop { right: 100px; bottom: 4px; }
+#touch .acts .thumb { width: 80px; height: 80px; }
+#touch .grapple { right: 0; bottom: 88px; } #touch .slice { right: 0; bottom: 0; } #touch .jump { right: 88px; bottom: 88px; } #touch .drop { right: 88px; bottom: 0; }
 #touch .stop { width: 48px; height: 48px; padding: 0; border: 0; background: none; right: calc(10px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); }
 #touch .carve { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
 #touch .rim { fill: var(--navy); fill-opacity: .74; stroke: var(--rim); stroke-width: 6; stroke-linejoin: round; } #touch .well { fill: none; stroke: var(--navy); stroke-width: 2.5; stroke-linejoin: round; }
@@ -31,3 +31,6 @@
 /* The words on a hit stay clear of the gas bar, which is at the top here. */
 @media (max-width: 760px) and (max-aspect-ratio: 1) { .touch #shout { top: 190px; } .touch #cutword { top: 180px; --u: clamp(.5px, .18vw, 1.1px); } }
 @media (max-height: 560px) and (min-aspect-ratio: 1) { .touch #cutword, .touch #shout { top: 46px; } }
+/* and the bonuses share a line, so they stay above the buttons */
+.touch #cutword .under { white-space: nowrap; } .touch #cutword .bonuses { flex-flow: row wrap; justify-content: center; gap: 0 12px; width: min(420px, 94vw); margin-inline: auto; font-size: 14px; } .touch #cutword .bonuses .big { font-size: 15px; } .touch #cutword .bonuses span { white-space: nowrap; }
+@media (max-width: 760px) and (max-aspect-ratio: 1) and (max-height: 600px) { .touch #cutword { top: 156px; } }

@@ -19,4 +19,4 @@ body.teaching #hint p { margin: 4px 0 0; color: var(--text); font-size: 21px; } 
 .touch.teaching #hint kbd { background: #14263d; color: var(--rim); box-shadow: 0 0 0 2px var(--rim); border-radius: 6px; } /* like the buttons they name, and not like something to press here */
 #touch .extra.on { background: var(--ember); color: var(--navy); }
 @media (max-height: 560px) and (min-aspect-ratio: 1) { .touch.teaching #hint { top: 56px; max-width: calc(100vw - 40px); font-size: 16px; } .touch.teaching #hint div, .touch.teaching #hint > b { display: inline; } .touch.teaching #hint > b { margin-left: 10px; } .touch.teaching #hint.passed div { display: block; } }
-@media (max-width: 760px) and (max-aspect-ratio: 1) { .touch .for-taught h2 { margin-left: 0; zoom: .84; } .touch .for-taught p { margin-left: 0; } } .touch .for-taught p { font-size: max(21px, 16px / var(--zoom, 1)); }
+@media (max-width: 760px) and (max-aspect-ratio: 1) { .touch .for-taught .items { translate: -47px 0; } .touch .for-taught h2 { margin-left: 0; zoom: .84; } .touch .for-taught p { margin-left: 0; } } .touch .for-taught p { font-size: max(21px, 16px / var(--zoom, 1)); }
