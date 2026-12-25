@@ -7,8 +7,8 @@ import { TICK } from './config.js';
 import { fire } from './art/town.js';
 
 export const SHOT = {
-  giant: [-1.9, 47.2, -0.5], hero: [-5.73, 13.98, 51.47], turn: -1.28, dive: -0.55, side: 1, tilt: -0.5, pitch: 0, vel: [16, -8, -14], hook: [-0.25, -0.2, 0.27], // where each stands and faces, and where in the neck the hook bites
-  eye: [-6.2, 13, 55.2], to: [-5.45, 15.35, 46], fov: 55, beat: 1,
+  giant: [-1.9, 47.2, -0.5], hero: [-5.73, 13.98, 51.47], turn: -1.28, dive: -0.55, side: 1, tilt: -1, pitch: 0, vel: [16, -8, -14], hook: [-0.25, -0.2, 0.27], // where each stands and faces, and where in the neck the hook bites
+  eye: [-6.2, 13, 55.2], to: [-5.45, 15.35, 46], fov: 55, beat: 1, size: 1.3,
 };
 const at = (a) => V(...a);
 
@@ -28,7 +28,7 @@ export class MenuScene {
     const p = this.game.player, t = this.giant, s = this.shot;
     p.slashSide = p.slice.side = s.side; p.slice.tilt = s.tilt; p.slice.pitch = s.pitch; p.slice.cross = 0; p.slice.was = { ...p.slice, was: null }; p.slashTarget = null; p.pos.copy(at(s.hero)); p.prevPos.copy(p.pos); p.prevRot.copy(p.rot); p.vel.copy(at(s.vel));
     const bite = t.out(t.local.nape.clone().add(at(s.hook)));
-    Object.assign(p.hooks[0], { state: 'attached', target: bite, normal: V(0, 0, 1).applyAxisAngle(V(0, 1, 0), s.giant[2]), length: p.pos.distanceTo(bite), max: 20, current: 10, titan: null });
+    Object.assign(p.hooks[0], { state: 'attached', target: bite, turn: null, size: s.size, length: p.pos.distanceTo(bite), max: 20, current: 10, titan: null });
   }
   // The models are run until they settle into the pose, and after that only the camera is set, so it fits a window that changes size.
   frame(view) {
@@ -41,8 +41,8 @@ export class MenuScene {
   apply(c) {
     const s = this.shot, a = c.aspect; c.position.copy(at(s.eye)); c.lookAt(at(s.to)); c.fov = s.fov;
     const slide = (a < 1.6 ? 1.6 - a : 0.69 * (1.6 - a)) - 0.19; // half heights to slide the frame by, so you and the giant stay right of the buttons in any window
-    const tall = clamp01((1.25 - a) / 0.35); c.fov += tall * 22; // a tall window puts you both under the buttons
-    c.setViewOffset(a, 1, slide / 2 * (1 - tall * 0.55), -0.31 * tall, a, 1); c.updateMatrixWorld();
+    const tall = clamp01((1.25 - a) / 0.35); c.fov += tall * 45; // a tall window puts you both under the buttons
+    c.setViewOffset(a, 1, slide / 2 * (1 - tall * 0.55), -0.332 * tall, a, 1); c.updateMatrixWorld();
   }
   leave(c) { fire.at = null; c.clearViewOffset(); }
 }

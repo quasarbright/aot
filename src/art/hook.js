@@ -28,9 +28,9 @@ export const ringAt = (h) => (h.state === 'attached' && h.turn ? h.target.clone(
 export class Hook {
   constructor(scene) { shape = shape || build(); this.mesh = new THREE.Mesh(shape, poly({ rim: 0.6 })); this.mesh.castShadow = true; this.mesh.visible = false; scene.add(this.mesh); this.rope = V(); }
   // `end` is where the rope has got to and `d` the way it flies. Once in, it stays exactly as it went in (`h.turn`), with its nose
-  // in the surface. It's drawn bigger from far away so you can follow it. Returns where the rope goes through its ring.
+  // in the surface. It's drawn bigger from far away so you can follow it, or at `h.size`. Returns where the rope goes through its ring.
   place(end, d, h, eye) {
-    const m = this.mesh, size = Math.min(2.6, Math.max(NEAR, end.distanceTo(eye) * 0.055)), stuck = h.state === 'attached' && h.turn; m.visible = true; m.scale.setScalar(size);
+    const m = this.mesh, size = h.size || Math.min(2.6, Math.max(NEAR, end.distanceTo(eye) * 0.055)), stuck = h.state === 'attached' && h.turn; m.visible = true; m.scale.setScalar(size);
     if (stuck) m.quaternion.copy(h.turn).multiply(ROUND); else m.quaternion.copy(lookRotation(d)).multiply(ROUND);
     m.position.copy(end).addScaledVector(V(0, 0, 1).applyQuaternion(m.quaternion), -SINK * size); return this.rope.set(0, 0, RING).multiplyScalar(size).applyQuaternion(m.quaternion).add(m.position);
   }
