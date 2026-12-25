@@ -129,7 +129,7 @@ function jaw(look) {
   frost(low, look, rng(3), () => true); frost(up, look, rng(4), () => true);
   const teeth = (k, y, dy, n) => { for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n - 0.5) * 2.1; k.shard(V(Math.sin(a) * fw * 0.86, y, -Math.cos(a) * fd * 0.86), V(0, dy, 0), 0.24 + (i % 2) * 0.12, 0.085, w, C.snow.clone().multiplyScalar(1.05)); } };
   teeth(L, 0.4, 1, 7); teeth(U, 0.56, -1, 8);
-  const hole = new Skin(['a']); maker(hole, rand).slab([[V(0, 0, 0), fw * 0.84, fd * 0.84, w], [V(0, 1, 0), fw * 0.84, fd * 0.84, w]], { n: 8, turn: 0.5, rough: 0, color: C.glow.clone().multiplyScalar(2.4) });
+  const hole = new Skin(['a']); maker(hole, rand).slab([[V(0, 0, -fd * 0.2), fw * 0.84, fd * 0.64, w], [V(0, 1, -fd * 0.2), fw * 0.84, fd * 0.64, w]], { n: 8, turn: 0.5, rough: 0, color: C.glow.clone().multiplyScalar(2.4) });
   return { low: low.geometry(), up: up.geometry(), hole: hole.geometry() };
 }
 // Two big slots of light under the brow. Once cut they're dark, with a gash across both and tears frozen down the cheeks.
