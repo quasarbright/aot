@@ -1,5 +1,6 @@
 /* The tutorial's own words: the lesson at the top, the double tap keys above the gas bar. */
 body.teaching:not(.touch) #hint { top: 22px; } body.teaching #hint { max-width: min(860px, calc(100vw - 48px)); text-wrap: balance; line-height: 1.5; }
+body.teaching #hud:has(#shout.on) #hint { opacity: 0; } /* the game's own shout gets the space to itself */
 body.teaching #hint > b { display: block; color: var(--ember); }
 body.teaching #hint small { display: block; margin-top: 6px; font-size: 16px; } body.teaching #hint small kbd { margin: 0 5px; }
 body.teaching #hint.passed { color: var(--ember); font-size: 28px; }
