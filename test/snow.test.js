@@ -45,3 +45,7 @@ test('A crack in the rocks on the wall never holds you: steering always gets you
     run(g, 150, () => { if (p.pos.distanceTo(from) > 1) { from = p.pos.clone(); still = 0; } else if (!p.grounded && p.wall === 0) most = Math.max(most, ++still); return { y: 1, look }; }); assert.ok(most < 50, `${at.toArray()} facing ${a}: held for ${most / 50} s`);
   }
 });
+test('The great hall’s tower holds you up on its snow, and the posts on the jetties are solid', () => {
+  const down = V(0, -1, 0); for (const c of city.extras.filter((c) => c.kind === 'stave')) { const snow = c.y1 + 0.22 + c.roof * (1.3 + 0.5) / (c.w / 2 + 1.3), hit = city.world.raycast(V(c.x + c.w / 2 - 0.5, c.y1 + c.roof, c.z), down, 60); assert.ok(Math.abs(c.y1 + c.roof - hit.dist - snow) < 0.1, `tier ${c.tier}: ${(c.y1 + c.roof - hit.dist - snow).toFixed(2)} m off`); }
+  for (const c of city.extras.filter((c) => c.kind === 'jetty')) { const u = 1 - c.w / 2, v = c.d / 2 + 0.1, at = V(c.x + c.ax.x * u + c.az.x * v, 10, c.z + c.ax.z * u + c.az.z * v); assert.ok(Math.abs(10 - city.world.raycast(at, down, 20).dist - (c.y1 + 1.85)) < 0.05); }
+});
