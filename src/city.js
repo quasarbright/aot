@@ -1,10 +1,10 @@
 // The town as solid shapes: longhouses, watch fires, ships, pines and the great wall, plus the streets giants walk.
 // Where things stand is in layout.js. What they look like is up to art/town.js.
 import { V } from './math.js';
-import { World, prism } from './world.js';
-import { RING, CAVES, CAVE, CRAGS, SEAGATE, layTown, streetNodes } from './layout.js';
+import { World, prism, hull } from './world.js';
+import { RING, CAVES, CAVE, CRAGS, SEAGATE, WALL_HEIGHT, WALL_THICK, STAKES, INWARD, joint, crags, mouth, layTown, streetNodes } from './layout.js';
 
-export const WALL_HEIGHT = 50, WALL_THICK = 10;
+export { WALL_HEIGHT, WALL_THICK };
 
 export function buildCity() {
   const { houses, extras, pines } = layTown();
@@ -16,19 +16,23 @@ export function buildCity() {
     let last = -3; for (const [x, z] of CAVES) {
       const u = (x - ax) * dx + (z - az) * dz, off = (z - az) * dx - (x - ax) * dz; if (u < 0 || u > l || Math.abs(off) > 24 || u < 12) continue;
       const { half, high, deep } = CAVE; part(last, u - half); part(u - half, u + half, { y0: high }); part(u - half, u + half, { y1: high }, deep / 2, WALL_THICK - deep); last = u + half;
-      for (const k of [-1, 1]) part(u + k * 10.3 - 2, u + k * 10.3 + 2, { y1: 15 }, -T - 0.6, 1.2); // the frame of ice that bulges out on both sides
+      const frame = mouth(V(ax + dx * u - dz * T, 0, az + dz * u + dx * T), INWARD[i]).slice(0, 3); for (let k = 1; k < 9; k++) wall.push(hull(frame.flatMap((f) => [f[k - 1], f[k]]), { kind: 'wall' })); // the frame of ice that bulges out all round it
       spawns.push(Object.assign(V(ax + dx * u - dz * (T - 3), 0, az + dz * u + dx * (T - 3)), { yaw: Math.atan2(dz, -dx) })); // just inside, facing out
     }
     part(last, l + 3);
-    for (const [side, u, w] of CRAGS) if (side === i) { if (i === SEAGATE) { for (const k of [-1, 1]) part(u + k * 15.6 - 4.6, u + k * 15.6 + 4.6, { kind: 'crag', y1: WALL_HEIGHT + 9 }, -0.5, WALL_THICK + 1); part(u - 11, u + 11, { kind: 'crag', y1: WALL_HEIGHT + 1.6 }, -0.6, WALL_THICK + 1.2); } else part(u - w * 0.36, u + w * 0.36, { kind: 'crag', y1: WALL_HEIGHT + 9 }); }
+    for (const [side, u] of CRAGS) if (side === i && i === SEAGATE) { for (const k of [-1, 1]) part(u + k * 15.6 - 4.6, u + k * 15.6 + 4.6, { kind: 'crag', y1: WALL_HEIGHT + 9 }, -0.5, WALL_THICK + 1); part(u - 11, u + 11, { kind: 'crag', y1: WALL_HEIGHT + 1.6 }, -0.6, WALL_THICK + 1.2); }
   });
+  // Rock that broke through, slice by slice, and the thick round posts at the corners. Nothing you can see up there is hollow.
+  for (const { rows } of crags()) for (let i = 1; i < rows.length; i++) wall.push(hull([...rows[i - 1], ...rows[i]], { kind: 'crag' }));
+  RING.forEach((_, i) => { for (const [o, r, tip] of [[WALL_THICK / 2 - 1.6, 3.6, 0], [-WALL_THICK / 2 + 1.2, 3.8, 6]]) { const c = joint(i, o), at = (k, y) => V(c.x + Math.cos(k / 9 * 6.283) * r, y, c.z - Math.sin(k / 9 * 6.283) * r), rim = Array.from({ length: 9 }, (_, k) => k); wall.push(hull([...rim.flatMap((k) => [at(k, 0), at(k, WALL_HEIGHT - (tip ? 0.5 : 0))]), ...(tip ? [c.clone().setY(WALL_HEIGHT + tip)] : [])], { kind: 'wall' })); } });
 
   // The gate in the south wall stands out a little: the leaves, the two great posts and the beam over them.
   const gate = [{ x: 0, z: 204.2, w: 20, d: 1.8, y1: 32 }, { x: -11.9, z: 203.2, w: 3.4, d: 3.6, y1: 39.8 }, { x: 11.9, z: 203.2, w: 3.4, d: 3.6, y1: 39.8 }, { x: 0, z: 203.3, w: 28, d: 3.6, y0: 33, y1: 36 }].map((c) => prism({ kind: 'gate', yaw: 0, tint: 0.5, ...c }));
+  for (const e of [-1, 1]) gate.push(hull([[15, 33.9], [0, 45.8]].flatMap(([x, y]) => [204, 200].flatMap((z) => [V(e * x, y, z), V(e * x, y - 0.9, z)])), { kind: 'gate' })); // the hood over it
 
   // The world ends just past the wall's edge and well above it.
   const edges = RING.map(([ax, az], i) => { const [bx, bz] = RING[(i + 1) % RING.length], l = Math.hypot(bx - ax, bz - az); return { ax, az, nx: -(bz - az) / l, nz: (bx - ax) / l }; });
-  const limit = -WALL_THICK / 2 + 0.6;
+  const limit = -WALL_THICK / 2 + STAKES; // along the stakes on the wall's outer edge
   const bounds = (pos, vel) => {
     for (const { ax, az, nx, nz } of edges) {
       const d = nx * (pos.x - ax) + nz * (pos.z - az) - limit;

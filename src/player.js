@@ -33,8 +33,8 @@ export function biteTurn(normal, came) {
   const into = normal.clone().negate(), way = dir(came), off = angle(into, way); return lookRotation(off > 35 ? rotateTowards(into, way, THREE.MathUtils.degToRad(35)) : way);
 }
 // The spot where you hang from a hook, with the hook off to the side of the hand that's on it, or null on top of something, where you'd stand.
-function restAt(h, pos) {
-  const n = h.normal; if (!n || n.y > 0.6 && !h.giant) return null; if (n.y < -0.6) return h.target.clone().add(V(0, -REST.under, 0));
+function restAt(h, pos, ahead) {
+  const n = h.normal; if (!n || n.y > 0.6 && !h.giant) return null; if (n.y < -0.6) return h.target.clone().addScaledVector(rightOf(dir(flat(ahead))), REST.side / 2).add(V(0, -REST.under, 0));
   const out = dir(flat(n.y > 0.6 ? pos.clone().sub(h.target) : n)); return h.target.clone().addScaledVector(out, REST.out).addScaledVector(rightOf(out), -REST.side).add(V(0, -REST.down, 0));
 }
 
@@ -61,7 +61,7 @@ export class Player {
     this.rest = this.hang = this.wallRun = this.flip = this.kick = this.wallUsed = this.leftWall = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
     this.primed = this.charged = this.heavy = false; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.jumpAgain = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false]; this.heldSlash = false; this.cutHands = [false, false];
-    this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
+    this.wedged = 0; this.hopped = -9; this.stoodAt = V(0, -99, 0); this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
   }
 
@@ -280,7 +280,7 @@ export class Player {
   checkRest() {
     const h = this.hooks[0], out = this.rest;
     if (!this.hooked || this.grounded || this.takeOff && this.height < 1.6 || this.burst || this.evade || this.wallRun || this.flip) { this.rest = null; if (out) this.perched = false; return; }
-    const at = restAt(h, this.pos); if (!at) { this.rest = null; return; }
+    const at = restAt(h, this.pos, this.forward); if (!at) { this.rest = null; return; }
     const v = this.vel.clone().sub(h.drift), d = at.distanceTo(this.pos), speed = v.length();
     if (!out) { // a movement key means you're on your way somewhere, and a giant's body is something you fly up to and cut
       if (!this.input.reel || d > REST.reach || d > Math.max(REST.near, speed / REST.pull) || (this.moving || h.giant) && (speed > REST.slow || d > REST.near)) return;
@@ -598,9 +598,13 @@ export class Player {
   // The movement keys push where you're looking, less the closer you are to top speed that way.
   airKeys(share) {
     const { input } = this; if (!FEEL.control || (!input.x && !input.y)) return;
-    const look = dir(flat(input.look)), want = dir(look.multiplyScalar(input.y).addScaledVector(rightOf(look), input.x));
+    const look = dir(flat(input.look)), want = dir(look.clone().multiplyScalar(input.y).addScaledVector(rightOf(look), input.x));
     this.push(want, AIR.push * share * FEEL.control * clamp01(1.25 - this.vel.dot(want) / (0.8 * LIMIT.horizontal)));
   }
+
+  // Caught in a crack in the rock with nothing to stand on: a small hop the way you're steering, so nothing ever holds you there.
+  // If you're steering into the rock, the next hop is higher and back toward the town.
+  hopOut() { const l = dir(flat(this.input.look)), way = dir(l.clone().multiplyScalar(this.input.y).addScaledVector(rightOf(l), this.input.x)); const again = this.time - this.hopped < 1.5; if (again) way.copy(dir(flat(this.pos)).negate()); this.vel.copy(way.multiplyScalar(6)).setY(again ? 10 : 7); this.hopped = this.time; this.wedged = 0; }
 
   // In the air without a hook. The keys bend your path and push you, and never slow you down unless you pull back.
   // It only pushes up to `AIR.top`, so the hooks are what's fast. Just off a hook it still helps at speed.
@@ -654,7 +658,8 @@ export class Player {
   afterStep() {
     if (this.grounded && this.wall === WALL.none) this.runOnGround();
     if (this.wall === WALL.none) {
-      if (this.steering) this.airPush();
+      if (this.steering && !this.burst && this.pos.distanceTo(this.stoodAt) < 0.3) this.wedged += this.dt; else { this.wedged = 0; this.stoodAt.copy(this.pos); } // by where she is, as her speed still reads as falling
+      if (this.wedged > 0.3) this.hopOut(); else if (this.steering) this.airPush();
       if (this.hooked) this.hookForces();
     }
     this.tickBurst(); if (this.wallRun || this.flip || this.kick) this.dash = null;

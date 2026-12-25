@@ -46,9 +46,9 @@ export const RUNWALL = {
 export const KNEE = { start: 19, end: 11.5, steer: 85, brake: 3, coast: 0.8 }; // landing this fast slides you on your knees down to a run. Keys turn it up to `steer` degrees a second, holding back brakes, holding on along it goes a little further
 
 export const HOOK = { speed: 250 };
-// Reeled all the way in you come to rest: hips this far `out` from the wall and this far `down` from the hook and to the `side` of it, so it's never by her head, or this far `under` a beam.
+// Reeled all the way in you come to rest: hips this far `out` from the wall and this far `down` from the hook and to the `side` of it, so she hangs under it by a straight arm and it's never by her head, or this far `under` a beam.
 // `pull` is how firmly (1/s). It takes hold at the distance it needs to stop you, never further than `reach`, and with a key held or on a giant only when you're `slow` and `near`.
-export const REST = { out: 0.78, down: 0.68, side: 0.58, under: 1.05, pull: 14, reach: 4.5, near: 1.4, slow: 6, turn: 14 };
+export const REST = { out: 0.42, down: 1.05, side: 0.31, under: 1.24, pull: 14, reach: 4.5, near: 1.4, slow: 6, turn: 14 };
 // Hooks snap a little: to the neck, or else to any part of a giant, when you aim this many degrees off it, and no more than this many meters. With a building in reach under the crosshair, the `wall` pair is used for the body. `keep` holds on a bit longer so it doesn't flicker.
 export const SNAP = { neck: 4, neckMost: 2.2, body: 3, bodyMost: 1.5, wall: 1.5, wallMost: 0.5, keep: 1.35 };
 
