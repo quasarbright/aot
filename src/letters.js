@@ -18,19 +18,32 @@ const SHAPES = {
   T: [72, 'M0 0L72 0L66 26L49 26L49 100L23 100L23 26L6 26Z'],
 };
 export const LETTERS = Object.keys(SHAPES);
-const GAP = 10, SPACE = 34, PAD = 26, TOP = 58, END = 42; // the slice runs from TOP on the left to END on the right
+const GAP = 10, SPACE = 34, PAD = 30, TOP = 58, END = 42; // the slice runs from TOP on the left to END on the right
+const TUCK = { LT: -22, HA: -4, TT: -8, TE: -4 }; // pairs that would leave a hole between them
 let made = 0;
-// A word as SVG. Every letter is its own group so it can break off. With `slice` the word is drawn as two
-// halves that can slide apart along one slanted cut.
-export function word(text, slice = false) {
-  let x = 0; const letters = [];
-  for (const c of text.toUpperCase()) { if (c === ' ') { x += SPACE; continue; } const [w, d] = SHAPES[c]; letters.push({ x, w, d }); x += w + GAP; }
-  const wide = x - GAP, id = `word${++made}`, at = (px) => TOP + (END - TOP) * px / wide;
-  const facets = ({ w }) => `<path class="lit" d="M-2-2H${w + 2}L${w * 0.35} 46L-2 58Z"/><path class="deep" d="M${w + 2} 44V102H${w * 0.2}Z"/>`;
-  const draw = (l, i) => `<g transform="translate(${l.x})"><g class="letter" style="--i:${i};--k:${((i * 7) % 5) - 2}"><path class="edge" d="${l.d}"/><path class="ice" d="${l.d}"/><g clip-path="url(#${id}-${i})">${facets(l)}</g></g></g>`;
-  const all = letters.map(draw).join(''), half = (n, y) => `<clipPath id="${id}-${n}"><path d="M-400 ${y}H${wide + 400}V${at(wide + 400)}L-400 ${at(-400)}Z"/></clipPath>`;
-  const defs = letters.map((l, i) => `<clipPath id="${id}-${i}"><path clip-rule="evenodd" d="${l.d}"/></clipPath>`).join('') + (slice ? half('up', -400) + half('low', 900) : '');
-  const mid = wide / 2, body = slice ? `<g class="half up"><g clip-path="url(#${id}-up)">${all}</g></g><g class="half low"><g clip-path="url(#${id}-low)">${all}</g></g><path class="cut" d="M-60 ${at(-60)}L${mid} ${at(mid) - 2.4}L${wide + 60} ${at(wide + 60)}L${mid} ${at(mid) + 2.4}Z"/>` : all;
-  const w = wide + PAD * 2, h = 100 + PAD * 2;
-  return `<svg class="word" viewBox="${-PAD} ${-PAD} ${w} ${h}" style="--wide:${(w / h).toFixed(3)}" role="img" aria-label="${text}"><defs>${defs}</defs><g class="lean">${body}</g></svg>`;
+// A letter's box broken into pieces round an off-center point, as outlines.
+function pieces(w, i) {
+  const s = (n) => ((Math.sin(i * 12.9 + n * 78.2) * 43758.5) % 1 + 1) % 1, a = -14, b = w + 14, c = [w * (0.35 + 0.3 * s(1)), 34 + 34 * s(2)];
+  const rim = [[a, -14], [w * (0.3 + 0.4 * s(3)), -14], [b, -14], [b, 30 + 40 * s(4)], [b, 114], [w * (0.3 + 0.4 * s(5)), 114], [a, 114], [a, 30 + 40 * s(6)]];
+  const cuts = [[0, 1, 2], [2, 3], [3, 4, 5], [5, 6, 7], [7, 0]].map((g, k, all) => [...g, all[(k + 1) % 5][0]]);
+  return cuts.map((g) => { const at = [...new Set(g)].map((n) => rim[n]), x = at.reduce((t, p) => t + p[0], 0) / at.length - c[0], y = at.reduce((t, p) => t + p[1], 0) / at.length - c[1], l = Math.hypot(x, y); return { d: `M${[c, ...at].map((p) => p.map((n) => n.toFixed(1)).join(' ')).join('L')}Z`, x: x / l, y: y / l }; });
+}
+// A word as SVG: a pale rim, a dark outline, then the ice. Every letter is its own group so it can fall off.
+// `style` 'sliced' draws two halves that can slide apart along one slanted cut. 'broken' stands the letters on
+// a thick dark block and cracks them into shards with ember light underneath.
+export function word(text, style = '') {
+  let x = 0, was = ''; const letters = [], broken = style === 'broken';
+  for (const c of text.toUpperCase()) { if (c === ' ') { x += SPACE; was = ''; continue; } const [w, d] = SHAPES[c]; x += TUCK[was + c] || 0; letters.push({ x, w, d }); x += w + GAP; was = c; }
+  const wide = x - GAP, id = `word${++made}`, at = (px) => TOP + (END - TOP) * px / wide, clips = [];
+  const clip = (d, name = `${id}-${clips.length}`) => { clips.push(`<clipPath id="${name}"><path clip-rule="evenodd" d="${d}"/></clipPath>`); return `clip-path="url(#${name})"`; };
+  const deep = broken ? [[-8, 16], [-6, 12], [-4, 8], [-2, 4], [0, 0]] : [[0, 0]];
+  const layer = (name, draw) => `<g class="${name}">${letters.map((l, i) => `<g transform="translate(${l.x})"><g class="letter" style="--i:${i};--k:${((i * 7) % 5) - 2}">${draw(l, i)}</g></g>`).join('')}</g>`;
+  const outline = (l) => deep.map(([a, b]) => `<path d="${l.d}" transform="translate(${a} ${b})"/>`).join('');
+  const ice = ({ w, d }, shape) => `<g ${shape}><path class="ice" d="${d}"/><path class="mid" d="M${w + 2}-2V102H${w * 0.3}L${w * 0.62} 40Z"/><path class="deep" d="M-2 80L${w + 2} 58V102H-2Z"/><path class="lit" d="M-2-2H${w + 2}V16L-2 30Z"/></g>`;
+  const face = (l, i) => { const shape = clip(l.d); return broken ? `<path class="glow" d="${l.d}"/>${pieces(l.w, i).map((p) => `<g class="shard" style="--x:${p.x.toFixed(2)};--y:${p.y.toFixed(2)}" ><g ${clip(p.d)}>${ice(l, shape)}</g></g>`).join('')}` : ice(l, shape); };
+  const all = layer('rim', outline) + layer('edge', outline) + layer('face', face);
+  const line = `<path class="cut" d="M-34 ${at(-34)}L${wide / 2} ${at(wide / 2) - 5}L${wide + 34} ${at(wide + 34)}L${wide / 2} ${at(wide / 2) + 5}Z"/>`;
+  const half = (name, y) => `<g class="half ${name}"><g ${clip(`M-400 ${y}H${wide + 400}V${at(wide + 400)}L-400 ${at(-400)}Z`)}>${all}${line}</g></g>`;
+  const body = style === 'sliced' ? half('low', 900) + half('up', -400) : all, w = wide + PAD * 2, h = 100 + PAD * 2;
+  return `<svg class="word" viewBox="${-PAD} ${-PAD} ${w} ${h}" style="--wide:${(w / h).toFixed(3)}" role="img" aria-label="${text}"><defs>${clips.join('')}</defs><g class="lean">${body}</g></svg>`;
 }

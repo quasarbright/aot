@@ -13,3 +13,6 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Hook the titan itself.** Hooks ride along with whatever they bit.
 - **Carry a readied slash.** Holding it costs nothing, so ready it early.
 - **Hook reach grows with speed.** Half of your forward speed is added to the 70 meters.
+- **Run the wall.** Hold a key toward a wall as you skim it and you run along it, keeping your speed. Space throws you off, with a little more.
+- **Climb, then backflip.** Hit a wall head-on with W held and you run up it. Pull back and press Space to flip away over whatever was behind you. You get one climb of a wall until you land, hook on, or use another one.
+- **Slide out.** Landing fast puts you on your knees, still quick. Jump or hook out of the slide to keep the speed.

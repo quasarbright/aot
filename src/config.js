@@ -30,6 +30,16 @@ export const FEEL = { ...FEELS[2] };
 export const EASE = { time: 0.3, from: 0.45 };  // a softer reel also starts gently: this share of the pull at first, all of it after `time`
 export const AIR = { push: 11, brake: 0.3, steer: 1, free: 0.5 }; // keys while gassing on a hook: extra push, how much of the pull S takes off, how much wider A and D bend the path, and the share of the push without a hook
 
+// Wall running, wall jumps and the knee slide. These are ours: the reference has only a plain wall slide.
+export const RUNWALL = {
+  start: 8, stop: 5, reach: 1, gap: 0.5, minHeight: 1.6, away: 0.35, // how fast to catch a wall, and `away` is how far off it you may steer
+  steep: 1.2, // you run up when you hit it more head-on than this, along it otherwise
+  keep: 0.97, drag: 0.996, cruise: 12, pop: 2.5, light: 0.1, heavy: 0.9, time: 1.8, // along: most of your speed kept, gravity light at first
+  lift: 0.45, hop: 7, climb: 18, climbGravity: 1.25, vault: 5, // up: your speed turned into height, then it runs out
+  grace: 0.2, push: 2, off: 9, up: 7.5, hopUp: 8.5, hopOut: 2, flipOut: 10, flipUp: 8.5, flipTime: 0.7, stride: 1.7,
+};
+export const KNEE = { start: 19, end: 11.5, steer: 50 }; // landing this fast slides you on your knees down to a run
+
 export const HOOK = { speed: 250 };
 
 export const BURST = { tank: 100, drain: 110, refill: 75, refillDelay: 1.5, doubleTap: 0.2 };
@@ -49,7 +59,7 @@ export const SLASH = {
 };
 
 // How good a kill was: speed, a clean line, clean timing, and whether the titan knew about you.
-export const RANK = { speed: [17, 50], share: { speed: 0.4, line: 0.25, timing: 0.2, danger: 0.15 }, iced: 0.45, shattered: 0.8, hold: { melted: 0.04, iced: 0.07, shattered: 0.12, cut: 0.025 } };
+export const RANK = { speed: [17, 50], share: { speed: 0.4, line: 0.25, timing: 0.2, danger: 0.15 }, iced: 0.5, shattered: 0.8, hold: { melted: 0.04, iced: 0.07, shattered: 0.12, cut: 0.025 } };
 
 export const CAMERA = {
   fov: 60, fovExtra: 10, near: 3, far: 8, trail: 0.58, offsetX: 0.55, offsetY: 0.4, pitchMax: 80,
@@ -69,4 +79,11 @@ export const TITAN = {
   clutch: 1.2, flail: 7, // after an eye cut: holding its face, then swinging blind
 };
 
-export const SPAWN = { max: 6, maxWait: 80, minWait: 10, killsToMin: 15 };
+// Giants come faster the longer you last. Each list is [seconds into the run, value], straight lines between.
+export const SPAWN = {
+  start: 3, apart: 60, // how many are in town when you begin, and the room between them
+  wait: [[0, 18], [360, 7], [720, 4]], alive: [[0, 4], [360, 8], [600, 10]],
+  few: [[0, 1], [120, 2], [300, 3]], soon: 4, // with fewer than this many left to fight, the next is never further off than `soon`
+  rest: { from: 90, every: 90, time: 20 }, // breathers, when nobody arrives
+  clear: 60, inView: 0.5, far: 100, // never closer than `clear` or in plain view; if every way in is in view, one past `far`
+};

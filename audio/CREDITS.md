@@ -25,4 +25,3 @@ domain, https://creativecommons.org/publicdomain/zero/1.0/), checked on its page
 | bear.wav | Bear Angry Growl | celldroid | https://freesound.org/s/763026/ |
 | beast.wav | Roar (a person's growl, pitched) | waxsocks | https://freesound.org/s/410343/ |
 | camel.wav | G12-05-Camel Grunt | craigsmith | https://freesound.org/s/437937/ |
-| bull.wav | Bovines - Cattle; Loud Bellow from Hereford Bull | TheKingOfGeeks360 | https://freesound.org/s/827111/ |

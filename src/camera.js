@@ -1,11 +1,12 @@
 // The chase camera: over the right shoulder, further back and wider the faster you go.
 import { V, UP, clamp, clamp01, lerp, lerpPerFrame, rightOf, dir, flat, THREE } from './math.js';
 import { TICK, CAMERA, SPEED, LIMIT } from './config.js';
+import { wallLean } from './wallrun.js';
 import { SOLID, HOOKABLE, closestOnSegment } from './world.js';
 
 export class ChaseCamera {
   constructor(world) { this.world = world; this.yaw = 0; this.pitch = 0; this.reset(V()); }
-  reset(pos, yaw = 0, pitch = -0.2) { this.yaw = this.aimYaw = yaw; this.pitch = this.aimPitch = pitch; this.trail = pos.clone(); this.past = []; this.now = { lag: V(), slide: 0, dist: CAMERA.near, fov: CAMERA.fov }; this.was = this.now; this.dist = CAMERA.near; this.fov = CAMERA.fov; this.shake = 0; this.kick = 0; this.eye = null; this.position = pos.clone(); this.target = pos.clone(); }
+  reset(pos, yaw = 0, pitch = -0.2) { this.yaw = this.aimYaw = yaw; this.pitch = this.aimPitch = pitch; this.trail = pos.clone(); this.past = []; this.now = { lag: V(), slide: 0, dist: CAMERA.near, fov: CAMERA.fov, roll: 0, low: 0 }; this.was = this.now; this.dist = CAMERA.near; this.fov = CAMERA.fov; this.shake = 0; this.kick = 0; this.eye = null; this.position = pos.clone(); this.target = pos.clone(); }
   // The mouse turns the aim one physics step at a time. The picture adds whatever moved since, so it never waits.
   turn(dx, dy) { [this.aimYaw, this.aimPitch] = this.turned(dx, dy); this.peek(0, 0); return this.look; }
   peek(dx, dy) { [this.yaw, this.pitch] = this.turned(dx, dy); }
@@ -32,9 +33,11 @@ export class ChaseCamera {
     now.slide = lerp(was.slide, want, lerpPerFrame(want > was.slide ? 0.3 : 0.05, dt)); target.addScaledVector(right, -Math.min(now.slide, 0.75));
     const s = player.speedXZ + Math.abs(player.vel.y) * 0.5, run = SPEED.run, max = LIMIT.horizontal, far = CAMERA.far, near = CAMERA.near;
     let d = s < run ? near : s < max / 3 ? near + (0.75 * far - near) * (s - run) / (max / 3 - run) : 0.75 * far + 0.75 * far / max * (s - max / 3);
-    if (player.grabbed) d = 6.5;
+    if (player.grabbed) d = 6.5; else if (player.wallRun || player.flip || player.grounded && player.sliding) d *= 0.72; // close enough to see it
     now.dist = lerp(was.dist, d, lerpPerFrame(0.08, dt));
     now.fov = lerp(was.fov, CAMERA.fov + CAMERA.fovExtra * clamp01((player.speed - run) / (max / 2 + run)), lerpPerFrame(0.08, dt));
+    // It tips away from a wall you run along, sinks as you slide on your knees, and opens up a little for both.
+    const lean = this.calm ? 0 : wallLean(player); now.roll = lerp(was.roll, lean * 0.12, lerpPerFrame(0.09, dt)); now.low = lerp(was.low, player.grounded && player.sliding ? 0.45 : 0, lerpPerFrame(0.12, dt)); target.y -= now.low; if (!this.calm && (lean || player.sliding && player.grounded)) now.fov = Math.min(CAMERA.fov + CAMERA.fovExtra + 4, now.fov + 0.35);
     now.dist = this.clear(target, look, now.dist); this.eye = this.place(player, target, look, now.dist);
   }
   clear(target, look, dist) { const hit = this.world.raycast(target, look.clone().negate(), dist + 0.3, this.mask ?? HOOKABLE); return hit ? Math.max(0.35, Math.min(dist, hit.dist - 0.3)) : dist; }
@@ -47,12 +50,12 @@ export class ChaseCamera {
   }
   // The picture: between the last two steps, `part` of the way, looking where the mouse points right now.
   draw(player, pos, part, dt) {
-    const look = this.look, { right, base } = this.base(pos, look), { was, now } = this, mix = (k) => lerp(was[k], now[k], part);
+    const look = this.look, { right, base } = this.base(pos, look), { was, now } = this, mix = (k) => lerp(was[k], now[k], part); base.y -= mix('low'); this.roll = mix('roll');
     this.target.copy(base).addScaledVector(was.lag.clone().lerp(now.lag, part), 1).addScaledVector(right, -Math.min(mix('slide'), 0.75));
     this.fov = mix('fov'); this.dist = this.clear(this.target, look, mix('dist')); this.position.copy(this.place(player, this.target, look, this.dist));
     this.kick *= Math.exp(-7 * dt); this.fov -= this.kick;
     this.shake = Math.max(0, this.shake - dt * 2.5);
     if (this.shake > 0) { const t = performance.now() / 1000, a = this.shake * 0.12; this.position.addScaledVector(right, Math.sin(t * 71) * a).addScaledVector(UP, Math.sin(t * 83 + 1) * a); }
   }
-  apply(cam) { cam.position.copy(this.position); cam.rotation.set(this.pitch, this.yaw, 0, 'YXZ'); if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); } }
+  apply(cam) { cam.position.copy(this.position); cam.rotation.set(this.pitch, this.yaw, this.roll || 0, 'YXZ'); if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); } }
 }

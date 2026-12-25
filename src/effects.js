@@ -30,7 +30,7 @@ export class Effects {
   reset() { this.clear(); this.fast = 0; for (const id of ['frost', 'pop']) $(id).getAnimations().forEach((a) => a.cancel()); $('view').getAnimations().forEach((a) => a.cancel()); this.pen.clearRect(0, 0, this.canvas.width, this.canvas.height); }
   // `size` is a kill's rank, or 'cut' for everything smaller.
   hit(kind, size, line, count = 0) {
-    const e = $('cutword'), ms = LENGTH[size]; e.className = ''; e.innerHTML = word(WORDS[kind], size === 'iced');
+    const e = $('cutword'), ms = LENGTH[size]; e.className = ''; e.innerHTML = word(WORDS[kind], { iced: 'sliced', shattered: 'broken' }[size]);
     const small = document.createElement('div'); small.className = 'under'; small.textContent = line;
     if (count > 1) { const x = document.createElement('b'); x.textContent = `x${count}`; small.append(x); }
     e.append(small); void e.offsetWidth; e.style.setProperty('--ms', `${ms}ms`); e.className = `on ${size} ${kind}${this.calm ? ' calm' : ''}`;
@@ -38,7 +38,7 @@ export class Effects {
     $('frost').animate(this.calm ? [{ opacity: 0 }, { opacity: 0.35 * k, offset: 0.2 }, { opacity: 0 }] : [{ opacity: 0, transform: 'scale(1.35)' }, { opacity: 0.9 * k, transform: `scale(${1.22 - 0.22 * k})`, offset: 0.12, easing: 'ease-out' }, { opacity: 0.8 * k, transform: `scale(${1.2 - 0.2 * k})`, offset: 0.5 }, { opacity: 0, transform: 'scale(1.12)' }], { duration: ms * 0.9 });
     if (this.calm) return;
     $('pop').animate([{ opacity: 0.75 * k }, { opacity: 0 }], { duration: 260 + 240 * k, easing: 'ease-out' });
-    if (size !== 'cut') $('view').animate([{ filter: `saturate(${1 + 0.9 * k}) contrast(${1 + 0.28 * k})` }, { filter: 'saturate(1) contrast(1)' }], { duration: 380 + 320 * k, easing: 'ease-out' });
+    if (size !== 'cut') $('view').animate([{ filter: `saturate(${1 - 0.55 * k}) brightness(${1 + 0.12 * k}) contrast(${1 + 0.2 * k})` }, { filter: 'saturate(1) brightness(1) contrast(1)' }], { duration: 380 + 320 * k, easing: 'ease-out' });
   }
   // Thin streaks rushing outward once you're really moving. They fade in slowly, so they never flicker.
   update(speed, dt, on) {

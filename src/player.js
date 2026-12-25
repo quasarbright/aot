@@ -2,13 +2,13 @@
 // The rules and their order follow the reference game step by step, because the order is part of
 // the feel. No drawing here.
 import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards, curve } from './math.js';
-import { TICK, GRAVITY, SPEED, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, CAMERA, FEEL, EASE, AIR } from './config.js';
+import { TICK, GRAVITY, SPEED, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, CAMERA, FEEL, EASE, AIR, KNEE } from './config.js';
 import { SOLID, OBSTACLE, HOOKABLE, TITAN } from './world.js';
+import { tickWallRun } from './wallrun.js';
 
 const forceCurve = curve([[0, 1, 0, 0], [1, 0, -2.423, -2.423]]);
 const sideCurve = curve([[0, 0, 5.106, 5.106], [0.5, 1, 0, 0], [1, 0.5, 0, 0]]);
 const wallStopCurve = curve([[0, 0, 3.203, 3.203], [1, 1, 0, 0]]);
-const wallSlowCurve = curve([[0, 0, 0, 0], [1, 1, 2, 2]]);
 
 export const WALL = { none: 0, run: 1, jump: 2, stop: 3 };
 
@@ -49,7 +49,7 @@ export class Player {
     this.axisX = 0; this.lowPass = 0; this.gasTime = 0;
     this.tank = BURST.tank; this.tankDrain = 0; this.tankWait = 0;
     this.burst = null; this.burstTurn = null; this.burstAnim = 0; this.burstAt = -9; this.tap = { key: null, at: -9 }; this.burstKind = 0;
-    this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.wallEntered = false; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
+    this.wallRun = this.flip = this.kick = this.wallUsed = this.leftWall = null; this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
     this.primed = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false, false]; this.heldSlash = false; this.slashDrops = false;
     this.gas = false; this.grabbed = null; this.dead = false; this.evade = null;
@@ -170,7 +170,7 @@ export class Player {
       const fall = -(this.landVy || 0);
       if (fall > 3) this.emit('land', { fall });
       this.startRunning();
-      if (!this.sliding && !moving && !this.jump && !this.hooked) {
+      if (this.runSpeed < this.slideStart() && !moving && !this.jump && !this.hooked) {
         this.landing = fall > LAND.fallSpeed ? { kind: 'fall', t: 0, end: Infinity } : fall > LAND.hardSpeed ? { kind: 'hard', t: 0, end: LAND.hard } : { kind: 'soft', t: 0, end: LAND.soft };
       }
     }
@@ -189,8 +189,8 @@ export class Player {
     this.runSpeed = this.speedXZ;
     if (this.runSpeed < this.slideStart()) this.runSpeed *= a <= 135 ? 1 - a / 135 : 0;
   }
-  slideStart() { return LIMIT.horizontal * (this.slide === 'front' ? 0.75 : this.slide === 'back' ? 0.5 : 0.625); }
-  slideEnd() { return SPEED.run * (this.slide === 'front' ? 2.5 : this.slide === 'back' ? 2 : 2.25); }
+  slideStart() { return KNEE.start; }
+  slideEnd() { return KNEE.end; }
 
   runOnGround() {
     const { input, dt } = this;
@@ -199,6 +199,8 @@ export class Player {
     const target = moving || this.sliding ? SPEED.run : 0;
     this.sliding = this.sliding ? this.runSpeed > this.slideEnd() : this.runSpeed >= this.slideStart();
     if (wasSliding && !this.sliding) this.slideRise = 0.45;
+    if (!wasSliding && this.sliding) this.emit('slide', { speed: this.runSpeed });
+    if (this.sliding && moving) { const l = dir(flat(input.look)), d = dir(l.clone().multiplyScalar(input.y).addScaledVector(rightOf(l), input.x)); this.landDir = rotateTowards(this.landDir, d, THREE.MathUtils.degToRad(KNEE.steer) * dt); }
     if (this.slideRise > 0) this.slideRise -= dt;
     const slideAnim = this.sliding || this.slideRise > 0;
     let rate = target === 0 ? 0.2 : this.runSpeed >= SPEED.run ? 0.04 : 0.1;
@@ -241,9 +243,8 @@ export class Player {
     const { input, dt } = this;
     const before = this.wall;
     this.wall = this.wallState();
-    if (this.wall === WALL.none) { this.wallEntered = false; this.wallTime = 0; } else if (before === WALL.none) this.wallTime = 0;
+    if (this.wall === WALL.none) this.wallTime = 0; else if (before === WALL.none) this.wallTime = 0;
     if (this.wall !== WALL.none) this.wallTime += dt;
-    if (this.wall === WALL.run && before !== WALL.run) this.emit('wallrun');
 
     // Hanging still against a wall on a cable.
     if (this.hooked && this.stationary && !this.grounded) {
@@ -275,30 +276,16 @@ export class Player {
       if (s.ticks++ >= 28) { this.wallStop = null; return WALL.none; }
       return WALL.stop;
     }
+    if (tickWallRun(this)) return WALL.run;
     if (this.grounded || this.perched) return WALL.none;
     const hit = this.findWall();
     if (!hit || Math.abs(hit.normal.y) > 0.5) return WALL.none;
-    this.wallHit = hit;
-    if (this.wall === WALL.run && input.reelPressed) { this.wallJump = { ticks: 0, wait: 6, up: this.wallUp }; return WALL.jump; }
-    const v = dir(this.vel), a = angle(UP, v);
-    const up = a < 90 ? 1 - ratio(a, 0, 90) : -ratio(a, 90, 135);
-    const fast = ratio(Math.max(Math.abs(this.vel.y) / LIMIT.vertical, this.speedXZ / LIMIT.horizontal), this.wall === WALL.none ? 0.4 : 0.25, 0.75);
-    if (up <= -1 || fast <= 0) return WALL.none;
-    if (!this.wallEntered) {
-      this.wallEntered = true;
-      if (angle(v, hit.normal) >= 160) { this.wallStop = { ticks: 0, from: this.vel.clone().multiplyScalar(0.5), normal: hit.normal.clone() }; this.emit('land', { fall: 12 }); return WALL.stop; }
-    }
-    this.wallUp = up; this.wallNormal = hit.normal;
-    this.wallSide = Math.sign(rightOf(dir(flat(this.vel))).dot(hit.normal)) || 1;
-    const facing = up > 0 ? dir(flat(this.vel)).lerp(dir(flat(hit.normal)).negate(), up) : dir(flat(this.vel));
-    this.face(facing, 5);
-    if (!this.hooked || !input.reel) {
-      this.vel.multiplyScalar(perFrame(0.99 - 0.02 * wallSlowCurve(clamp01(this.wallTime)), dt));
-      const p = hit.point.clone().addScaledVector(hit.normal, 0.3);
-      const k = lerpPerFrame(0.1, dt);
-      this.pos.x = lerp(this.pos.x, p.x, k); this.pos.z = lerp(this.pos.z, p.z, k);
-    }
-    return WALL.run;
+    this.wallHit = hit; this.wallNormal = hit.normal;
+    // Straight into a wall with no key held: you thump against it and hang there a moment.
+    const v = dir(this.vel), hard = Math.max(Math.abs(this.vel.y) / LIMIT.vertical, this.speedXZ / LIMIT.horizontal) > 0.4 && v.y > -0.7;
+    if (!hard || (this.hooked && input.reel) || angle(v, hit.normal) < 160) return WALL.none;
+    this.wallStop = { ticks: 0, from: this.vel.clone().multiplyScalar(0.5), normal: hit.normal.clone() }; this.emit('land', { fall: 12 });
+    return WALL.stop;
   }
 
   // --- gas and bursts -----------------------------------------------------------------------
@@ -676,7 +663,7 @@ export class Player {
   }
   turn() {
     const { input } = this;
-    if (this.locked || this.wall !== WALL.none || this.burst || this.burstTurn) {
+    if (this.locked || this.wall !== WALL.none || this.flip || this.burst || this.burstTurn) {
       if (this.landing) { const f = flat(this.forward); this.face(f, 20); }
       return;
     }
@@ -711,7 +698,7 @@ export class Player {
   grab(by) {
     this.dropHooks(); this.hooks.forEach((h) => { h.state = 'idle'; });
     this.grabbed = by; this.vel.set(0, 0, 0); this.accel.set(0, 0, 0);
-    this.burst = this.burstTurn = this.jump = this.landing = this.wallStop = this.wallJump = null; this.wall = WALL.none; this.primed = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.gas = false; this.tankDrain = 0;
+    this.wallRun = this.flip = this.kick = null; this.burst = this.burstTurn = this.jump = this.landing = this.wallStop = this.wallJump = null; this.wall = WALL.none; this.primed = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.gas = false; this.tankDrain = 0;
     this.emit('grabbed');
   }
   letGo() { this.grabbed = null; this.grounded = false; this.vel.set(0, 0, 0); this.next.copy(this.pos); this.emit('freed'); }

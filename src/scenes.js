@@ -1,4 +1,5 @@
 // Small staged moments in the real game, one link each. gym.html lists them, and a test opens every one.
+import { plainWall } from './wallrun.js';
 import { V } from './math.js';
 const spot = (g, chase, pos, look = 0, pitch = 0) => { g.spawning = false; g.titans.length = 0; g.player.reset(pos); if (chase) chase.reset(g.player.pos, look, pitch); };
 const titan = (g, x, z, yaw = 0, alert = 0) => { const t = g.addTitan(V(x, 0, z), yaw); t.alert = alert; return t; };
@@ -9,6 +10,19 @@ function showOff(g, kind) {
   if (kind === 'eyes') { t.hurtEyes(); g.emit('eyes', { titan: t, point: t.point('eyes'), dir }); } else if (kind === 'knee') { t.hurtKnee('L'); g.emit('knee', { titan: t, point: t.point('calfL'), dir }); } else if (kind === 'evade') { t.hurtHand('R'); g.emit('evade', { titan: t, point: t.hand('R'), dir }); } else {
     g.streak = (g.streak % 4) + 1; t.kill(); t.rank = kind; g.emit('kill', { titan: t, points: { melted: 640, iced: 1080, shattered: 1530 }[kind], rank: kind, streak: g.streak, point: t.point('nape'), dir, speed: 35 }); }
 }
+// The wall run scenes use a long flat wall, wherever this town has one.
+const plain = (g) => (g.city.plain ??= plainWall(g.city));
+const facing = (d) => Math.atan2(-d.x, -d.z);
+function atWall(g, chase, off, y, turn) { const w = plain(g), d = w.along.clone().multiplyScalar(turn).addScaledVector(w.out, -(1 - turn)); spot(g, chase, w.foot.clone().addScaledVector(w.out, off).addScaledVector(w.along, turn ? -9 : 0).setY(y), facing(d), 0.05); }
+function start(g, chase, id) {
+  const w = plain(g), p = g.player; g.drill = 0;
+  if (id === 'wallside') { atWall(g, chase, 2.4, 4, 0.98); p.vel.copy(w.along).multiplyScalar(19).addScaledVector(w.out, -5).setY(4); } else if (id === 'knees') { atWall(g, chase, 5, 7, 1); p.vel.copy(w.along).multiplyScalar(34).setY(-6); } else { atWall(g, chase, 6, 2.5, 0); if (chase) chase.yaw = chase.aimYaw += 0.7; p.vel.copy(w.out).multiplyScalar(-15).setY(4); }
+}
+function drill(g, id) {
+  const n = g.drill = (g.drill || 0) + 1; if (n > 210) start(g, null, id); const w = plain(g), jump = { wallside: 38, wallup: 34, wallflip: 34 }[id], look = id === 'wallside' || id === 'knees' ? w.along : w.out.clone().negate();
+  return { y: id === 'wallflip' && n >= jump ? -1 : 1, x: 0, look: look.clone(), reelPressed: n === jump, reel: n >= jump && n < jump + 4 };
+}
+
 export const SCENES = [
   { id: 'unaware', name: 'Behind a giant that hasn’t noticed you', states: ['idle'], set(g, c) { spot(g, c, V(0, 14, 135), 0, 0); g.player.vel.set(0, 4, -20); titan(g, 0, 95); } },
   { id: 'feel', name: 'Try the reel and air control', feel: true, states: [], set(g, c) { c?.reset(g.player.pos, 0, -0.16); g.spawnIn = 1; } },
@@ -32,5 +46,7 @@ export const SCENES = [
   { id: 'six', name: 'Six giants at once', states: ['idle'], set(g, c) { spot(g, c, V(0, 40, 170), 0, -0.4); for (const [x, z] of [[-9, 120], [9, 112], [0, 100], [-9, 88], [9, 80], [0, 66]]) titan(g, x, z, x); } },
   { id: 'empty', name: 'An empty burst tank in the air', states: [], set(g, c) { spot(g, c, V(0, 45, 170), 0, 0); g.player.tank = 0; } },
   { id: 'gas', name: 'Over a street, to hook and gas', states: [], set(g, c) { spot(g, c, V(0, 22, 170), 0, 0.12); g.player.vel.set(0, 6, -12); } },
-  { id: 'wall', name: 'Flying into a wall run', states: [], set(g, c) { spot(g, c, V(-3, 9, 120), 0.5, 0.1); g.player.vel.set(-22, 6, -34); } },
+  { id: 'wall', name: 'Flying into a wall run', states: [], set(g, c) { atWall(g, c, 5, 5, 0.9); g.player.vel.addScaledVector(plain(g).along, 20).addScaledVector(plain(g).out, -8).setY(4); } },
+  // These four play themselves, over and over.
+  ...[['wallside', 'Wall run along a wall, then jump off'], ['wallup', 'Wall run straight up, then hop'], ['wallflip', 'Wall run straight up, then backflip'], ['knees', 'Knee slide from a fast landing']].map(([id, name]) => ({ id, name, states: [], set(g, c) { start(g, c, id); }, act(g) { return drill(g, id); } })),
 ];
