@@ -11,7 +11,7 @@ export const POSES = {
   standing: {}, running: { runSpeed: 10 }, sliding: { sliding: true }, crouching: { jump: { fired: false } }, 'soft landing': { landing: { kind: 'soft' } }, 'hard landing': { landing: { kind: 'hard' } },
   falling: air, swinging: { ...air, hooked: true }, reeling: { ...air, hooked: true, gas: true }, bursting: { ...air, burst: true }, dodging: { ...air, evade: { t: 0.3 } }, 'wall running': { grounded: false, wall: 1 }, perched: { perched: true }, grabbed: { grabbed: true },
   'wound up': { ...air, primed: true }, 'wound up standing': { heldSlash: true }, 'wound up running': { heldSlash: true, runSpeed: 10 },
-  'running along a wall on the right': { ...air, wall: 1, wallRun: { kind: 'side', side: 1, t: 0.5, n: V(-1, 0, 0) } }, 'running along a wall on the left': { ...air, wall: 1, wallRun: { kind: 'side', side: -1, t: 0.5, n: V(1, 0, 0) } }, 'running up a wall': { ...air, speed: 12, wall: 1, wallRun: { kind: 'up', side: 1, t: 0.5, n: V(0, 0, 1) } },
+  'running along a wall on the right': { ...air, wall: 1, wallRun: { kind: 'side', side: 1, t: 0.5, n: V(-1, 0, 0) }, wallNormal: V(-1, 0, 0) }, 'running along a wall on the left': { ...air, wall: 1, wallRun: { kind: 'side', side: -1, t: 0.5, n: V(1, 0, 0) }, wallNormal: V(1, 0, 0) }, 'running up a wall': { ...air, speed: 12, wall: 1, wallRun: { kind: 'up', side: 1, t: 0.5, n: V(0, 0, 1) }, wallNormal: V(0, 0, 1) },
   'sliding on the knees': { sliding: true, speed: 18, runSpeed: 18 }, 'rising from the slide': { slideRise: 0.2, runSpeed: 11 },
 };
 const inner = (art, v) => { const o = art.pose, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-o.pitch, o.twist, o.roll, 'YXZ')); return v.clone().sub(art.joints.pelvis).applyQuaternion(q.invert()); };

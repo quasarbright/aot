@@ -55,6 +55,7 @@ class Ribbon {
   }
 }
 
+const WOOD = [0xe8bd84, 0xc98d56, 0x8a5a36], BRIGHT = [new THREE.Color(1.3, 1.34, 1.4), new THREE.Color(1, 1.1, 1.25)];
 export class View {
   constructor(canvas, city, { quality = 1 } = {}) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -95,7 +96,7 @@ export class View {
     }
     else if (e.type === 'wallstep' || e.type === 'walljump' || e.type === 'wallrun') { // a boot against timber
       const n = p.wallNormal || UP, hard = e.type === 'wallstep' ? 1 : 3, at = p.pos.clone().addScaledVector(n, -0.42).add(V(0, -0.85, 0));
-      for (let i = 0; i < 3 * hard * w.few; i++) w.chip(at, n.clone().multiplyScalar(1.5 + Math.random() * 3).addScaledVector(rand(), 4), 0.04 + Math.random() * 0.08, { color: [0xd9a56b, 0xf4faff, 0x8a5a36][i % 3], life: 0.6 }); for (let i = 0; i < 2 * hard; i++) this.puffs.add(at, n.clone().multiplyScalar(1.5).addScaledVector(rand(), 2.4), { size: 0.08, grow: 0.3, life: 0.4, color: 0xffffff, alpha: 0.8, puff: true });
+      for (let i = 0; i < 3 * hard * w.few; i++) w.chip(at, n.clone().multiplyScalar(1.5 + Math.random() * 3).addScaledVector(rand(), 4), 0.04 + Math.random() * 0.06, { color: WOOD[i % 3], life: 0.6 }); for (let i = 0; i < hard; i++) this.puffs.add(at, n.clone().multiplyScalar(1.2).addScaledVector(rand(), 2), { size: 0.03, grow: 0.09, life: 0.4, color: 0xffffff, alpha: 0.8, puff: true });
     }
     else if (e.type === 'burst') for (let i = 0; i < 12; i++) this.puffs.add(this.player.gasPoint || p.pos, p.vel.clone().multiplyScalar(0.2).addScaledVector(rand(), 6), { size: 0.08, grow: 0.32, life: 0.45, color: 0xffffff, alpha: 0.92, puff: true });
   }
@@ -129,14 +130,13 @@ export class View {
     const w = this.wounds, few = w.few, rand = (k) => V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(k), r = p.wallRun, often = (rate) => Math.random() < rate * few * dt;
     if (r && r.kind === 'side') {
       const hand = this.player.hands[r.side > 0 ? 1 : 0].clone(); hand.addScaledVector(r.n, -hand.clone().sub(p.pos).dot(r.n) - 0.46);
-      if (often(34)) w.chip(hand, r.n.clone().multiplyScalar(1.5 + Math.random() * 2.5).addScaledVector(p.vel, 0.35).add(rand(3)).add(V(0, 1.5, 0)), 0.04 + Math.random() * 0.07, { color: [0xd9a56b, 0xb67c4a, 0xf4faff][Math.floor(Math.random() * 3)], life: 0.5 + Math.random() * 0.5 });
-      if (often(16)) this.puffs.add(hand, r.n.clone().multiplyScalar(1.2).addScaledVector(p.vel, 0.25).add(rand(1.5)), { size: 0.05, grow: 0.24, life: 0.45, color: 0xffffff, alpha: 0.75, puff: true });
+      for (let n = 75 * few * dt + Math.random(); n > 1; n--) w.chip(hand, r.n.clone().multiplyScalar(1 + Math.random() * 3).addScaledVector(p.vel, 0.25 + Math.random() * 0.3).add(rand(3)).add(V(0, 1.5, 0)), 0.035 + Math.random() * 0.05, { color: WOOD[Math.floor(Math.random() * 3)], life: 0.4 + Math.random() * 0.4 });
     }
     if (p.grounded && p.sliding) {
       // Two wings of snow, one off each side, that start at the front boot, rise and fall behind.
       const d = dir(flat(p.vel)), s = V(-d.z, 0, d.x), at = p.pos.clone().add(V(0, -0.95, 0)), k = clamp01(p.runSpeed / 22), wing = (u, e, v) => [at.clone().addScaledVector(d, 0.75 - 0.9 * u).addScaledVector(s, e * (0.12 + 0.2 * u)), s.clone().multiplyScalar(e * (2.2 + 3.6 * v) * k).addScaledVector(d, p.runSpeed * (0.72 - 0.3 * v)).add(V(0, (1.6 + 3.4 * v) * k, 0))];
-      for (let n = 170 * few * dt + Math.random(); n > 1; n--) { const [a, b] = wing(Math.random(), Math.random() < 0.5 ? 1 : -1, Math.random()); this.puffs.add(a, b, { size: 0.05, grow: 0.17 + 0.12 * Math.random(), life: 0.28 + Math.random() * 0.34, color: Math.random() < 0.65 ? 0xffffff : 0xd3e2f4, alpha: 0.8, puff: true }); }
-      for (let n = 60 * few * dt + Math.random(); n > 1; n--) { const [a, b] = wing(Math.random(), Math.random() < 0.5 ? 1 : -1, 0.4 + 0.8 * Math.random()); w.chip(a, b, 0.03 + Math.random() * 0.06, { color: 0xf4faff, life: 0.7 }); }
+      for (let n = 230 * few * k * dt + Math.random(); n > 1; n--) { const v = Math.random(), [a, b] = wing(Math.random(), Math.random() < 0.5 ? 1 : -1, v), l = (0.25 + 0.5 * Math.random()) * (0.3 + 0.7 * k); w.shards.add(a, b, { size: V(l * 0.85, l * 1.1, 0.04), life: 0.7 + Math.random() * 0.4, color: Math.random() < 0.6 ? BRIGHT[0] : BRIGHT[1], drop: 15, spin: 5, bounce: 0 }); }
+      if (often(40 * k)) { const [a, b] = wing(Math.random(), Math.random() < 0.5 ? 1 : -1, Math.random() * 0.5); this.puffs.add(a, b, { size: 0.04, grow: 0.14, life: 0.3, color: 0xffffff, alpha: 0.7, puff: true }); }
     }
   }
   render() { this.renderer.render(this.scene, this.camera); }
