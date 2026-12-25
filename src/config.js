@@ -80,7 +80,7 @@ export const STRUGGLE = { taps: (level) => 8 + 12 * level + 2 * level * level, f
 
 export const CAMERA = {
   fov: 60, fovExtra: 10, near: 3, far: 8, trail: 0.58, offsetX: 0.55, offsetY: 0.4, pitchMax: 80,
-  degreesPerPixel: 0.1, burst: { fov: 16, back: 1.9, roll: 0.09 }, // the kick of a burst: how much wider, how far it's left behind, and how it tips on a sideways one
+  degreesPerPixel: 0.1, burst: { fov: 11, back: 1.1, roll: 0.09 }, // the kick of a burst: how much wider, how far it's left behind, and how it tips on a sideways one
 };
 
 export const TITAN = {

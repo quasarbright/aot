@@ -209,6 +209,7 @@ export class Game {
     const bored = this.grabTime >= this.dropAt; // only in the tutorial, where it lets go by itself
     if (this.struggle >= 1 - 1e-6 || bored) {
       this.grip += bored ? 0 : 1; this.struggle = 0; if (bored) { titan.letGo(); titan.settle(); } else titan.hurtHand(side); titan.contact = 1; titan.clock.attack = 2;
+      titan.bump = 0.5; // its own body doesn't slow you on the way out
       p.breakFree(titan.forward.multiplyScalar(SPIN.out).add(V(0, SPIN.up, 0)));
       this.emit('escape', { titan, point: spot.clone(), dir: UP.clone() }); return;
     }
