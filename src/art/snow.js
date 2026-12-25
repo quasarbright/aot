@@ -20,10 +20,10 @@ float lean(vec2 p, vec4 which) { vec2 e = vec2(${flatSun.x.toFixed(3)}, ${flatSu
 
 export class Snow {
   // field: the ground inside the walls. lane: the trodden streets, only used for their color. roofs: the snow on the houses.
-  constructor(renderer, scene, { field, lane, roofs }) {
+  constructor(renderer, scene, { field, lane, bare, roofs }) {
     this.renderer = renderer; this.stamps = []; this.heal = 0; const target = (o) => new THREE.WebGLRenderTarget(o.format ? SIZE : 2048, o.format ? SIZE : 2048, { depthBuffer: false, ...o }); this.map = target({ format: THREE.RGFormat }); this.color = target({ generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 }); this.eye = new THREE.Camera();
     this.uniforms = { uPress: { value: this.map.texture }, uColor: { value: this.color.texture }, uWin: { value: new THREE.Vector3(0, 0, NEAR) } };
-    this.paint(field, lane);
+    this.paint(field, lane, bare);
 
     // Ground: a plain sheet with a window cut out around you, and the fine mesh that fills the window.
     const top = `diffuseColor.rgb = texture2D(uColor, vAt / ${(HALF * 2).toFixed(1)} + 0.5).rgb; if (texture2D(uColor, vAt / ${(HALF * 2).toFixed(1)} + 0.5).a < 0.5) discard; float press = pressed(vAt).r; diffuseColor.rgb *= (mix(vec3(1.0), vec3(0.68, 0.77, 0.94), sunk(press)) + 0.06 * lip(press)) * (1.0 - vec3(0.34, 0.28, 0.17) * lean(vAt, vec4(1.0, 0.0, 0.0, 0.0)));`;
@@ -49,9 +49,9 @@ export class Snow {
   }
   into(target, mesh) { const r = this.renderer, was = r.getRenderTarget(), auto = r.autoClear; r.autoClear = false; r.setRenderTarget(target); r.render(mesh, this.eye); r.setRenderTarget(was); r.autoClear = auto; }
   // The streets' colors, drawn once from above.
-  paint(field, lane) {
-    const shader = (body) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, side: THREE.DoubleSide, vertexShader: `attribute vec3 color; varying vec3 vC; void main() { vC = color; gl_Position = vec4(position.xz / ${HALF.toFixed(1)}, 0.0, 1.0); }`, fragmentShader: `varying vec3 vC; void main() { gl_FragColor = vec4(${body}, 1.0); }` }), c = new THREE.Color(0xe9f0fb);
-    for (const m of [new THREE.Mesh(field, shader(`vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`)), new THREE.Mesh(lane, shader('vC'))]) { m.frustumCulled = false; this.into(this.color, m); m.material.dispose(); }
+  paint(field, lane, bare) { // bare: where there's no snow at all
+    const shader = (body, a = '1.0') => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, side: THREE.DoubleSide, vertexShader: `attribute vec3 color; varying vec3 vC; void main() { vC = color; gl_Position = vec4(position.xz / ${HALF.toFixed(1)}, 0.0, 1.0); }`, fragmentShader: `varying vec3 vC; void main() { gl_FragColor = vec4(${body}, ${a}); }` }), c = new THREE.Color(0xe9f0fb);
+    for (const m of [new THREE.Mesh(field, shader(`vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`)), new THREE.Mesh(lane, shader('vC')), new THREE.Mesh(bare, shader('vec3(0.8, 0.88, 0.95)', '0.0'))]) { m.frustumCulled = false; this.into(this.color, m); m.material.dispose(); }
   }
   // Something r wide went from a to b. k: how deep, 0 to 1. `roof` when it's up on a house.
   stamp(a, b, r, k = 1, roof = false) { if (this.stamps.length < this.most) this.stamps.push([a.x, a.z, b.x, b.z, r, k, roof ? 1 : 0]); }

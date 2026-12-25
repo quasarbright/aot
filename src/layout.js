@@ -29,11 +29,20 @@ export const STREETS = [
 ];
 export const SQUARE = { x: 0, z: 4, half: 31 }; // open ground in the middle of town, with a watch fire at each corner
 
+// The frozen harbor: a bay of bare ice on the east side, up against the wall. The shore runs from the wall's north end of it round to the south end.
+export const SHORE = [[176, 80], [150, 60], [128, 54], [98, 50], [74, 58], [60, 82], [58, 110], [66, 138], [82, 158], [104, 168], [130, 168], [150, 159]];
+// The burial ground: open snow on the west side with mounds, a ring of standing stones, and pines round the edge.
+export const GRAVES = [[-60, -6], [-100, -9], [-113, -58], [-100, -114], [-74, -98], [-54, -52], [-38, -18]], RINGSTONES = { x: -85, z: -46, r: 17 };
+
 const toLine = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
 // How far a spot is from the nearest street or the square. Below zero is on it.
 export const offStreet = (x, z) => { let d = Math.max(Math.abs(x - SQUARE.x), Math.abs(z - SQUARE.z)) - SQUARE.half; for (const [w, p] of STREETS) for (let i = 1; i < p.length; i++) d = Math.min(d, toLine(x, z, p[i - 1], p[i]) - w); return d; };
 // How far inside the wall a spot is.
 export const inValley = (x, z) => { let d = 1e9; RING.forEach(([ax, az], i) => { const [bx, bz] = RING[(i + 1) % RING.length], l = Math.hypot(bx - ax, bz - az); d = Math.min(d, (-(bz - az) * (x - ax) + (bx - ax) * (z - az)) / l); }); return d; };
+
+// How far outside an open place a spot is, for one whose corners go round like the ones above. Below zero is inside.
+const outside = (x, z, P) => { let d = 1e9, odd = false; P.forEach((a, i) => { const b = P[(i + 1) % P.length]; d = Math.min(d, toLine(x, z, a, b)); if ((a[1] > z) !== (b[1] > z) && x < a[0] + (z - a[1]) / (b[1] - a[1]) * (b[0] - a[0])) odd = !odd; }); return odd ? -d : d; };
+export const offIce = (x, z) => outside(x, z, SHORE), offGraves = (x, z) => outside(x, z, GRAVES);
 
 const foot = (c, grow = 0) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [c.x + c.ax.x * u * (c.w / 2 + grow) + c.az.x * v * (c.d / 2 + grow), c.z + c.ax.z * u * (c.w / 2 + grow) + c.az.z * v * (c.d / 2 + grow)]);
 function overlap(a, b, gap) { // do two footprints come closer than `gap`?
@@ -44,10 +53,10 @@ function overlap(a, b, gap) { // do two footprints come closer than `gap`?
 }
 
 export function layTown() {
-  const rand = rng(24), pick = (a, b) => a + (b - a) * rand(), houses = [], extras = [], pines = [];
-  const free = (c, gap = 1.4) => {
+  const rand = rng(32), pick = (a, b) => a + (b - a) * rand(), houses = [], extras = [], pines = [];
+  const free = (c, gap = 1.4, graves = false) => {
     const e = foot(c), pts = [...e, ...e.map((p, i) => [(p[0] + e[(i + 1) % 4][0]) / 2, (p[1] + e[(i + 1) % 4][1]) / 2]), [c.x, c.z]];
-    return pts.every(([x, z]) => offStreet(x, z) > 0.6 && inValley(x, z) > 7) && ![...houses, ...extras].some((o) => overlap(c, o, gap)) && !pines.some((o) => overlap(c, o, 0.5));
+    return pts.every(([x, z]) => offStreet(x, z) > 0.6 && inValley(x, z) > 7 && offIce(x, z) > 1.5 && (graves || offGraves(x, z) > 0.5)) && ![...houses, ...extras].some((o) => overlap(c, o, gap)) && !pines.some((o) => overlap(c, o, 0.5));
   };
   const add = (o, list = houses) => { const c = prism({ tint: rand(), ...o }); list.push(c); return c; };
 
@@ -63,6 +72,15 @@ export function layTown() {
   add({ kind: 'store', x: 21.5, z: 116, yaw: Math.PI / 2, w: 26, d: 16, y1: 15, roof: 9 });
   // Two carved gateways stand over the main street, high enough for a giant to walk under.
   for (const z of [70, 135]) { for (const k of [-1, 1]) add({ kind: 'pillar', x: k * 14.4, z, yaw: k * Math.PI / 2, w: 2.4, d: 2.4, y1: 35 }, extras); add({ kind: 'lintel', x: 0, z, w: 35, d: 1.8, y0: 30.6, y1: 32.6 }, extras); }
+  // The harbor: longships locked in the ice with their sails furled, jetties, a tall beacon at the shore and two bergs.
+  for (const [x, z, yaw] of [[84, 82, 0.45], [150, 96, 1.25], [137, 134, -0.5], [104, 146, 0.95]]) {
+    const c = add({ kind: 'ship', iced: true, x, z, yaw, w: 26, d: 6, y1: 4.4 }, extras); add({ kind: 'mast', x, z, yaw, w: 1.3, d: 1.3, y1: 36 }, extras); add({ kind: 'yard', x, z, yaw: c.yaw + Math.PI / 2, w: 24, d: 1.5, y0: 28.8, y1: 30.6 }, extras);
+  }
+  for (const [x, z, yaw, w] of [[72, 107, 0, 28], [150, 70, Math.PI / 2, 20], [84, 149, 0.9, 20]]) add({ kind: 'jetty', x, z, yaw, w, d: 4.6, y0: 0.8, y1: 1.5 }, extras);
+  add({ kind: 'beacon', x: 60, z: 76, yaw: 0.3, w: 6.4, d: 6.4, y1: 36 }); add({ kind: 'berg', x: 153, z: 119, yaw: 0.5, w: 13, d: 11, y1: 5, roof: 15, taper: true }, extras); add({ kind: 'berg', x: 121, z: 156, yaw: 1.1, w: 9, d: 8, y1: 3, roof: 9, taper: true }, extras);
+  // The burial ground: mounds you can run up, and a ring of standing stones round a fire.
+  for (const [x, z, yaw, w, h] of [[-90, -92, 0.3, 24, 7.5], [-56, -39, 0.75, 19, 6.5], [-88, -18, -0.15, 19, 5.5]]) add({ kind: 'mound', x, z, yaw, w, d: w * 0.86, y1: 0.4, roof: h, taper: true }, extras);
+  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + 0.3, h = [15, 11, 13, 10, 16, 12, 10, 14, 11][i]; add({ kind: 'menhir', x: RINGSTONES.x + Math.cos(a) * RINGSTONES.r, z: RINGSTONES.z + Math.sin(a) * RINGSTONES.r, yaw: Math.PI / 2 - a, w: 3.6, d: 2, y1: h }, extras); }
   // Longships hauled up for the winter, their masts and yards reaching over the streets, then more watch fires
   // and carved pillars. Each takes the free spot beside a street nearest to where it is wanted.
   const beside = (x, z, make) => {
@@ -71,7 +89,7 @@ export function layTown() {
     for (const [a, b] of spots.sort((p, q) => p[2] - q[2])) { const c = prism(make(a, b, best)); if (offStreet(a, b) < c.d / 2 + 3 && free(c, 1.2)) return c; }
     return null;
   };
-  for (const [x, z] of [[-62, 32], [78, 10], [62, -92], [104, 134]]) {
+  for (const [x, z] of [[-62, 32], [78, 10], [62, -92]]) {
     const c = beside(x, z, (x, z, yaw) => ({ kind: 'ship', x, z, yaw, w: 26, d: 6, y1: 4.4, tint: rand() })); if (!c) continue; extras.push(c);
     add({ kind: 'mast', x: c.x, z: c.z, yaw: c.yaw, w: 1.3, d: 1.3, y1: 36 }, extras); add({ kind: 'yard', x: c.x, z: c.z, yaw: c.yaw + Math.PI / 2, w: 24, d: 1.5, y0: 28.8, y1: 30.6 }, extras);
   }
@@ -91,7 +109,8 @@ export function layTown() {
   // Most halls have a little roofed smoke hole on the ridge.
   for (const h of [...houses]) if ((h.kind === 'hall' || h.kind === 'store') && rand() < 0.7) { const u = h.w * pick(-0.25, 0.25), top = h.y1 + h.roof; add({ kind: 'vent', x: h.x + h.ax.x * u, z: h.z + h.ax.z * u, yaw: h.yaw, w: 2.8, d: 2, y0: top - 1.4, y1: top + 1, roof: 1 }, extras); }
   // Pines fill the gaps: tall ones to hook, right up to the street in places.
-  const pine = (x, z, h) => { const c = prism({ kind: 'pine', x, z, yaw: rand() * 1.5, w: h * 0.27, d: h * 0.27, y0: h * 0.12, y1: h * 0.16, roof: h * 0.84, taper: true, tint: rand(), h }); if (free(c, 0.4)) pines.push(c); };
+  const pine = (x, z, h, graves) => { const c = prism({ kind: 'pine', x, z, yaw: rand() * 1.5, w: h * 0.27, d: h * 0.27, y0: h * 0.12, y1: h * 0.16, roof: h * 0.84, taper: true, tint: rand(), h }); if (free(c, 0.4, graves)) pines.push(c); };
+  for (let i = 0, n = 0; i < 900 && n < 17; i++) { const x = pick(-116, -36), z = pick(-116, -4), d = offGraves(x, z), was = pines.length; if (d < -1 && d > -9 && Math.hypot(x - RINGSTONES.x, z - RINGSTONES.z) > RINGSTONES.r + 7) { pine(x, z, pick(22, 32), true); n += pines.length - was; } }
   for (let i = 0; i < 5000 && pines.length < 120; i++) pine(pick(-178, 178), pick(-200, 205), i < 1500 ? pick(20, 31) : pick(13, 20));
   // Tall carved pillars inside the square, so you can hook your way in from any street.
   for (const [x, z] of [[-17, 24], [17, 24], [-29, -6], [30, -5]]) add({ kind: 'pillar', x, z, w: 2.4, d: 2.4, y1: 30 }, extras);
