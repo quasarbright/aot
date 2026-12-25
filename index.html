@@ -23,7 +23,7 @@
   <div id="grip"></div>
   <div class="tally top-left"><span>Time</span><b id="time">00:00</b><span>Giants</span><b id="titans">0</b><span>Nearest</span><b id="nearest">-</b></div>
   <div class="tally top-right"><span>Score</span><b id="score">0</b><span>Kills</span><b id="kills">0</b><span>Streak</span><b id="streak">0</b><i class="thin" id="streakLine"><i id="streakBar"></i></i></div>
-  <div id="burst"><span>Burst</span><svg viewBox="-6 -6 352 36"><path class="rim" d="M0 12L17 0H302L340 9L314 24H11Z"/><path class="well" d="M0 12L17 0H302L340 9L314 24H11Z"/></svg><i><i id="burstFill"></i></i><em><kbd>E</kbd> up <kbd>Q</kbd> down</em></div>
+  <div id="burst"><span>Stamina</span><svg viewBox="-6 -6 352 36"><path class="rim" d="M0 12L17 0H302L340 9L314 24H11Z"/><path class="well" d="M0 12L17 0H302L340 9L314 24H11Z"/></svg><i><i id="burstFill"></i></i><em><kbd>E</kbd> up <kbd>Q</kbd> down</em></div>
   <svg id="cross" viewBox="-20 -20 40 40"><path d="M0-5L5 0L0 5L-5 0Z"/></svg>
   <svg id="markL" class="mark" viewBox="-20 -20 40 40"><path class="reach" d="M6-20C-14-18-24-4-14 18L-6 14C-11 2-6-9 9-11Z"/><path class="miss" d="M-17-4l7 8M-10-4l-7 8"/></svg>
   <svg id="markR" class="mark" viewBox="-20 -20 40 40"><path class="reach" d="M-6-20C14-18 24-4 14 18L6 14C11 2 6-9-9-11Z"/><path class="miss" d="M17-4l-7 8M10-4l7 8"/></svg>
@@ -34,30 +34,32 @@
   <div id="note"></div>
   <div id="hint"></div>
   <div id="tip"></div>
+  <div id="taps" data-state="waiting" hidden><kbd></kbd><kbd></kbd><span></span></div>
 </div>
 
 <main id="menus">
   <section class="screen for-loading"><img class="logo" src="logo.svg" alt="Ymirfall"><p>Loading</p></section>
-  <section class="screen for-fail"><h1><img class="logo" src="logo.svg" alt="Ymirfall"></h1><p id="failText"></p><button class="axe go" id="reload" hidden>Reload</button></section>
+  <section class="screen for-fail"><h1><img class="logo" src="logo.svg" alt="Ymirfall"></h1><p id="failText"></p><button class="item go" id="reload" hidden>Reload</button></section>
   <section class="screen for-menu">
     <h1><img class="logo" src="logo.svg" alt="Ymirfall"></h1>
     <p class="goal">Cut the back of a giant’s neck to kill it.<br>Giants never stop coming. Score all you can before one gets you.</p>
-    <div class="items"><button class="axe go" id="play">Play</button><button class="axe" data-open="controls">Controls</button><button class="axe" data-open="settings">Settings</button></div>
+    <div class="items"><button class="item go" id="play">Play</button><button class="item" id="tutorial" hidden>Tutorial</button><button class="item" data-open="controls">Controls</button><button class="item" data-open="settings">Settings</button></div>
   </section>
   <section class="screen for-pause">
     <h2 data-carve="84">Paused</h2>
     <p id="stuck" hidden>Click Resume to keep playing.</p>
-    <div class="items"><button class="axe go" id="resume">Resume</button><button class="axe" id="restart">Restart</button><button class="axe" data-open="controls">Controls</button><button class="axe" data-open="settings">Settings</button><button class="axe" id="menu1">Main Menu</button></div>
+    <div class="items"><button class="item go" id="resume">Resume</button><button class="item" id="restart">Restart</button><button class="item" data-open="controls">Controls</button><button class="item" data-open="settings">Settings</button><button class="item" id="menu1">Main Menu</button></div>
     <div id="devRow" hidden><button class="plain" id="copyRun">Copy State and Moves</button></div>
   </section>
   <section class="screen for-over">
     <h2 id="overTitle" data-carve="70"></h2><p id="overTip"></p>
     <div class="score"><span>Score</span><b id="endScore"></b><em id="newBest" hidden>New best</em><span id="bestRow">Best <b id="endBest"></b></span></div>
     <dl class="sums"><div><dt>Giants killed</dt><dd id="endKills"></dd></div><div><dt>Time survived</dt><dd id="endTime"></dd></div><div><dt>Longest streak</dt><dd id="endStreak"></dd></div></dl>
-    <div class="items"><button class="axe go" id="again">Play Again</button><button class="axe" id="menu2">Main Menu</button></div>
+    <div class="items"><button class="item go" id="again">Play Again</button><button class="item" id="menu2">Main Menu</button></div>
   </section>
-  <section class="screen in-controls"><div class="panel"><h2 data-carve="38">Controls</h2><dl class="keys"></dl></div><button class="axe back">Back</button></section>
-  <section class="screen in-settings"><div class="panel"><h2 data-carve="38">Settings</h2><div class="settings"></div></div><button class="axe back">Back</button></section>
+  <section class="screen for-taught"><h2 data-carve="84">You’re Ready</h2><p id="taughtText"></p><div class="items"><button class="item go" id="taughtPlay">Play</button><button class="item" id="taughtMenu">Main Menu</button></div></section>
+  <section class="screen in-controls"><div class="panel wide"><h2 data-carve="38">Controls</h2><div class="keys"></div><div class="bursts"></div><p class="said" role="status"></p><button class="plain" id="resetKeys">Reset to Defaults</button></div><button class="item back">Back</button></section>
+  <section class="screen in-settings"><div class="panel"><h2 data-carve="38">Settings</h2><div class="settings"></div></div><button class="item back">Back</button></section>
   <mike-footer overlay></mike-footer>
 </main>
 <script type="module" src="src/main.js"></script>

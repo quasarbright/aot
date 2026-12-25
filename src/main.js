@@ -5,7 +5,7 @@ import { buildCity } from './city.js';
 import { Game } from './game.js';
 import { View } from './render.js';
 import { ChaseCamera } from './camera.js';
-import { Input, CONTROLS } from './input.js';
+import { Input } from './input.js';
 import { Sound, quietFall } from './sound.js';
 import { Hud, clock } from './hud.js';
 import { Clock, LONGEST } from './clock.js';
@@ -14,11 +14,11 @@ import { SCENES } from './scenes.js';
 import { MenuScene } from './menu-scene.js';
 import { EndScene } from './end-scene.js';
 import { startMenus, title } from '../ui/menus.js';
-startMenus();
+import { keysScreen } from '../ui/keys-screen.js';
+keysScreen(); startMenus();
 
 const $ = (id) => document.getElementById(id), canvas = $('view'), params = new URLSearchParams(location.search), scene = SCENES.find((s) => s.id === params.get('scene')), dev = params.has('dev') || !!scene;
 const store = { get(k, d) { try { const v = localStorage.getItem('aot.' + k); return v === null ? d : +v; } catch { return d; } }, set(k, v) { if (scene) return; try { localStorage.setItem('aot.' + k, v); } catch { /* private mode */ } } };
-for (const list of document.querySelectorAll('.keys')) for (const c of CONTROLS) { const d = document.createElement('div'), k = document.createElement('dt'), t = document.createElement('dd'); c.keys.forEach((n, i) => { if (i) k.append(' '); const b = document.createElement('kbd'); b.textContent = n; k.append(b); }); t.textContent = c.does; d.append(k, t); list.append(d); }
 
 let stale = new Set(); // keys held since before this menu opened, which must not press its buttons
 const steps = new Clock();
