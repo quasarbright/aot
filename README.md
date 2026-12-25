@@ -15,4 +15,7 @@ Then go to http://localhost:8941. There's nothing to install or build.
 `docs/reference.md` compares them with the reference. `?dev` on the address exposes the running game
 as `aot` in the console, and `lab.html` stages scenes for screenshots.
 
+`gym.html` opens staged moments in the real game and `sounds.html` plays every sound. With `?dev`, the pause screen has a
+button that copies the run, and `node tools/replay.mjs run.json` plays it back. `docs/tricks.md` lists what the rules allow.
+
 Three.js is included under its MIT license in `vendor/`.

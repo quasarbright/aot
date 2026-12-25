@@ -36,8 +36,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9cbd9; col
 #shout b { display: block; font-size: clamp(34px, 5.4vw, 68px); font-weight: 800; letter-spacing: -.01em; } #shout span { font-size: 22px; font-weight: 700; }
 #shout.on { animation: shout 1.5s forwards; } #shout.good b { color: #ffe2a0; } #shout.bad b { color: #ffb2a2; }
 @keyframes shout { 0% { opacity: 0; transform: scale(1.2); } 9% { opacity: .95; transform: none; } 65% { opacity: .95; } 100% { opacity: 0; } }
-#hint, #note { position: absolute; left: 50%; transform: translateX(-50%); max-width: 90vw; padding: 9px 16px; background: var(--ink); border-radius: 6px; font-size: 16px; opacity: 0; transition: opacity .25s; }
-#hint { bottom: 112px; white-space: nowrap; } #hint.on { opacity: 1; } #note { top: 20px; } #note.on { animation: note 6s forwards; }
+#hint, #note, #tip { position: absolute; left: 50%; transform: translateX(-50%); max-width: 90vw; padding: 9px 16px; background: var(--ink); border-radius: 6px; font-size: 16px; opacity: 0; transition: opacity .25s; }
+#hint { bottom: 112px; white-space: nowrap; } #hint.on { opacity: 1; } #tip { bottom: 112px; background: #14171a; white-space: nowrap; } #tip.on { animation: note 1.8s forwards; } #note { top: 20px; } #note.on { animation: note 6s forwards; }
 @keyframes note { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
 
 kbd { display: inline-block; min-width: 26px; padding: 2px 7px; border: 1px solid #6a7178; border-bottom-width: 3px; border-radius: 4px; background: #30363b; color: #fff; font: 600 12px/18px var(--font-ui, system-ui, sans-serif); text-align: center; }
@@ -56,6 +56,6 @@ kbd { display: inline-block; min-width: 26px; padding: 2px 7px; border: 1px soli
 .sums { margin: 0 0 22px; } .sums div { display: flex; justify-content: space-between; line-height: 34px; font-size: 17px; } .sums dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; } .sums em { margin-left: 6px; padding: 2px 7px; border-radius: 4px; background: #e9b44c; color: #1c1710; font: 700 12px var(--font-ui, system-ui, sans-serif); }
 @media (max-height: 760px) { .sheet { padding: 18px 24px; margin: 12px 0; } .sheet h1 { font-size: 40px; } .sheet p { margin: 8px 0 12px; } #play { height: 50px; } .keys { margin-top: 12px; } .keys div { min-height: 30px; } }
 mike-footer { padding: 5px 14px !important; } mike-footer { color: #fff !important; } mike-footer a { color: #f29a84 !important; } mike-footer::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 2px; bottom: 2px; width: 230px; margin-left: -115px; border-radius: 6px; background: rgba(18, 21, 24, .82); }
-@media (min-height: 960px) and (min-width: 1500px) { .sheet { zoom: 1.3; } #hud .tally, #burst, #hint, #note { zoom: 1.25; } #cross, .mark { --s: 54px; } #nape { width: 64px; margin: -32px; } #finder { width: 32px; margin: -16px; } #shout span { font-size: 30px; } }
+@media (min-height: 960px) and (min-width: 1500px) { .sheet { zoom: 1.3; } #hud .tally, #burst, #hint, #note, #tip { zoom: 1.25; } #cross, .mark { --s: 54px; } #nape { width: 64px; margin: -32px; } #finder { width: 32px; margin: -16px; } #shout span { font-size: 30px; } }
 body:not(.keyboard) .go:focus-visible { outline: none; }
 .for-loading p, #failText { margin-bottom: 0; }

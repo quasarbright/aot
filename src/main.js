@@ -8,13 +8,15 @@ import { ChaseCamera } from './camera.js';
 import { Input, CONTROLS } from './input.js';
 import { Sound } from './sound.js';
 import { Hud, clock } from './hud.js';
+import { Recorder } from './record.js';
+import { SCENES } from './scenes.js';
 
-const $ = (id) => document.getElementById(id), canvas = $('view'), dev = new URLSearchParams(location.search).has('dev');
-const store = { get(k, d) { try { const v = localStorage.getItem('aot.' + k); return v === null ? d : +v; } catch { return d; } }, set(k, v) { try { localStorage.setItem('aot.' + k, v); } catch { /* private mode */ } } };
+const $ = (id) => document.getElementById(id), canvas = $('view'), params = new URLSearchParams(location.search), scene = SCENES.find((s) => s.id === params.get('scene')), dev = params.has('dev') || !!scene;
+const store = { get(k, d) { try { const v = localStorage.getItem('aot.' + k); return v === null ? d : +v; } catch { return d; } }, set(k, v) { if (scene) return; try { localStorage.setItem('aot.' + k, v); } catch { /* private mode */ } } };
 for (const list of document.querySelectorAll('.keys')) for (const c of CONTROLS) { const d = document.createElement('div'), k = document.createElement('dt'), t = document.createElement('dd'); c.keys.forEach((n, i) => { if (i) k.append(' '); const b = document.createElement('kbd'); b.textContent = n; k.append(b); }); t.textContent = c.does; d.append(k, t); list.append(d); }
 
 let screen = 'loading', left = 0, last = 0, ratio = Math.min(devicePixelRatio || 1, 2), slow = 0;
-let city, game, view, chase, input, sound, hud;
+let city, game, view, chase, input, sound, hud, tape;
 const show = (name) => { screen = name; document.body.dataset.screen = name; if (input) input.active = name === 'play'; const go = document.querySelector(`.for-${name} .go`); if (go) go.focus({ preventScroll: true }); };
 const fail = (msg) => { $('failText').textContent = msg; show('fail'); };
 
@@ -22,7 +24,7 @@ function boot() {
   const touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; if (touch) return fail('This game needs a keyboard and mouse.');
   city = buildCity(); game = new Game(city);
   try { view = new View(canvas, city); } catch (e) { console.error(e); return fail('This browser can’t draw 3D graphics (WebGL). Try another browser, or turn on hardware acceleration.'); }
-  chase = new ChaseCamera(city.world); input = new Input(canvas); sound = new Sound(store.get('volume', 70) / 100); hud = new Hud(); input.drag = new URLSearchParams(location.search).has('drag');
+  chase = new ChaseCamera(city.world); input = new Input(canvas); sound = new Sound(store.get('volume', 70) / 100); hud = new Hud(!scene); input.drag = params.has('drag');
   for (const [id, key, d, fn] of [['sens', 'sens', 20, () => {}], ['volume', 'volume', 70, (v) => sound.setVolume(v / 100)]]) { const e = $(id), out = $(id + 'Out'); e.value = store.get(key, d); out.textContent = e.value; e.oninput = () => { out.textContent = e.value; store.set(key, e.value); fn(+e.value); }; }
   addEventListener('resize', resize); resize(); toMenu();
   $('play').onclick = $('again').onclick = $('restart').onclick = () => begin(); $('resume').onclick = () => capture(() => show('play')); $('menu1').onclick = $('menu2').onclick = toMenu;
@@ -31,6 +33,7 @@ function boot() {
   addEventListener('keydown', (e) => { if (e.code === 'Escape' && screen === 'play' && !document.pointerLockElement) pause(); });
   addEventListener('keydown', (e) => { if (e.code === 'Tab') document.body.classList.add('keyboard'); }); addEventListener('mousedown', () => document.body.classList.remove('keyboard'));
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('The 3D view stopped working. Reload the page to go on.'); });
+  if (dev) { $('devRow').hidden = false; $('copyRun').onclick = () => navigator.clipboard.writeText(tape ? tape.text(game) : '').then(() => { $('copyRun').textContent = 'Copied'; setTimeout(() => { $('copyRun').textContent = 'Copy State and Moves'; }, 1500); }); }
   if (dev) window.aot = { get game() { return game; }, view, chase, input, hud, step: frame, city };
   requestAnimationFrame(loop);
 }
@@ -47,7 +50,7 @@ function capture(then) {
   let tries = 0; const ask = () => { let r; try { r = canvas.requestPointerLock({ unadjustedMovement: true }); } catch { r = null; } Promise.resolve(r).then(() => new Promise((ok, no) => setTimeout(() => (document.pointerLockElement ? ok() : no()), 60))).then(then).catch(() => { if (document.pointerLockElement) return then(); if (++tries < 7) setTimeout(() => { let q; try { q = canvas.requestPointerLock(); } catch { q = null; } Promise.resolve(q).then(() => setTimeout(() => (document.pointerLockElement ? then() : tries < 7 ? ask() : give()), 60)).catch(() => (tries < 7 ? setTimeout(ask, 200) : give())); }, 120); else give(); }); };
   const give = () => { input.drag = true; then(); hud.note('Your browser won’t hold the mouse, so turning stops at the window’s edge'); }; ask();
 }
-function begin() { capture(() => { game = new Game(city); view.reset(); hud.reset(); chase.reset(game.player.pos, 0, -0.16); left = 0; show('play'); }); }
+function begin() { capture(() => { game = new Game(city); view.reset(); hud.reset(); chase.reset(game.player.pos, 0, -0.16); left = 0; tape = dev ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
 function pause() { if (screen !== 'play') return; input.clear(); game.player.primed = false; sound.pause(); if (document.pointerLockElement) document.exitPointerLock(); show(game.over ? 'over' : 'pause'); if (game.over) finish(); }
 function finish() {
   input.clear(); sound.hush(); $('overTitle').textContent = { eaten: 'A Titan Ate You', stomped: 'A Titan Stepped on You' }[game.over.how];
@@ -61,7 +64,7 @@ function frame(dt) {
   if (screen === 'play') { const s = +$('sens').value, k = s * 0.005 * Math.PI / 180, [x, y] = input.turn(); chase.turn(x * k, y * k); }
   if (screen === 'play' || screen === 'over') {
     left += dt;
-    while (left >= TICK) { left -= TICK; game.tick(screen === 'play' ? input.read(chase.look, chase.eye || p.pos.clone()) : quiet); for (const e of game.events) { view.react(e, game); sound.play(e, p); hud.react(e, game); if (e.type === 'step') { const d = e.titan.pos.distanceTo(p.pos); if (p.grounded && d < 70) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed') chase.jolt(1.2); else if (e.type === 'kill') chase.jolt(0.35); } game.events.length = 0; }
+    while (left >= TICK) { left -= TICK; let i = screen === 'play' ? input.read(chase.look, chase.eye || p.pos.clone()) : quiet; if (tape && screen === 'play') i = tape.keep(i); game.tick(i); for (const e of game.events) { view.react(e, game); sound.play(e, p); hud.react(e, game); if (e.type === 'step') { const d = e.titan.pos.distanceTo(p.pos); if (p.grounded && d < 70) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed') chase.jolt(1.2); else if (e.type === 'kill') chase.jolt(0.35); } game.events.length = 0; }
     const a = left / TICK; chase.update(p, p.prevPos.clone().lerp(p.pos, a), dt); view.update(game, chase, a, dt); hud.update(game, view, dt); sound.update(p, !!game.over);
     if (game.over && screen === 'play' && game.time - game.over.time > 1.5) finish();
   } else if (screen === 'menu') { // the town from the top of the wall

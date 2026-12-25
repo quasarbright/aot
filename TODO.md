@@ -4,7 +4,6 @@
 - Play it on a real machine and tune anything that feels off next to the reference.
 
 ## Next
-- A sound board page and a gym with every titan state, once the game settles.
 - A practice titan that doesn't fight back.
 
 ## Maybe
