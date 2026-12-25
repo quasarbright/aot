@@ -5,12 +5,12 @@ export const ACTIONS = [
   { id: 'back', name: 'Move Backward', code: 'KeyS' },
   { id: 'left', name: 'Move Left', code: 'KeyA' },
   { id: 'right', name: 'Move Right', code: 'KeyD' },
+  { id: 'jump', name: 'Jump', code: 'Space' },
+  { id: 'burstDown', name: 'Burst Down', code: 'Shift' },
   { id: 'hook', name: 'Hook', code: 'Mouse2' },
   { id: 'slash', name: 'Slice', code: 'Mouse0' },
-  { id: 'slash2', name: 'Slice (Second Key)', code: 'KeyF' },
-  { id: 'jump', name: 'Jump', code: 'Space' },
+  { id: 'slash2', name: 'Slice (Alternate)', code: 'KeyF' },
   { id: 'stop', name: 'Stop Reeling', code: 'KeyC' },
-  { id: 'burstDown', name: 'Burst Down', code: 'Shift' },
 ];
 const SAVED = 'aot.keys', now = new Map(), heard = new Set();
 // The left and right Shift, Ctrl and Alt keys count as one.
