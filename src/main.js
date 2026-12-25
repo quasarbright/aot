@@ -53,14 +53,14 @@ function boot() {
   }
   if (scene && scene.feel) feelPanel();
   addEventListener('resize', resize); resize(); toMenu();
-  $('play').onclick = $('again').onclick = $('taughtPlay').onclick = () => begin(); $('tutorial').onclick = () => begin(true); $('restart').onclick = () => begin(!!lesson); $('resume').onclick = () => capture(() => show('play')); $('menu1').onclick = $('menu2').onclick = $('taughtMenu').onclick = toMenu; $('taughtText').textContent = DONE;
+  $('play').onclick = $('again').onclick = $('taughtPlay').onclick = () => begin(); $('tutorial').onclick = () => begin(true); $('restart').onclick = () => begin(!!lesson); $('resume').onclick = () => capture(() => show('play')); $('menu1').onclick = $('menu2').onclick = $('taughtMenu').onclick = toMenu; $('taughtText').textContent = DONE.replace(/\. /g, '.\n');
   addEventListener('keydown', (e) => { if (e.code === 'Enter' && screen === 'play' && lesson && !e.repeat) lesson.skip(); });
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && screen === 'play' && !input.drag) pause(); });
   addEventListener('blur', () => { if (screen === 'play') pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') pause(); });
-  // Thumbs were still busy when you died, so taps don't count until they've been still for a moment.
-  let rested = 0, lifted = 0; const busy = () => touch.on && screen === 'over' && (performance.now() - overAt < 900 || rested < 500);
+  // Thumbs and clicks were still busy when the run ended, so they don't choose anything for a moment, and thumbs not until they've been still.
+  let rested = 0, lifted = 0; const busy = () => ['over', 'taught'].includes(screen) && (performance.now() - overAt < 1100 || touch.on && rested < 500);
   addEventListener('pointerdown', () => { rested = performance.now() - lifted; }, true); for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => { lifted = performance.now(); }, true);
-  for (const type of ['mousemove', 'mousedown', 'mouseup', 'click']) addEventListener(type, (e) => { if (busy()) { e.preventDefault(); e.stopPropagation(); } }, true);
+  for (const type of ['mousemove', 'mousedown', 'mouseup', 'click']) addEventListener(type, (e) => { if (e.isTrusted && (touch.on || type === 'click') && busy()) { e.preventDefault(); e.stopPropagation(); } }, true);
   $('reload').onclick = () => location.reload();
   // Space is also the jump key, so for a moment after dying it doesn't press the buttons.
   addEventListener('keydown', (e) => { if (['over', 'taught'].includes(screen) && performance.now() - overAt < 1500 && !['Tab', 'F5'].includes(e.code) && !e.metaKey && !e.ctrlKey) { e.preventDefault(); stale.add(e.code); } }, true);
@@ -101,15 +101,17 @@ function capture(then, orStay = false) {
   const give = () => { if (orStay) { $('stuck').hidden = false; return; } input.drag = true; then(); hud.note('Your browser won’t hold the mouse, so turning stops at the window’s edge'); }; ask();
 }
 function teach(l) { lesson = l; hud.teach(l); document.body.classList.toggle('teaching', !!l); }
-function taught() { input.clear(); sound.hush(); title($('taughtTitle'), lesson.skipped ? 'Time to Play' : 'You’re Ready'); if (!lesson.skipped) { store.set('taught', 1); hud.learned(); } teach(null); overAt = performance.now(); show('taught'); if (document.pointerLockElement) document.exitPointerLock(); }
+function taught() { input.clear(); sound.hush(); title($('taughtTitle'), lesson.skipped ? 'Time to|Play' : 'You’re|Ready'); if (!lesson.skipped) { store.set('taught', 1); hud.learned(); } teach(null); settle(); show('taught'); if (document.pointerLockElement) document.exitPointerLock(); }
 function begin(tutorial = false) { capture(() => { bestBefore = store.get('best2', 0); touch.start(); end.leave(); front.leave(view.camera); game = new Game(city); view.reset(); hud.reset(); teach(tutorial ? new Tutorial(game, { touch: touch.on }) : null); chase.reset(game.player.pos, tutorial ? 0.35 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
 let pausedAt = 0, bestBefore = 0, overAt = 0;
+// You may still be clicking when a run ends: clicks and keys only count a moment after its screen is up.
+function settle() { overAt = Infinity; requestAnimationFrame(() => requestAnimationFrame(() => { overAt = performance.now(); })); }
 function pause() { if (screen !== 'play') return; pausedAt = performance.now(); keepBest(); input.clear(); game.player.primed = false; sound.pause(); if (document.pointerLockElement) document.exitPointerLock(); $('stuck').hidden = true; show(game.over ? 'over' : 'pause'); if (game.over) finish(); }
 // Runs only end when you die, so a best score counts however you stop.
 function keepBest() { const best = store.get('best2', 0); if (!lesson && game.score > best) store.set('best2', game.score); return best; }
 const tapName = () => (document.body.classList.contains('touch') ? 'Slice' : keyName('slash')); // what frees you from a hand
 function finish() {
-  input.clear(); sound.hush(); title($('overTitle'), 'A Giant|Ate You'); overAt = performance.now();
+  input.clear(); sound.hush(); title($('overTitle'), 'A Giant|Ate You'); settle();
   $('overTip').innerHTML = { bitten: 'It bites when you fly close to its mouth.', eaten: `Tap <kbd>${tapName().replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</kbd> fast to break free,<br>or cut the hand before it grabs you.` }[game.over.by || game.over.how];
   for (const [id, v] of [['endScore', game.score.toLocaleString('en-US')], ['endKills', game.kills], ['endTime', clock(game.over.time)]]) $(id).textContent = v;
   const best = bestBefore; keepBest(); const fresh = game.score > best; $('endBest').textContent = best.toLocaleString('en-US'); $('bestRow').hidden = !best; $('bestName').textContent = fresh ? 'Old best' : 'Best score'; $('scoreName').textContent = fresh ? 'New best score' : 'Score';

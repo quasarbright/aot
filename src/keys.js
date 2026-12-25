@@ -8,7 +8,7 @@ export const ACTIONS = [
   { id: 'hookL', name: 'Left hook', code: 'Mouse0' },
   { id: 'hookR', name: 'Right hook', code: 'Mouse2' },
   { id: 'jump', name: 'Jump', code: 'Space' },
-  { id: 'slash', name: 'Slash', code: 'KeyF' },
+  { id: 'slash', name: 'Slice', code: 'KeyF' },
   { id: 'stop', name: 'Stop reeling', code: 'KeyC' },
   { id: 'burstDown', name: 'Burst down', code: 'Shift' },
 ];
