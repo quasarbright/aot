@@ -21,12 +21,12 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Where a hook can go | ahead of the body | anywhere you aim, in range | |
 | Reel pull from a standstill | 45 | 34, starting at 45% of that and all there after 0.3 | My note: reeling pulled too hard |
 | Reeling | hold Space | by itself, hold C to stop | My ask |
-| Reel multiplier, two hooks / one | 3.15 / 2.7 | 3.15 / 2.7 | |
-| Downward pull while reeling, two hooks / one | 4 / 6 | 4 / 6 | |
+| Reel multiplier, two hooks / one | 3.15 / 2.7 | one hook, 3.15 | One rope pulls as hard as two did |
+| Downward pull while reeling, two hooks / one | 4 / 6 | one hook, 4 | Same |
 | Downward pull while hooked, not reeling | 15 | 15 | |
 | W and S while gassing on a hook | nothing | W adds up to 11 of push where you look, S takes 30% off the pull and pushes back | My note: more control of my airspeed, but not much. The `feel` gym page changes both |
 | A and D while gassing on a hook | bend the pull a little | bend it twice as much | Same |
-| Sideways speed kept each step while reeling, two hooks / one | 0.92 / 0.97 | 0.92 / 0.97 | |
+| Sideways speed kept each step while reeling, two hooks / one | 0.92 / 0.97 | one hook, 0.92 | Same |
 | Letting go of a hook | keeps your speed | keeps your speed | |
 | Free air push | 25, uses gas | 25, but only adds speed up to 16 m/s after 1 second off a hook. No gas | Air movement is free, and it shouldn't be faster than hooking |
 | Main gas tank | 1,000 units, no gauge, running out does nothing | none | It never mattered in play |
@@ -52,7 +52,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Hooks or bursts while readied | cancel it | keep it ready | Readying should never cost you movement |
 | Tapping | slashes | slashes | |
 | Hooks on release | let go if a titan is within 30 along the aim, or right beside you | stay on. Only touch lets go of them | Mike: swinging shouldn't cancel the grapple (2026-12-25) |
-| Hands | hooks come from the hips, both hands always free | a hook comes out of each wrist. A hand on a rope can't swing, one free hand cuts eyes, legs and hands, and the neck takes both. A hand can swing as soon as its hook lets go, and the axe is drawn from the hip in 0.18 seconds, or faster in a swing, and a slash released with no hand free waits 0.15 seconds for one. Numbers in `HANDS` | Mike's idea, and it makes a kill a choice between pulling and cutting |
+| Hands | hooks come from the hips, both hands always free | one hook, out of her left wrist. That axe goes on her back while the hook is out, her right hand still cuts eyes, legs and hands, and the neck takes both | Mike: one grapple looks better (2026-12-25) |
 | Hook button still held after a slash | fires again | same | |
 | Releasing during a burst | the burst cancels the slash | it cuts | A release should always cut |
 | Side the slash comes from | the side the target is on | the side it will be on as you pass, and it only flips when that's clear | My ask, without flicker |
@@ -92,6 +92,6 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 
 ## Controls
 
-WASD, left and right mouse for the hooks and F to slash are the reference's keys. Space jumps, and in the air it bursts
+WASD is the reference's. Right mouse hooks and left mouse slashes, with F as a second slash key. Space jumps, and in the air it bursts
 up. Shift bursts down, a double tap on a direction bursts that way, and C stops the reel. Reeling, hook spread and the
 giants-only aim have no key. Every key can be changed under Controls, and the choice is saved (`src/keys.js`).
