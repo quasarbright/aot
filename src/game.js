@@ -5,7 +5,7 @@ import { Player } from './player.js';
 import { Titan, sweepDistance } from './titan.js';
 import { closestOnSegment } from './world.js';
 
-export const REACH = { nape: 1.9, calf: 1.6, eyes: 1.5, hand: 1.35, swipe: 1.9, mouth: 1.5, foot: 1.9 };
+export const REACH = { nape: 2.5, calf: 1.6, eyes: 1.5, hand: 1.35, swipe: 1.9, mouth: 1.2, foot: 1.9 };
 const CUTS = [[0.82, 'Superb Cut!'], [0.6, 'Excellent Cut!'], [0.3, 'Great Cut!'], [0, 'Clean Cut!']];
 
 export class Game {
@@ -63,7 +63,7 @@ export class Game {
     const p = this.player, by = (part) => sweepDistance(p.prevPos, p.pos, t.point(part)), now = t.in(p.pos).z, was = t.in(p.prevPos).z, out = [];
     if (Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) > 14) return out;
     // From behind or beside the neck, never through the throat.
-    const nape = by('nape'); if (nape <= REACH.nape && Math.max(now, was) > t.local.nape.z - 0.6) out.push({ part: 'nape', d: nape });
+    const nape = by('nape'); if (nape <= REACH.nape && Math.max(now, was) > t.local.nape.z - 0.9) out.push({ part: 'nape', d: nape });
     const eyes = by('eyes'); if (t.blind <= 0 && eyes <= REACH.eyes && Math.min(now, was) < t.local.eyes.z + 0.2) out.push({ part: 'eyes', d: eyes });
     // The back of the leg, from the knee down to the heel.
     if (t.injured.knee <= 0 && !t.down) for (const s of ['L', 'R']) { const d = Math.min(by('knee' + s), by('calf' + s), by('heel' + s)); if (d <= REACH.calf && Math.max(now, was) > t.local['calf' + s].z - 1.2) out.push({ part: 'calf' + s, d }); }
@@ -97,8 +97,9 @@ export class Game {
     this.swing.frames = frames;
     for (const t of this.titans) { if (t.dead) continue; const d = t.point('nape').distanceTo(p.pos); if (d < this.swing.near) {
       const s = this.swing, came = p.pos.clone().addScaledVector(p.vel, -0.35), to = t.point('nape').sub(p.pos), k = to.dot(p.vel) / Math.max(1, p.vel.lengthSq()); // the side you came from, not the side you end up on
-      if (s.t !== t) { s.gone = k < 0; s.gap = to.clone().addScaledVector(p.vel, -k).length(); }
-      s.near = d; s.t = t; s.off = t.in(p.pos).sub(t.local.nape); s.front = Math.max(t.in(came).z, t.in(p.pos).z) < t.local.nape.z - 0.6;
+      if (s.t !== t) { s.gone = k < 0; s.gap = to.clone().addScaledVector(p.vel, -k).length(); s.behind = p.vel.dot(t.forward) > 0; }
+      s.off = to.addScaledVector(p.vel, -k); // how far off the path runs, up or sideways
+      s.near = d; s.t = t; s.front = Math.max(t.in(came).z, t.in(p.pos).z) < t.local.nape.z - 0.6;
     } if (t === this.swing.t && t.bump > 0) this.swing.bump = true; }
     const c = reached.find((x) => x.t.contact <= 0); if (c) { const w = this.passes.find((x) => x.t === c.t && x.part === c.part); this.cut(c.t, c.part, w && this.time - w.at <= SLASH.late + 0.011 + frames / 60 ? Math.max(speed, w.speed) : speed, frames, !!w && w.speed >= this.slowest(c.part)); }
   }
@@ -109,10 +110,11 @@ export class Game {
     const nape = t.point('nape'), to = nape.clone().sub(p.pos), v = p.vel, ahead = to.dot(v) / Math.max(1, v.lengthSq()), gap = to.clone().addScaledVector(v, -ahead).length();
     if (w.near >= 9 && !(ahead > 0 && ahead < 0.7 && gap < 4)) return null; // nowhere near one
     if (t.bump > 0 || w.bump) return 'You hit its body first';
+    const slow = p.slashSpeed < SLASH.napeSpeed;
+    if (w.gone && w.gap < REACH.nape && w.behind) return slow ? 'Too slow' : 'Too late';
     if (w.front) return 'Come from behind';
-    if (ahead > 0.02 && gap < REACH.nape + 0.6) return 'Too early';
-    if (w.gone && w.gap < REACH.nape) return 'Too late';
-    return Math.abs(w.off.y) > Math.hypot(w.off.x, w.off.z) ? (w.off.y > 0 ? 'Too high' : 'Too low') : 'Too far to the side';
+    if (ahead > 0.02 && gap < REACH.nape + 0.6) return slow ? 'Too slow' : 'Too early';
+    return Math.abs(w.off.y) > Math.hypot(w.off.x, w.off.z) ? (w.off.y < 0 ? 'Too high' : 'Too low') : 'Too far to the side';
   }
   slowest(part) { return part === 'nape' ? SLASH.napeSpeed : SLASH.kneeSpeed; }
   cut(t, part, speed, frames, passed = false) {

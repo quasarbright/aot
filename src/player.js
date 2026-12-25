@@ -2,7 +2,7 @@
 // The rules and their order follow the reference game step by step, because the order is part of
 // the feel. No drawing here.
 import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards, curve } from './math.js';
-import { TICK, GRAVITY, SPEED, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, CAMERA } from './config.js';
+import { TICK, GRAVITY, SPEED, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, CAMERA, FEEL, EASE, AIR } from './config.js';
 import { SOLID, OBSTACLE, HOOKABLE, TITAN } from './world.js';
 
 const forceCurve = curve([[0, 1, 0, 0], [1, 0, -2.423, -2.423]]);
@@ -46,7 +46,7 @@ export class Player {
     this.stationary = false; this.stillTicks = 0;
     this.jump = null; this.landing = null; this.slide = null; this.sliding = false; this.slideRise = 0;
     this.runSpeed = 0; this.landDir = V(0, 0, -1); this.wasGrounded = false;
-    this.axisX = 0; this.lowPass = 0;
+    this.axisX = 0; this.lowPass = 0; this.gasTime = 0;
     this.tank = BURST.tank; this.tankDrain = 0; this.tankWait = 0;
     this.burst = null; this.burstTurn = null; this.burstAnim = 0; this.burstAt = -9; this.tap = { key: null, at: -9 }; this.burstKind = 0;
     this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.wallEntered = false; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
@@ -76,7 +76,7 @@ export class Player {
   }
   steerDirection() {
     const s = this.axisX > 0 ? this.side : this.axisX < 0 ? this.side.negate() : V();
-    return dir(s.multiplyScalar(this.both ? 0.15 : 0.21).add(this.hookDirection()));
+    return dir(s.multiplyScalar((this.both ? 0.15 : 0.21) * (1 + AIR.steer * FEEL.control)).add(this.hookDirection()));
   }
   emit(type, data = {}) { this.events.push({ type, ...data }); }
 
@@ -311,7 +311,7 @@ export class Player {
   checkBurstKeys() {
     const { input, time } = this;
     const empty = !this.grounded && this.tank <= 1 && !this.burst;
-    if (empty && input.vertical && !this.heldVertical) this.emit('noburst');
+    if ((empty || this.grounded) && input.vertical && !this.heldVertical) this.emit('noburst', { ground: this.grounded });
     this.heldVertical = input.vertical;
     if (this.grounded || this.tank <= 0) { this.burst = null; this.burstTurn = null; this.tankDrain = 0; if (!empty) return; }
     if (time <= this.burstAt + LIMIT.burstCooldown || this.wall === WALL.stop) return;
@@ -529,7 +529,7 @@ export class Player {
     const { input } = this;
     this.hooks.forEach((h, i) => {
       if (this.attacking && this.slashDrops) { if (h.state === 'attached') this.releaseHook(i); return; }
-      if (this.locked && !this.sliding && this.landing?.kind !== 'rise' && this.landing?.kind !== 'fall') return; // a hook pulls you up off the ground
+      if (this.locked && !this.sliding && !['rise', 'fall', 'hard'].includes(this.landing?.kind)) return; // a hook pulls you up off the ground
       const aim = this.aim[i];
       if (input.hooks[i] && h.state === 'idle' && aim.ok && aim.inRange && !this.burst) {
         Object.assign(h, { state: 'flying', target: aim.point.clone(), length: 0, titan: aim.titan, bone: aim.bone, normal: aim.normal, kind: aim.kind });
@@ -580,12 +580,23 @@ export class Player {
 
   hookForces() {
     const { input } = this;
+    this.gasTime = clamp(this.gasTime + (input.reel ? this.dt : -2 * this.dt), 0, EASE.time);
     if (this.perched || this.burst || this.burstTurn) return;
     if (input.reel) {
-      const pull = reelAcceleration(this.pullSpeed, this.pullAngle);
+      const pull = reelAcceleration(this.pullSpeed, this.pullAngle) * this.reelShare() * (input.y < 0 ? 1 - Math.min(0.9, AIR.brake * FEEL.control) : 1);
       this.push(this.steerDirection(), pull * (this.both ? SPEED.reelDouble : SPEED.reelSingle));
+      this.airKeys(1);
     }
     this.accel.y -= !input.reel ? SPEED.reelGravBrake : this.both ? SPEED.reelGravDouble : SPEED.reelGravSingle;
+  }
+
+  // A reel softer than the reference also builds up over its first moments instead of kicking.
+  reelShare() { const soft = clamp01((1 - FEEL.reel) * 4); return FEEL.reel * lerp(lerp(1, EASE.from, soft), 1, this.gasTime / EASE.time); }
+  // The movement keys push where you're looking while you gas, less the closer you are to top speed that way.
+  airKeys(share) {
+    const { input } = this; if (!FEEL.control || (!input.x && !input.y)) return;
+    const look = dir(flat(input.look)), want = dir(look.multiplyScalar(input.y).addScaledVector(rightOf(look), input.x));
+    this.push(want, AIR.push * share * FEEL.control * clamp01(1.25 - this.vel.dot(want) / (0.8 * LIMIT.horizontal)));
   }
 
   airGas() {
@@ -593,7 +604,7 @@ export class Player {
     const d = dir(flat(this.forward));
     this.damp(d, 0.99);
     const room = clamp01(1 - this.speedXZ / (0.8 * LIMIT.horizontal)), turn = angle(this.forward, flat(this.vel)) / 180;
-    this.push(d, LIMIT.freeGas * Math.min(1, room + turn));
+    this.push(d, LIMIT.freeGas * Math.min(1, room + turn)); this.airKeys(AIR.free);
   }
 
   // --- the physics step -------------------------------------------------------------------------

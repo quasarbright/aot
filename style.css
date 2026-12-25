@@ -60,7 +60,10 @@ mike-footer { padding: 5px 14px !important; } mike-footer { color: #fff !importa
 @media (min-height: 960px) and (min-width: 1500px) { .sheet { zoom: 1.3; } #hud .tally, #burst, #hint, #note, #tip { zoom: 1.25; } #cross, .mark { --s: 54px; } #nape { width: 64px; margin: -32px; } #finder { width: 32px; margin: -16px; } #shout span { font-size: 30px; } }
 @media (max-height: 680px) { [data-screen=pause] mike-footer, [data-screen=menu] mike-footer { position: relative !important; inset: auto !important; transform: none !important; justify-self: center; } }
 [data-screen=fail]:not(.lost) { background: #14171a url(town.jpg) center / cover; }
-@media (max-width: 960px) { #shout { top: 124px; } #shout b { font-size: 34px; } #shout span { font-size: 18px; } #hint, #tip { top: auto; bottom: 104px; } #note { top: 124px; } }
+@media (max-width: 960px) { #shout { top: 124px; } #shout b { font-size: 34px; } #shout span { font-size: 18px; } #hint, #tip { top: 124px; } #note { top: 180px; } #hud:has(#shout.on) #hint { opacity: 0; } }
 @media (max-width: 520px) { .tally { width: calc(50vw - 26px); } .sheet { padding: 18px; } .row { flex-wrap: wrap; } .row button { flex: 1 0 auto; padding: 0 12px; } .sheet label { grid-template-columns: 118px 1fr 28px; gap: 8px; font-size: 13px; } [data-screen=pause] mike-footer, [data-screen=menu] mike-footer { position: relative !important; inset: auto !important; transform: none !important; justify-self: center; } .keys div { grid-template-columns: 1fr; gap: 3px; padding: 5px 0; } #hint { white-space: normal; height: auto !important; width: 90vw; text-align: center; } }
 body:not(.keyboard) .go:focus-visible { outline: none; }
 .for-loading p, #failText { margin-bottom: 0; } .sheet p { text-wrap: balance; } #overTip { margin-top: -8px; }
+.feels { display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 8px; margin: 12px 0 6px; } .sheet .feels button { padding: 0 8px; font-size: 14px; white-space: nowrap; } .feels .picked { outline: 2px solid #ffe2a0; outline-offset: -2px; } .feels kbd { min-width: 22px; padding: 0 5px; }
+#finder .far, #finder.edge path { display: none; } #finder.edge .far { display: inline; }
+.feeling .for-pause .keys { display: none; } .feeling .sheet label { grid-template-columns: 145px 1fr 46px; }

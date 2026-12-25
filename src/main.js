@@ -1,6 +1,6 @@
 // Ties it together: menus, the clock, and handing what happened to the picture, sound and HUD.
 import { V, lerp } from './math.js';
-import { TICK } from './config.js';
+import { FEEL, FEELS } from './config.js';
 import { buildCity } from './city.js';
 import { Game } from './game.js';
 import { View } from './render.js';
@@ -8,6 +8,7 @@ import { ChaseCamera } from './camera.js';
 import { Input, CONTROLS } from './input.js';
 import { Sound } from './sound.js';
 import { Hud, clock } from './hud.js';
+import { Clock, LONGEST } from './clock.js';
 import { Recorder } from './record.js';
 import { SCENES } from './scenes.js';
 
@@ -16,7 +17,8 @@ const store = { get(k, d) { try { const v = localStorage.getItem('aot.' + k); re
 for (const list of document.querySelectorAll('.keys')) for (const c of CONTROLS) { const d = document.createElement('div'), k = document.createElement('dt'), t = document.createElement('dd'); c.keys.forEach((n, i) => { if (i) k.append(' '); const b = document.createElement('kbd'); b.textContent = n; k.append(b); }); t.textContent = c.does; d.append(k, t); list.append(d); }
 
 let stale = new Set(); // keys held since before this menu opened, which must not press its buttons
-let screen = 'loading', left = 0, last = 0, ratio = Math.min(devicePixelRatio || 1, 2), slow = 0;
+const steps = new Clock();
+let screen = 'loading', last = 0, ratio = Math.min(devicePixelRatio || 1, 2), slow = 0;
 const settings = {};
 let city, game, view, chase, input, sound, hud, tape;
 const show = (name) => { screen = name; document.body.dataset.screen = name; if (input) { input.active = name === 'play'; if (input.active) input.resume(); } stale = new Set(input ? input.held : []); const go = document.querySelector(`.for-${name} .go`); if (go) go.focus({ preventScroll: true }); };
@@ -31,6 +33,7 @@ function boot() {
     settings[key] = store.get(key, d); const all = []; const set = (v) => { settings[key] = +v; store.set(key, v); if (key === 'volume') sound.setVolume(v / 100); for (const [e, o] of all) { e.value = v; o.textContent = v; } };
     for (const box of document.querySelectorAll('.settings')) { const l = document.createElement('label'), e = document.createElement('input'), o = document.createElement('output'); Object.assign(e, { type: 'range', min, max, value: settings[key], className: key, oninput: () => set(e.value) }); o.textContent = settings[key]; l.append(name, e, o); box.append(l); all.push([e, o]); }
   }
+  if (scene && scene.feel) feelPanel();
   addEventListener('resize', resize); resize(); toMenu();
   $('play').onclick = $('again').onclick = $('restart').onclick = () => begin(); $('resume').onclick = () => capture(() => show('play')); $('menu1').onclick = $('menu2').onclick = toMenu;
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && screen === 'play' && !input.drag) pause(); });
@@ -47,6 +50,21 @@ function boot() {
   if (dev) window.aot = { get game() { return game; }, view, chase, input, hud, step: frame, city };
   requestAnimationFrame(loop);
 }
+// The gym's feel page: two sliders and three presets, on the start and pause screens, and keys 1 to 3 while flying.
+function feelPanel() {
+  document.body.classList.add('feeling');
+  const parts = [], set = (f) => { Object.assign(FEEL, f); for (const p of parts) p(); };
+  for (const box of document.querySelectorAll('.settings')) {
+    const row = document.createElement('div'); row.className = 'feels';
+    FEELS.forEach((f, i) => { const b = document.createElement('button'), k = document.createElement('kbd'); k.textContent = i + 1; b.append(k, ` ${f.name}`); b.onclick = () => set(f); row.append(b); parts.push(() => b.classList.toggle('picked', FEEL.reel === f.reel && FEEL.control === f.control)); });
+    box.append(row);
+    for (const [key, name, min, max] of [['reel', 'Reel strength', 40, 120], ['control', 'Air control', 0, 200]]) {
+      const l = document.createElement('label'), e = document.createElement('input'), o = document.createElement('output'); Object.assign(e, { type: 'range', min, max, step: 5, className: 'feel-' + key, oninput: () => set({ [key]: e.value / 100 }) });
+      parts.push(() => { e.value = Math.round(FEEL[key] * 100); o.textContent = e.value + '%'; }); l.append(name, e, o); box.append(l);
+    }
+  }
+  addEventListener('keydown', (e) => { const f = FEELS[{ Digit1: 0, Digit2: 1, Digit3: 2 }[e.code]]; if (f && screen === 'play') { set(f); hud.tip(f.name); } }); set({});
+}
 function resize() { view.resize(innerWidth, innerHeight, ratio); if (screen === 'pause') view.render(); }
 
 function toMenu() {
@@ -60,7 +78,7 @@ function capture(then, orStay = false) {
   let tries = 0; const ask = () => { let r; try { r = canvas.requestPointerLock({ unadjustedMovement: true }); } catch { r = null; } Promise.resolve(r).then(() => new Promise((ok, no) => setTimeout(() => (document.pointerLockElement ? ok() : no()), 60))).then(then).catch(() => { if (document.pointerLockElement) return then(); if (++tries < 7) setTimeout(() => { let q; try { q = canvas.requestPointerLock(); } catch { q = null; } Promise.resolve(q).then(() => setTimeout(() => (document.pointerLockElement ? then() : tries < 7 ? ask() : give()), 60)).catch(() => (tries < 7 ? setTimeout(ask, 200) : give())); }, 120); else give(); }); };
   const give = () => { if (orStay) { $('stuck').hidden = false; return; } input.drag = true; then(); hud.note('Your browser won’t hold the mouse, so turning stops at the window’s edge'); }; ask();
 }
-function begin() { capture(() => { bestBefore = store.get('best', 0); game = new Game(city); view.reset(); hud.reset(); chase.reset(game.player.pos, 0, -0.16); left = 0; tape = dev ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
+function begin() { capture(() => { bestBefore = store.get('best', 0); game = new Game(city); view.reset(); hud.reset(); chase.reset(game.player.pos, 0, -0.16); steps.reset(); tape = dev ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
 let pausedAt = 0, bestBefore = 0, overAt = 0;
 function pause() { if (screen !== 'play') return; pausedAt = performance.now(); keepBest(); input.clear(); game.player.primed = false; sound.pause(); if (document.pointerLockElement) document.exitPointerLock(); $('stuck').hidden = true; show(game.over ? 'over' : 'pause'); if (game.over) finish(); }
 // Runs only end when you die, so a best score counts however you stop.
@@ -73,22 +91,31 @@ function finish() {
 }
 
 const quiet = { x: 0, y: 0, reel: false, reelPressed: false, hooks: [false, false], split: false, vertical: 0, taps: [], slash: false };
-function frame(dt) {
-  const p = game.player;
-  if (screen === 'play') { const s = settings.sens, k = s * 0.005 * Math.PI / 180, [x, y] = input.turn(); chase.turn(x * k, y * k); }
+function happened(e) {
+  const p = game.player; view.react(e, game); sound.play(e, p); hud.react(e, game);
+  if (e.type === 'step') { const d = e.titan.pos.distanceTo(p.pos); if (p.grounded && d < 70) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed') chase.jolt(1.2); else if (e.type === 'kill') chase.jolt(0.35);
+}
+// One screen frame: turn the view at once, then run the physics steps that have come due.
+function frame(raw, now = Infinity) {
+  const dt = Math.min(LONGEST, raw);
+  const p = game.player, k = settings.sens * 0.005 * Math.PI / 180;
   if (screen === 'play' || screen === 'over') {
-    left += dt;
-    while (left >= TICK) { left -= TICK; let i = screen === 'play' ? input.read(chase.look, chase.eye || p.pos.clone()) : quiet; if (scene && scene.act && screen === 'play') Object.assign(i, scene.act(game, i)); if (tape && screen === 'play') i = tape.keep(i); game.tick(i); const news = game.events.splice(0); for (const e of news) { view.react(e, game); sound.play(e, p); hud.react(e, game); if (e.type === 'step') { const d = e.titan.pos.distanceTo(p.pos); if (p.grounded && d < 70) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed') chase.jolt(1.2); else if (e.type === 'kill') chase.jolt(0.35); } }
-    const a = left / TICK; chase.update(p, p.prevPos.clone().lerp(p.pos, a), dt); view.update(game, chase, a, dt); if (chase.dist < 1.1 && !p.grabbed) view.player.setVisible(false); hud.update(game, view, dt); sound.update(p, !!game.over);
+    steps.advance(dt, now, (at) => {
+      let i = quiet;
+      if (screen === 'play') { const [x, y] = input.turn(at), look = chase.turn(x * k, y * k); i = input.read(look, chase.eye || p.pos.clone(), at); if (scene && scene.act) Object.assign(i, scene.act(game, i)); if (tape) i = tape.keep(i); }
+      game.tick(i); chase.tick(p, i.look); for (const e of game.events.splice(0)) happened(e);
+    });
+    if (screen === 'play') { const [x, y] = input.ahead(); chase.peek(x * k, y * k); }
+    const a = steps.part; chase.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.update(game, chase, a, dt); if (chase.dist < 1.1 && !p.grabbed) view.player.setVisible(false); hud.update(game, view, dt); sound.update(p, !!game.over);
     if (game.over && screen === 'play' && game.time - game.over.time > 1) finish();
   } else if (screen === 'menu') { // the town from the top of the wall
-    left += dt; while (left >= TICK) { left -= TICK; for (const t of game.titans) { t.tick(null, game.titans); t.events.length = 0; } }
-    const t = performance.now() / 1000; chase.yaw = 0.18 + Math.sin(t * 0.05) * 0.16; chase.pitch = -0.27; chase.position.set(-26, 52.4, 206.5); chase.fov = 58; view.update(game, chase, left / TICK, dt); view.player.setVisible(false);
+    steps.advance(dt, now, () => { for (const t of game.titans) { t.tick(null, game.titans); t.events.length = 0; } });
+    const t = performance.now() / 1000; chase.yaw = 0.18 + Math.sin(t * 0.05) * 0.16; chase.pitch = -0.27; chase.position.set(-26, 52.4, 206.5); chase.fov = 58; view.update(game, chase, steps.part, dt); view.player.setVisible(false);
   }
 }
 function loop(now) {
-  requestAnimationFrame(loop); const raw = (now - last) / 1000 || 0, dt = Math.min(0.1, raw); last = now; if (document.hidden) return;
-  if (screen !== 'pause' && screen !== 'fail') { frame(dt); view.render(); }
+  requestAnimationFrame(loop); const raw = (now - last) / 1000 || 0; last = now; if (document.hidden) return;
+  if (screen !== 'pause' && screen !== 'fail') { frame(raw, now / 1000); view.render(); }
   // Draw fewer pixels on a machine that can't keep up, and give them back when it can.
   if (screen === 'play' && raw < 0.5 && !dev) { slow = lerp(slow, raw > 1 / 48 ? 1 : 0, 0.02); if (slow > 0.6 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.8); slow = 0; resize(); } }
 }

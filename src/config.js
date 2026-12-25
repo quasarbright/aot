@@ -19,6 +19,17 @@ export const LIMIT = {
 
 export const REEL_CURVE = { max: 45, quadratic: 3, linear: 0.25 };
 
+// How hard gas pulls on a hook, and how much the movement keys change your speed while you gas.
+// The gym's feel page changes these two while you fly.
+export const FEELS = [
+  { name: 'As It Was', reel: 1, control: 0 },
+  { name: 'Softer', reel: 0.75, control: 0 },
+  { name: 'Softer, More Control', reel: 0.75, control: 1 },
+];
+export const FEEL = { ...FEELS[2] };
+export const EASE = { time: 0.3, from: 0.45 };  // a softer reel also starts gently: this share of the pull at first, all of it after `time`
+export const AIR = { push: 11, brake: 0.3, steer: 1, free: 0.5 }; // keys while gassing on a hook: extra push, how much of the pull S takes off, how much wider A and D bend the path, and the share of the push without a hook
+
 export const HOOK = { speed: 250 };
 
 export const BURST = { tank: 100, drain: 110, refill: 75, refillDelay: 1.5, doubleTap: 0.2 };
@@ -30,10 +41,10 @@ export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down:
 export const SLASH = {
   minHeight: 1.25,
   releaseTime: 0.32,       // how long the cut itself lasts
-  napeFrames: 18, kneeFrames: 14, evadeFrames: 6, // how early you can let go, in 60ths of a second
-  late: 0.15, lateReach: 7, // and how late: this long after the closest point of a good pass, and this far from it
+  napeFrames: 21, kneeFrames: 14, evadeFrames: 6, // how early you can let go, in 60ths of a second
+  late: 0.2, lateReach: 9, // and how late: this long after the closest point of a good pass, and this far from it
   eyeFrames: 14, evadeGap: 0.5, // no hand cut if you slashed just before, so mashing doesn't work
-  napeSpeed: 20, kneeSpeed: 15,
+  napeSpeed: 17, kneeSpeed: 15,
   range: 30,
 };
 

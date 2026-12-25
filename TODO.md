@@ -8,6 +8,7 @@
 
 ## Maybe
 - Titans of different heights.
+- A forest level with enormous trees. First the town has to work well.
 - A score table for past runs.
 
 ## Dropped
