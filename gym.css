@@ -17,7 +17,9 @@ body.gym { background: #a9b9d4; color: #fff; font: 600 16px/1.3 Barlow, system-u
 .gym #cutword { --u: clamp(.4px, min(.156vh, calc((100vw - var(--side)) * .00091)), 1.8px); } .gym #cutword .word { max-width: 92%; }
 
 #list { position: fixed; left: 0; top: 0; width: var(--side); height: var(--h); display: flex; flex-direction: column; background: var(--glass); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); z-index: 3; }
-#list header { display: flex; align-items: center; justify-content: space-between; height: 60px; padding: 0 8px 0 20px; flex: none; } #list header button { display: none; } #list h1 { margin: 0; font: 400 34px/1 Cut, sans-serif; color: #bfe6fb; }
+#list header { display: flex; align-items: center; justify-content: space-between; height: 60px; padding: 0 8px 0 20px; flex: none; } #list header button { display: none; }
+.gym .link.menu { flex: none; gap: 4px; padding: 0 12px 0 6px; font-weight: 700; white-space: nowrap; } #list header .menu { margin-left: auto; } #top .menu { display: none; }
+#list h1 { margin: 0; font: 400 34px/1 Cut, sans-serif; color: #bfe6fb; }
 #find { flex: none; height: 40px; margin: 0 16px 14px 20px; padding: 0 12px; border: 1px solid rgba(220, 236, 255, .45); border-radius: 0; background: rgba(20, 38, 61, .6); color: #fff; font: 600 16px/1 Barlow, system-ui, sans-serif; -webkit-appearance: none; appearance: none; } #find::placeholder { color: #c9dcef; opacity: 1; } #find::-webkit-search-cancel-button { filter: invert(1) grayscale(1) brightness(2); }
 .gym #groups [hidden] { display: none; } #none { padding-top: 8px; }
 #groups { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 24px; scrollbar-width: thin; scrollbar-color: rgba(220, 236, 255, .35) transparent; }
@@ -50,8 +52,8 @@ body.gym { background: #a9b9d4; color: #fff; font: 600 16px/1.3 Barlow, system-u
 @media (max-width: 799px), (max-width: 899px) and (orientation: portrait) {
   :root { --side: 0px; }
   #list { width: 100%; visibility: hidden; transform: translateY(100%); transition: transform .2s, visibility .2s; z-index: 4; background: var(--navy); } .listing #list { visibility: visible; transform: none; }
-  #top { left: 8px; right: 8px; top: 8px; gap: 8px; } #title { display: none; } #open { display: flex; } .gym #open { flex: 1; min-width: 0; height: 48px; justify-content: space-between; background: var(--glass); font-weight: 700; font-size: 17px; } #open span { overflow: hidden; text-overflow: ellipsis; }
-  #top { flex-wrap: wrap; } #near { --row: 48px; order: 1; } #angles { order: 2; width: 100%; gap: 8px; } #who { justify-self: start; } #views { width: 100%; } .gym #views button { flex: 1 1 auto; padding: 0 4px; min-width: 0; font-size: 15px; }
+  #top { left: 8px; right: 8px; top: 8px; gap: 8px; } #title { display: none; } #open { display: flex; } .gym #open { flex: 1; min-width: 0; height: 48px; justify-content: space-between; background: var(--glass); font-weight: 700; font-size: 16px; } #open span { overflow: hidden; white-space: normal; text-align: left; line-height: 1.15; max-height: 2.3em; }
+  #top { flex-wrap: wrap; } .gym #top .menu { display: inline-flex; height: 48px; background: var(--glass); font-size: 15px; line-height: 1.1; padding: 0 10px 0 4px; } #top .menu span { width: min-content; white-space: normal; } #near { --row: 48px; order: 1; } #angles { order: 2; width: 100%; gap: 8px; } #who { justify-self: start; } #views { width: 100%; } .gym #views button { flex: 1 1 auto; padding: 0 4px; min-width: 0; font-size: 15px; }
   #under { left: 8px; right: 8px; } .gym #groups :is(button, a) { min-height: 44px; font-size: 16px; } #groups summary { height: 48px; } #tell { bottom: 164px; }
   #run { justify-content: space-between; gap: 6px; } #run .bar button { min-width: 0; padding: 0 9px; } #speed { width: 44px; } .gym #burst { bottom: 212px; }
 }
@@ -67,3 +69,5 @@ body.gym { background: #a9b9d4; color: #fff; font: 600 16px/1.3 Barlow, system-u
 .gym #grip div { bottom: 252px; }
 @media (hover: none) { .gym #burst em { display: none; } }
 @media (max-width: 799px), (max-width: 899px) and (orientation: portrait) { .gym.ingame #own { display: none; } } /* the game's words land there */
+@media (max-width: 999px) and (orientation: landscape) and (min-width: 800px) { .gym #cutword { top: 106px; } } /* below the angles */
+@media (max-width: 359px) { #run .bar button { min-width: 36px; } #run #go { width: 44px; } .gym #open { font-size: 14px; padding: 0 8px; } }
