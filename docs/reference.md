@@ -53,12 +53,13 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | What | Reference | Here | Why it's different |
 |---|---|---|---|
 | Height | about 15 | about 15 | |
-| Chase speed / wander speed | 8 / 6.7 | 8 / 6.7 | |
+| Chase speed / wander speed | 8 / 6.7 | 6 / 5 | They're giants, so I made them 25% slower |
+| Turns, arm swings, starting and stopping | full speed | 25 to 40% slower | Same reason |
 | Reach | 7.1 | 7.1 | |
-| Grab can catch you from / to | 0 / 0.67 after it starts | 0.5 / 0.87 | Time to see it coming and burst away |
+| Grab can catch you from / to | 0 / 0.67 after it starts | 0.7 / 1.19 | A slower, readable reach you can burst away from |
 | Noticing you | builds up over a few seconds, slower from behind | same | |
 | Big turn on the spot | at most every 2 seconds | same | |
-| Hand follows you for | the whole swing | the first 0.4 | Flying straight gets you caught, a burst in the windup saves you |
+| Hand follows you for | the whole swing | the first 0.55 | Flying straight gets you caught, a burst in the windup saves you |
 | Rest between grabs | 1.5 | 1.5 | |
 | Cutting the nape from the front | the head blocks it | not allowed | |
 | Time held before being eaten | 4.6 | 4.6 | |

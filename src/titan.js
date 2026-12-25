@@ -124,7 +124,7 @@ export class Titan {
         case 'rise': if (this.t > 1.5) this.go('idle'); break;
         case 'attack': this.speed = lerp(this.speed, 0, 0.1); this.tickAttack(player, dt); break;
         case 'eat': this.speed = 0; if (this.t > 5.417 || !this.holding) { this.holding = null; this.clock.attack = TITAN.attackCooldown * 1.5; this.go('idle'); } break;
-        case 'turn': this.yaw += this.turnBy * dt / 0.87; this.speed = 0; if (this.t >= 0.87) { if (this.aggro) this.clock.turn = TITAN.turnCooldown; this.go('idle'); } break;
+        case 'turn': this.yaw += this.turnBy * dt / TITAN.turnTime * (Math.PI / 2) * Math.sin(Math.PI * clamp01(this.t / TITAN.turnTime)); this.speed = 0; if (this.t >= TITAN.turnTime) { if (this.aggro) this.clock.turn = TITAN.turnCooldown; this.go('idle'); } break;
         default: this.roam(alive ? player : null, others, dt);
       }
     }
@@ -167,10 +167,10 @@ export class Titan {
       this.turnBy = clamp(a, -Math.PI, Math.PI); this.clock.turn = chase ? TITAN.turnCooldown : 0.6; this.go('turn'); return;
     }
     if (near) a = this.facing(player.pos);
-    const deg = Math.abs(THREE.MathUtils.radToDeg(a)), rate = (deg > 90 ? deg - 90 : deg) / 90 * 1.22 + 0.349; // past a right angle it has to stop and turn round
+    const deg = Math.abs(THREE.MathUtils.radToDeg(a)), rate = (deg > 90 ? deg - 90 : deg) / 90 * 0.92 + 0.262; // past a right angle it has to stop and turn round
     this.yaw += clamp(a, -rate * dt, rate * dt);
     const want = near ? 0 : (chase ? TITAN.chaseSpeed : TITAN.wanderSpeed * this.walkRatio) * clamp01(1.25 - Math.abs(a) / 1.6);
-    this.speed += clamp(want - this.speed, -6 * dt, 4 * dt);
+    this.speed += clamp(want - this.speed, -4 * dt, 2.4 * dt);
     if (this.clock.walk > 0 && !chase) this.speed = lerp(this.speed, 0, 0.08);
     this.move(others, dt, chase);
   }
@@ -252,17 +252,19 @@ export class Titan {
     this.go('attack'); this.emit('attack', { kind });
     return true;
   }
-  get activeHand() { const a = this.attack; return this.state === 'attack' && a.kind !== 'bite' && a.kind !== 'stomp' && this.t > 0.3 + TITAN.windup && this.t <= 0.67 + TITAN.windup && this.injured[a.side] <= 0 ? a.side : null; }
-  get biting() { return this.state === 'attack' && this.attack.kind === 'bite' && this.t > 0.22 + TITAN.windup && this.t <= 0.5 + TITAN.windup; }
-  get stomping() { return this.state === 'attack' && this.attack.kind === 'stomp' && this.t >= 0.45 + TITAN.windup && this.t < 0.75 + TITAN.windup ? this.attack.side : null; }
+  // Attacks play a windup, then the reference's motion at a giant's pace.
+  get swingTime() { return Math.max(0, this.t - TITAN.windup) * TITAN.pace; }
+  get activeHand() { const a = this.attack; return this.state === 'attack' && a.kind !== 'bite' && a.kind !== 'stomp' && this.swingTime > 0.3 && this.swingTime <= 0.67 && this.injured[a.side] <= 0 ? a.side : null; }
+  get biting() { return this.state === 'attack' && this.attack.kind === 'bite' && this.swingTime > 0.22 && this.swingTime <= 0.5; }
+  get stomping() { return this.state === 'attack' && this.attack.kind === 'stomp' && this.swingTime >= 0.45 && this.swingTime < 0.75 ? this.attack.side : null; }
   tickAttack(player, dt) {
-    const a = this.attack, end = (a.kind === 'stomp' ? 1.5 : 1.208) + TITAN.windup;
+    const a = this.attack, end = a.kind === 'stomp' ? 1.5 : 1.208;
     if (player && !player.dead && !player.grabbed && this.t < TITAN.commit) { // follows you until it commits
       const want = this.in(player.pos.clone().addScaledVector(player.vel, player.grounded ? 0.1 : Math.max(0.08, TITAN.lead - this.t)));
       a.aim.lerp(want, 1 - Math.pow(0.9, dt * 60)); a.spot = this.out(a.aim);
     } else if (a.spot) a.aim.copy(this.in(a.spot)); // then goes for that place, even while the body still slides
-    if (a.kind === 'stomp' && this.t >= 0.6 + TITAN.windup && !a.hit) { a.hit = true; this.emit('step', { heavy: true }); }
-    if (this.t >= end) { this.clock.attack = TITAN.attackCooldown; const k = a.kneeling; this.attack = null; this.go(k && this.injured.knee > 0 ? 'kneel' : 'idle'); }
+    if (a.kind === 'stomp' && this.swingTime >= 0.6 && !a.hit) { a.hit = true; this.emit('step', { heavy: true }); }
+    if (this.swingTime >= end) { this.clock.attack = TITAN.attackCooldown; const k = a.kneeling; this.attack = null; this.go(k && this.injured.knee > 0 ? 'kneel' : 'idle'); }
   }
   hold(player, side) { this.holding = { player, side }; this.attack = null; this.go('eat'); }
   letGo() { this.holding = null; }
@@ -273,8 +275,8 @@ export class Titan {
 
   // --- body ---------------------------------------------------------------------------------------
   animate(player, dt) {
-    const p = this.pose, q = restPose(), k = (r) => 1 - Math.pow(1 - r, dt * 60);
-    const go = clamp01(this.speed / 7), ph = this.phase * 2 * Math.PI;
+    const p = this.pose, q = restPose(), k = (r) => 1 - Math.pow(1 - r, dt * 60 * TITAN.pace);
+    const go = clamp01(this.speed / 5.2), ph = this.phase * 2 * Math.PI;
     let rate = 0.12, handRate = { L: 0.12, R: 0.12 }, footRate = 0.35;
     const stride = 2.15 * go, foot = (off) => {
       const u = (this.phase + off) % 1;
@@ -285,7 +287,7 @@ export class Titan {
     q.pelvisY -= 0.35 * go - 0.18 * go * Math.cos(ph * 2); q.pitch = 0.05 + 0.14 * go; q.twist = 0.16 * go * Math.sin(ph); q.pelvisX = Math.sin(ph) * -0.18 * go;
     q.roll = Math.sin(this.sway * 0.8) * 0.025; q.handL.z += Math.sin(ph) * 1.5 * go; q.handR.z -= Math.sin(ph) * 1.5 * go;
     q.headRoll = Math.sin(this.sway * 0.37) * 0.09;
-    if (this.state === 'turn') { const s = Math.sin(this.t / 0.87 * Math.PI); q.footL.y = Math.max(0, Math.sin(this.t / 0.87 * 2 * Math.PI)) * 0.8; q.footR.y = Math.max(0, -Math.sin(this.t / 0.87 * 2 * Math.PI)) * 0.8; q.pelvisY -= 0.2 * s; }
+    if (this.state === 'turn') { const s = Math.sin(this.t / TITAN.turnTime * Math.PI); q.footL.y = Math.max(0, Math.sin(this.t / TITAN.turnTime * 2 * Math.PI)) * 0.8; q.footR.y = Math.max(0, -Math.sin(this.t / TITAN.turnTime * 2 * Math.PI)) * 0.8; q.pelvisY -= 0.2 * s; }
     if (this.aggro && player && !this.dead) { // looks at you
       const v = this.in(player.pos).sub(this.local.chest);
       q.headYaw = clamp(Math.atan2(-v.x, -v.z), -1.1, 1.1); if (v.z > 0) q.headYaw = clamp(-v.x, -1, 1) * 1.1;
@@ -302,7 +304,7 @@ export class Titan {
     }
     for (const s of ['L', 'R']) if (this.injured[s] > 0 && !this.dead) { q['hand' + s] = V(s === 'L' ? -2.3 : 2.3, q.pelvisY - 1.9, 0.3); }
     if (this.dead) {
-      q.fall = clamp01((this.t - 0.25) / 1.35) ** 2; q.handL.set(-2.6, 7.5, 0.6); q.handR.set(2.6, 7.5, 0.6); q.headPitch = 0.4; q.jaw = 0.5; q.headYaw = 0;
+      q.fall = clamp01((this.t - 0.25) / 1.6) ** 2; q.handL.set(-2.6, 7.5, 0.6); q.handR.set(2.6, 7.5, 0.6); q.headPitch = 0.4; q.jaw = 0.5; q.headYaw = 0;
       p.fall = q.fall * (this.wasKneeling ? 0.92 : 1); footRate = 0.05;
     } else p.fall = 0;
     for (const n of ['pelvisY', 'pelvisX', 'pelvisZ', 'pitch', 'roll', 'twist', 'headPitch', 'headYaw', 'headRoll', 'jaw', 'curl']) p[n] = lerp(p[n], q[n], k(rate));
@@ -310,7 +312,7 @@ export class Titan {
     this.local = solvePose(p);
   }
   animateAttack(q, handRate, setRate) {
-    const a = this.attack, t = Math.max(0, this.t - TITAN.windup), s = a.side, x = s === 'L' ? -1 : 1, aim = a.aim;
+    const a = this.attack, t = this.swingTime, s = a.side, x = s === 'L' ? -1 : 1, aim = a.aim;
     q.headYaw = clamp(Math.atan2(-aim.x, -aim.z), -1, 1);
     if (a.kind === 'bite') {
       const back = t < 0.18; q.jaw = t < 0.42 ? 1 : 0; setRate(0.28);

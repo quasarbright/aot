@@ -41,9 +41,10 @@ export const CAMERA = {
 };
 
 export const TITAN = {
-  reach: 7.1, chaseSpeed: 8, wanderSpeed: 6.7,
-  windup: 0.2, commit: 0.4, // an extra moment to see it coming; then the hand goes for one place, so a late dodge beats it
-  attackCooldown: 1.5, turnCooldown: 2, walkCooldown: 2, lead: 0.56, // aims at where you'll be this long after the reach begins
+  reach: 7.1, chaseSpeed: 6, wanderSpeed: 5,
+  pace: 0.75, turnTime: 1.16, // everything a titan does with its body runs at this much of the reference's speed: they're giants
+  windup: 0.3, commit: 0.55, // an extra moment to see it coming; then the hand goes for one place, so a late dodge beats it
+  attackCooldown: 1.5, turnCooldown: 2, walkCooldown: 2, lead: 0.85, // aims at where you'll be this long after the reach begins
   alertLimit: 50, forgetHidden: 3.3, forgetBlocked: 4.2, // how it notices and forgets you
   handHeals: 15, kneeHeals: 30,
   eatTime: 5.417 * 0.85,
