@@ -11,15 +11,15 @@ export class Skin {
     if (n.dot(a.clone().add(b).add(c).divideScalar(3).sub(inside)) < 0) { [b, c] = [c, b]; [wb, wc] = [wc, wb]; }
     this.point(a, wa, color); this.point(b, wb, color); this.point(c, wc, color);
   }
-  // Rings: [{ pts, w }], all with the same number of points. color(ring, side) picks each face's color.
+  // Rings: [{ pts, w }], all with the same number of points; w is one set of weights, or a list with one for each point. color(ring, side) picks each face's color.
   loft(rings, color, { capStart = true, capEnd = true } = {}) {
-    const mid = (r) => r.pts.reduce((a, p) => a.add(p), V()).divideScalar(r.pts.length), n = rings[0].pts.length;
+    const mid = (r) => r.pts.reduce((a, p) => a.add(p), V()).divideScalar(r.pts.length), n = rings[0].pts.length, of = (r, k) => (Array.isArray(r.w) ? r.w[k] : r.w);
     for (let i = 1; i < rings.length; i++) {
       const A = rings[i - 1], B = rings[i], inside = mid(A).add(mid(B)).multiplyScalar(0.5);
       for (let k = 0; k < n; k++) { const m = (k + 1) % n, c = color(i - 1, k), flip = k >= n / 2; // split quads the same way on both sides of the body
-        if (flip) { this.tri(A.pts[k], A.pts[m], B.pts[k], A.w, A.w, B.w, c, inside); this.tri(A.pts[m], B.pts[m], B.pts[k], A.w, B.w, B.w, c, inside); } else { this.tri(A.pts[k], A.pts[m], B.pts[m], A.w, A.w, B.w, c, inside); this.tri(A.pts[k], B.pts[m], B.pts[k], A.w, B.w, B.w, c, inside); } }
+        if (flip) { this.tri(A.pts[k], A.pts[m], B.pts[k], of(A, k), of(A, m), of(B, k), c, inside); this.tri(A.pts[m], B.pts[m], B.pts[k], of(A, m), of(B, m), of(B, k), c, inside); } else { this.tri(A.pts[k], A.pts[m], B.pts[m], of(A, k), of(A, m), of(B, m), c, inside); this.tri(A.pts[k], B.pts[m], B.pts[k], of(A, k), of(B, m), of(B, k), c, inside); } }
     }
-    const cap = (r, o, i) => { const c = mid(r); for (let k = 0; k < n; k++) this.tri(c, r.pts[k], r.pts[(k + 1) % n], r.w, r.w, r.w, color(i, k), mid(o)); };
+    const cap = (r, o, i) => { const c = mid(r); for (let k = 0; k < n; k++) this.tri(c, r.pts[k], r.pts[(k + 1) % n], r.mid || of(r, 0), of(r, k), of(r, (k + 1) % n), color(i, k), mid(o)); };
     if (capStart) cap(rings[0], rings[1], 0); if (capEnd) cap(rings[rings.length - 1], rings[rings.length - 2], rings.length - 2);
   }
   // A tapering spike or wedge from a base polygon to a point.

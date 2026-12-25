@@ -31,7 +31,7 @@ float cracked(vec3 p) { float on = 0.0; for (int i = 0; i < 5; i++) { float r = 
 
 // Ice: light comes through from behind, and any face colored brighter than white shines on its own.
 export function ice() {
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), glow = { value: 1 }, frost = { value: 0 }, cracks = { value: Array.from({ length: 5 }, () => new THREE.Vector4(0, 0, 0, 0)) }, rime = { value: new THREE.Vector4(0, 0, 0, 0) }; m.userData = { glow, frost, cracks, rime };
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }), glow = { value: 1 }, frost = { value: 0 }, cracks = { value: Array.from({ length: 5 }, () => new THREE.Vector4(0, 0, 0, 0)) }, rime = { value: new THREE.Vector4(0, 0, 0, 0) }; m.userData = { glow, frost, cracks, rime };
   m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uGlow: glow, uFrost: frost, uCracks: cracks, uRime: rime, uSun: { value: SUN } }); s.vertexShader = 'varying vec3 vRest;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position;'); s.fragmentShader = CRACKS + 'uniform float uGlow; uniform float uFrost; uniform vec3 uSun;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `
     vec3 toEye = normalize(vViewPosition), sunV = normalize((viewMatrix * vec4(uSun, 0.0)).xyz);
     float edge = pow(1.0 - clamp(dot(toEye, normal), 0.0, 1.0), 2.0), through = pow(clamp(dot(-toEye, sunV), 0.0, 1.0), 2.0);
