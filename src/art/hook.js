@@ -3,7 +3,7 @@ import { THREE, V, dir, clamp01 } from '../math.js';
 import { Skin } from './body.js';
 import { poly } from './look.js';
 
-const C = Object.fromEntries(Object.entries({ steel: 0xf4faff, shade: 0xa6dbec, dark: 0x3b4152, ring: 0xff7a1f, point: 0xffb14a }).map(([k, v]) => [k, new THREE.Color(v)]));
+const C = Object.fromEntries(Object.entries({ steel: 0x8399b2, shade: 0x52657d, dark: 0x2c3340, ring: 0xff7a1f, point: 0xffb14a }).map(([k, v]) => [k, new THREE.Color(v)]));
 // A pick seen from the side, as [out, forward] down its spine, and how deep it is there.
 const SPINE = [[0.03, 0.1, 0.1], [0.17, 0.13, 0.115], [0.3, 0.06, 0.1], [0.385, -0.07, 0.075], [0.41, -0.17, 0.045]], TIP = [0.42, -0.3], RING = -0.36;
 let shape = null;
