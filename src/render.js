@@ -6,6 +6,7 @@ import { TitanArt } from './art/titan.js';
 import { PlayerArt } from './art/player.js';
 import { Wounds, Snowfall } from './art/effects.js';
 import { EAT } from './titan.js';
+import { closestOnSegment } from './world.js';
 import { Snow, DEEP } from './art/snow.js';
 import { setBeat, SUN, LIGHT, addLights } from './art/look.js';
 
@@ -89,7 +90,8 @@ export class View {
     } else if (e.type === 'knee') { w.cut(e.point, way, { k: 1.25, chips: 30, chunks: 4, drops: 26, up: 6, speed: 9 }); w.slice(e.point, sweep, 3); if (art) { art.crack(2, 'calf' + e.titan.kneeSide, 3.2, 0.3); art.roar(); }
     } else if (e.type === 'evade') { w.cut(e.point, way, { k: 0.9, chips: 22, chunks: 4, drops: 34, speed: 12 }); w.slice(e.point, sweep, 3); if (art) { for (const [i, s] of [[3, 'L'], [4, 'R']]) if (e.titan.injured[s] > 0) art.crack(i, 'wrist' + s, 2, 0.25); art.roar(); }
     } else if (e.type === 'escape') { w.cut(e.point, e.dir, { k: 0.8, chips: 18, drops: 20 }); if (art) art.letGo(e.side || (e.titan.hand('L').distanceTo(e.point) < e.titan.hand('R').distanceTo(e.point) ? 'L' : 'R')); }
-    else if (e.type === 'dead') { const by = game.over && game.over.by === 'eaten' && this.eater; if (by) by.swallow(); else this.wounds.snow(e.point, 10, 1); }
+    else if (e.type === 'dead') { const by = game.over && game.over.by === 'eaten' && this.eater; const near = (a, b) => (a[0].joints.mouth.distanceTo(e.point) < b[0].joints.mouth.distanceTo(e.point) ? a : b); if (by) by.swallow(); else if (game.over && game.over.by === 'bitten' && this.titans.size) this.bitten = { art: [...this.titans].reduce(near)[1], t: 0 }; else this.wounds.snow(e.point, 10, 1); }
+    else if (e.type === 'tug') { if (art) art.tug(); w.chip(p.pos.clone().add(V(0, 0.3, 0)), V((Math.random() - 0.5) * 4, 3, (Math.random() - 0.5) * 4), 0.1, { life: 0.6 }); }
     else if (e.type === 'step') { const t = e.titan; if (t.dead && art && (art.broken || art.rank === 'melted')) {} else if (e.heavy && t.dead && art) this.smash(art, t); else if (e.heavy) dust(t.pos.clone().add(t.forward.multiplyScalar(3)), 18, 2.4); else dust(t.pos, 4, 1); } else if (e.type === 'land' && e.fall > 6) { dust(p.pos.clone().add(V(0, -1, 0)), 9, 0.9); this.snow.stamp(p.pos, p.pos, Math.min(2.6, 1.1 + e.fall * 0.04), 1, p.pos.y > 2.2); }
     else if (e.type === 'attach') { // the picks bite: ice out of a giant, splinters out of timber, and snow off anything flat
       const n = e.normal || UP, tones = e.titan || (n.y > 0.9 && e.point.y < 0.5) ? [0x8fd0ea, 0xdff2fb, 0x4c9bcd] : [0xd9a56b, 0xb67c4a, 0x8a5a36];
@@ -111,7 +113,7 @@ export class View {
 
   update(game, chase, alpha, dt) {
     const p = game.player, dead = !!game.over; this.dt = dt; setBeat(this.beat = (this.beat || 0) + dt, this.still);
-    this.player.setVisible(!dead); const g = p.grabbed, eater = g && this.titans.get(g.titan); if (g) { this.eater = eater; const left = g.titan.eatAt - g.titan.t; this.player.dropTo = eater && g.titan.state === 'eat' && left < EAT.drop ? { at: eater.throat.add(V(0, 0.2, 0)), k: clamp01(1 - (left - 0.04) / (EAT.drop - 0.04)) } : null; } this.player.update(p, alpha, dt);
+    const bit = this.bitten; if (bit) { bit.t += dt; if (!dead || bit.t > 0.6) this.bitten = null; else if (bit.t > 0.12 && !bit.in) { bit.in = true; bit.art.swallow(); } } this.player.setVisible(!dead || !!this.bitten && bit.t < 0.14); const g = p.grabbed, eater = g && this.titans.get(g.titan); if (g) { this.eater = eater; const left = g.titan.eatAt - g.titan.t; this.player.dropTo = eater && g.titan.state === 'eat' && left < EAT.drop ? { at: eater.throat.add(V(0, 0.2, 0)), k: clamp01(1 - (left - 0.04) / (EAT.drop - 0.04)) } : null; } else this.player.dropTo = this.bitten ? { at: bit.art.throat, k: clamp01(bit.t / 0.13), bite: true } : null; for (const [t, a] of this.titans) a.force = t.holding ? game.struggle || 0 : 0; this.player.update(p, alpha, dt);
     for (const t of game.titans) { let a = this.titans.get(t); if (!a) { this.titans.set(t, a = new TitanArt(this.scene, t.id)); if (game.time > 1) this.wounds.snow(t.pos.clone().addScaledVector(t.forward, 4), 26, 2.8); } a.update(t, alpha, dt);
       if (a.rank === 'shattered' && !a.broken && (t.deadFor > 0.22 || t.deadFor > 0.05 && this.reaches(t, chase.position, p.vel))) // before the camera gets to it, so the body never fades out and comes back as pieces
         { a.broken = true; const w = this.wounds, mid = t.point('chest'); w.shatter(a.slabs(), mid, { out: 12, lift: 9, push: p.vel, spin: 5 }); w.snow(t.pos, 30, 3.4); w.ring(t.pos, 24, 0.6); for (const c of t.capsules()) w.cut(c.a, UP, { k: 1, chips: 2, drops: 6, up: 9, speed: 6 }); }
@@ -138,17 +140,22 @@ export class View {
     if (t && (!this.scene3 || this.scene3.t !== t)) this.scene3 = { t, side: g.side === 'L' ? 1 : -1, yaw: chase.yaw, at: null };
     const s = this.scene3; if (!s) return; if (eaten) s.over = true; else if (s.over) { this.scene3 = null; return; } s.k = clamp01((s.k || 0) + (t ? dt / 0.45 : -dt / 0.3)); if (!s.k && !t) { this.scene3 = null; return; }
     if (t) {
-      const left = g ? t.eatAt - t.t : 0, up = clamp01((EAT.raise - left) / 0.45), face = t.point('mouth'), f = t.forward, hand = g ? t.hand(g.side) : face, apart = clamp01((face.distanceTo(hand) - 2.5) / 5), look = face.clone().lerp(hand, g ? 0.5 + 0.4 * apart : 0).add(V(0, g ? -0.25 * up : -0.9, 0));
-      const way = f.clone().multiplyScalar(3.8).addScaledVector(V(-f.z, 0, f.x), s.side * 1.9).add(V(0, 0.4 + 1.7 * up * (g ? 1 : 0.3), 0)); let turn = chase.yaw - s.yaw; way.applyAxisAngle(UP, Math.atan2(Math.sin(turn), Math.cos(turn)));
-      const hit = game.world.raycast(look, dir(way), way.length() + 0.4), at = look.clone().add(way.setLength(Math.max(2.5, hit ? hit.dist - 0.4 : way.length()))), ease = s.at ? 1 - Math.exp(-7 * dt) : 1; (s.at || (s.at = at.clone())).lerp(at, ease); (s.look || (s.look = look.clone())).lerp(look, ease);
+      const left = g ? t.eatAt - t.t : 0, up = clamp01((EAT.raise - left) / 0.45), drop = g ? clamp01((EAT.drop - left) / EAT.drop) : 1, face = t.point('mouth'), f = t.forward, hand = g ? t.hand(g.side) : face, apart = clamp01((face.distanceTo(hand) - 2.5) / 5), look = face.clone().lerp(hand, g ? (0.5 + 0.4 * apart) * (1 - 0.6 * drop) : 0).add(V(0, g ? -0.25 * up : -0.9, 0));
+      const tall = Math.max(1, 1.25 / this.camera.aspect) ** 0.9, far = (1 - 0.14 * drop * (g ? 1 : 0)) * (1 + 0.3 * Math.abs(Math.sin(chase.yaw - s.yaw)) * up) * tall; // further back on a narrow screen, and closer as you fall in
+      const swing = chase.yaw - s.yaw, turn = Math.max(-0.85, Math.min(0.85, Math.atan2(Math.sin(swing), Math.cos(swing))));
+      const spot = (side, lift = 0) => { const w = f.clone().multiplyScalar(3.8).addScaledVector(V(-f.z, 0, f.x), side * 1.9).add(V(0, 0.4 + lift + 1.7 * up * (g ? 1 : 0.3), 0)).multiplyScalar(far).applyAxisAngle(UP, turn), at = look.clone().add(w); for (const c of t.capsules()) { const q = closestOnSegment(at, c.a, c.b), n = at.clone().sub(q), l = n.length(); if (l < c.r + 0.9 && l > 0.01) at.addScaledVector(n, (c.r + 0.9 - l) / l); } return at; };
+      const open = (at, from = look) => { const w = at.clone().sub(from), l = w.length(), hit = game.world.raycast(from, w.divideScalar(l), l + 0.5); return hit ? hit.dist / l : 1; }, clear = (at) => Math.min(open(at), g ? open(at, hand) : 1);
+      if (clear(spot(s.side, s.lift || 0)) < 1 && !(s.keep > 0)) { let best = [clear(spot(s.side, s.lift || 0)), s.side, s.lift || 0]; for (const [side, lift] of [[s.side, 0], [-s.side, 0], [0, 0.4], [s.side, 2], [-s.side, 2], [0, 3]]) { const c = clear(spot(side, lift)); if (c > best[0] + 0.02) best = [c, side, lift]; } [, s.side, s.lift] = best; s.keep = 0.6; } s.keep = (s.keep || 0) - dt; // something in the way: the best other place to stand
+      const at = spot(s.side, s.lift || 0), ease = s.at ? 1 - Math.exp(-7 * dt) : 1; (s.at || (s.at = at.clone())).lerp(at, ease); (s.look || (s.look = look.clone())).lerp(look, ease);
+      const free = open(s.at, s.look); s.shown = s.at.clone(); if (free < 1) s.shown.lerpVectors(s.look, s.at, Math.max(0.3, free - 0.08));
     }
-    const k = s.k * s.k * (3 - 2 * s.k), c = this.camera, from = c.quaternion.clone(); c.position.lerp(s.at, k); const to = c.quaternion.clone().setFromRotationMatrix(new THREE.Matrix4().lookAt(s.at, s.look, UP)); c.quaternion.copy(from).slerp(to, k);
+    const k = s.k * s.k * (3 - 2 * s.k), c = this.camera, from = c.quaternion.clone(); c.position.lerp(s.shown, k); const to = c.quaternion.clone().setFromRotationMatrix(new THREE.Matrix4().lookAt(s.shown, s.look, UP)); c.quaternion.copy(from).slerp(to, k);
   }
   // Cut ice bleeds water: eyes cry hard until they heal, and a cut leg or wrist gushes, then drips. The snow gets wet where it lands.
   weep(t, a, dt) {
     const wet = a.wet || (a.wet = {}), since = (k, hurt) => (wet[k] = hurt ? (wet[k] || 0) + dt : 0), ease = (at, k, low) => low + (1 - low) * clamp01((at - k) / -0.6), beat = 0.88 + 0.12 * Math.sin(this.beat * 9);
-    const run = (name, at, way, speed, k) => { const spot = this.wounds.gush(t.id + name, at, way, speed, k * beat, dt); if (Math.random() < dt * 20) this.snow.stamp(spot, spot, 0.7 + 0.5 * k, 0.75); };
-    if (since('eyes', t.blind > 0)) { const k = ease(wet.eyes, 3, 0.7); a.eyeSpots().forEach(({ at, side }, i) => run('eye' + i, at, dir(a.world(a.face).setY(0.5).addScaledVector(side, 0.22)), 5.5 * (0.55 + 0.45 * k), k)); }
+    const run = (name, at, way, speed, k, wide = 1) => { const spot = this.wounds.gush(t.id + name, at, way, speed, k * beat, dt, wide); if (Math.random() < dt * 20) this.snow.stamp(spot, spot, 0.7 + 0.5 * k, 0.75); };
+    if (since('eyes', t.blind > 0)) { const k = ease(wet.eyes, 3, 0.7); const front = a.world(a.face).setY(0), held = t.state === 'clutch'; a.eyeSpots().forEach(({ at, side }, i) => (held ? run('eye' + i, at.clone().addScaledVector(front, 0.95).add(V(0, -1.35, 0)), dir(front.clone().multiplyScalar(0.5).add(V(0, -1, 0)).addScaledVector(side, 0.3)), 2.5, 0.7, 0.5) : run('eye' + i, at, dir(front.clone().setY(0.5).addScaledVector(side, 0.22)), 5.5 * (0.55 + 0.45 * k), k, 0.58))); } // while it holds its face, it runs out from under the hands
     const knee = t.injured.knee > 0 && t.kneeSide; if (since('knee', !!knee)) { const k = ease(wet.knee, 2.2, 0.25); run('knee', a.spotNow('calf' + knee), dir(t.forward.clone().multiplyScalar(-1).setY(0.6)), 8 * (0.35 + 0.65 * k), k); }
     for (const s of ['L', 'R']) if (since(s, t.injured[s] > 0)) { const k = ease(wet[s], 2.2, 0.25), at = a.spotNow('hand' + s); run('hand' + s, at, dir(at.clone().sub(t.point('chest')).setY(1.4 * k)), 7 * (0.25 + 0.75 * k), k); }
   }

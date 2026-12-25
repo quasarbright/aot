@@ -351,7 +351,7 @@ export class Titan {
     if (a.kind === 'stomp' && this.swingTime >= 0.6 && !a.hit) { a.hit = true; this.emit('step', { heavy: true }); }
     if (this.swingTime >= end) { this.clock.attack = TITAN.attackCooldown; this.settle(); }
   }
-  hold(player, side) { this.holding = { player, side }; this.attack = null; this.swipe = null; this.go('eat'); }
+  hold(player, side) { this.holding = { player, side }; this.ate = side; this.attack = null; this.swipe = null; this.go('eat'); }
   letGo() { this.holding = null; }
   hurtHand(side) { this.injured[side] = TITAN.handHeals; this.clock.attack = TITAN.attackCooldown; if (this.state === 'attack' || this.state === 'eat' || this.state === 'flail') { this.holding = null; this.settle(); } }
   hurtKnee(side) { if (this.injured.knee > 0) return false; this.injured.knee = TITAN.kneeHeals; this.kneeSide = side; this.down = true; this.attack = null; this.swipe = null; this.holding = null; this.go('fall'); return true; }
@@ -390,6 +390,9 @@ export class Titan {
       const s = this.holding.side, m = clamp01((EAT.raise - (this.eatAt - this.t)) / 0.4); // m: lifts you over its face, head back and mouth wide, to drop you in
       const mouth = this.local.mouth, x = s === 'L' ? -1 : 1;
       q['hand' + s] = V(x * lerp(0.9, 1.25, m), lerp(12.6, 15, m), lerp(-3.4, -3.3, m)); q.headPitch = lerp(0.15, -1, m); q.headYaw = 0; q.jaw = Math.max(0.25, m); handRate[s] = m ? 0.14 : this.t < EAT.close ? 0.008 : 0.06; q.curl = 1.1;
+    }
+    if (this.state === 'eat' && !this.holding && this.ate && this.t >= this.eatAt) { // you're in: it stays like that while the mouth shuts, then lowers its arm and head slowly
+      const s = this.ate, e = this.t - this.eatAt, x = s === 'L' ? -1 : 1, m = 1 - clamp01((e - 0.2) / 0.8); if (e < 0.2) q['hand' + s] = V(x * 1.25, 15, -3.3); handRate[s] = e < 0.2 ? 0.14 : 0.05; q.headPitch = -m; q.headYaw = 0; q.jaw = 0; q.curl = 0.5; q.pitch *= 1 - m;
     }
     if (!this.dead) { const r = { body: rate, foot: footRate, hand: handRate }; injuryPose(this, q, r); rate = r.body; footRate = r.foot; }
     if (this.swipe && this.state === 'flail') { this.sweepHand(q, handRate, this.swipe.side); if (this.swipe.both) this.sweepHand(q, handRate, this.swipe.side === 'L' ? 'R' : 'L'); }
