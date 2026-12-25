@@ -15,7 +15,7 @@ export function poly({ rim = 0.35, flat = true, ...o } = {}) {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: flat, ...o });
   m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
     float edge = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.5);
-    outgoingLight += edge * ${rim.toFixed(3)} * vec3(0.62, 0.72, 1.0) * (0.25 + diffuseColor.rgb);
+    outgoingLight += edge * ${rim.toFixed(3)} * vec3(0.62, 0.72, 1.0) * (0.25 + diffuseColor.rgb); if (vColor.r > 1.5) outgoingLight = min(vColor.rgb * 0.36, vec3(1.0)); // lamplight
     #include <opaque_fragment>`); };
   m.customProgramCacheKey = () => 'poly' + rim; return m;
 }

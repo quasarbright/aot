@@ -11,6 +11,7 @@ const LIGHTS_UP = true;
 export const FESTIVE = LIGHTS_UP && !(typeof location !== 'undefined' && /[?&]festive=0/.test(location.search));
 
 const C = (h) => new THREE.Color(h), hex = (...c) => c.map(C);
+const IRON = new THREE.Color(0x3b4152), ROPE2 = new THREE.Color(0xc9b48a), PALE = hex(0x7d7480, 0x6d687a, 0x8c8084, 0x625f72, 0x857a80);
 const LOG = hex(0x8a5a40, 0x7a4c39, 0x9a6a48, 0x6e4638, 0xa37350, 0x84503c), TILE = hex(0x2f6d68, 0x39577f, 0x8c3f45, 0x2f6d68, 0x4b4a78), DOORS = hex(0xc23b34, 0x2f7f86, 0xd98a2e, 0x3f6fae), BULB = hex(0xff5a4a, 0xffc94a, 0x5fd0ff, 0x7be08a);
 const [SNOW, BANK, TRIM, STONE, PANE, LIT, DARK, ROCK, ROCK2, ICE, CAVE, GLOW, ROPE, PATH, RUT] = hex(0xf6f9fe, 0xe9eff9, 0xd9a86c, 0x7d8496, 0x33405e, 0xffc76a, 0x40302e, 0x7384a3, 0x64748f, 0x9fd3ea, 0x173a5c, 0x58d4f7, 0x3a2f2c, 0xc3cee2, 0xaebbd4);
 
@@ -21,6 +22,8 @@ class Pile {
   auto(pts, c, k = 1, raw = false) { this.face(pts, dir(pts[1].clone().sub(pts[0]).cross(pts[2].clone().sub(pts[0]))), c, k, raw); }
   mesh(shadow = true) { const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', this.pos], ['normal', this.nrm], ['color', this.col]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); g.setIndex(this.idx); const m = new THREE.Mesh(g, poly({ flat: false, rim: 0.12 })); m.castShadow = shadow; m.receiveShadow = true; return m; }
 }
+
+LIT.multiplyScalar(3); // brighter than white, so it shines by itself (see look.js)
 
 export function buildTown(city) {
   const rand = rng(11), pick = (a, b) => a + (b - a) * rand(), group = new THREE.Group(), p = new Pile(), fine = new Pile(), bulbs = [];
@@ -104,30 +107,50 @@ export function buildTown(city) {
     const m = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.23, 0), new THREE.MeshBasicMaterial(), bulbs.length), M = new THREE.Matrix4(); bulbs.forEach((b, i) => { m.setMatrixAt(i, M.makeTranslation(b.x, b.y, b.z)); m.setColorAt(i, BULB[i % 4]); }); m.frustumCulled = false; group.add(m);
   }
 
-  // The cliffs: columns of rock and old ice, stepped back as they rise, with snow on every ledge.
+  // The wall: a ring of whole tree trunks, banded with iron and lashed with rope, uneven along the top. The gate
+  // and the trunks beside it go in a pile of their own, piece by piece, so that stretch can burst apart one day.
   const H = WALL_HEIGHT, T = WALL_THICK / 2, N = RING.length, inward = RING.map(([ax, az], i) => { const [bx, bz] = RING[(i + 1) % N], l = Math.hypot(bx - ax, bz - az); return V(-(bz - az) / l, 0, (bx - ax) / l); });
   const joint = (i, o) => { const n = inward[i % N], h = dir(n.clone().add(inward[(i + N - 1) % N])); return V(RING[i % N][0], 0, RING[i % N][1]).addScaledVector(h, o / h.dot(n)); };
+  const breach = new Pile(), pieces = []; let pile = p;
+  const piece = (near, draw) => { if (!near) { pile = p; return draw(); } pile = breach; const from = breach.idx.length; draw(); pieces.push([from, breach.idx.length]); pile = p; };
+  // A trunk seen from the way n points: five flat sides, thinner at the top, with an axed and snowy end.
+  const trunk = (foot, n, ax, r, y0, y1, col) => {
+    const R = (k, y, shrink = 1) => { const a = (k / 5 - 0.5) * Math.PI, q = r * shrink * (1.04 - 0.1 * y / H); return foot.clone().addScaledVector(ax, Math.sin(a) * q).addScaledVector(n, (Math.cos(a) - 1) * r * 0.8).setY(y); };
+    const knot = pick(8, 40), slant = pick(-0.5, 0.5), frosty = rand() < 0.14, end = (k) => y1 + (k / 5 - 0.5) * slant * 2;
+    for (let k = 0; k < 5; k++) { const c = frosty ? ICE : col, tone = 0.86 + (k % 2) * 0.12 + (knot % 1) * 0.08; let y = y0; for (const t of [y0 + (y1 - y0) * 0.34, y0 + (y1 - y0) * 0.68, null]) { const a = t === null ? end(k) : t, b = t === null ? end(k + 1) : t; pile.face([R(k, y), R(k + 1, y), R(k + 1, b), R(k, a)], dir(R(k, y).add(R(k + 1, y)).multiplyScalar(0.5).sub(foot.clone().addScaledVector(n, -r).setY(y))), c, tone * (t === null ? 1.06 : 1)); y = t; } }
+    const tip = foot.clone().addScaledVector(n, -r).setY(y1 + r * 0.55); for (let k = 0; k < 5; k++) pile.auto([R(k, end(k), 1.05), R(k + 1, end(k + 1), 1.05), tip], SNOW, k % 2 ? 1 : 0.96, true);
+    if (rand() < 0.35) { const k = 1 + Math.floor(rand() * 3), a = R(k, knot), b = R(k + 1, knot), o = a.clone().lerp(b, 0.5).addScaledVector(n, 0.9).setY(knot + 0.5); beam(a.clone().lerp(b, 0.5), o, 0.32, TRIM, pile); } // a sawn-off branch
+  };
   for (let i = 0; i < N; i++) {
-    const n = inward[i], a = joint(i, T), b = joint(i + 1, T), l = a.distanceTo(b), ax = dir(b.clone().sub(a)); let u = 0;
-    p.face([joint(i, T - 3), joint(i + 1, T - 3), joint(i + 1, T - 3).setY(H), joint(i, T - 3).setY(H)], n, ROCK2, 0.7);
+    const n = inward[i], out = n.clone().negate(), a = joint(i, T), b = joint(i + 1, T), l = a.distanceTo(b), ax = dir(b.clone().sub(a)), south = Math.abs(n.z + 1) < 0.01; let u = 0;
     while (u < l - 0.1) {
-      const w = Math.min(l - u < 14 ? l - u : pick(6, 15), l - u), mid = a.clone().addScaledVector(ax, u + w / 2), icy = rand() < 0.16, col = icy ? ICE : rand() < 0.5 ? ROCK : ROCK2, steps = [0, pick(6, 19), pick(23, 40), H - 0.02]; let back = rand() * 0.9;
-      for (let k = 0; k < 3; k++) { const deep = 4, o = mid.clone().addScaledVector(n, -back - deep / 2), c = { x: o.x, z: o.z, ax, az: n }, s = sides({ ...c, w: w + 0.02, d: deep }), tilt = pick(0.96, 1.06); s.forEach((q, j) => { if (j === 2) return; const e = j === 0 ? pick(0.3, 0.7) : 0.5; if (j === 0) { const cut = q.w * e, B = at(q, cut / q.w, steps[k]), M = at(q, cut / q.w, steps[k + 1], -0.05), P = (t, y) => at(q, t, y); p.face([P(0, steps[k]), B, M, P(0, steps[k + 1])], dir(n.clone().addScaledVector(ax, -0.28)), col, tilt, false); p.face([B, P(1, steps[k]), P(1, steps[k + 1]), M], dir(n.clone().addScaledVector(ax, 0.28)), col, tilt * 1.04, false); } else rect(q, 0, q.w, steps[k], steps[k + 1], 0, col, tilt * 0.9); }); p.face(s.map((q) => q.a.clone().setY(steps[k + 1] + (k === 2 ? 0.01 : 0.25))), V(0, 1, 0), SNOW, 1, true); if (k < 2) rect(s[0], 0, s[0].w, steps[k + 1] - 0.5, steps[k + 1] + 0.25, 0.06, BANK, 1); back += pick(0.3, 0.9); }
-      if (mid.z < 190 || Math.abs(mid.x) > 14) { const o = mid.clone(), r = w * pick(0.45, 0.75), h = pick(1.4, 5), turn = rand() * 6, tip = o.clone().addScaledVector(n, -1).setY(h * 1.5); if (!CAVES.some(([x, z]) => Math.hypot(x - o.x, z - o.z) < 26)) for (let k = 0; k < 7; k++) { const P = (j) => V(o.x + Math.cos(turn - j / 7 * 6.283) * r, 0, o.z + Math.sin(turn - j / 7 * 6.283) * r); p.auto([P(k), P(k + 1), tip], BANK, 1, true); } }
-      const L = a.clone().addScaledVector(ax, u), R = a.clone().addScaledVector(ax, u + w), low = H - pick(1, 3.4), ms = low - pick(0, 2.4), q = (v, y, o) => v.clone().addScaledVector(n, o).setY(y), M = L.clone().lerp(R, pick(0.3, 0.7)); p.face([q(L, low, 0.1), q(M, ms, 0.1), q(R, low, 0.1), q(R, H + 0.03, -0.2), q(L, H + 0.03, -0.2)], n, SNOW, 0.98, true); p.face([q(L, H + 0.03, -0.2), q(R, H + 0.03, -0.2), q(R, H + 0.03, -3), q(L, H + 0.03, -3)], V(0, 1, 0), SNOW, 1, true);
-      u += w;
+      const w = l - u < 7 ? l - u : pick(3.4, 5.4), mid = a.clone().addScaledVector(ax, u + w / 2), near = south && Math.abs(mid.x) < 34, over = south && Math.abs(mid.x) < 11.5; u += w;
+      piece(near, () => trunk(mid, n, ax, w / 2 * 1.06, over ? 33 : 0, H - pick(-0.9, 1.6), PALE[Math.floor(rand() * PALE.length)]));
+      piece(near, () => trunk(mid.clone().addScaledVector(n, -T * 2), out, ax, w / 2 * 1.06, over ? 33 : 0, H - pick(0, 1.6), PALE[Math.floor(rand() * PALE.length)]));
+      piece(near, () => { const c = [[-w / 2, -1.6], [w / 2, -1.6], [w / 2, -T * 2 + 1.6], [-w / 2, -T * 2 + 1.6]].map(([x, z]) => mid.clone().addScaledVector(ax, x).addScaledVector(n, z).setY(H)); pile.face(c[0].clone().sub(c[1]).cross(c[2].clone().sub(c[1])).y < 0 ? c : c.reverse(), V(0, 1, 0), SNOW, pick(0.95, 1), true); }); // the walk along the top
     }
-    p.face([joint(i, T - 2), joint(i + 1, T - 2), joint(i + 1, -T - 1), joint(i, -T - 1)].map((v) => v.setY(H)), V(0, 1, 0), SNOW, 1, true);
+    for (const [y, wide, c] of [[13, 0.75, IRON], [29, 0.5, TRIM], [45.4, 0.75, IRON]]) for (let q = 0; q < l; q += 8) { const e = Math.min(l, q + 8), A = a.clone().addScaledVector(ax, q).addScaledVector(n, 0.25).setY(y), B = a.clone().addScaledVector(ax, e).addScaledVector(n, 0.25).setY(y), x = (A.x + B.x) / 2, near = south && Math.abs(x) < 34; if ((south && Math.abs(x) < 15 && y < 33) || (y < 20 && CAVES.some(([cx, cz]) => Math.hypot(cx - x, cz - (A.z + B.z) / 2) < 17))) continue; piece(near, () => { beam(A, B, wide / 2, c, pile); beam(A.clone().setY(y + wide * 0.62), B.clone().setY(y + wide * 0.62), wide * 0.3, SNOW, pile); if (c === IRON) for (let k = 1; k < 4; k++) { const o = A.clone().lerp(B, k / 4).addScaledVector(n, 0.42); beam(o.clone().setY(y - 0.16), o.clone().setY(y + 0.16), 0.17, ROCK, pile); } else { const o = A.clone().lerp(B, 0.5).addScaledVector(n, 0.05); for (const d of [-0.5, 0, 0.5]) beam(o.clone().addScaledVector(ax, d).setY(y - 1), o.clone().addScaledVector(ax, d).setY(y + 1), 0.34, ROPE2, pile); } }); }
+    { // a watch platform hung on the inside, just under the top, with its own lantern
+      const m = a.clone().lerp(b, south ? 0.16 : 0.5), P = (x, y, z) => m.clone().addScaledVector(ax, x).addScaledVector(n, z).setY(y); beam(P(-5, H - 6, 0.6), P(5, H - 6, 0.6), 0.45, TRIM); for (const x of [-4, 0, 4]) { beam(P(x, H - 6.2, 0), P(x, H - 6.2, 2.6), 0.28, TRIM); beam(P(x, H - 9.4, 0), P(x, H - 6.3, 2.4), 0.24, LOG[2]); beam(P(x, H - 6, 2.4), P(x, H - 2.4, 2.4), 0.2, TRIM); } for (let k = 0; k < 4; k++) beam(P(-5, H - 5.8, 0.4 + k * 0.62), P(5, H - 5.8, 0.4 + k * 0.62), 0.3, LOG[k % 3]); beam(P(-4.8, H - 4, 2.4), P(4.8, H - 4, 2.4), 0.16, TRIM); beam(P(-5.4, H - 2.2, 2.6), P(5.4, H - 2.2, 2.6), 0.35, SNOW); beam(P(0, H - 3.4, 2.75), P(0, H - 2.7, 2.75), 0.34, LIT);
+    }
+  }
+  { // The gate: two leaves of squared logs on a huge frame, crossed with braces and iron, under a snowy hood.
+    const z = 210 - T, G = (x, y, d) => V(x, y, z - d), log = (a, b, r, c) => piece(true, () => beam(a, b, r, c, pile)), leaf = (x) => 29.5 + 2.5 * (1 - Math.abs(x) / 10);
+    for (let k = 0; k < 14; k++) { const x = -9.4 + k * 1.446, y = leaf(x) - (k % 2) * 0.5; log(G(x, 0, 0.7), G(x, y, 0.7), 0.71, k % 3 === 1 ? LOG[4] : LOG[k % 2]); }
+    for (const e of [-1, 1]) {
+      for (const y of [3.4, 14.6, 25.6]) { log(G(e * 0.35, y, 1.75), G(e * 10, y, 1.75), 0.55, TRIM); log(G(e * 0.5, y + 0.62, 1.75), G(e * 9.9, y + 0.62, 1.75), 0.2, SNOW); for (const x of [2, 5, 8]) log(G(e * x, y - 0.22, 2.35), G(e * x, y + 0.22, 2.35), 0.24, IRON); }
+      log(G(e * 0.8, 4.2, 1.6), G(e * 9.4, 13.8, 1.6), 0.42, LOG[2]); log(G(e * 9.4, 15.6, 1.6), G(e * 0.8, 24.8, 1.6), 0.42, LOG[2]);
+      log(G(e * 11.9, 0, 1.8), G(e * 11.9, 39, 1.8), 1.7, LOG[3]); log(G(e * 11.9, 39, 1.8), G(e * 11.9, 39.8, 1.8), 1.95, SNOW); for (const y of [6, 18, 30]) log(G(e * 11.9, y - 0.5, 1.8), G(e * 11.9, y + 0.5, 1.8), 1.86, IRON);
+      for (const [x, y] of [[11.9, 34.2], [11.9, 13]]) { log(G(e * x, y + 4.4, 2.2), G(e * x, y + 4.4, 5), 0.3, IRON); log(G(e * x, y + 0.2, 5), G(e * x, y + 3, 5), 1.2, LIT); log(G(e * x, y + 3, 5), G(e * x, y + 3.6, 5), 1.5, IRON); log(G(e * x, y - 0.3, 5), G(e * x, y + 0.2, 5), 1.4, IRON); log(G(e * x, y + 3.5, 5), G(e * x, y + 4.5, 5), 0.2, IRON); for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) log(G(e * x + u * 1.2, y, 5 + v * 1.2), G(e * x + u * 1.2, y + 3.2, 5 + v * 1.2), 0.15, IRON); } // big lanterns
+      log(G(e * 14.6, 33.6, 3.4), G(-e * 2.4, 47.5, 3.4), 0.75, TRIM); // gable boards that cross at the top
+      piece(true, () => { const q = [G(e * 15, 33.9, 1), G(e * 15, 33.9, 5), G(0, 45.8, 5), G(0, 45.8, 1)]; pile.auto(e > 0 ? q : q.reverse(), SNOW, 1, true); const o = q.map((v) => v.clone().add(V(0, -0.9, 0))).reverse(); pile.auto(o, DARK, 1); pile.auto([q[1], q[2], o[1], o[2]].map((v, k, l) => l[[0, 1, 2, 3][k]]), BANK, 0.95, true); });
+    }
+    log(G(-13.6, 34.2, 2), G(13.6, 34.2, 2), 1.25, LOG[1]); log(G(-6, 38.4, 2), G(6, 38.4, 2), 0.7, TRIM); log(G(0, 34, 2), G(0, 45, 2), 0.7, TRIM); log(G(-8.2, 9.2, 2.7), G(8.2, 9.2, 2.7), 0.75, LOG[0]); for (const x of [-6, 6]) { log(G(x, 8.1, 2.3), G(x, 10.3, 2.3), 0.5, IRON); }
+    for (let k = 0; k < 13; k++) { const x = -12 + k * 2, len = pick(1, 3.4); piece(true, () => { for (let m = 0; m < 3; m++) { const A = m * 2.094, B = A + 2.094; pile.auto([G(x + Math.cos(A) * 0.3, 33, 3.1 + Math.sin(A) * 0.3), G(x + Math.cos(B) * 0.3, 33, 3.1 + Math.sin(B) * 0.3), G(x, 33 - len, 3.1)].reverse(), ICE, 1.1, true); } }); }
+    piece(true, () => pile.face([G(-10.4, 0, -0.1), G(10.4, 0, -0.1), G(10.4, 34, -0.1), G(-10.4, 34, -0.1)].reverse(), V(0, 0, -1), DARK, 0.5));
   }
   const mouth = (o, n, w, h, frameCol, fill, glow) => { const ax = V(n.z, 0, -n.x), q = (u, y, d) => o.clone().addScaledVector(ax, u).addScaledVector(n, d).setY(y), arch = (r, d) => [[-1, 0], [-0.94, 0.5], [-0.62, 0.85], [0, 1], [0.6, 0.88], [0.95, 0.52], [1, 0]].map(([u, y]) => q(u * w * r, y * h * r, d)), A = arch(1.22, 0.1), B = arch(1, 0.7); p.face(arch(1, 0.35).reverse(), n, fill, 1, true); for (let i = 0; i < 6; i++) p.auto([A[i], A[i + 1], B[i + 1], B[i]].reverse(), frameCol, i % 2 ? 1 : 1.12); if (glow) for (let k = 0; k < 3; k++) p.face(arch(0.78 - k * 0.2, 0.42 + k * 0.05).reverse(), n, GLOW, [0.45, 0.75, 1.15][k], true); };
   for (const [x, z] of CAVES) { let best = null; RING.forEach(([ax, az], i) => { const n = inward[i], d = (x - ax) * n.x + (z - az) * n.z; if (!best || d < best.d) best = { d, n }; }); const n = best.n, o = V(x, 0, z).addScaledVector(n, -best.d + T); mouth(o, n, 8.5, 20, ICE, CAVE, true); }
-  { // A frozen waterfall over the road out, snowed in at the foot.
-    const z = 210 - T, n = V(0, 0, -1), rows = [[0, -10, 9], [8, -7.5, 8], [17, -8.5, 5.5], [27, -5, 6.5], [38, -6, 3.5], [H + 0.02, -8, 7]], tones = [[ICE, 0.62], [ICE, 0.82], [ICE, 1.02], [SNOW, 0.95]];
-    tones.forEach(([c, k], d) => { const g = 1 - d * 0.23, wob = (y) => Math.sin(y * 0.3 + d * 2.1) * d * 0.9, P = ([y, l, r], right) => V((right ? r : l) * g + wob(y), y, z - 0.45 - d * 0.04); for (let r = 1; r < rows.length; r++) p.face([P(rows[r - 1], 1), P(rows[r - 1], 0), P(rows[r], 0), P(rows[r], 1)], n, c, k * (r % 2 ? 1 : 1.05), true); });
-    for (const side of [-1, 1]) for (let r = 1; r < rows.length; r++) { const u = (row) => (side < 0 ? row[1] : row[2]), a = rows[r - 1], b = rows[r], out = V(side * 2.6, 0, 0), A = V(u(a), a[0], z - 0.4), B = V(u(b), b[0], z - 0.4), ridge = A.clone().lerp(B, 0.5).add(V(side * 1.3, 0, -2.2)); for (const [m, w] of [[A, B], [B, B.clone().add(out)], [B.clone().add(out), A.clone().add(out)], [A.clone().add(out), A]]) p.auto([m, w, ridge], r % 2 ? ICE : BANK, 0.96, true); }
-    for (const [x, r, h] of [[-5, 7, 5], [4, 8, 6.5], [0, 5, 3.4], [10, 5, 3], [-12, 5, 3.5]]) for (let k = 0; k < 7; k++) { const P = (q) => V(x + Math.cos(-q / 7 * 6.283) * r, 0, z + Math.sin(-q / 7 * 6.283) * r * 0.7); p.auto([P(k), P(k + 1), V(x, h, z - 0.6)], BANK, k % 2 ? 1 : 0.97, true); }
-  }
-
   // Snow on the ground, trodden darker along the streets, with banks shoveled to the sides.
   const flat = (pts, y, c, k = 1) => p.face(pts.map(([x, z]) => V(x, y, z)), V(0, 1, 0), c, k, true), field = new THREE.Shape(RING.map(([x, z]) => new THREE.Vector2(x, -z)));
   const ground = new THREE.Mesh(new THREE.ShapeGeometry(field).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xe4ebf7 })); ground.receiveShadow = true; group.add(ground);
@@ -139,13 +162,13 @@ export function buildTown(city) {
   for (const c of [...city.houses, ...city.pines]) for (const q of c.kind === 'pine' ? [null] : sides(c, 0.1)) { // drifts against every wall and trunk
     const n = q ? Math.round(q.w / 5) : 1; for (let i = 0; i < n; i++) { if (q && rand() < 0.35) continue; const o = q ? at(q, (i + rand()) / n, 0, 0.2) : V(c.x, 0, c.z), r = q ? pick(1.2, 2.6) : pick(1.6, 2.6), h = pick(0.4, 1.1), m = 6, turn = rand() * 6, tip = o.clone().setY(h); for (let k = 0; k < m; k++) { const P = (j) => V(o.x + Math.cos(turn - j / m * 6.283) * r, 0, o.z + Math.sin(turn - j / m * 6.283) * r); p.auto([P(k), P(k + 1), tip], BANK, 1, true); } }
   }
-  group.add(p.mesh(), fine.mesh(false));
+  group.add(p.mesh(), fine.mesh(false)); const front = breach.mesh(); front.userData.pieces = pieces; front.name = 'gate'; group.add(front); // pieces: where each beam's triangles start and end
 
-  // High country past the cliffs: a snowfield, pine woods and peaks.
+  // Past the wall: a snowfield, pine woods and peaks.
   const land = new THREE.Shape(Array.from({ length: 40 }, (_, i) => new THREE.Vector2(Math.cos(i / 40 * 6.283) * 1000, Math.sin(i / 40 * 6.283) * 1000))); land.holes.push(new THREE.Path(RING.map((_, i) => { const v = joint(i, -T); return new THREE.Vector2(v.x, -v.z); })));
-  const far = new THREE.Mesh(new THREE.ShapeGeometry(land).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xe9eff9 })); far.position.y = H - 0.02; group.add(far);
-  const woods = []; for (let i = 0; i < 420; i++) { const a = rand() * 6.283, d = 235 + rand() ** 1.6 * 260; woods.push({ x: Math.cos(a) * d, y: H - 0.5, z: Math.sin(a) * d, h: pick(16, 30), turn: rand() * 6 }); } group.add(pineTrees(woods, false));
-  const peaks = new Pile(); for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283 + rand() * 0.1, d = pick(520, 760), x = Math.cos(a) * d, z = Math.sin(a) * d, r = pick(80, 150), h = pick(70, 190), m = 7, turn = rand() * 6, tip = V(x + pick(-15, 15), H + h, z + pick(-15, 15)), P = Array.from({ length: m }, (_, k) => V(x + Math.cos(turn - k / m * 6.283) * r * pick(0.8, 1.1), H - 4, z + Math.sin(turn - k / m * 6.283) * r * pick(0.8, 1.1))); for (let k = 0; k < m; k++) { const A = P[k], B = P[(k + 1) % m], s = pick(0.35, 0.6), t = pick(0.35, 0.6), A1 = A.clone().lerp(tip, s), B1 = B.clone().lerp(tip, t); peaks.auto([A, B, B1, A1], C(0x8fa3c8), k % 2 ? 1 : 1.08, true); peaks.auto([A1, B1, tip], SNOW, k % 2 ? 0.96 : 1.02, true); } }
+  const far = new THREE.Mesh(new THREE.ShapeGeometry(land).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xe9eff9 })); far.position.y = -0.05; group.add(far);
+  const woods = []; for (let i = 0; i < 420; i++) { const a = rand() * 6.283, d = 235 + rand() ** 1.6 * 260; woods.push({ x: Math.cos(a) * d, y: -0.4, z: Math.sin(a) * d, h: pick(24, 46), turn: rand() * 6 }); } group.add(pineTrees(woods, false));
+  const peaks = new Pile(); for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283 + rand() * 0.1, d = pick(520, 760), x = Math.cos(a) * d, z = Math.sin(a) * d, r = pick(80, 150), h = pick(70, 190) + H * 0.6, m = 7, turn = rand() * 6, tip = V(x + pick(-15, 15), h + 20, z + pick(-15, 15)), P = Array.from({ length: m }, (_, k) => V(x + Math.cos(turn - k / m * 6.283) * r * pick(0.8, 1.1), -4, z + Math.sin(turn - k / m * 6.283) * r * pick(0.8, 1.1))); for (let k = 0; k < m; k++) { const A = P[k], B = P[(k + 1) % m], s = pick(0.35, 0.6), t = pick(0.35, 0.6), A1 = A.clone().lerp(tip, s), B1 = B.clone().lerp(tip, t); peaks.auto([A, B, B1, A1], C(0x8fa3c8), k % 2 ? 1 : 1.08, true); peaks.auto([A1, B1, tip], SNOW, k % 2 ? 0.96 : 1.02, true); } }
   const ridge = peaks.mesh(false); ridge.receiveShadow = false; ridge.frustumCulled = false; group.add(ridge);
   return group;
 }

@@ -4,9 +4,9 @@
 import { V, rng } from './math.js';
 import { prism } from './world.js';
 
-// The cliffs round the valley, as the corners of their inner face's middle line, going west to east by the north.
+// The wall round the town, as the corners of their inner face's middle line, going west to east by the north.
 export const RING = [[-118, 210], [-166, 152], [-182, 44], [-162, -72], [-106, -160], [-20, -206], [72, -198], [142, -142], [180, -42], [178, 72], [150, 162], [94, 210]];
-// Where ice giants come in: glowing caves at the ends of the lanes.
+// Where ice giants come in: glowing caves of ice that broke through the wall at the ends of the lanes.
 export const CAVES = [[-104, -136], [130, -122], [-14, -184], [-160, 8], [160, 36]];
 
 // Streets: half their width, then the points they run through.
