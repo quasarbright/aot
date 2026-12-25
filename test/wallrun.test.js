@@ -159,6 +159,6 @@ test('Running into the big wall, she pulls up in front of it instead of putting 
   const { PlayerArt } = await import('../src/art/player.js'), { THREE, dir } = await import('../src/math.js'), { joint, INWARD, WALL_THICK } = await import('../src/layout.js');
   for (const u of [3, 30, 60]) for (const turn of [0, 0.8]) {
     const n = INWARD[1], a = joint(1, WALL_THICK / 2), g = fresh(a.clone().addScaledVector(dir(joint(2, WALL_THICK / 2).sub(a)), u).addScaledVector(n, 2.5).setY(1.03)), art = new PlayerArt(new THREE.Scene()), look = n.clone().negate().applyAxisAngle(V(0, 1, 0), turn);
-    for (let i = 0; i < 70; i++) { g.tick(input(g.player, { y: 1, look: look.clone() })); art.update(g.player, 1, 0.02); art.group.updateMatrixWorld(true); const head = art.group.localToWorld(art.joints.skullAt.clone()); let deep = -9; g.city.world.collideSphere(head, 0.2, (m, d) => { deep = Math.max(deep, d); }); assert.ok(deep < 0.13, `${u} m along, turned ${turn}, step ${i}: ${deep.toFixed(2)}`); }
+    for (let i = 0; i < 70; i++) { g.tick(inputFor(g.player, { y: 1, look: look.clone() })); art.update(g.player, 1, 0.02); art.group.updateMatrixWorld(true); const head = art.group.localToWorld(art.joints.skullAt.clone()); let deep = -9; g.city.world.collideSphere(head, 0.2, (m, d) => { deep = Math.max(deep, d); }); assert.ok(deep < 0.13, `${u} m along, turned ${turn}, step ${i}: ${deep.toFixed(2)}`); }
   }
 });
