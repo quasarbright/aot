@@ -1,135 +1,117 @@
-// What the town looks like: gray stone houses, red tile roofs, cobbles, and the ring wall.
+// What the town looks like: plain gray stone, pale trim and red roofs, in a few flat colors.
+// It is built from the same shapes the rules use, so nothing you can see is missing from the world.
 import { THREE, V, rng, dir } from '../math.js';
-import { RING, WALL_HEIGHT, WALL_THICK } from '../city.js';
+import { RING, GATES, WALL_HEIGHT, WALL_THICK } from '../city.js';
 import { toon } from './toon.js';
 
-const FLOOR = 3.3, BAY = 2.5, GROUND = 3.7;
-function canvas(w, h, draw) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
-}
-const bricks = (g, w, h, rows, cols, base, spread, rand, gap = '#5c605e') => {
-  g.fillStyle = gap; g.fillRect(0, 0, w, h); const bh = h / rows, bw = w / cols;
-  for (let r = 0; r < rows; r++) for (let c = -1; c < cols + 1; c++) { const k = base + (rand() - 0.5) * spread; g.fillStyle = `rgb(${k},${k + 3},${k})`; const x = c * bw + (r % 2) * bw / 2; g.fillRect(x + 1, r * bh + 1, bw - 2, bh - 2); }
-};
-const window_ = (g, x, y, w, h) => {
-  g.fillStyle = '#c3c6c0'; g.fillRect(x - 11, y - 14, w + 22, h + 26); g.strokeStyle = '#2b2d2d'; g.lineWidth = 3; g.strokeRect(x - 11, y - 14, w + 22, h + 26);
-  const f = g.createLinearGradient(0, y, 0, y + h); f.addColorStop(0, '#20282c'); f.addColorStop(1, '#46545a'); g.fillStyle = f; g.fillRect(x, y, w, h);
-  g.fillStyle = '#d6d7d0'; g.fillRect(x + w / 2 - 3, y, 6, h); g.fillRect(x, y + h * 0.36, w, 5); g.strokeRect(x, y, w, h);
-  g.fillStyle = '#d9dad3'; g.fillRect(x - 17, y + h + 8, w + 34, 10); g.strokeRect(x - 17, y + h + 8, w + 34, 10);
-};
-export function townTextures() {
-  const r = rng(4);
-  return {
-    upper: canvas(256, 256, (g, w, h) => { bricks(g, w, h, 16, 6, 134, 22, r, '#6d716f'); window_(g, 82, 62, 92, 128); }),
-    ground: canvas(512, 256, (g, w, h) => {
-      bricks(g, w, h, 8, 6, 118, 20, r, '#565a58'); window_(g, 78, 70, 96, 110);
-      g.fillStyle = '#c3c6c0'; g.fillRect(322, 52, 124, 204); g.strokeStyle = '#2b2d2d'; g.lineWidth = 3; g.strokeRect(322, 52, 124, 204); g.fillStyle = '#5a3b26'; g.fillRect(338, 68, 92, 188); g.strokeRect(338, 68, 92, 188); g.fillStyle = '#442b1b'; for (let i = 1; i < 4; i++) g.fillRect(338 + i * 23, 68, 3, 188);
-    }),
-    plain: canvas(256, 256, (g, w, h) => bricks(g, w, h, 12, 5, 136, 20, r, '#717573')),
-    roof: canvas(256, 256, (g, w, h) => {
-      g.fillStyle = '#4d1a12'; g.fillRect(0, 0, w, h);
-      for (let y = 0; y < 8; y++) for (let x = -1; x < 9; x++) { const k = r(); g.fillStyle = `rgb(${142 + k * 42},${46 + k * 20},${30 + k * 14})`; const px = x * 32 + (y % 2) * 16; g.fillRect(px + 1.5, y * 32, 29, 23); g.beginPath(); g.ellipse(px + 16, y * 32 + 22, 14.5, 7, 0, 0, 7); g.fill(); }
-    }),
-    cobble: canvas(512, 512, (g, w, h) => {
-      g.fillStyle = '#6f6a60'; g.fillRect(0, 0, w, h);
-      for (let y = 0; y < 20; y++) for (let x = -1; x < 15; x++) { const k = 128 + r() * 34; g.fillStyle = `rgb(${k + 6},${k},${k - 11})`; g.beginPath(); g.roundRect(x * 36.57 + (y % 2) * 18 + 2, y * 25.6 + 2, 32, 21, 7); g.fill(); }
-    }),
-    wall: canvas(512, 1024, (g, w, h) => {
-      const f = g.createLinearGradient(0, 0, 0, h); f.addColorStop(0, '#a9b0aa'); f.addColorStop(1, '#7f8781'); g.fillStyle = f; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(60,68,62,${r() * 0.1})`; const x = r() * w; g.fillRect(x, r() * h * 0.4, 3 + r() * 16, h); }
-      g.fillStyle = '#5d645f'; for (let y = 0; y < 5; y++) g.fillRect(0, y * h / 5, w, 4);
-      g.fillStyle = '#b8beb7'; g.fillRect(0, 0, 54, h); g.fillStyle = '#4d534f'; g.fillRect(54, 0, 7, h); g.fillRect(0, 0, 4, h);
-    }),
-    top: canvas(256, 256, (g, w, h) => { g.fillStyle = '#40140e'; g.fillRect(0, 0, w, h); for (let y = 0; y < 4; y++) for (let x = -1; x < 3; x++) { const k = r(); g.fillStyle = `rgb(${120 + k * 30},${44 + k * 14},${32 + k * 10})`; g.fillRect(x * 128 + (y % 2) * 64 + 3, y * 64 + 3, 122, 58); } }),
-  };
-}
+const hex = (...c) => c.map((h) => new THREE.Color(h));
+const STONE = hex(0x9aa3a1, 0xb5ac9a, 0xa5a59c, 0x8b989d, 0xc2b69f, 0xadb0a8), ROOF = hex(0xb2523a, 0xa14530, 0xbd6246, 0x96402f, 0xb85a3c);
+const SHUTTER = hex(0x4f7470, 0x6b7f58, 0x8a4a3a, 0x54687e), LEAF = new THREE.Color(0x5f7d43), BLOOM = hex(0xd9694f, 0xe6b45a, 0xe7dcc8);
+const [TRIM, PANE, PANE2, DOOR, BRICK, FLAT, RAMPART, RIB, GATE, GATE_BAR] = hex(0xd6d3c6, 0x2a3338, 0x3a474d, 0x5c3b27, 0x7d7a72, 0xb9b8ac, 0xa3a9a1, 0xb9bdb2, 0x5a2119, 0x3b1611);
+const FLOOR = 3.2, BAY = 2.6, GROUND = 3.6;
 
-// Collects flat faces into one mesh per material.
+// Collects flat faces into one mesh.
 class Pile {
-  constructor() { this.pos = []; this.nrm = []; this.uv = []; this.col = []; this.idx = []; }
-  face(pts, n, uvs, c) { const b = this.pos.length / 3; pts.forEach((p, i) => { this.pos.push(p.x, p.y, p.z); this.nrm.push(n.x, n.y, n.z); this.uv.push(...uvs[i]); this.col.push(c, c, c); }); for (let i = 2; i < pts.length; i++) this.idx.push(b, b + i - 1, b + i); }
-  mesh(mat) { const g = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', this.pos, 3], ['normal', this.nrm, 3], ['uv', this.uv, 2], ['color', this.col, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); g.setIndex(this.idx); const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m; }
+  constructor() { this.pos = []; this.nrm = []; this.col = []; this.idx = []; }
+  face(pts, n, c, k = 1) { const b = this.pos.length / 3; for (const p of pts) { this.pos.push(p.x, p.y, p.z); this.nrm.push(n.x, n.y, n.z); this.col.push(c.r * k, c.g * k, c.b * k); } for (let i = 2; i < pts.length; i++) this.idx.push(b, b + i - 1, b + i); }
+  mesh() { const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', this.pos], ['normal', this.nrm], ['color', this.col]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); g.setIndex(this.idx); const m = new THREE.Mesh(g, toon({ vertexColors: true })); m.castShadow = m.receiveShadow = true; return m; }
 }
 
 export function buildTown(city) {
-  const tex = townTextures(), group = new THREE.Group();
-  const mat = (map, more = {}) => toon({ map, vertexColors: true, ...more });
-  const pile = { upper: new Pile(), ground: new Pile(), plain: new Pile(), roof: new Pile(), trim: new Pile(), wall: new Pile(), top: new Pile(), dark: new Pile() };
-  const lines = [], line = (a, b) => lines.push(a.x, a.y, a.z, b.x, b.y, b.z);
+  const rand = rng(11), group = new THREE.Group(), p = new Pile(), fine = new Pile(), lines = [];
+  const line = (...pts) => { for (let i = 1; i < pts.length; i++) lines.push(pts[i - 1].x, pts[i - 1].y, pts[i - 1].z, pts[i].x, pts[i].y, pts[i].z); };
   const frame = (c) => (u, y, v) => V(c.x + c.ax.x * u + c.az.x * v, y, c.z + c.ax.z * u + c.az.z * v);
-  // One upright wall of width w, from corner a to b, seen from outside.
-  const panel = (p, a, b, y0, y1, n, ru, rv, c) => p.face([V(a.x, y0, a.z), V(b.x, y0, b.z), V(b.x, y1, b.z), V(a.x, y1, a.z)], n, [[0, 0], [ru, 0], [ru, rv], [0, rv]], c);
-  const box = (p, c, u, v, w, d, y0, y1, k = 1, bottom = false) => { // a box in a house's own directions
-    const f = frame(c), hw = w / 2, hd = d / 2, q = [f(u - hw, 0, v + hd), f(u + hw, 0, v + hd), f(u + hw, 0, v - hd), f(u - hw, 0, v - hd)], ns = [c.az, c.ax, c.az.clone().negate(), c.ax.clone().negate()];
-    for (let i = 0; i < 4; i++) panel(p, q[i], q[(i + 1) % 4], y0, y1, ns[i], (i % 2 ? d : w) / 4, (y1 - y0) / 4, k);
-    p.face(q.map((a) => V(a.x, y1, a.z)), V(0, 1, 0), [[0, 0], [w / 4, 0], [w / 4, d / 4], [0, d / 4]], k);
-    if (bottom) p.face([...q].reverse().map((a) => V(a.x, y0, a.z)), V(0, -1, 0), [[0, 0], [1, 0], [1, 1], [0, 1]], k);
-  };
-  const roof = (c, over = 0.45, tile = pile.roof, gable = pile.plain) => {
-    const f = frame(c), hw = c.w / 2, hd = c.d / 2, y = c.y1, top = y + c.roof, k = 0.86 + c.tint * 0.2, drop = c.roof / hd * over, len = Math.hypot(hd + over, c.roof + drop);
-    if (c.taper) {
-      const tip = f(0, top, 0), q = [f(-hw, y, hd), f(hw, y, hd), f(hw, y, -hd), f(-hw, y, -hd)];
-      for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4]; tile.face([a, b, tip], dir(b.clone().sub(a).cross(tip.clone().sub(a))), [[0, 0], [c.w / 2.4, 0], [c.w / 4.8, Math.hypot(hd, c.roof) / 2.4]], k); line(a, tip); line(a, b); }
-      return;
-    }
+  const sides = (c, grow = 0) => { const f = frame(c), w = c.w / 2 + grow, d = c.d / 2 + grow, q = [f(-w, 0, d), f(w, 0, d), f(w, 0, -d), f(-w, 0, -d)], n = [c.az, c.ax, c.az.clone().negate(), c.ax.clone().negate()]; return q.map((a, i) => ({ a, b: q[(i + 1) % 4], n: n[i], w: (i % 2 ? c.d : c.w) + grow * 2 })); };
+  const at = (s, t, y, out = 0) => s.a.clone().lerp(s.b, t).addScaledVector(s.n, out).setY(y);
+  const rect = (s, u0, u1, y0, y1, out, c, k = 1, pile = p) => pile.face([at(s, u0 / s.w, y0, out), at(s, u1 / s.w, y0, out), at(s, u1 / s.w, y1, out), at(s, u0 / s.w, y1, out)], s.n, c, k);
+  const block = (c, grow, y0, y1, col, k = 1, under = false) => { const s = sides(c, grow); s.forEach((q) => rect(q, 0, q.w, y0, y1, 0, col, k)); p.face(s.map((q) => q.a.clone().setY(y1)), V(0, 1, 0), col, k); if (under) p.face(s.map((q) => q.a.clone().setY(y0)).reverse(), V(0, -1, 0), col, k * 0.8); };
+  const ring = (c, grow, y) => { const s = sides(c, grow); line(...s.map((q) => q.a.clone().setY(y)), s[0].a.clone().setY(y)); };
+  const window_ = (s, u, y, w, h, shut) => { if (shut) { for (const k of [-1, 1]) { const m = u + k * (w / 2 + 0.38); rect(s, m - 0.22, m + 0.22, y - 0.08, y + h + 0.05, 0.09, shut, k < 0 ? 0.95 : 1.05, fine); } if (rand() < 0.16) { rect(s, u - w / 2 - 0.1, u + w / 2 + 0.1, y - 0.42, y - 0.1, 0.22, DOOR, 1.1, fine); for (let i = 0; i < 4; i++) rect(s, u - w / 2 + i * w / 4, u - w / 2 + (i + 1) * w / 4, y - 0.12, y + 0.1 + rand() * 0.18, 0.24, i % 2 ? BLOOM[Math.floor(rand() * 3)] : LEAF, 1, fine); } } rect(s, u - w / 2 - 0.16, u + w / 2 + 0.16, y - 0.24, y + h + 0.16, 0.06, TRIM, 1, fine); rect(s, u - w / 2, u + w / 2, y, y + h, 0.1, rand() < 0.8 ? PANE : PANE2, 1, fine); };
+
+  const roof = (c, over, color, gable) => {
+    const f = frame(c), hw = c.w / 2, hd = c.d / 2, y = c.y1, top = y + c.roof;
+    if (!c.roof) { p.face(sides(c).map((q) => q.a.clone().setY(y)), V(0, 1, 0), FLAT); for (const [u, v, w, d] of [[0, hd - 0.2, c.w, 0.4], [0, -hd + 0.2, c.w, 0.4], [hw - 0.2, 0, 0.4, c.d], [-hw + 0.2, 0, 0.4, c.d]]) { const o = f(u, 0, v); block({ ...c, x: o.x, z: o.z, w, d }, 0, y, y + 0.5, TRIM); } ring(c, 0, y + 0.5); return; }
+    if (c.taper) { const s = sides(c, over), tip = f(0, top, 0); s.forEach((q, i) => { const a = q.a.clone().setY(y), b = q.b.clone().setY(y); p.face([a, b, tip], dir(b.clone().sub(a).cross(tip.clone().sub(a))), color, i % 2 ? 0.94 : 1.04); line(a, tip); line(a, b); }); return; }
+    const drop = c.roof / hd * over, rows = Math.max(2, Math.round(hd / 1.3));
     for (const s of [1, -1]) {
-      const a = f(-s * (hw + 0.25), y - drop, s * (hd + over)), b = f(s * (hw + 0.25), y - drop, s * (hd + over)), d = f(s * (hw + 0.25), top, 0), e = f(-s * (hw + 0.25), top, 0);
-      const n = dir(b.clone().sub(a).cross(e.clone().sub(a))); tile.face([a, b, d, e], n, [[0, 0], [c.w / 2.4, 0], [c.w / 2.4, len / 2.4], [0, len / 2.4]], k); tile.face([a, e, d, b], n.clone().negate(), [[0, 0], [0, 1], [1, 1], [1, 0]], k * 0.5);
-      line(a, b); line(b, d); line(d, e);
-      const g = [f(s * hw, y, s * hd), f(s * hw, y, -s * hd), f(s * hw, top - 0.05, 0)]; gable.face(g, c.ax.clone().multiplyScalar(s), [[0, 0], [c.d / 4, 0], [c.d / 8, c.roof / 4]], 0.95);
+      const e = hw + 0.2, a = f(-s * e, y - drop, s * (hd + over)), b = f(s * e, y - drop, s * (hd + over)), d = f(s * e, top, 0), g = f(-s * e, top, 0), n = dir(b.clone().sub(a).cross(g.clone().sub(a)));
+      // Rows of tiles, each a touch lighter or darker than the last.
+      for (let i = 0; i < rows; i++) { const t0 = i / rows, t1 = (i + 1) / rows; p.face([a.clone().lerp(g, t0), b.clone().lerp(d, t0), b.clone().lerp(d, t1), a.clone().lerp(g, t1)], n, color, i % 2 ? 0.93 : 1.05); }
+      p.face([a, g, d, b], n.clone().negate(), color, 0.45); line(a, b, d, g);
+      p.face([f(s * hw, y, s * hd), f(s * hw, y, -s * hd), f(s * hw, top - 0.04, 0)], c.ax.clone().multiplyScalar(s), gable);
+      if (c.kind === 'house') { const q = { a: f(s * hw, 0, s * hd), b: f(s * hw, 0, -s * hd), n: c.ax.clone().multiplyScalar(s), w: c.d }; window_(q, c.d / 2, y + 0.5, 0.8, 1.1); }
     }
   };
-  const walls = (c, groundFloor) => {
-    const f = frame(c), hw = c.w / 2, hd = c.d / 2, q = [f(-hw, 0, hd), f(hw, 0, hd), f(hw, 0, -hd), f(-hw, 0, -hd)], ns = [c.az, c.ax, c.az.clone().negate(), c.ax.clone().negate()], k = 0.84 + c.tint * 0.24;
-    for (let i = 0; i < 4; i++) {
-      const w = i % 2 ? c.d : c.w, bays = Math.max(1, Math.round((w - 0.8) / BAY)), a = q[i], b = q[(i + 1) % 4], y = groundFloor ? GROUND : 0;
-      if (groundFloor) panel(pile.ground, a, b, 0, y, ns[i], Math.max(1, Math.round(bays / 2)), 1, k);
-      panel(pile.upper, a, b, y, c.y1, ns[i], bays, Math.max(1, Math.round((c.y1 - y) / FLOOR)), k);
-      line(a, V(a.x, c.y1, a.z));
-      // Pale stone strips between every couple of windows.
-      const step = bays > 4 ? 2 : bays, t = b.clone().sub(a).normalize();
-      for (let s = step; s < bays; s += step) { const m = a.clone().addScaledVector(t, w * s / bays), e = t.clone().multiplyScalar(0.16), o = ns[i].clone().multiplyScalar(0.09), l = m.clone().sub(e).add(o), r = m.clone().add(e).add(o); panel(pile.trim, l, r, 0, c.y1, ns[i], 1, 1, 0.97); line(l, V(l.x, c.y1, l.z)); line(r, V(r.x, c.y1, r.z)); }
-    }
-    for (const u of [-1, 1]) for (const v of [-1, 1]) box(pile.trim, c, u * (hw - 0.2), v * (hd - 0.2), 0.62, 0.62, 0, c.y1, 1);
-  };
+
   for (const c of city.houses) {
-    walls(c, c.kind === 'house');
-    const band = (y, h, o) => { box(pile.trim, c, 0, 0, c.w + o * 2, c.d + o * 2, y, y + h, 1, true); const f = frame(c), q = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([a, b]) => f(a * (c.w / 2 + o), y, b * (c.d / 2 + o))); q.forEach((p, i) => { line(p, q[(i + 1) % 4]); line(p.clone().setY(y + h), q[(i + 1) % 4].clone().setY(y + h)); }); };
-    if (c.kind === 'tower') { for (let y = 8; y < c.y1 - 3; y += 8) band(y, 0.4, 0.16); band(c.y1 - 0.5, 0.5, 0.3); roof(c); } else { band(GROUND - 0.15, 0.3, 0.1); band(c.y1 - 0.4, 0.4, 0.14); roof(c); }
-  }
-  for (const c of city.chimneys) {
-    if (c.kind === 'chimney') { box(pile.plain, c, 0, 0, c.w, c.d, c.y0, c.y1, 0.9); box(pile.trim, c, 0, 0, c.w + 0.2, c.d + 0.2, c.y1 - 0.25, c.y1, 1); } else { // attic windows
-      const f = frame(c), hw = c.w / 2, hd = c.d / 2, q = [f(-hw, 0, hd), f(hw, 0, hd), f(hw, 0, -hd), f(-hw, 0, -hd)], ns = [c.az, c.ax, c.az.clone().negate(), c.ax.clone().negate()];
-      for (let i = 0; i < 4; i++) panel(i % 2 ? pile.upper : pile.plain, q[i], q[(i + 1) % 4], c.y0, c.y1, ns[i], 1, 1, 1);
-      roof(c, 0.2);
+    const stone = STONE[Math.floor(c.tint * STONE.length)], tiles = ROOF[Math.floor(rand() * ROOF.length)], tower = c.kind === 'tower', shut = rand() < 0.5 ? SHUTTER[Math.floor(rand() * 4)] : null;
+    const s = sides(c), floors = Math.max(1, Math.round((c.y1 - GROUND - 0.4) / FLOOR)), fh = (c.y1 - GROUND - 0.4) / floors;
+    for (const q of s) {
+      rect(q, 0, q.w, 0, c.y1, 0, stone); line(q.a, q.a.clone().setY(c.y1));
+      if (tower) { for (let y = 6; y < c.y1 - 6; y += 6.5) window_(q, q.w / 2, y, 0.7, 1.7); rect(q, 0.85, q.w - 0.85, c.y1 - 4.6, c.y1 - 1.1, 0.14, PANE, 1, fine); continue; }
+      const n = Math.max(1, Math.round((q.w - 1.2) / BAY)), bay = (q.w - 1.2) / n, door = Math.floor(rand() * n);
+      for (let i = 0; i < n; i++) {
+        const u = 0.6 + bay * (i + 0.5);
+        if (i === door && n > 2) { rect(q, u - 0.85, u + 0.85, 0, 2.95, 0.06, TRIM, 1, fine); rect(q, u - 0.65, u + 0.65, 0, 2.7, 0.1, DOOR, 1, fine); } else window_(q, u, 1.15, 0.95, 1.45);
+        for (let k = 0; k < floors; k++) window_(q, u, GROUND + fh * k + 0.85, 0.95, 1.55, shut);
+      }
+      // Pale stone strips between pairs of windows.
+      for (let i = 2; i < n; i += 2) { const u = 0.6 + bay * i; rect(q, u - 0.17, u + 0.17, 0, c.y1, 0.13, TRIM, 0.96); }
     }
+    const f = frame(c), corner = tower ? 0.5 : 0.75;
+    for (const u of [-1, 1]) for (const v of [-1, 1]) { const o = f(u * (c.w / 2 - corner / 2 + 0.1), 0, v * (c.d / 2 - corner / 2 + 0.1)); const post = { ...c, x: o.x, z: o.z, w: corner, d: corner }; block(post, 0, 0, c.y1, TRIM, 0.98); }
+    if (tower) { for (let y = 5; y < c.y1 - 6; y += 6.5) { block(c, 0.2, y, y + 0.4, TRIM, 1, true); ring(c, 0.2, y); } block(c, 0.35, c.y1 - 5.2, c.y1 - 4.7, TRIM, 1, true); } else { block(c, 0.12, GROUND - 0.15, GROUND + 0.15, TRIM, 1, true); ring(c, 0.12, GROUND + 0.15); }
+    block(c, 0.2, c.y1 - 0.4, c.y1, TRIM, 1, true); ring(c, 0.2, c.y1 - 0.4); roof(c, tower ? 0.4 : 0.45, tiles, stone); c.tiles = tiles;
   }
-  // The ring wall: tall ribbed faces, a red paved walk on top and a pale ledge on both sides.
-  RING.forEach(([ax, az], i) => {
-    const [bx, bz] = RING[(i + 1) % RING.length], [px, pz] = RING[(i + RING.length - 1) % RING.length], [nx, nz] = RING[(i + 2) % RING.length];
-    const nrm = (x0, z0, x1, z1) => { const l = Math.hypot(x1 - x0, z1 - z0); return V(-(z1 - z0) / l, 0, (x1 - x0) / l); };
-    const n = nrm(ax, az, bx, bz), n0 = nrm(px, pz, ax, az), n1 = nrm(bx, bz, nx, nz), len = Math.hypot(bx - ax, bz - az);
-    const corner = (x, z, m, o) => { const h = dir(n.clone().add(m)); return V(x, 0, z).addScaledVector(h, o / h.dot(n)); };
-    const T = WALL_THICK / 2, H = WALL_HEIGHT;
-    const inA = corner(ax, az, n0, T), inB = corner(bx, bz, n1, T), outA = corner(ax, az, n0, -T), outB = corner(bx, bz, n1, -T), reps = Math.round(len / 13);
-    panel(pile.wall, inA, inB, 0, H, n, reps, 1, 1); panel(pile.wall, outB, outA, 0, H, n.clone().negate(), reps, 1, 1);
-    const strip = (p, a, b, c, d, u, v, k) => { const lift = (q) => V(q.x, H, q.z); p.face([a, b, c, d].map(lift), V(0, 1, 0), [[0, 0], [u, 0], [u, v], [0, v]], k); };
-    const at = (o) => [corner(ax, az, n0, o), corner(bx, bz, n1, o)];
-    const [a1, b1] = at(T), [a2, b2] = at(T - 1), [a3, b3] = at(-T + 1), [a4, b4] = at(-T);
-    strip(pile.trim, a1, b1, b2, a2, 1, 1, 1.1); strip(pile.top, a2, b2, b3, a3, len / 5, (WALL_THICK - 2) / 5, 1); strip(pile.trim, a3, b3, b4, a4, 1, 1, 1.1);
-    for (const [a, b] of [[a1, b1], [a2, b2], [a3, b3], [a4, b4]]) line(a.clone().setY(H + 0.01), b.clone().setY(H + 0.01)); line(inA, inA.clone().setY(H));
-  });
-  // Shut gates at the north and south ends of the avenue.
-  for (const [z, s] of [[208 - WALL_THICK / 2 - 0.05, -1], [-198 + WALL_THICK / 2 + 0.05, 1]]) {
-    const n = V(0, 0, s), P = (x, y, o) => V(x * s, y, z + s * o);
-    const slab = (p, x0, x1, y0, y1, o, k) => p.face([P(x0, y0, o), P(x1, y0, o), P(x1, y1, o), P(x0, y1, o)], n, [[0, 0], [1, 0], [1, 1], [0, 1]], k);
-    slab(pile.trim, -9, 9, 0, 24, 0.1, 0.9); slab(pile.dark, -7, 7, 0, 22, 0.15, 1); for (let i = 0; i < 6; i++) slab(pile.trim, -7, 7, 2 + i * 3.6, 2.4 + i * 3.6, 0.2, 0.42); slab(pile.trim, -0.15, 0.15, 0, 22, 0.22, 0.3);
-    line(P(-9, 0, 0.12), P(-9, 24, 0.12)); line(P(9, 0, 0.12), P(9, 24, 0.12)); line(P(-9, 24, 0.12), P(9, 24, 0.12));
+  for (const c of city.extras) {
+    if (c.kind === 'chimney') { block(c, 0, c.y0, c.y1 - 0.25, BRICK); block(c, 0.14, c.y1 - 0.25, c.y1, TRIM, 1, true); continue; }
+    const s = sides(c), stone = STONE[Math.floor(c.tint * STONE.length)];
+    s.forEach((q, i) => { rect(q, 0, q.w, c.y0, c.y1, 0, stone, 1.05); line(q.a.clone().setY(c.y0), q.a.clone().setY(c.y1)); if (c.kind === 'turret') rect(q, 1.1, q.w - 1.1, c.y1 - 3, c.y1 - 0.7, 0.08, PANE, 1, fine); else if (i % 2) window_(q, q.w / 2, c.y0 + 0.25, 0.75, 0.75); });
+    if (c.kind === 'turret') { block(c, 0.18, c.y1 - 0.4, c.y1, TRIM, 1, true); ring(c, 0.18, c.y1 - 0.4); }
+    roof(c, 0.25, ROOF[Math.floor(c.tint * 5)], stone);
   }
-  const add = (k, m) => group.add(pile[k].mesh(m));
-  add('upper', mat(tex.upper)); add('ground', mat(tex.ground)); add('plain', mat(tex.plain)); add('roof', mat(tex.roof)); add('trim', toon({ color: 0xc6cac4, vertexColors: true })); add('wall', mat(tex.wall)); add('top', mat(tex.top)); add('dark', toon({ color: 0x4e1b14, vertexColors: true }));
-  tex.cobble.repeat.set(1, 1); const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2), toon({ map: tex.cobble })); tex.cobble.repeat.set(1400 / 7, 1400 / 7); ground.receiveShadow = true; group.add(ground);
-  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3)); group.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x1a1817, transparent: true, opacity: 0.75 })));
+
+  // The ring wall: tall ribbed panels, a red walk on top and a pale ledge along both edges.
+  const walk = [], uvs = [], H = WALL_HEIGHT, T = WALL_THICK / 2, N = RING.length;
+  const normal = (i) => { const [a, b] = RING[(i + N) % N], [c, d] = RING[(i + 1) % N], l = Math.hypot(c - a, d - b); return V(-(d - b) / l, 0, (c - a) / l); };
+  const joint = (i, o) => { const n = normal(i), h = dir(n.clone().add(normal(i - 1))); return V(RING[i % N][0], 0, RING[i % N][1]).addScaledVector(h, o / h.dot(n)); };
+  for (let i = 0; i < N; i++) {
+    const n = normal(i), face = (o, flip) => { const a = joint(i, o), b = joint(i + 1, o), q = flip ? { a: b, b: a, n: n.clone().negate() } : { a, b, n }; q.w = a.distanceTo(b); return q; };
+    const inner = face(T), outer = face(-T, true);
+    rect(outer, 0, outer.w, 0, H, 0, RAMPART);
+    const ribs = Math.max(1, Math.round(inner.w / 13)), step = inner.w / ribs;
+    for (let r = 0; r < ribs; r++) { rect(inner, r * step, (r + 1) * step, 0, H, 0, RAMPART, r % 2 ? 0.96 : 1.02); line(at(inner, r / ribs, 0, 0.02), at(inner, r / ribs, H, 0.02)); }
+    for (let r = 0; r <= ribs; r++) { const u = Math.min(inner.w - 0.5, Math.max(0.5, r * step)); rect(inner, u - 0.5, u + 0.5, 0, H, 0.12, RIB); }
+    rect(inner, 0, inner.w, 0, 4, 0.25, RIB, 0.92); p.face([at(inner, 0, 4, 0), at(inner, 0, 4, 0.25), at(inner, 1, 4, 0.25), at(inner, 1, 4, 0)], V(0, 1, 0), RIB);
+    const strip = (o0, o1, c) => p.face([joint(i, o0), joint(i + 1, o0), joint(i + 1, o1), joint(i, o1)].map((v) => v.setY(H + 0.02)), V(0, 1, 0), c);
+    strip(T, T - 1.1, TRIM); strip(-T + 1.1, -T, TRIM);
+    const [a, b, c, d] = [joint(i, T - 1.1), joint(i + 1, T - 1.1), joint(i + 1, -T + 1.1), joint(i, -T + 1.1)].map((v) => v.setY(H + 0.02)), len = inner.w / 5.2, w = (2 * T - 2.2) / 5.2;
+    for (const [v, u, k] of [[a, 0, 0], [b, len, 0], [c, len, w], [a, 0, 0], [c, len, w], [d, 0, w]]) { walk.push(v.x, v.y, v.z); uvs.push(u, k); }
+    for (const o of [T, T - 1.1, -T + 1.1, -T]) line(joint(i, o).setY(H + 0.03), joint(i + 1, o).setY(H + 0.03));
+  }
+  // Shut gates at both ends of the town.
+  for (const g of [GATES.north, GATES.south]) {
+    const q = { a: V(-g.w * g.s, 0, g.z), b: V(g.w * g.s, 0, g.z), n: V(0, 0, g.s), w: g.w * 2 }, m = g.w;
+    rect(q, -2, 2 * m + 2, 0, g.h + 2, 0.3, RIB, 1.05); rect(q, 0, 2 * m, 0, g.h, 0.4, GATE);
+    for (let y = 1.5; y < g.h; y += 5) rect(q, 0, 2 * m, y, y + 0.8, 0.5, GATE_BAR); rect(q, m - 0.2, m + 0.2, 0, g.h, 0.55, GATE_BAR);
+    line(at(q, 0, 0, 0.45), at(q, 0, g.h, 0.45), at(q, 1, g.h, 0.45), at(q, 1, 0, 0.45));
+  }
+  const body = p.mesh(), detail = fine.mesh(); detail.castShadow = false; group.add(body, detail);
+  const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(walk, 3)); wg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); wg.computeVertexNormals();
+  const top = new THREE.Mesh(wg, toon({ map: paving(rng(2), 128, 4, 2, '#6b3427', [[150, 78, 58], [160, 86, 64], [140, 71, 53]]), side: THREE.DoubleSide })); top.receiveShadow = true; group.add(top);
+  const shape = new THREE.Shape(RING.map(([x, z]) => new THREE.Vector2(x, -z))), gg = new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), stones = paving(rng(3), 512, 14, 8, '#99907f', [[178, 169, 150], [186, 177, 158], [170, 161, 143], [192, 183, 164]]);
+  stones.repeat.set(0.1, 0.1); const ground = new THREE.Mesh(gg, toon({ map: stones })); ground.receiveShadow = true; group.add(ground);
+  // Open country past the wall.
+  const land = new THREE.Mesh(new THREE.CircleGeometry(1000, 40).rotateX(-Math.PI / 2), toon({ color: 0x8fa568 })); land.position.y = -0.3; group.add(land);
+  const hills = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 7), toon({ color: 0x7c9660, flat: true })), many = new THREE.InstancedMesh(hills.geometry, hills.material, 60), m4 = new THREE.Matrix4();
+  for (let i = 0; i < 60; i++) { const a = i / 60 * 6.283 + rand() * 0.1, d = 520 + rand() * 300, w = 70 + rand() * 90; m4.compose(V(Math.cos(a) * d, 0, Math.sin(a) * d), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), rand() * 6), V(w, 24 + rand() * 60, w)); many.setMatrixAt(i, m4); } many.frustumCulled = false; group.add(many);
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(lines, 3)); group.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x26221f, transparent: true, opacity: 0.7 })));
   return group;
+}
+
+// Flat paving stones in staggered rows, in a handful of close colors.
+function paving(rand, size, rows, cols, gap, colors) {
+  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), h = size / rows, w = size / cols, m = size / 170; g.fillStyle = gap; g.fillRect(0, 0, size, size);
+  for (let y = 0; y < rows; y++) { const first = []; for (let x = 0; x <= cols; x++) { const k = x === cols ? first[0] : colors[Math.floor(rand() * colors.length)]; if (!x) first.push(k); g.fillStyle = `rgb(${k})`; g.fillRect(x * w - (y % 2) * w / 2 + m, y * h + m, w - 2 * m, h - 2 * m); } }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }

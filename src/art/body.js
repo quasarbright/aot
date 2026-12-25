@@ -1,0 +1,69 @@
+// Low poly bodies: skins stretched over hand-placed rings of points, that bend with a set of bones.
+import { THREE, V } from '../math.js';
+
+// Collects flat triangles, each point tied to one or two bones.
+export class Skin {
+  constructor(bones) { this.names = bones; this.pos = []; this.col = []; this.si = []; this.sw = []; }
+  point(p, w, c) { this.pos.push(p.x, p.y, p.z); this.col.push(c.r, c.g, c.b); const e = Object.entries(w); for (let i = 0; i < 4; i++) { this.si.push(e[i] ? this.names.indexOf(e[i][0]) : 0); this.sw.push(e[i] ? e[i][1] : 0); } }
+  // `inside` is any point behind the face, so faces never need winding by hand.
+  tri(a, b, c, wa, wb, wc, color, inside) {
+    const n = b.clone().sub(a).cross(c.clone().sub(a)); if (n.lengthSq() < 1e-14) return;
+    if (n.dot(a.clone().add(b).add(c).divideScalar(3).sub(inside)) < 0) { [b, c] = [c, b]; [wb, wc] = [wc, wb]; }
+    this.point(a, wa, color); this.point(b, wb, color); this.point(c, wc, color);
+  }
+  // Rings: [{ pts, w }], all with the same number of points. color(ring, side) picks each face's color.
+  loft(rings, color, { capStart = true, capEnd = true } = {}) {
+    const mid = (r) => r.pts.reduce((a, p) => a.add(p), V()).divideScalar(r.pts.length), n = rings[0].pts.length;
+    for (let i = 1; i < rings.length; i++) {
+      const A = rings[i - 1], B = rings[i], inside = mid(A).add(mid(B)).multiplyScalar(0.5);
+      for (let k = 0; k < n; k++) { const m = (k + 1) % n, c = color(i - 1, k), flip = k >= n / 2; // split quads the same way on both sides of the body
+        if (flip) { this.tri(A.pts[k], A.pts[m], B.pts[k], A.w, A.w, B.w, c, inside); this.tri(A.pts[m], B.pts[m], B.pts[k], A.w, B.w, B.w, c, inside); } else { this.tri(A.pts[k], A.pts[m], B.pts[m], A.w, A.w, B.w, c, inside); this.tri(A.pts[k], B.pts[m], B.pts[k], A.w, B.w, B.w, c, inside); } }
+    }
+    const cap = (r, o, i) => { const c = mid(r); for (let k = 0; k < n; k++) this.tri(c, r.pts[k], r.pts[(k + 1) % n], r.w, r.w, r.w, color(i, k), mid(o)); };
+    if (capStart) cap(rings[0], rings[1], 0); if (capEnd) cap(rings[rings.length - 1], rings[rings.length - 2], rings.length - 2);
+  }
+  // A tapering spike or wedge from a base polygon to a point.
+  spike(base, tip, w, color) { const c = base.reduce((a, p) => a.add(p), V()).divideScalar(base.length); base.forEach((p, i) => this.tri(p, base[(i + 1) % base.length], tip, w, w, w, color, c.clone().lerp(tip, 0.2))); base.forEach((p, i) => this.tri(p, base[(i + 1) % base.length], c, w, w, w, color, tip)); }
+  // A flat patch facing away from `inside`.
+  patch(pts, w, color, inside) { for (let i = 2; i < pts.length; i++) this.tri(pts[0], pts[i - 1], pts[i], w, w, w, color, inside); }
+  geometry() {
+    const g = new THREE.BufferGeometry(), n = this.pos.length / 3, sum = new Map(), round = new Float32Array(n * 3), key = (i) => [0, 1, 2].map((k) => Math.round(this.pos[i * 3 + k] * 2000)).join();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.sw, 4)); g.computeVertexNormals();
+    const N = g.attributes.normal; // averaged at shared corners, so the outline has no gaps
+    for (let i = 0; i < n; i++) { const k = key(i); sum.set(k, (sum.get(k) || V()).add(V().fromBufferAttribute(N, i))); }
+    for (let i = 0; i < n; i++) { const v = sum.get(key(i)).clone().normalize(); round.set([v.x, v.y, v.z], i * 3); }
+    g.setAttribute('round', new THREE.BufferAttribute(round, 3)); return g;
+  }
+}
+
+// Mirrored ring from half a profile: [x, z] pairs from the middle of the front to the middle of the back.
+export const mirror = (half, y, w, k = 1, at = V()) => ({ w, pts: [...half.map(([x, z]) => V(x * k, y, z * k)), ...half.slice(1, -1).reverse().map(([x, z]) => V(-x * k, y, z * k))].map((p) => p.add(at)) });
+// Ring around a limb. pts are [outward, forward]; k is -1 on the left side of the body.
+export function around(center, along, k, pts, w, size = 1) {
+  const f = V(0, 0, -1).addScaledVector(along, along.z).normalize(), s = along.clone().cross(f).normalize(); if (s.x * k < 0) s.negate();
+  return { w, pts: pts.map(([a, b]) => center.clone().addScaledVector(s, a * size).addScaledVector(f, b * size)) };
+}
+
+// A posable copy of a sculpted body. `frames` gives each bone's matrix from the joints.
+export class Body {
+  constructor(geometry, material, parts, bindJoints) {
+    this.parts = parts; this.bind = bindJoints; this.group = new THREE.Group();
+    this.bones = {}; const bones = parts.map(([name]) => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; this.group.add(b); this.bones[name] = b; return b; });
+    this.rest = parts.map(([, a, b]) => bindJoints[b].clone().sub(bindJoints[a]).normalize());
+    const inverses = parts.map(([, a]) => new THREE.Matrix4().makeTranslation(bindJoints[a]).invert());
+    this.mesh = new THREE.SkinnedMesh(geometry, material); this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.receiveShadow = true;
+    this.mesh.bind(new THREE.Skeleton(bones, inverses), new THREE.Matrix4()); this.group.add(this.mesh);
+  }
+  // turns: how far each of the torso and head bones is twisted about the vertical
+  pose(joints, turns = {}) {
+    const q = new THREE.Quaternion(), y = new THREE.Quaternion(), up = V(0, 1, 0), one = V(1, 1, 1);
+    this.parts.forEach(([name, a, b], i) => {
+      const d = joints[b].clone().sub(joints[a]).normalize(), t = turns[name] || 0;
+      y.setFromAxisAngle(up, t); d.applyQuaternion(y.clone().invert());
+      q.setFromUnitVectors(this.rest[i], d); q.premultiply(y);
+      this.bones[name].matrix.compose(joints[a], q, one);
+    });
+  }
+  // Hang something on a bone, placed in bind-pose coordinates.
+  attach(name, object, at) { const a = this.parts.find(([n]) => n === name)[1]; object.position.copy(at).sub(this.bind[a]); this.bones[name].add(object); return object; }
+}

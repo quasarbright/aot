@@ -8,7 +8,7 @@ import { clear } from './city.js';
 
 export const BODY = {
   hip: 0.95, thigh: 3.95, shin: 3.95, ankle: 0.55, spine: 3.9, shoulder: 1.6, shoulderDrop: 0.1,
-  neck: 1.25, head: 1.15, upperArm: 2.9, foreArm: 2.7, hand: 1.25, pelvis: 8.4,
+  neck: 1.25, head: 1.15, upperArm: 2.9, foreArm: 2.7, hand: 1.25, pelvis: 8.62,
 };
 export const PARTS = [ // [name, from joint, to joint, radius]
   ['pelvis', 'pelvis', 'waist', 1.0], ['chest', 'waist', 'chest', 1.2], ['neck', 'chest', 'neck', 0.55], ['head', 'neck', 'headTop', 0.72],
