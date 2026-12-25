@@ -1,4 +1,4 @@
-/* Ymirfall's screens: ice lettering, a hook for your choice and plain timber over the game's own picture. ui/carve.js draws the shapes. */
+/* Jotunheim Offensive's screens: ice lettering, a hook for your choice and plain timber over the game's own picture. ui/carve.js draws the shapes. */
 @font-face { font-family: Cut; src: url(ui/cut.woff2) format('woff2'); font-display: block; unicode-range: U+20-6C, U+6E-7E, U+2019; } /* no m: "166 m" reads as meters in the small font */
 @font-face { font-family: Barlow; font-weight: 600; src: url(ui/barlow-600.woff2) format('woff2'); }
 @font-face { font-family: Barlow; font-weight: 700; src: url(ui/barlow-700.woff2) format('woff2'); }
