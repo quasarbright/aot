@@ -9,7 +9,7 @@ import { injuryPose, eased } from './art/poses.js';
 
 export const BODY = {
   hip: 0.95, thigh: 3.95, shin: 3.95, ankle: 0.55, spine: 3.9, shoulder: 1.6, shoulderDrop: 0.1,
-  neck: 1.25, head: 1.15, upperArm: 2.9, foreArm: 2.7, hand: 1.25, pelvis: 8.62,
+  neck: 1.25, head: 1.3, upperArm: 2.9, foreArm: 2.7, hand: 1.25, pelvis: 8.62,
 };
 export const EAT = { close: 0.38, raise: 1.25, drop: 0.42 }; // the hand shuts round you before it lifts; then, in seconds before it swallows you, goes up over its mouth and lets go
 export const PARTS = [ // [name, from joint, to joint, radius]
@@ -45,9 +45,9 @@ export function solvePose(p) {
   j.waist = rotY(rotX(V(0, 1.4, 0), -p.pitch * 0.5), p.twist * 0.4).add(j.pelvis);
   j.chest = torso(V(0, B.spine, 0));
   const head = (v) => rotY(rotZ(rotX(v, -p.pitch * 0.55 - p.headPitch), p.roll * 0.5 + p.headRoll), p.twist + p.headYaw).add(j.chest);
-  j.neck = head(V(0, B.neck, -0.15)); j.headTop = head(V(0, B.neck + B.head, -0.3));
-  j.mouth = head(V(0, B.neck + 0.35, -1.15)); j.face = head(V(0, B.neck + 0.8, -1.4));
-  j.eyes = head(V(0, B.neck + 0.72, -1.0));
+  j.neck = head(V(0, B.neck, -0.15)); j.headTop = head(V(0, B.neck + B.head, -0.6));
+  j.mouth = head(V(0, B.neck + 0.42, -1.45)); j.face = head(V(0, B.neck + 1.45, -1.75));
+  j.eyes = head(V(0, B.neck + 1.47, -1.4));
   j.nape = torso(V(0, B.spine + 0.85, 0.75));
   for (const [s, k] of [['L', -1], ['R', 1]]) {
     const sh = j['shoulder' + s] = torso(V(k * B.shoulder, B.spine - B.shoulderDrop, 0));
