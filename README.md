@@ -1,7 +1,7 @@
-# Titan Slayer
+# Ymirfall
 
-A browser game about swinging through a walled town on two hooks and cutting down titans. Its movement is
-modeled on Roark's Attack on Titan Fan Game.
+A browser game about swinging through a walled town on two hooks and cutting down frost giants. Its movement is
+modeled on Roark's RAoTFG.
 
 Play it at https://quasarbright.github.io/aot/ on a computer with a keyboard and mouse.
 

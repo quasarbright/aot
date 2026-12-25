@@ -2,6 +2,7 @@
 import { V, clamp } from './math.js';
 import { SLASH, BURST } from './config.js';
 import { REACH } from './game.js';
+import { Effects } from './effects.js';
 
 const $ = (id) => document.getElementById(id);
 const clock = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
@@ -19,16 +20,16 @@ export function cutsNow({ part, point }, p) {
 }
 
 export class Hud {
-  constructor(remember = true) { $('shout').onanimationend = () => { $('shout').className = ''; }; this.remember = remember; this.quiet = !remember; this.last = {}; this.hint = 0; this.reeled = 0; try { this.hint = +localStorage.getItem('aot.hint') || 0; } catch { /* private mode */ } if (this.quiet) this.hint = HINTS.length; this.marks = [$('markL'), $('markR')]; this.v = V(); }
+  constructor(remember = true) { this.effects = new Effects(); $('shout').onanimationend = () => { $('shout').className = ''; }; this.remember = remember; this.quiet = !remember; this.last = {}; this.hint = 0; this.reeled = 0; try { this.hint = +localStorage.getItem('aot.hint') || 0; } catch { /* private mode */ } if (this.quiet) this.hint = HINTS.length; this.marks = [$('markL'), $('markR')]; this.v = V(); }
   text(id, v) { if (this.last[id] !== v) { this.last[id] = v; $(id).textContent = v; } }
   cls(id, name, on) { const k = id + name; if (this.last[k] !== on) { this.last[k] = on; $(id).classList.toggle(name, on); } }
-  reset() { $('shout').className = ''; $('note').className = ''; $('tip').className = ''; this.reeled = 0; }
-  shout(big, small, kind) { const e = $('shout'); e.innerHTML = ''; const b = document.createElement('b'); b.textContent = big; e.append(b); if (small) { const s = document.createElement('span'); s.textContent = small; e.append(s); } e.className = ''; void e.offsetWidth; e.className = 'on ' + kind; }
+  reset() { this.effects.reset(); $('shout').className = ''; $('note').className = ''; $('tip').className = ''; this.reeled = 0; }
+  shout(big, small, kind) { this.effects.clear(); const e = $('shout'); e.innerHTML = ''; const b = document.createElement('b'); b.textContent = big; e.append(b); if (small) { const s = document.createElement('span'); s.textContent = small; e.append(s); } e.className = ''; void e.offsetWidth; e.className = 'on ' + kind; }
   tip(t) { const e = $('tip'); e.textContent = t; e.className = ''; void e.offsetWidth; e.className = 'on'; $('hint').classList.add('covered'); clearTimeout(this.tipTimer); this.tipTimer = setTimeout(() => $('hint').classList.remove('covered'), 1800); }
   note(t) { const e = $('note'); e.textContent = t; e.className = ''; void e.offsetWidth; e.className = 'on'; }
   flash(id) { const e = $(id); e.classList.remove('flash'); void e.getBoundingClientRect(); e.classList.add('flash'); }
   react(e, game) {
-    if (e.type === 'kill') this.shout(e.label, `+${e.points.toLocaleString('en-US')}`, 'good'); else if (e.type === 'miss') this.shout('Missed', e.why, 'bad'); else if (e.type === 'knee') this.shout('Heel Cut', 'It can’t walk', 'fine'); else if (e.type === 'eyes') this.shout('Eyes Cut', 'It can’t see you', 'fine'); else if (e.type === 'evade') this.shout('Hand Cut', 'You slipped the grab', 'fine'); else if (e.type === 'escape') this.shout('You Broke Free', '', 'fine'); else if (e.type === 'grabbed') this.shout('Grabbed', Number.isFinite(game.escapeAt) ? 'You’ll break free this time' : 'You can’t break free', 'bad'); else if (e.type === 'dead') this.shout(e.how === 'eaten' ? 'Eaten' : 'Crushed', '', 'bad');
+    const cut = { knee: 'It can’t walk', eyes: 'It can’t see you', evade: 'You slipped the grab' }[e.type]; if (cut || e.type === 'kill') { $('shout').className = ''; if (cut) this.effects.hit(e.type, 'cut', cut); else this.effects.hit(e.rank, e.rank, `+${e.points.toLocaleString('en-US')}`, e.streak); } else if (e.type === 'miss') this.shout('Missed', e.why, 'bad quiet'); else if (e.type === 'escape') this.shout('You Broke Free', '', 'fine'); else if (e.type === 'grabbed') this.shout('Grabbed', Number.isFinite(game.escapeAt) ? 'You’ll break free this time' : 'You can’t break free', 'bad'); else if (e.type === 'dead') this.shout(e.how === 'eaten' ? 'Eaten' : 'Crushed', '', 'bad');
     else if (e.type === 'nohook') this.flash(e.side ? 'markR' : 'markL'); else if (e.type === 'noburst') { if (e.ground) this.tip('You can only burst in the air'); else this.flash('burst'); } else if (e.type === 'noslash' && !game.player.grabbed) this.tip('You can only slash in the air');
     if (e.type === 'attach' && this.hint === 1 && e.point.distanceTo(game.player.pos) > 3) this.nextHint(); if (e.type === 'slash' && this.hint === 3 && this.last.hint === 'slash') this.nextHint();
   }
@@ -39,6 +40,7 @@ export class Hud {
     this.text('time', clock(game.time)); this.text('titans', String(alive.length)); this.text('kills', String(game.kills)); this.text('score', game.score.toLocaleString('en-US')); this.text('streak', String(game.streak));
     this.cls('streakLine', 'on', game.streak > 0); $('streakBar').style.transform = `scaleX(${game.streak ? clamp(game.streakLeft / 30, 0, 1) : 0})`;
     $('burstFill').style.transform = `scaleX(${p.tank / BURST.tank})`; this.cls('burst', 'low', p.tank < 25);
+    this.effects.update(p.speed, dt, !game.over && !p.grabbed);
     cam.updateMatrixWorld();
     // One mark per hook, where it would land. Brackets when it will reach, a small cross when it won't.
     this.marks.forEach((m, i) => { const a = p.aim[i], idle = p.hooks[i].state === 'idle' && !p.grabbed && !game.over; let on = idle && a.ok; if (on && p.input && !p.input.split) m.style.transform = `translate(${w / 2}px,${h / 2}px)`; else on = on && this.place(m, a.point, cam, w, h); m.classList.toggle('on', !!on); m.classList.toggle('far', !a.inRange); m.classList.toggle('flesh', !!a.titan); });

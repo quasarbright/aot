@@ -1,16 +1,18 @@
 // Ties it together: menus, the clock, and handing what happened to the picture, sound and HUD.
 import { V, lerp } from './math.js';
-import { FEEL, FEELS } from './config.js';
+import { FEEL, FEELS, RANK } from './config.js';
 import { buildCity } from './city.js';
 import { Game } from './game.js';
 import { View } from './render.js';
 import { ChaseCamera } from './camera.js';
 import { Input, CONTROLS } from './input.js';
-import { Sound } from './sound.js';
+import { Sound, quietFall } from './sound.js';
 import { Hud, clock } from './hud.js';
 import { Clock, LONGEST } from './clock.js';
 import { Recorder } from './record.js';
 import { SCENES } from './scenes.js';
+// The game's name lives only in index.html's title.
+for (const h of document.querySelectorAll('.gamename')) h.textContent = document.title;
 
 const $ = (id) => document.getElementById(id), canvas = $('view'), params = new URLSearchParams(location.search), scene = SCENES.find((s) => s.id === params.get('scene')), dev = params.has('dev') || !!scene;
 const store = { get(k, d) { try { const v = localStorage.getItem('aot.' + k); return v === null ? d : +v; } catch { return d; } }, set(k, v) { if (scene) return; try { localStorage.setItem('aot.' + k, v); } catch { /* private mode */ } } };
@@ -33,7 +35,10 @@ function boot() {
     settings[key] = store.get(key, d); const all = []; const set = (v) => { settings[key] = +v; store.set(key, v); if (key === 'volume') sound.setVolume(v / 100); for (const [e, o] of all) { e.value = v; o.textContent = v; } };
     for (const box of document.querySelectorAll('.settings')) { const l = document.createElement('label'), e = document.createElement('input'), o = document.createElement('output'); Object.assign(e, { type: 'range', min, max, value: settings[key], className: key, oninput: () => set(e.value) }); o.textContent = settings[key]; l.append(name, e, o); box.append(l); all.push([e, o]); }
   }
-  if (scene && scene.feel) feelPanel();
+  // Reduced effects: no flashes, shake or stopping. It starts on when the computer asks for less motion.
+  settings.calm = store.get('calm', matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0); const boxes = [], setCalm = (v) => { settings.calm = v ? 1 : 0; store.set('calm', settings.calm); view.calm = chase.calm = hud.effects.calm = !!v; for (const b of boxes) b.checked = !!v; };
+  for (const box of document.querySelectorAll('.settings')) { const l = document.createElement('label'), b = document.createElement('input'); l.className = 'tick'; b.type = 'checkbox'; b.onchange = () => setCalm(b.checked); l.append('Reduced effects', b); box.append(l); boxes.push(b); }
+  setCalm(settings.calm); if (scene && scene.feel) feelPanel();
   addEventListener('resize', resize); resize(); toMenu();
   $('play').onclick = $('again').onclick = $('restart').onclick = () => begin(); $('resume').onclick = () => capture(() => show('play')); $('menu1').onclick = $('menu2').onclick = toMenu;
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && screen === 'play' && !input.drag) pause(); });
@@ -84,16 +89,20 @@ function pause() { if (screen !== 'play') return; pausedAt = performance.now(); 
 // Runs only end when you die, so a best score counts however you stop.
 function keepBest() { const best = store.get('best', 0); if (game.score > best) store.set('best', game.score); return best; }
 function finish() {
-  input.clear(); sound.hush(); $('overTitle').textContent = { eaten: 'A Titan Ate You', stomped: 'A Titan Stepped on You' }[game.over.how]; overAt = performance.now();
+  input.clear(); sound.hush(); $('overTitle').textContent = { eaten: 'A Giant Ate You', stomped: 'A Giant Stepped on You' }[game.over.how]; overAt = performance.now();
   $('overTip').textContent = { bitten: 'It bites when you fly close to its mouth.', eaten: 'You can only count on breaking free the first time. Cut the hand as it reaches you.', stomped: 'Stay away from its feet.' }[game.over.by || game.over.how];
   for (const [id, v] of [['endScore', game.score.toLocaleString('en-US')], ['endKills', game.kills], ['endStreak', game.bestStreak], ['endTime', clock(game.over.time)]]) $(id).textContent = v;
   const best = bestBefore; keepBest(); $('endBest').textContent = Math.max(best, game.score).toLocaleString('en-US'); $('newBest').hidden = !(game.score > best && game.score > 0); show('over'); if (document.pointerLockElement) document.exitPointerLock();
 }
 
 const quiet = { x: 0, y: 0, reel: false, reelPressed: false, hooks: [false, false], split: false, vertical: 0, taps: [], slash: false };
+const calm = () => !!settings.calm;
 function happened(e) {
   const p = game.player; view.react(e, game); sound.play(e, p); hud.react(e, game);
-  if (e.type === 'step') { const d = e.titan.pos.distanceTo(p.pos); if (p.grounded && d < 70) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed') chase.jolt(1.2); else if (e.type === 'kill') chase.jolt(0.35);
+  // A hit stops time for an instant and nudges the zoom. Your keys, speed and steering are left alone.
+  const size = e.type === 'kill' ? e.rank : ['eyes', 'knee', 'evade'].includes(e.type) ? 'cut' : null;
+  if (size && !calm()) { steps.hold(RANK.hold[size]); chase.punch({ melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }
+  if (e.type === 'step') { const d = e.titan.pos.distanceTo(p.pos); if (p.grounded && d < 70 && !quietFall(e)) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed') chase.jolt(1.2);
 }
 // One screen frame: turn the view at once, then run the physics steps that have come due.
 function frame(raw, now = Infinity) {

@@ -1,12 +1,17 @@
 // The rules of a run: titans arriving, cuts, grabs, score, streak and the end. No drawing here.
 import { V, UP, clamp, clamp01, ratio, dir, rng } from './math.js';
-import { TICK, LIMIT, SLASH, TITAN, SPAWN } from './config.js';
+import { TICK, LIMIT, SLASH, TITAN, SPAWN, RANK } from './config.js';
 import { Player } from './player.js';
 import { Titan, sweepDistance } from './titan.js';
 import { closestOnSegment } from './world.js';
 
 export const REACH = { nape: 2.5, calf: 1.6, eyes: 1.5, hand: 1.35, swipe: 1.9, mouth: 1.2, foot: 1.9 };
-const CUTS = [[0.82, 'Superb Cut!'], [0.6, 'Excellent Cut!'], [0.3, 'Great Cut!'], [0, 'Clean Cut!']];
+// `off` is how far your line runs from the center of the neck, `early` and `late` how long before or after it you let go.
+export function gradeKill({ speed, off, early = 0, late = 0, danger = 0 }) {
+  const s = RANK.share, timing = late > 0 ? 0.5 * (1 - ratio(late, 0, SLASH.late)) : 1 - ratio(early, 0.1, SLASH.napeFrames / 60);
+  const score = s.speed * ratio(speed, ...RANK.speed) + s.line * (1 - ratio(off, 0.4, REACH.nape)) + s.timing * timing + s.danger * danger;
+  return { score, rank: score >= RANK.shattered && !late ? 'shattered' : score >= RANK.iced ? 'iced' : 'melted' };
+}
 
 export class Game {
   constructor(city, { seed = Date.now(), titans = true } = {}) {
@@ -90,7 +95,7 @@ export class Game {
       const good = this.passes.filter((w) => !reached.some((c) => c.t === w.t && c.part === w.part) && w.t.contact <= 0 && w.speed >= this.slowest(w.part)).sort((a, b) => (b.part === 'nape') - (a.part === 'nape') || a.d - b.d)[0];
       if (good) {
         const late = this.time - good.at;
-        if (late <= SLASH.late + 0.025 && good.t.point(good.part).distanceTo(p.pos) <= SLASH.lateReach) { this.swing.frames = frames; this.cut(good.t, good.part, good.speed, 4 + late * 60); return; }
+        if (late <= SLASH.late + 0.025 && good.t.point(good.part).distanceTo(p.pos) <= SLASH.lateReach) { this.swing.frames = frames; this.cut(good.t, good.part, good.speed, 4 + late * 60, true, late, good.d); return; }
         if (good.part === 'nape') this.swing.late = true;
       }
     }
@@ -117,17 +122,19 @@ export class Game {
     return Math.abs(w.off.y) > Math.hypot(w.off.x, w.off.z) ? (w.off.y < 0 ? 'Too high' : 'Too low') : 'Too far to the side';
   }
   slowest(part) { return part === 'nape' ? SLASH.napeSpeed : SLASH.kneeSpeed; }
-  cut(t, part, speed, frames, passed = false) {
+  cut(t, part, speed, frames, passed = false, late = 0, off = null) {
     const p = this.player, early = { nape: SLASH.napeFrames, eyes: SLASH.eyeFrames }[part] || SLASH.kneeFrames;
     t.contact = 1; this.swing.hit = true; for (const w of this.passes) if (w.t === t) w.used = true;
     if (speed < this.slowest(part)) return this.miss(passed ? 'Too late' : t.bump > 0 ? 'You hit its body first' : 'Too slow');
     if (frames > early) return this.miss('Too early');
-    if (part === 'nape') return this.killTitan(t, speed, frames);
+    if (part === 'nape') return this.killTitan(t, speed, frames, late, off);
     if (part === 'eyes') t.hurtEyes(); else t.hurtKnee(part.slice(-1));
     this.renew(5); this.emit(part === 'eyes' ? 'eyes' : 'knee', { titan: t, point: t.point(part).clone(), dir: dir(p.vel) });
   }
   miss(why) { this.emit('miss', { why }); }
-  killTitan(t, speed, frames) {
+  killTitan(t, speed, frames, late, off) {
+    if (off === null) { const p = this.player, to = t.point('nape').sub(p.pos), v = p.vel, ahead = to.dot(v) / Math.max(1, v.lengthSq()); off = to.addScaledVector(v, -Math.max(0, ahead)).length(); } // where your line will pass it
+    const { rank } = gradeKill({ speed, off, late, early: frames / 60, danger: t.state === 'attack' ? 1 : t.aggro ? 0.5 : 0 });
     const p = this.player, max = LIMIT.horizontal;
     const fast = 1 + 0.5 * ratio(speed, SLASH.napeSpeed, 0.8 * (Math.abs(p.vel.y) > p.speedXZ ? LIMIT.vertical : max));
     const strike = 1 + 0.5 * (1 - ratio(frames, 4, 18));
@@ -136,9 +143,8 @@ export class Game {
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const points = Math.round(base * fast * strike * clamp(1 + 0.1 * Math.sqrt(this.streak ** 3), 1, 1.5) / 10) * 10;
     this.score += points; this.renew(15);
-    const q = ((fast - 1) + (strike - 1)); // 0 to 1
-    t.kill();
-    this.emit('kill', { titan: t, points, label: CUTS.find(([v]) => q >= v)[1], point: t.point('nape').clone(), dir: dir(p.vel), speed });
+    t.kill(); t.rank = rank;
+    this.emit('kill', { titan: t, points, rank, streak: this.streak, point: t.point('nape').clone(), dir: dir(p.vel), speed });
   }
   renew(s) { if (this.streak) this.streakLeft = Math.min(30, this.streakLeft + s); }
 
