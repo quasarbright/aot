@@ -27,7 +27,7 @@ export function poly({ rim = 0.35, flat = true, loose = false, ...o } = {}) {
 const CRACKS = `varying vec3 vRest; uniform vec4 uCracks[5]; uniform vec4 uRime;
 float zig(float x) { return abs(fract(x) - 0.5) * 2.0 - 0.5; }
 float vein(vec3 p, vec3 n, float k) { float d = dot(p, n) * k + 0.34 * zig(dot(p, n.zxy) * 0.62) + 0.13 * zig(dot(p, n.yzx) * 1.9); return abs(fract(d) - 0.5) / k; }
-float cracked(vec3 p) { float on = 0.0; for (int i = 0; i < 5; i++) { float r = uCracks[i].w; if (r <= 0.0) continue; float d = distance(p, uCracks[i].xyz) / r; if (d < 1.0) on = max(on, 1.0 - d * d); } if (on <= 0.0) return 0.0;
+float cracked(vec3 p) { float on = 0.0; for (int i = 0; i < 5; i++) { float r = uCracks[i].w; if (r <= 0.0) continue; if (i == 2 && p.x * uCracks[i].x < 0.0) continue; /* a cut leg never cracks the other one */ float d = distance(p, uCracks[i].xyz) / r; if (d < 1.0) on = max(on, 1.0 - d * d); } if (on <= 0.0) return 0.0;
   float v = min(vein(p, vec3(0.80, 0.52, 0.30), 0.62), min(vein(p, vec3(-0.48, 0.80, 0.36), 0.55), vein(p, vec3(0.22, -0.35, 0.91), 0.7))); return 1.0 - smoothstep(0.035, 0.05, v / (0.3 + on)); }
 `;
 

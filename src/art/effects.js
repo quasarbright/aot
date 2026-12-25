@@ -64,6 +64,7 @@ const ICE = [0x2f74b0, 0x4c9bcd, 0x8fd0ea, 0xdff2fb, 0x24609c], MELT = [0x19c8f2
 function blot(seed) { const g = new THREE.CircleGeometry(1, 17).rotateX(-Math.PI / 2), a = g.attributes.position; for (let i = 1; i < a.count - 1; i++) { const t = i / 16 * 6.2832, k = 0.84 + 0.13 * Math.sin(t * 2 + seed) + 0.1 * Math.sin(t * 3 + seed * 2); a.setX(i, a.getX(i) * k); a.setZ(i, a.getZ(i) * k); } a.setX(a.count - 1, a.getX(1)); a.setZ(a.count - 1, a.getZ(1)); return g; }
 const BLOT = blot(1);
 
+const PALE = [new THREE.Color(1.35, 1.7, 1.8), new THREE.Color(1.15, 1.6, 1.8)]; // brighter than white, so they shine against shaded snow
 export class Wounds {
   constructor(scene, puffs) {
     this.scene = scene; this.puffs = puffs; this.few = 1; this.jets = []; this.flats = [];
@@ -72,9 +73,10 @@ export class Wounds {
   }
   chip(p, v, s, more = {}) { const thin = Math.random() < 0.72; (thin ? this.shards : this.ice).add(p, v, { size: thin ? V(s * 0.6, s * (1.6 + Math.random() * 1.6), s * 0.5) : V(s, s * (0.6 + Math.random() * 0.7), s * (0.5 + Math.random() * 0.8)), life: 1.6 + Math.random() * 1.6, color: any(ICE), spin: 14, ...more }); }
   // A cut: chips and water thrown the way the blade went. `k` is how big a deal it is.
-  cut(at, way, { k = 1, chips = 14, drops = 34, up = 5, speed = 13, with: push = null } = {}) {
+  cut(at, way, { k = 1, chips = 14, drops = 34, up = 5, speed = 13, chunks = 0, with: push = null } = {}) {
     const carry = () => push && push.clone().multiplyScalar(0.55 + Math.random() * 0.75);
     for (let i = 0; i < chips * this.few; i++) this.chip(at.clone().addScaledVector(jit(), 0.9 * k), way.clone().multiplyScalar(speed * Math.random() ** 1.4).addScaledVector(jit(), 13 * k).add(V(0, up * Math.random() * 1.3, 0)), (0.12 + Math.random() ** 2 * 0.5) * k, { carry: carry() });
+    for (let i = 0; i < chunks; i++) { const s = 0.6 + Math.random() * 0.2; this.ice.add(at.clone().addScaledVector(jit(), 0.4), way.clone().multiplyScalar(speed * (0.55 + Math.random() * 0.45)).addScaledVector(jit(), 5).add(V(0, 3 + Math.random() * 3, 0)), { size: V(s * 1.2, s, s * 0.9), life: 1.8 + Math.random() * 0.6, color: any(PALE), spin: 9 }); } // pale lumps that read from down the street
     for (let i = 0; i < drops * this.few; i++) { const s = (0.07 + Math.random() * 0.17) * k; this.water.add(at.clone().addScaledVector(jit(), 0.5 * k), way.clone().multiplyScalar(speed * 1.5 * Math.random() ** 1.3).addScaledVector(jit(), 9 * k).add(V(0, up * Math.random() * 1.5, 0)), { size: V(s, s, s), life: 2.2, color: any(MELT), drop: 20, carry: carry() }); }
   }
   // What you fly through after a kill: pieces thrown ahead of you, that you then overtake on every side.
