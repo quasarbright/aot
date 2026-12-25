@@ -2,7 +2,7 @@
 // The rules and their order follow the reference game step by step, because the order is part of
 // the feel. No drawing here.
 import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards, curve } from './math.js';
-import { STRUGGLE, TICK, GRAVITY, SPEED, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, STUN, CAMERA, FEEL, EASE, AIR, KNEE, SNAP, SPIN } from './config.js';
+import { STRUGGLE, HANDS, TICK, GRAVITY, SPEED, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, STUN, CAMERA, FEEL, EASE, AIR, KNEE, SNAP, SPIN } from './config.js';
 import { SOLID, OBSTACLE, HOOKABLE, nearestToRay } from './world.js';
 import { pushOff, tickWallRun } from './wallrun.js';
 
@@ -49,7 +49,7 @@ export class Player {
     this.burst = this.dash = this.spin = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
     this.wallRun = this.flip = this.kick = this.wallUsed = this.leftWall = null; this.slipped = [false, false]; this.snappedTo = null; this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
     this.primed = false; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.jumpAgain = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
-    this.heldHooks = [false, false]; this.heldSlash = false; this.slashDrops = false;
+    this.heldHooks = [false, false]; this.heldSlash = false; this.cutHands = [false, false]; this.wantCut = -9;
     this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
   }
@@ -68,6 +68,10 @@ export class Player {
   get attacking() { return this.slash >= 0; }
   get slashFrames() { return this.slash < 0 ? -1 : this.slash * 60; }
   get locked() { return !!this.landing || this.wall === WALL.stop; } // landing recovery
+  // A hand is free unless its hook is out and still held. On a touch screen the slice itself lets go, so there both always are.
+  free(i) { const s = this.hooks[i].state, n = this.input; return s !== 'flying' && s !== 'attached' || !!n && (n.cutDrops || !n.hooks[i]); }
+  get freeHands() { return this.free(0) + this.free(1); }
+  get twoHanded() { return this.cutHands[0] && this.cutHands[1]; } // the swing that's going has both axes in it
   hookRange(look) { return LIMIT.hookRange + project(flat(this.vel), flat(look)).length() / 2; }
   hookDirection() {
     const d = V();
@@ -364,7 +368,9 @@ export class Player {
     const { input, dt } = this;
     if (!input.slash && this.time > this.freedAt + STRUGGLE.after) this.waitSlash = false; const can = this.wall !== WALL.stop && !this.stun && !this.waitSlash && !(this.spin && this.spin.t < SPIN.busy); // taps left over from breaking out of a giant's hand don't cut
     this.heldSlash = input.slash;
-    if (this.slash >= 0) { this.slash += dt; if (this.slash > SLASH.releaseTime) { this.slash = -1; } else return; }
+    if (this.slash >= 0) {
+      this.slash += dt; if (this.slash > SLASH.releaseTime) { this.slash = -1; this.cutHands = [false, false]; } else { if (this.slash <= HANDS.late + 1e-6) for (const i of [0, 1]) if (this.free(i)) this.cutHands[i] = true; return; }
+    }
     if (input.slash && can) {
       const fresh = !this.primed; if (fresh) { this.primed = true; this.emit('ready'); }
       this.slashTarget = this.nearestTitan(); this.pickSide(fresh);
@@ -374,11 +380,13 @@ export class Player {
     }
     // A press and release that both land between two ticks still cuts.
     if (input.slashTap && can && !this.primed && this.slash < 0) this.releaseSlash();
+    // With both hands on ropes the swing waits a moment for one to come free.
+    if (this.wantCut >= 0 && this.slash < 0) { if (this.freeHands && can) this.releaseSlash(); else if (this.time > this.wantCut + HANDS.late + 1e-6 || !can) { this.wantCut = -9; if (can) this.emit('nohands'); } }
   }
   // Which side the blades wind up on: 1 is your right, -1 your left. It's the side the target will be on
   // as you pass it, and it only changes when the target is clearly across, so it doesn't flicker.
   pickSide(fresh = false) {
-    const hand = this.reachingHand(), t = hand ? { point: hand } : this.slashTarget; if (!t) { if (fresh) this.slashSide = 1; return; } // nothing near: right to left
+    const hand = this.reachingHand(), t = hand ? { point: hand } : this.slashTarget, own = this.free(0) && !this.free(1) ? -1 : 1; if (fresh && this.freeHands === 1) this.slashSide = own; if (!t) { if (fresh) this.slashSide = own; return; } // nothing near: right to left, or outward in from the only hand that's free
     const to = flat(t.point.clone().sub(this.pos)), v = dir(flat(this.vel)), dist = to.length();
     if (!hand && this.speedXZ > 5 && to.dot(v) > 0) to.addScaledVector(v, -to.dot(v)); // where it is at the closest point
     const across = to.dot(rightOf(dir(flat(this.input.look)))); // left or right as you see it
@@ -391,8 +399,9 @@ export class Player {
     return best;
   }
   releaseSlash() {
+    if (!this.freeHands) { this.wantCut = this.time; return; }
+    this.wantCut = -9; this.cutHands = [this.free(0), this.free(1)];
     this.slashTarget = this.nearestTitan(); this.pickSide(!this.primed); // fixed from here until the cut is over
-    this.slashDrops = !!this.slashTarget && this.facingTitan(this.slashTarget.titan); // lets go of hooks
     this.slashGap = this.time - this.releasedAt; this.releasedAt = this.time;
     this.slash = 0; this.slashSpeed = this.lastVel.length(); this.slashVel = this.lastVel.clone();
     this.emit('slash');
@@ -431,14 +440,6 @@ export class Player {
     this.rot.copy(this.prevRot).slerp(on ? new THREE.Quaternion().setFromAxisAngle(UP, this.slice.yaw) : this.base, this.attacking ? SLASH.swingIn : SLASH.turnIn);
     if (!on && this.rot.angleTo(this.base) < 0.04) { this.rot.copy(this.base); this.turned = null; } else this.turned = this.rot.clone();
   }
-  // The reference lets go of the hooks when a titan is in view along the aim, or right next to you.
-  facingTitan(titan) {
-    const { pos } = this, look = this.input.look;
-    return titan.capsules().some((c) => [c.a, c.b].some((q) => {
-      const to = q.clone().sub(pos), along = clamp(to.dot(look), 0, SLASH.range), d = to.length() - c.r;
-      return d < 2.5 || (along > 0 && to.addScaledVector(look, -along).length() < 5 + c.r);
-    }));
-  }
   // What you're obviously going for: near, and close to where you look. From behind it's the neck, unless something else is much closer.
   nearestTitan() {
     let best = null, kept = null; const held = this.primed ? this.slashTarget : null; // while you hold, it stays on one spot unless another is clearly nearer
@@ -447,7 +448,7 @@ export class Player {
       const front = titan.in(this.pos).z < titan.local.eyes.z;
       for (const part of front ? (titan.blind > 0 ? ['nape'] : ['nape', 'eyes']) : titan.down || titan.injured.knee > 0 ? ['nape'] : ['nape', 'calfL', 'calfR']) {
         const p = titan.point(part), d = p.distanceTo(this.pos);
-        if (d >= SLASH.range) continue; const off = 1 - dir(p.clone().sub(this.pos)).dot(this.input ? this.input.look : this.forward), c = { titan, part, dist: d, rank: d * (1 + off) * (part !== 'nape' ? 1 : front ? 1.5 : 0.7) * (this.favor && this.favor.includes(part) ? 0.2 : 1), point: p, side: this.side.dot(p.clone().sub(this.pos)) < 0 ? -1 : 1 };
+        if (d >= SLASH.range) continue; const off = 1 - dir(p.clone().sub(this.pos)).dot(this.input ? this.input.look : this.forward), c = { titan, part, dist: d, rank: d * (1 + off) * (part !== 'nape' ? 1 : front ? 1.5 : 0.7) * (this.favor && this.favor.includes(part) ? 0.2 : 1) * (part !== 'nape' && d < 7 && this.freeHands === 1 ? 0.35 : 1), point: p, side: this.side.dot(p.clone().sub(this.pos)) < 0 ? -1 : 1 };
         if (!best || c.rank < best.rank) best = c; if (held && held.titan === titan && held.part === part) kept = c;
       }
     }
@@ -498,14 +499,14 @@ export class Player {
   controlHooks() {
     const { input } = this;
     this.hooks.forEach((h, i) => {
-      if (this.attacking && this.slashDrops) { if (h.state === 'attached') this.releaseHook(i); return; }
+      if (this.attacking && this.cutHands[i] && this.slash < HANDS.busy && input.hooks[i] && h.state === 'idle') return; // still swinging
       if (this.locked && !this.sliding && !['rise', 'fall', 'hard'].includes(this.landing?.kind)) return; // a hook pulls you up off the ground
       const aim = this.aim[i]; if (!input.hooks[i] || !this.heldHooks[i]) this.slipped[i] = null;
       if (this.slipped[i] && !(aim.ok && aim.dist > 6 && dir(aim.point.clone().sub(this.pos)).dot(this.slipped[i]) > 0.3)) return; // a wall run let this cable go for you, so it only fires again ahead of you
       if (input.hooks[i] && h.state === 'idle' && aim.ok && aim.inRange) {
         Object.assign(h, { state: 'flying', target: aim.point.clone(), length: 0, titan: aim.titan, bone: aim.bone, normal: aim.normal, kind: aim.kind });
         h.local = aim.titan ? aim.titan.toLocal(aim.bone, aim.point) : null;
-        this.emit('fire', { side: i });
+        if (this.attacking) this.cutHands[i] = false; this.emit('fire', { side: i });
       } else if (!input.hooks[i] && h.state === 'attached') this.releaseHook(i);
       else if (input.hooks[i] && !this.heldHooks[i] && h.state === 'idle') this.emit('nohook', { side: i });
     });
@@ -600,7 +601,7 @@ export class Player {
     const out = this.pos.clone().sub(h.target), d = out.length(); if (d < 1e-3) return;
     out.divideScalar(d);
     if (this.wallRun) { h.max = h.current = Math.min(d + 1, this.hookRange(this.input.look)); return; } // running on a wall, the cable pays out
-    if (this.burst) { h.max = h.current = Math.max(Math.min(d, this.hookRange(this.input.look)), Math.min(h.max, d)); if (d <= h.max) return; } // and during a burst, so it never stops one short
+    if (this.burst || this.evade) { h.max = h.current = Math.max(Math.min(d, this.hookRange(this.input.look)), Math.min(h.max, d)); if (d <= h.max) return; } // and during a burst or a dodge, so it never stops one short
     const v = this.vel.dot(out);
     if (!fix) { const room = Math.max(0, h.max - d) / this.dt; if (v > room) this.vel.addScaledVector(out, room - v); return; }
     if (this.grounded) { h.max = Math.min(d + 1, this.hookRange(this.input.look)); return; }
@@ -689,11 +690,11 @@ export class Player {
   // --- being caught ---------------------------------------------------------------------------------
   startEvade() { // a slash at the instant of a grab cuts the hand and carries you through
     const v = (this.slashVel || this.vel).clone();
-    this.evade = { t: 0, v }; this.dropHooks(); this.burst = this.dash = this.spin = null; this.primed = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1;
+    this.evade = { t: 0, v }; this.burst = this.dash = this.spin = null; this.primed = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1;
     this.turned = null; if (v.lengthSq() > 1) this.rot.copy(lookRotation(v));
   }
   tickEvade() {
-    const e = this.evade; e.t += this.dt * 1.4925;
+    const e = this.evade; e.t += this.dt * 1.4925; this.hooks.forEach((h, i) => { if (h.state === 'attached' && !this.input.hooks[i]) this.releaseHook(i); });
     this.accel.set(0, 0, 0);
     this.vel.copy(e.v).multiplyScalar(lerp(1, 0.4, e.t));
     this.moveHooks(); this.integrate(); this.accel.set(0, 0, 0); this.checkGround(); this.grounded = false;
