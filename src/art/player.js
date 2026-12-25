@@ -189,7 +189,7 @@ function arc(e, tilt, aim) {
   const x = crossed(tilt), slant = clamp(tilt, -STEEP, STEEP), T = tilt < 0 ? DOWN : RISE, out = {}, point = aim * (1 - (tilt * aim < 0 ? 0.7 * clamp01(1 - Math.abs(tilt) / 1.1) : 0.76 + 0.08 * clamp01(Math.abs(tilt) / 1.1)) * smooth((e - 0.45) / 0.5)) * lerp(1, lerp(0.35, 1, smooth(e / 0.4)), x), about = (v, axis, a, y) => { v.y -= y; v.applyAxisAngle(axis, a); v.y += y; return v; };
   for (const s of ['L', 'R']) {
     const hand = about(CUT['hand' + s](e), Z, -slant, CHEST).lerp(T['hand' + s](e), x), blade = dir(CUT['blade' + s](e)).applyAxisAngle(Z, -slant).lerp(dir(T['blade' + s](e)), x);
-    if (s === 'L' && tilt < 0) hand.x += 0.13 * Math.max(0, 1 - Math.abs(tilt + STEEP) * 2) * (1 - smooth(e / 0.4)); // and past the face
+    if (s === 'L' && tilt < 0) { hand.x += 0.12 * Math.max(0, 1 - Math.abs(tilt + STEEP) * 2) * (1 - smooth(e / 0.4)); hand.y += 0.2 * x * (1 - x) * (1 - smooth(e / 0.4)); } // and past the face
     if (s === 'L' && tilt > 0) hand.z -= 1.05 * x * (1 - x) * (1 - smooth(e / 0.4)); // from one wind-up to the other the hand goes round the chest
     out['hand' + s] = about(hand, X, point, SHOULDER); out['blade' + s] = dir(blade).applyAxisAngle(X, point);
   }
