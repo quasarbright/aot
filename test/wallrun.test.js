@@ -66,9 +66,9 @@ test('One hit gives one climb, even with W and Space held for five seconds, and 
 test('Space jumps off a wall with hooks out, and lets go of them', () => {
   const r = reelInto(0, 0, true); assert.ok(r.p.wallRun); const log = run(g2(r.p), 3, (i) => ({ ...upKeys, hooks: [true, true], reel: i > 0, jumpPressed: i === 1 })); assert.ok(has(log, 'walljump')); assert.ok(r.p.hooks.every((h) => h.state !== 'attached'));
 });
-test('You can cut a neck beside a wall while reeling along it', () => {
+test('You can reel along a wall, let go of the rope and cut a neck beside it', () => {
   const g = beside(30, 4, { y: 5, off: 1.2 }), p = g.player, t = g.addTitan(V(0, 0, 0), 0); t.roam = () => {}; t.alert = 0; const nape = t.point('nape'), spot = w.foot.clone().addScaledVector(w.along, 14).addScaledVector(w.out, 1.6); t.yaw = Math.atan2(-w.along.x, -w.along.z); g.tick(inputFor(p)); t.pos.add(spot.sub(t.point('nape')).setY(0)); p.pos.y = nape.y; p.vel.copy(w.along).multiplyScalar(30).addScaledVector(into, 4);
-  let held = true; const log = run(g, 60, () => { const d = p.pos.distanceTo(t.point('nape')); held = held && d > 4; return { y: 1, reel: true, hooks: [true, false], slash: held, look: w.along.clone().addScaledVector(into, 0.1).normalize() }; });
+  let held = true; const log = run(g, 60, () => { const d = p.pos.distanceTo(t.point('nape')); held = held && d > 4; return { y: 1, reel: true, hooks: [held, false], slash: held, look: w.along.clone().addScaledVector(into, 0.1).normalize() }; });
   assert.ok(has(log, 'kill'), log.map((e) => e.type + (e.why || '')).join(' '));
 });
 test('Reeling into the foot of a wall carries you up it too', () => {

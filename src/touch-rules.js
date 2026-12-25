@@ -30,7 +30,7 @@ export class Tether {
     if (this.swap !== null && !this.want[1 - this.swap]) this.swap = null; // the new one missed, so the old one stays
     if (this.swap !== null && p.hooks[1 - this.swap].state === 'attached') { this.want[this.swap] = null; this.swap = null; }
     while (this.taps.length && this.taps[0] <= at) this.tapped(p, this.taps.shift());
-    input.hooks = this.want.map((w) => { if (!w) return false; if (w.again) { w.again = false; return false; } return true; });
+    input.cutDrops = true; input.hooks = this.want.map((w) => { if (!w) return false; if (w.again) { w.again = false; return false; } return true; });
   }
   tapped(p, t) {
     const busy = (i) => p.hooks[i].state === 'flying' || p.hooks[i].state === 'attached', twice = t - this.last <= TOUCH.double; this.last = twice ? -9 : t;

@@ -56,6 +56,12 @@ export const JUMP = { idleDelay: 0.327, runDelay: 0.308, idleTime: 0.42, runTime
 
 export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2 };
 
+// Each hand throws its own hook, and that hand's axe hangs at the hip until the hook is let go. One axe cuts eyes, legs and hands. A neck takes both.
+export const HANDS = {
+  late: 0.15,  // letting go of a hook this long (s) after the slash still counts: the axe jumps to the hand and joins the swing
+  busy: 0.12,  // a hand in mid-swing throws its hook this long after the swing began
+};
+
 export const SLASH = {
   releaseTime: 0.32,       // how long the cut itself lasts
   late: 0.2, lateReach: 9, // a cut lands if you're in reach at any moment of it, or were this long before, and no further than this from it now
