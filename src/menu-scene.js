@@ -42,7 +42,7 @@ export class MenuScene {
     const s = this.shot, a = c.aspect; c.position.copy(at(s.eye)); c.lookAt(at(s.to)); c.fov = s.fov;
     const slide = (a < 1.6 ? 1.6 - a : 0.69 * (1.6 - a)) - 0.19; // half heights to slide the frame by, so you and the giant stay right of the buttons in any window
     const tall = clamp01((1.25 - a) / 0.35); c.fov += tall * 22; // a tall window puts you both under the buttons
-    c.setViewOffset(a, 1, slide / 2 * (1 - tall * 0.55), -0.27 * tall, a, 1); c.updateMatrixWorld();
+    c.setViewOffset(a, 1, slide / 2 * (1 - tall * 0.55), -0.31 * tall, a, 1); c.updateMatrixWorld();
   }
   leave(c) { fire.at = null; c.clearViewOffset(); }
 }
