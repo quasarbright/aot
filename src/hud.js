@@ -1,7 +1,7 @@
 // Everything drawn flat over the game: crosshair and hook marks, readouts, messages and hints.
 import { V, clamp } from './math.js';
 import { BURST } from './config.js';
-import { cutsNow, Game } from './game.js';
+import { cutsNow } from './game.js';
 import { Effects } from './effects.js';
 import { SLIPS, BUTTONS } from './tutorial.js';
 import { keyName, onKeys } from './keys.js';
@@ -13,7 +13,7 @@ const HINTS = [
   { id: 'run', text: () => `Hold ${K('forward')} to run off the wall` },
   { id: 'hook', text: () => `When a green mark shows, hold ${K('hookL')} or ${K('hookR')} to shoot a hook there` },
   { id: 'stop', text: () => `While hooked, hold ${K('stop')} to stop reeling and swing` },
-  { id: 'slash', text: () => `Come in from behind. Hold ${K('slash')}, then let go when the ring on its neck turns red` },
+  { id: 'slash', text: () => `Fly at its neck. Hold ${K('slash')}, then let go when the ring turns red` },
 ];
 // The same, by thumb.
 const thumbs = () => document.body.classList.contains('touch');
@@ -23,7 +23,7 @@ const BY_THUMB = {
   stop: 'Tap somewhere new to swing on, or tap Slice to let go',
   both: 'Tap twice to shoot both hooks',
   burst: 'Tap Jump in the air to burst up',
-  slash: 'Come in from behind. Hold Slice, then let go when the ring on its neck turns red',
+  slash: 'Fly at its neck. Hold Slice, then let go when the ring turns red',
 };
 export { clock };
 
@@ -74,9 +74,9 @@ export class Hud {
     cam.updateMatrixWorld();
     // One mark per hook, where it would land. A green hook when it will reach, a small cross when it won't.
     this.marks.forEach((m, i) => { const a = p.aim[i], idle = p.hooks[i].state === 'idle' && !p.grabbed && !p.stun && !game.over; let on = idle && a.ok; if (on && !a.snapped) m.style.transform = `translate(${w / 2}px,${h / 2}px)`; else on = on && this.place(m, a.point, cam, w, h); m.classList.toggle('on', !!on); m.classList.toggle('far', !a.inRange); m.classList.toggle('flesh', !!a.titan); m.classList.toggle('wide', !!a.titan && a.point.distanceTo(a.titan.point('nape')) < 1.3); }); // on a neck the brackets open up around the ring
-    // The ring on the neck is dashed at first, solid once you're behind it, and red while letting go would cut. Heels and eyes only show while your axes are ready.
-    let near = game.over || p.grabbed || p.attacking ? null : p.nearestTitan(); if (near && near.part !== 'nape' && !p.primed) near = { ...near, part: 'nape' }; const knee = near && near.part !== 'nape';
-    const front = near && !knee && (near.titan.in(p.pos).z < near.titan.local.nape.z - 0.6 || Game.faceOn(near.titan, p.vel)), spot = near && near.titan.point(near.part), show = near && !game.city.world.blocked(cam.position, spot) && this.place($('nape'), spot, cam, w, h); this.cls('nape', 'on', !!show); if (show) { this.cls('nape', 'front', !!front); this.cls('nape', 'knee', !!knee); } if (show) { const fast = !front; this.cls('nape', 'fast', fast); this.cls('nape', 'now', fast && !p.attacking && cutsNow(near, p)); }
+    // The ring on the neck is red while letting go would cut. Heels and eyes only show while your axes are ready.
+    let near = game.over || p.grabbed || p.attacking ? null : p.nearestTitan(); if (near && near.part !== 'nape' && !p.primed) near = { ...near, part: 'nape', point: near.titan.point('nape', p.pos) }; const knee = near && near.part !== 'nape';
+    const spot = near && near.point, show = near && !game.city.world.blocked(cam.position, spot) && this.place($('nape'), spot, cam, w, h); this.cls('nape', 'on', !!show); if (show) { this.cls('nape', 'knee', !!knee); } if (show) { this.cls('nape', 'fast', true); this.cls('nape', 'now', !p.attacking && cutsNow(near, p)); }
     this.finder(alive, p, cam, w, h, game); this.cls('grip', 'on', !!p.grabbed); if (p.grabbed) $('grip').style.setProperty('--struggle', game.struggle.toFixed(3));
     if (this.lesson) { this.lessonLine(); this.lessonKeys(); return; }
     if (p.hooked && !p.grounded && p.input && p.input.stop) { this.reeled += dt; if (this.hint === 2 && this.reeled > 0.6) this.nextHint(); }

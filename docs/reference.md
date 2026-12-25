@@ -82,7 +82,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Eye cut | none | holds its face for 0.8, then swings wild for 5 | My ask |
 | Getting out of its hand | often impossible | tap F fast: 8 taps the first time, 22 the second, 40 the third, easing off over a minute each | My ask |
 | Rest between grabs | 1.5 | 1.5 | |
-| Cutting the nape from the front | the head blocks it | not allowed | |
+| Cutting the neck from the front or side | the head blocks it | kills, unless you aim at the eyes | My ask |
 | Time held before being eaten | 4.6 | 4.6 | |
 | Kick and stomp | none | both stun you, and it can pick you up while you are. It grabs instead about a third of the time | My ask |
 | Hanging around its body | nothing | after 3.5 it reaches back for you | My ask |
