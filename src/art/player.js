@@ -238,7 +238,8 @@ function launcher() {
   });
 }
 // A leather loop for an axe on her back.
-function loop() { return solid((s, w) => { const ring = (y, a, b) => ({ w, pts: ngon(6, a, b).map(([x, z]) => V(x, y, z)) }); s.loft([ring(-0.035, 0.026, 0.045), ring(0.03, 0.03, 0.05)], () => C.belt); s.loft([ring(-0.012, 0.031, 0.051), ring(0.006, 0.032, 0.052)], () => C.edge); }); }
+// `out` is how far the loop stands off her coat, along the way `to`: a leather tab holds it there.
+function loop(to, out) { return solid((s, w) => { const side = dir(V(0, 1, 0).cross(to)).multiplyScalar(0.026), tab = (r, y) => ({ w, pts: [side.clone().negate().setY(-y), side.clone().setY(-y), side.clone().setY(y), side.clone().negate().setY(y)].map((q) => q.addScaledVector(to, r)) }); s.loft([tab(0.03, 0.026), tab(out, 0.045)], () => C.belt); const ring = (y, a, b) => ({ w, pts: ngon(6, a, b).map(([x, z]) => V(x, y, z)) }); s.loft([ring(-0.035, 0.026, 0.045), ring(0.03, 0.03, 0.05)], () => C.belt); s.loft([ring(-0.012, 0.031, 0.051), ring(0.006, 0.032, 0.052)], () => C.edge); }); }
 // A smooth path through evenly spaced points, from 0 to 1.
 const path = (...keys) => { const c = new THREE.CatmullRomCurve3(keys.map((k) => V(...k))); return (e) => c.getPoint(clamp01(e)); };
 // The cut, measured from the hips, as wound up on the right: a flat swing with both arms, like a forehand and a
@@ -350,7 +351,7 @@ export class PlayerArt {
     this.body.attach('pelvis', flask(), c.pelvis.clone().add(V(0, 0.0, 0.14)));
     this.launchers = ['L'].map((s) => { const m = launcher(), out = dir(c['wrist' + s].clone().sub(c['elbow' + s])); m.quaternion.setFromUnitVectors(V(0, 0, -1), out); return this.body.attach('foreArm' + s, m, c['wrist' + s].clone().addScaledVector(out, -0.05)); });
     this.stowed = this.launchers.map((m) => { const h = stowed(); h.scale.setScalar(0.17); h.position.set(0, 0.075, -0.1); m.add(h); m.updateMatrix(); return h; }); // the pick, folded on it
-    this.loops = STOW.flatMap((t) => [0.15, 0.56].map((u) => { const m = loop(); m.quaternion.setFromUnitVectors(V(0, -1, 0), t.way); return this.body.attach('chest', m, c.pelvis.clone().add(t.grip).addScaledVector(t.way, u)); })); // two leather loops on her back for each axe
+    this.loops = STOW.flatMap((t) => [0.15, 0.56].map((u) => { const at = t.grip.clone().addScaledVector(t.way, u), turn = new THREE.Quaternion().setFromUnitVectors(V(0, -1, 0), t.way), to = V(at.x * 0.6, at.y, 0.05).sub(at), m = loop(dir(to.clone().applyQuaternion(turn.clone().invert())), to.length()); m.quaternion.copy(turn); return this.body.attach('chest', m, c.pelvis.clone().add(at)); })); // two leather loops on her back for each axe
     { const a = PLAYER_PARTS.find(([n]) => n === 'chest')[1]; this.back = STOW.map((t) => c.pelvis.clone().add(t.grip).sub(c[a])); } this.ropes = [0, 1].map(() => ({ on: 0, way: null, stow: 0 })); this.brace = { k: 0, foot: [0, 0], hit: [null, null], far: [0.78, 0.78], n: V(0, 0, 1), was: 0.72 }; this.hang = new THREE.Quaternion(); this.hung = null; this.shove = [V(), V()]; this.sides = [0, 0]; this.grab = [null, null];
     this.tails = [-1, 1].map((k) => { // the loose ends of the scarf
       const g = new THREE.Group(), n = 3; let on = g; const links = Array.from({ length: n }, (_, i) => { const m = solid((s, w) => { const a = 0.036 + i * 0.004, end = [[-a, -0.008], [a, -0.008], [a, 0.008], [-a, 0.008]]; s.loft([ringAt(0, end, w), ringAt(0.115, end.map(([x, y]) => [x * 1.1, y]), w)], () => C.scarf.clone().multiplyScalar(i === n - 1 ? 1.25 : i % 2 ? 0.92 : 1)); }); m.position.z = i ? 0.112 : 0; on.add(m); on = m; return m; });
