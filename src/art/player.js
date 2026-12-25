@@ -1,6 +1,6 @@
 // The player's figure: joints for each thing you can be doing, and the look on top of them.
 import { THREE, V, clamp, clamp01, lerp, dir, rng } from '../math.js';
-import { reach } from '../titan.js';
+import { reach } from '../giant.js';
 import { SLASH, TICK, GRAVITY, BURST, CHOP } from '../config.js';
 import { pace } from '../wallrun.js';
 import { Skin, Body, mirror, around } from './body.js';

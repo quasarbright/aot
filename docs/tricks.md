@@ -4,17 +4,17 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 
 - **Eyes or neck.** In front of its face, aim decides which one you cut.
 - **Slingshot.** Let go of a hook at the bottom of a swing. You keep all the speed.
-- **Burst out of a reach.** A titan's hand commits 0.55 seconds in. Burst when it draws back and it grabs air.
+- **Burst out of a reach.** A giant's hand commits 0.55 seconds in. Burst when it draws back and it grabs air.
 - **Turn on the spot.** A burst wipes out speed against it and keeps the rest, so a backward burst stops a dive past a giant and sends you straight back at its neck.
 - **Cut the hand.** A slash released in the 6 frames before a hand closes cuts it, and you fly on.
 - **Swing one-handed.** With one hook out you can still cut eyes, legs and hands on the way past, without losing the rope.
 - **Let go and cut at once.** Drop both hooks as you release the slash. There's a 0.15 second grace, so the order doesn't matter.
-- **Sneak up.** Titans hardly notice anything behind them until you hook one.
-- **Pass and return.** An alert titan can only make a big turn every 2 seconds. Fly past it, then come back.
-- **Heel first.** A cut heel drops a titan for 5 seconds and puts its neck in reach from the ground, but the kill is worth less.
+- **Sneak up.** Giants hardly notice anything behind them until you hook one.
+- **Pass and return.** An alert giant can only make a big turn every 2 seconds. Fly past it, then come back.
+- **Heel first.** A cut heel drops a giant for 5 seconds and puts its neck in reach from the ground, but the kill is worth less.
 - **Blind it, then circle.** Cutting its eyes from the front gives you about 6 seconds to take its neck from any side. It swings wild without aiming, so stay out from in front of it. Only the fast arm can catch you, and it has to notice you again.
 - **Cut your way out of a bite.** The eyes are right above the mouth, and cutting them stops the bite.
-- **Hook the titan itself.** Hooks ride along with whatever they bit.
+- **Hook the giant itself.** Hooks ride along with whatever they bit.
 - **Carry a readied slash.** Holding it costs nothing, so ready it early.
 - **Hang and pick your moment.** Holding C stops the reel, so you swing instead of being pulled in. Let go of it to be pulled again.
 - **Skip the lazy kill.** Reeling straight to a neck works, but a fast pass close to it scores far more.

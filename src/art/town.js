@@ -213,7 +213,7 @@ export function buildTown(city) {
     }
     const tip = foot.clone().addScaledVector(n, -r).setY(y1 + r * 0.24); for (let k = 0; k < 5; k++) pile.auto([R(k, end(k), 1.05), R(k + 1, end(k + 1), 1.05), tip], SNOW, k % 2 ? 1 : 0.96, true); const low = tip.clone().setY(H - 2.5); for (const [k] of [[0], [5]]) { const a = R(k, end(k), 1.05), b = R(k, H - 2.5, 1.05); pile.off([b, a, tip, low], tip.clone().addScaledVector(n, 3), SNOW, 0.95, true); } // closed behind, where it meets the walk
   };
-  const caves = city.titanSpawns.map((v) => { const side = RING.map(([ax, az], i) => (v.x - ax) * inward[i].x + (v.z - az) * inward[i].z).reduce((b, d, i, l) => (d < l[b] ? i : b), 0); return { side, n: inward[side], o: v.clone().addScaledVector(inward[side], 3) }; });
+  const caves = city.giantSpawns.map((v) => { const side = RING.map(([ax, az], i) => (v.x - ax) * inward[i].x + (v.z - az) * inward[i].z).reduce((b, d, i, l) => (d < l[b] ? i : b), 0); return { side, n: inward[side], o: v.clone().addScaledVector(inward[side], 3) }; });
   RING.forEach((_, i) => { // one thick post at every corner, so the two sides meet without a gap
     for (const [o, r] of [[T - 1.6, 3.6], [-T + 1.2, 3.8]]) { const c = joint(i, o), P = (k, y, q) => V(c.x + Math.cos(k / 9 * 6.283) * r * q, y, c.z - Math.sin(k / 9 * 6.283) * r * q); for (let k = 0; k < 9; k++) { p.auto([P(k, 0, 1.05), P(k + 1, 0, 1.05), P(k + 1, H - 0.5, 0.96), P(k, H - 0.5, 0.96)], STAKE[i % 5], k % 2 ? 0.88 : 1.02); p.auto([P(k, H - 0.5, 1.02), P(k + 1, H - 0.5, 1.02), V(c.x, H + (o < 0 ? 6 : 0.45), c.z)], o < 0 ? TRIM : SNOW, k % 2 ? 0.9 : 1, o > 0); for (const y of [13, 45.4]) p.auto([P(k, y - 0.6, 1.08), P(k + 1, y - 0.6, 1.08), P(k + 1, y + 0.6, 1.08), P(k, y + 0.6, 1.08)], IRON, 1.1); } }
   });

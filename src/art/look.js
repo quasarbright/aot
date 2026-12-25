@@ -34,7 +34,7 @@ float cracked(vec3 p) { float on = 0.0; for (int i = 0; i < 5; i++) { float r = 
 
 // Weak spots: thin clear ice with the light close behind it. All of them beat together, slowly, and nothing else
 // on a giant shines as bright. A face's blue says which spot it belongs to (8 and up), its green how strong it is.
-export const SPOTS = ['nape', 'eyes', 'calfL', 'calfR', 'handL', 'handR'];
+export const SPOTS = ['neckSpot', 'eyes', 'calfL', 'calfR', 'handL', 'handR'];
 export const spotColor = (name, strength = 1) => new THREE.Color(0, strength, 8 + SPOTS.indexOf(name));
 export const BEAT = { every: 1.15, low: [0.05, 0.6, 0.86], high: [0.6, 0.97, 1] }; // seconds a beat, and the two colors it goes between
 const beat = { value: 0.5 };

@@ -1,8 +1,8 @@
-// What a titan looks like: a giant of glacier ice. Heavy cut slabs with cold light in the gaps between
+// What a giant looks like: a giant of glacier ice. Heavy cut slabs with cold light in the gaps between
 // them, snow lying on whatever faces up, and icicles off whatever hangs.
 // The rules only know the joints, so this file can change freely.
 import { THREE, V, UP, clamp01, lerp, rng, dir } from '../math.js';
-import { PARTS, EAT, restPose, solvePose } from '../titan.js';
+import { PARTS, EAT, restPose, solvePose } from '../giant.js';
 import { Skin, Body } from './body.js';
 import { ice, spotColor, Halos, SPOTS } from './look.js';
 
@@ -83,7 +83,7 @@ function build(look) {
   const neckW = { chest: 0.4, neck: 0.6 }; core([[P(0, 4.0, 0.12), look.neck * 0.8, look.neck * 0.8, chest], [P(0, 5.3, 0.02), look.neck * 0.8, look.neck * 0.8, { neck: 0.6, head: 0.4 }]]);
   // A plain neck, and the ice of it is what glows: brightest round the middle, fading into the chest and the jaw.
   const round = (y, r, w) => ({ w, pts: Array.from({ length: 6 }, (_, i) => { const q = (i + 0.5) / 6 * 6.283; return P(Math.cos(q) * look.neck * r, y, 0.1 + Math.sin(q) * look.neck * r); }) });
-  skin.loft([round(3.95, 1.34, chest), round(4.22, 1.2, neckW), round(4.5, 1.13, neckW), round(4.82, 1.1, neckW), round(5.08, 1.14, { neck: 1 })], (i, k) => spotColor('nape', ([0.45, 0.9, 1, 0.75][i] - 0.07 * ((k + i) % 2)) * (k > 2 ? 0.55 : 1)));
+  skin.loft([round(3.95, 1.34, chest), round(4.22, 1.2, neckW), round(4.5, 1.13, neckW), round(4.82, 1.1, neckW), round(5.08, 1.14, { neck: 1 })], (i, k) => spotColor('neckSpot', ([0.45, 0.9, 1, 0.75][i] - 0.07 * ((k + i) % 2)) * (k > 2 ? 0.55 : 1)));
 
   // Head: a block with a heavy brow over two deep-set eyes and a jaw that drops (the jaw and eyes hang separately). Built small round the neck joint, then scaled up.
   const N = j.neck, [fw, fd, fh] = look.head, h = (x, y, z) => N.clone().add(V(x, y, z)), W = { head: 1 }, from = skin.pos.length;
@@ -131,8 +131,8 @@ function build(look) {
     skin.loft([foot(0.72, l * 0.62, 0.5), foot(0, l * 0.8, 0.95), foot(-0.9, l * 0.95, 0.62)], () => C.mid);
     for (let i = 0; i < 3; i++) { const x = (i - 1) * l * 0.6, c = (z, w, t) => ({ w: wf, pts: [[-w, -0.53], [-w, t - 0.53], [w, t - 0.53], [w, -0.53]].map(([a, y]) => f(a + x + 0.05, y, z)) }); skin.loft([c(-0.8, l * 0.29, 0.5), c(-1.65 + Math.abs(i - 1) * 0.15, l * 0.2, 0.26)], () => C.mid); }
   }
-  const nape = P(0, 4.62, 0.11), clear = look.neck + 0.45; frost(skin, look, rng(look.seed + 1), (a, b, c) => [a, b, c].some((v) => v.distanceTo(nape) < clear)); // no snow over the neck
-  return { look, geometry: skin.geometry(), bind: j, at: { nape: P(0, 4.62, 0.11), ...Object.fromEntries(['L', 'R'].map((s) => ['calf' + s, j['knee' + s].clone().lerp(j['ankle' + s], 0.6).add(V(0, 0, look.leg + 0.15))])) }, jaw: jaw(look), eyes: eyes(look), lids: eyes(look, true) };
+  const neckSpot = P(0, 4.62, 0.11), clear = look.neck + 0.45; frost(skin, look, rng(look.seed + 1), (a, b, c) => [a, b, c].some((v) => v.distanceTo(neckSpot) < clear)); // no snow over the neck
+  return { look, geometry: skin.geometry(), bind: j, at: { neckSpot: P(0, 4.62, 0.11), ...Object.fromEntries(['L', 'R'].map((s) => ['calf' + s, j['knee' + s].clone().lerp(j['ankle' + s], 0.6).add(V(0, 0, look.leg + 0.15))])) }, jaw: jaw(look), eyes: eyes(look), lids: eyes(look, true) };
 }
 
 // The lower jaw, its mouth of light and both rows of icicle teeth, each built round the neck joint.
@@ -174,7 +174,7 @@ function stump(r) {
   s.loft(R.map((pts) => ({ w, pts })), (i) => C4[i], { capStart: false, capEnd: false }); for (let k = 0; k < n; k++) s.patch([R[3][k], R[3][(k + 1) % n], V(0, 0.08, 0)], w, GLOW, V(0, -2, 0)); return s.geometry();
 }
 
-export class TitanArt {
+export class GiantArt {
   constructor(scene, id = 0) {
     const i = id % LOOKS.length, m = cache[i] || (cache[i] = build(LOOKS[i])); this.scene = scene; this.model = m;
     this.material = ice(); this.body = new Body(m.geometry, this.material, BONES, m.bind); this.group = this.body.group; scene.add(this.group);
@@ -212,7 +212,7 @@ export class TitanArt {
   // How it goes: 'melted', 'iced' or 'shattered', from the plainest cut to the best one.
   die(rank, t) {
     this.off = this.slabs().find((s) => s.bone === 'head'); this.headless = this.stump.visible = true; // `off` is the head, for whoever throws it
-    this.rank = rank; this.crack(0, 'nape', { melted: 2.5, iced: 7, shattered: 30 }[rank], rank === 'shattered' ? 0.2 : 0.45);
+    this.rank = rank; this.crack(0, 'neckSpot', { melted: 2.5, iced: 7, shattered: 30 }[rank], rank === 'shattered' ? 0.2 : 0.45);
     if (rank !== 'shattered') { this.still = {}; for (const k in t.local) this.still[k] = t.local[k].clone(); }
   }
   // Where each piece of the body is right now.
@@ -250,13 +250,13 @@ export class TitanArt {
       const k = clamp01((t.deadFor - 0.5) / 0.6); this.lit = (1 - k) * (k > 0 && k < 1 ? 0.55 + 0.45 * Math.sin(t.deadFor * 70) : 1); this.material.userData.frost.value = clamp01((t.deadFor - 0.8) / 2) * 0.12;
     } else this.lit = 1 - 0.35 * this.shut;
     if (t.dead && this.rank === 'shattered') this.lit = 1 + 2.2 * clamp01(t.deadFor / 0.2); else if (this.rank === 'melted') this.lit = 1 - 0.6 * sag;
-    if (t.dead && this.rank === 'iced') this.material.userData.rime.value.set(this.bind.nape.x, this.bind.nape.y, this.bind.nape.z, 24 * clamp01(t.deadFor / 0.7));
+    if (t.dead && this.rank === 'iced') this.material.userData.rime.value.set(this.bind.neckSpot.x, this.bind.neckSpot.y, this.bind.neckSpot.z, 24 * clamp01(t.deadFor / 0.7));
     this.material.userData.glow.value = this.lit; const back = V(Math.sin(this.group.rotation.y + p.twist), 0, Math.cos(this.group.rotation.y + p.twist)), look = this.face.clone().setY(0).applyAxisAngle(UP, this.group.rotation.y);
     this.group.updateWorldMatrix(false, false);
     SPOTS.forEach((name, i) => { // a wounded spot goes dark until it heals
       const s = name.slice(-1), hurt = t.dead || (name === 'eyes' ? t.blind > 0 : /^calf/.test(name) ? t.injured.knee > 0 && t.kneeSide === s : /^hand/.test(name) && t.injured[s] > 0), on = this.spots[i] += ((hurt ? 0 : 1) - this.spots[i]) * Math.min(1, dt * (hurt ? 14 : 2.5)); this.material.userData.weak.value[i] = on;
-      const wrist = /^hand/.test(name), at = name === 'eyes' ? this.on('head', this.bind.neck.clone().add(inHead(V(0, 0.85, -this.model.look.head[1] * 1.15)))) : wrist ? this.on('foreArm' + s, this.bind['elbow' + s].clone().lerp(this.bind['wrist' + s], 0.84)) : this.on(name === 'nape' ? 'neck' : 'shin' + s, this.model.at[name]), out = name === 'eyes' ? look : wrist || name === 'nape' ? null : back;
-      (this.now || (this.now = {}))[name] = at; this.halos.set(name, at, out, { nape: 5.2, eyes: 1.9, calf: 3, hand: 2.4 }[name.replace(/[LR]$/, '')], { nape: 0.85, eyes: 0.4, calf: 0.6, hand: 0.55 }[name.replace(/[LR]$/, '')] * on * this.lit); });
+      const wrist = /^hand/.test(name), at = name === 'eyes' ? this.on('head', this.bind.neck.clone().add(inHead(V(0, 0.85, -this.model.look.head[1] * 1.15)))) : wrist ? this.on('foreArm' + s, this.bind['elbow' + s].clone().lerp(this.bind['wrist' + s], 0.84)) : this.on(name === 'neckSpot' ? 'neck' : 'shin' + s, this.model.at[name]), out = name === 'eyes' ? look : wrist || name === 'neckSpot' ? null : back;
+      (this.now || (this.now = {}))[name] = at; this.halos.set(name, at, out, { neckSpot: 5.2, eyes: 1.9, calf: 3, hand: 2.4 }[name.replace(/[LR]$/, '')], { neckSpot: 0.85, eyes: 0.4, calf: 0.6, hand: 0.55 }[name.replace(/[LR]$/, '')] * on * this.lit); });
     const live = [t.dead, t.blind > 0, t.injured.knee > 0, t.injured.L > 0, t.injured.R > 0]; // cracks heal with the wound
     for (let i = 0; i < 5; i++) { const c = this.cracks[i], u = this.material.userData.cracks.value[i]; if (!c) continue; c.age += dt; const r = live[i] || t.dead ? c.reach * clamp01(c.age / c.time) ** 0.7 : u.w - dt * 2.5; u.set(c.at.x, c.at.y, c.at.z, Math.max(0, r)); if (r <= 0) this.cracks[i] = null; }
   }

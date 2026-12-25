@@ -42,7 +42,7 @@ export const STEPS = [
     start(t) { t.count = 0; t.last = null; },
     tick(t, g, input, events) { // each hook has to land somewhere new
       if (g.player.grounded) { if (t.count) t.tell('You landed, and roofs count too. Start again.', 3); t.count = 0; t.last = null; }
-      for (const e of events) if (e.type === 'attach') { if (e.titan) t.tell('That was the giant. Hook a house.', 3); else if (t.last && t.last.distanceTo(e.point) < APART) t.tell('Too close to your last hook. Hook a house further on.', 3); else { t.count++; t.last = e.point.clone(); t.tell(null); } }
+      for (const e of events) if (e.type === 'attach') { if (e.giant) t.tell('That was the giant. Hook a house.', 3); else if (t.last && t.last.distanceTo(e.point) < APART) t.tell('Too close to your last hook. Hook a house further on.', 3); else { t.count++; t.last = e.point.clone(); t.tell(null); } }
       if (t.count >= HOOKS) { t.count = HOOKS; t.done(); }
     } },
   { id: 'stop', thumb: { line: ['Hooks reel you in until you slice. Tap', k('slash'), 'to let go.'], start(t) { t.on = false; }, tick(t, g, input, events) { if (events.some((e) => e.type === 'slash')) { if (t.on) t.done(); else t.tell('Hook a house first'); } t.on = g.player.hooked; } }, line: ['Hooks reel you in by themselves. Hold', k('stop'), 'to stop reeling and swing.'],
@@ -107,7 +107,7 @@ export class Tutorial {
   constructor(game, { stopped = (i) => i.stop ?? !i.reel, dt = 1 / 50, touch = false } = {}) {
     this.touch = touch; this.steps = touch ? STEPS.map((s) => ({ ...s, ...s.thumb })) : STEPS;
     this.stopped = stopped; this.dt = dt; this.index = 0; this.finished = this.skipped = false; this.ending = null;
-    game.spawning = false; game.titans.length = 0; game.player.reset(START);
+    game.spawning = false; game.giants.length = 0; game.player.reset(START);
     // You can be caught, but it always lets go, and nothing kills you.
     game.die = () => {}; this.addGiant(game); this.enter(game);
   }
@@ -117,8 +117,8 @@ export class Tutorial {
   get passed() { return this.ending !== null && !this.jumped; } // for the moment between doing it and the next lesson
   tell(words, time = 2) { this.note = words; this.noteEnd = this.now + time; }
   addGiant(g) {
-    const clear = (p) => Math.min(g.player.pos.distanceTo(p), ...g.titans.map((t) => t.pos.distanceTo(p))), at = PLACES.find((p) => clear(p) > 25) || PLACES[0];
-    this.giant = g.addTitan(at.clone(), 0); if (this.step.awake) this.wake(); else this.calm();
+    const clear = (p) => Math.min(g.player.pos.distanceTo(p), ...g.giants.map((t) => t.pos.distanceTo(p))), at = PLACES.find((p) => clear(p) > 25) || PLACES[0];
+    this.giant = g.addGiant(at.clone(), 0); if (this.step.awake) this.wake(); else this.calm();
   }
   // It stands still, never notices you and never strikes, even with its eyes or a heel cut. Told who to forget, it turns its back on them first.
   calm(player = null) {
@@ -153,7 +153,7 @@ export class Tutorial {
   bring(g) {
     const p = g.player, G = this.giant, look = p.input && p.input.look, off = (n) => Math.hypot(n.x - p.pos.x, n.z - p.pos.z), ahead = (n) => !look || (n.x - p.pos.x) * look.x + (n.z - p.pos.z) * look.z > 0;
     const cost = (n) => off(n) + (this.sees(g, n.x, n.z) ? 0 : 200) + (ahead(n) ? 0 : 50), near = g.city.nodes.filter((n) => off(n) > 22 && off(n) < LOST - 10).sort((a, b) => cost(a) - cost(b))[0]; this.lost = 0; if (!near) return;
-    g.titans.splice(g.titans.indexOf(G), 1); this.giant = g.addTitan(V(near.x, 0, near.z), Math.atan2(near.x - p.pos.x, near.z - p.pos.z) + (this.step.awake ? 0 : Math.PI)); if (this.step.awake) this.wake(); else this.calm();
+    g.giants.splice(g.giants.indexOf(G), 1); this.giant = g.addGiant(V(near.x, 0, near.z), Math.atan2(near.x - p.pos.x, near.z - p.pos.z) + (this.step.awake ? 0 : Math.PI)); if (this.step.awake) this.wake(); else this.calm();
     this.tell('The giant has moved closer. Follow the arrow.', 4);
   }
 

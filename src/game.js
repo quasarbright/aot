@@ -1,11 +1,11 @@
-// The rules of a run: titans arriving, cuts, grabs, score, streak and the end. No drawing here.
+// The rules of a run: giants arriving, cuts, grabs, score, streak and the end. No drawing here.
 import { V, UP, clamp, clamp01, lookRotation, ratio, dir, flat, rng } from './math.js';
-import { TICK, SLASH, HANDS, TITAN, SPAWN, RANK, SCORE, STRUGGLE, CHOP } from './config.js';
+import { TICK, SLASH, HANDS, GIANT, SPAWN, RANK, SCORE, STRUGGLE, CHOP } from './config.js';
 import { Player } from './player.js';
-import { Titan, EAT, sweepDistance } from './titan.js';
+import { Giant, EAT, sweepDistance } from './giant.js';
 import { closestOnSegment } from './world.js';
 
-export const REACH = { nape: 2.5, calf: 1.6, eyes: 1.9, sure: 4.2, hand: 1.35, back: 2, swipe: 2.4, mouth: 1.2, foot: 1.9, kick: 2, step: 2.4 };
+export const REACH = { neckSpot: 2.5, calf: 1.6, eyes: 1.9, sure: 4.2, hand: 1.35, back: 2, swipe: 2.4, mouth: 1.2, foot: 1.9, kick: 2, step: 2.4 };
 // `off` is how far your line runs from the center of the neck.
 export function gradeKill({ speed, off, knee = false, blind = false, hands = 0 }) {
   const P = SCORE.pace, H = SCORE.help, pace = P.least + (1 - P.least) * ratio(speed, P.from, P.to) ** P.bend + P.extra * ratio(speed, P.to, P.top);
@@ -21,26 +21,26 @@ export function arrivals(time) {
 }
 
 // Whether letting go right now would cut, if you keep going the way you are.
-export function cutsNow({ titan, part, point }, p) {
-  if (part === 'nape' && titan && titan.covers(p.pos)) return false; // its chin is down over it
-  if (part === 'nape' ? p.freeHands < 2 : !p.freeHands) return false; // a neck takes both axes
+export function cutsNow({ giant, part, point }, p) {
+  if (part === 'neckSpot' && giant && giant.covers(p.pos)) return false; // its chin is down over it
+  if (part === 'neckSpot' ? p.freeHands < 2 : !p.freeHands) return false; // a neck takes both axes
   if (p.primed && p.wound < SLASH.windup - 1e-6) return false; // still winding up
   const to = point.clone().sub(p.pos), v = p.vel, s2 = v.lengthSq(), when = clamp(to.dot(v) / Math.max(1, s2), 0, SLASH.releaseTime);
-  return to.addScaledVector(v, -when).length() <= (part === 'nape' ? REACH.nape : part === 'eyes' ? REACH.eyes : REACH.calf) * p.reach;
+  return to.addScaledVector(v, -when).length() <= (part === 'neckSpot' ? REACH.neckSpot : part === 'eyes' ? REACH.eyes : REACH.calf) * p.reach;
 }
 
 // Which way a giant's palm faces, level with the ground.
 const palmOf = (t, s) => (t.palm ? dir(flat(t.palm(s))) : dir(UP.clone().cross(dir(flat(t.point('fingers' + s).sub(t.point('wrist' + s)))))));
 export class Game {
-  constructor(city, { seed = Date.now(), titans = true } = {}) {
-    this.city = city; this.world = city.world; this.seed = seed; this.spawning = titans;
+  constructor(city, { seed = Date.now(), giants = true } = {}) {
+    this.city = city; this.world = city.world; this.seed = seed; this.spawning = giants;
     this.player = new Player(this.world, city.playerSpawn, 0);
     this.reset();
   }
   reset() {
     this.rand = rng(this.seed);
     this.player.reset(this.city.playerSpawn, 0); this.player.events.length = 0;
-    this.titans = []; this.world.titans = this.titans; this.events = [];
+    this.giants = []; this.world.giants = this.giants; this.events = [];
     this.time = 0; this.kills = 0; this.score = 0; this.streak = 0; this.streakLeft = 0; this.bestStreak = 0; this.over = null;
     this.spawned = 0; this.look = null; this.spawnIn = 0; this.lastSpawn = -1; this.grip = 0; this.struggle = 0; this.grabTime = 0; this.heldF = false; this.dropAt = Infinity; this.playerContact = 0; this.swing = null; this.passes = []; this.lastSpeed = 0;
   }
@@ -50,21 +50,21 @@ export class Game {
     const p = this.player;
     this.time += TICK; if (input.look) this.look = input.look;
     if (!this.over) p.tick(input);
-    for (const t of this.titans) t.tick(this.over ? null : p, this.titans);
-    this.titans = this.world.titans = this.titans.filter((t) => !t.gone);
-    if (!this.over) { this.checkGrab(input); this.checkSlash(); this.checkTitanHits(); }
+    for (const t of this.giants) t.tick(this.over ? null : p, this.giants);
+    this.giants = this.world.giants = this.giants.filter((t) => !t.gone);
+    if (!this.over) { this.checkGrab(input); this.checkSlash(); this.checkGiantHits(); }
     if (this.spawning) this.spawn();
     if (this.streak && !this.over && (this.streakLeft -= TICK) <= 0) { this.streak = 0; this.streakLeft = 0; }
     for (const e of p.events) this.events.push({ ...e, who: 'player' });
     p.events.length = 0;
-    for (const t of this.titans) { this.events.push(...t.events); t.events.length = 0; }
+    for (const t of this.giants) { this.events.push(...t.events); t.events.length = 0; }
   }
 
   // --- arrivals --------------------------------------------------------------------------------
   spawn() {
-    const p = this.player.pos, alive = this.titans.filter((t) => !t.dead).length, now = arrivals(this.time), d = (n) => Math.hypot(n.x - p.x, n.z - p.z);
-    const add = (n) => { this.addTitan(V(n.x, 0, n.z), n.yaw ?? Math.atan2(p.x - n.x, p.z - n.z)); this.lastSpawn = this.city.titanSpawns.indexOf(n); this.spawned++; this.spawnIn = now.wait; };
-    for (const t of this.titans) t.lure = p;
+    const p = this.player.pos, alive = this.giants.filter((t) => !t.dead).length, now = arrivals(this.time), d = (n) => Math.hypot(n.x - p.x, n.z - p.z);
+    const add = (n) => { this.addGiant(V(n.x, 0, n.z), n.yaw ?? Math.atan2(p.x - n.x, p.z - n.z)); this.lastSpawn = this.city.giantSpawns.indexOf(n); this.spawned++; this.spawnIn = now.wait; };
+    for (const t of this.giants) t.lure = p;
     if (!this.spawned) { // the first few are already in town with their backs to you, so a run starts quickly
       for (let i = 0; i < SPAWN.start; i++) { const near = this.city.nodes.filter((n) => d(n) > 120 + 40 * i && d(n) < 190 + 40 * i && !this.crowded(n, SPAWN.apart)); if (near.length) add(near[Math.floor(this.rand() * near.length)]); }
       if (this.spawned) return;
@@ -73,43 +73,43 @@ export class Game {
     if (alive >= now.alive || (this.spawnIn -= TICK) > 0 || now.breather) return;
     // The furthest gate you aren't watching. With every gate in sight, a street corner you can't see, then any gate far enough off.
     const open = (list) => list.filter((n) => !this.crowded(n, 9)), hidden = (list) => open(list).filter((n) => !this.sees(n)), furthest = (list) => list.reduce((a, n) => (!a || d(n) > d(a) ? n : a), null);
-    const gates = this.city.titanSpawns, corners = () => { const list = hidden(this.city.nodes); return list[Math.floor(this.rand() * list.length)]; };
+    const gates = this.city.giantSpawns, corners = () => { const list = hidden(this.city.nodes); return list[Math.floor(this.rand() * list.length)]; };
     const spot = furthest(hidden(gates.filter((_, i) => i !== this.lastSpawn))) || corners() || furthest(open(gates).filter((n) => d(n) > SPAWN.far));
     if (spot) add(spot); else this.spawnIn = 0.5;
   }
-  crowded(n, room) { return this.titans.some((t) => Math.hypot(t.pos.x - n.x, t.pos.z - n.z) < room); }
+  crowded(n, room) { return this.giants.some((t) => Math.hypot(t.pos.x - n.x, t.pos.z - n.z) < room); }
   // Too close, or in front of you with nothing in the way of its head or chest.
   sees(n) {
     const eye = this.player.pos, to = V(n.x, 7, n.z).sub(eye), d = to.length();
     if (d < SPAWN.clear) return true;
     if (!this.look || to.normalize().dot(this.look) < SPAWN.inView) return false;
-    return [7, 14].some((y) => { const ray = V(n.x, y, n.z).sub(eye), l = ray.length(), hit = this.world.raycast(eye, ray.normalize(), l); return !hit || hit.titan; });
+    return [7, 14].some((y) => { const ray = V(n.x, y, n.z).sub(eye), l = ray.length(), hit = this.world.raycast(eye, ray.normalize(), l); return !hit || hit.giant; });
   }
-  addTitan(pos, yaw = 0) { const t = new Titan(this.city, pos, yaw, this.rand); this.titans.push(t); this.emit('spawn', { titan: t }); return t; }
+  addGiant(pos, yaw = 0) { const t = new Giant(this.city, pos, yaw, this.rand); this.giants.push(t); this.emit('spawn', { giant: t }); return t; }
 
   // --- cuts ---------------------------------------------------------------------------------------
-  // The parts of a titan you're close enough to cut right now. The neck counts from any side, the eyes from the front and the legs from behind.
+  // The parts of a giant you're close enough to cut right now. The neck counts from any side, the eyes from the front and the legs from behind.
   // The whole path since the last step is checked, so nothing is too fast to hit.
   partsInReach(t) {
     const p = this.player, by = (part) => sweepDistance(p.prevPos, p.pos, t.point(part, p.pos)), now = t.in(p.pos).z, was = t.in(p.prevPos).z, out = [];
     if (Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) > 14) return out;
-    const nape = by('nape'); if (nape <= REACH.nape * p.reach && !t.covers(p.pos)) out.push({ part: 'nape', d: nape });
+    const neckSpot = by('neckSpot'); if (neckSpot <= REACH.neckSpot * p.reach && !t.covers(p.pos)) out.push({ part: 'neckSpot', d: neckSpot });
     const eyes = by('eyes'); if (t.blind <= 0 && eyes <= REACH.eyes * p.reach && p.vel.dot(t.forward) <= 0.4 * p.speed + 0.5 && Math.min(now, was) < t.local.eyes.z + 0.35) out.push({ part: 'eyes', d: eyes });
     // The back of the leg, from the knee down to the heel.
     if (t.injured.knee <= 0 && !t.down) for (const s of ['L', 'R']) { const d = Math.min(by('knee' + s), by('calf' + s), by('heel' + s)); if (d <= (p.grounded ? REACH.step : REACH.calf) * p.reach && Math.max(now, was) > t.local['calf' + s].z - 1.2) out.push({ part: 'calf' + s, d }); }
     return out.sort(this.closer(t));
   }
   // Several parts at once: the one you're going for, the same one the ring shows, then the neck from behind, then the closest.
-  closer(t) { const p = this.player, aim = p.slashTarget, behind = p.vel.dot(t.forward) > 0.4 * p.speed, meant = (c) => !!aim && aim.titan === (c.t || t) && aim.part === c.part; return (a, b) => meant(b) - meant(a) || (behind ? (b.part === 'nape') - (a.part === 'nape') : 0) || a.d - b.d; }
+  closer(t) { const p = this.player, aim = p.slashTarget, behind = p.vel.dot(t.forward) > 0.4 * p.speed, meant = (c) => !!aim && aim.giant === (c.t || t) && aim.part === c.part; return (a, b) => meant(b) - meant(a) || (behind ? (b.part === 'neckSpot') - (a.part === 'neckSpot') : 0) || a.d - b.d; }
   // A slice you aimed at the eyes only ever takes the eyes, however close the neck is. And letting go on a red ring cuts what the ring was on.
-  wanted(c) { const aim = this.player.slashTarget, sure = this.swing && this.swing.sure; if (sure && sure.titan === c.t) return c.part === sure.part; return !(c.part === 'nape' && aim && aim.part === 'eyes' && aim.titan === c.t); }
+  wanted(c) { const aim = this.player.slashTarget, sure = this.swing && this.swing.sure; if (sure && sure.giant === c.t) return c.part === sure.part; return !(c.part === 'neckSpot' && aim && aim.part === 'eyes' && aim.giant === c.t); }
   checkSlash() {
     const p = this.player, speed = Math.max(p.ownSpeed, this.lastSpeed || 0); this.lastSpeed = p.ownSpeed;
     if (p.grabbed) { this.finishSwing(); this.swing = null; this.passes = []; return; }
     // Remember the closest point of each pass, with the speed you had, so letting go a moment late still cuts.
     this.passes = this.passes.filter((w) => this.time - w.at < 0.5 && !w.t.dead && !w.used);
     const reached = [];
-    for (const t of this.titans) if (!t.dead) for (const c of this.partsInReach(t)) {
+    for (const t of this.giants) if (!t.dead) for (const c of this.partsInReach(t)) {
       reached.push({ t, ...c }); const w = this.passes.find((x) => x.t === t && x.part === c.part);
       if (!w) this.passes.push({ t, ...c, at: this.time, speed }); else { w.speed = Math.max(w.speed, speed); if (c.d < w.d - 0.01) { w.d = c.d; w.at = this.time; } }
     }
@@ -120,34 +120,34 @@ export class Game {
     }
     const frames = p.slashFrames;
     const fresh = !this.swing || frames < this.swing.frames; if (fresh) this.swing = { big: p.reach, near: Infinity, hit: false, both: p.twoHanded };
-    const can = (part) => part !== 'nape' || p.twoHanded; // one axe isn't enough for a neck
+    const can = (part) => part !== 'neckSpot' || p.twoHanded; // one axe isn't enough for a neck
     const aim = p.slashTarget;
     if (fresh || p.twoHanded && !this.swing.both) { // just let go, or the second axe just joined in
       this.swing.both = p.twoHanded;
-      if (!this.swing.landing && aim && !aim.titan.dead && aim.titan.contact <= 0 && cutsNow(aim, p)) this.swing.sure = { ...aim, near: Infinity, speed }; // the ring was red
+      if (!this.swing.landing && aim && !aim.giant.dead && aim.giant.contact <= 0 && cutsNow(aim, p)) this.swing.sure = { ...aim, near: Infinity, speed }; // the ring was red
       const good = !this.swing.landing && this.passes.filter((w) => can(w.part) && !reached.some((c) => c.t === w.t && c.part === w.part) && w.t.contact <= 0 && this.wanted(w)).sort((a, b) => this.closer(a.t)(a, b))[0]; // just past it
-      if (good && !(aim && can(aim.part) && reached.some((c) => c.t === aim.titan && c.part === aim.part))) { // what you're going for is still in reach, so that comes first
+      if (good && !(aim && can(aim.part) && reached.some((c) => c.t === aim.giant && c.part === aim.part))) { // what you're going for is still in reach, so that comes first
         const late = this.time - good.at;
         if (late <= SLASH.late + p.waited + 0.025 && good.t.point(good.part).distanceTo(p.pos) <= SLASH.lateReach) { this.swing.frames = frames; this.land(good.t, good.part, good.speed, good.d); return; }
       }
     }
     this.swing.frames = frames; if (this.swing.landing) return this.land();
-    const sure = this.swing.sure; if (sure) sure.near = Math.min(sure.near, sweepDistance(p.prevPos, p.pos, sure.titan.point(sure.part, p.pos)));
-    for (const t of this.titans) { if (t.dead) continue; const d = t.point('nape', p.pos).distanceTo(p.pos); if (d < this.swing.near) {
-      const s = this.swing, to = t.point('nape', p.pos).sub(p.pos), k = to.dot(p.vel) / Math.max(1, p.vel.lengthSq());
+    const sure = this.swing.sure; if (sure) sure.near = Math.min(sure.near, sweepDistance(p.prevPos, p.pos, sure.giant.point(sure.part, p.pos)));
+    for (const t of this.giants) { if (t.dead) continue; const d = t.point('neckSpot', p.pos).distanceTo(p.pos); if (d < this.swing.near) {
+      const s = this.swing, to = t.point('neckSpot', p.pos).sub(p.pos), k = to.dot(p.vel) / Math.max(1, p.vel.lengthSq());
       if (s.t !== t) s.gap = to.clone().addScaledVector(p.vel, -k).length();
       s.off = to.addScaledVector(p.vel, -k); // how far off the path runs, up or sideways
       s.near = d; s.t = t;
     } }
-    { const s = this.swing, neck = !p.twoHanded && !s.glanced && reached.find((x) => x.part === 'nape' && x.t.contact <= 0); if (neck) s.scraped = neck.t; // one axe reached a neck. It only scratches it, unless the other hand comes free in time
-      if (s.scraped && !s.glanced && !s.hit && !s.scraped.dead && !p.twoHanded && p.slash > SLASH.lands + 0.02) { s.glanced = true; this.emit('glance', { titan: s.scraped, point: s.scraped.point('nape', p.pos), dir: dir(p.vel) }); } }
+    { const s = this.swing, neck = !p.twoHanded && !s.glanced && reached.find((x) => x.part === 'neckSpot' && x.t.contact <= 0); if (neck) s.scraped = neck.t; // one axe reached a neck. It only scratches it, unless the other hand comes free in time
+      if (s.scraped && !s.glanced && !s.hit && !s.scraped.dead && !p.twoHanded && p.slash > SLASH.lands + 0.02) { s.glanced = true; this.emit('glance', { giant: s.scraped, point: s.scraped.point('neckSpot', p.pos), dir: dir(p.vel) }); } }
     const c = reached.filter((x) => can(x.part) && x.t.contact <= 0 && this.wanted(x)).sort((a, b) => this.closer(a.t)(a, b))[0]; if (c) { const w = this.passes.find((x) => x.t === c.t && x.part === c.part); this.land(c.t, c.part, w && this.time - w.at <= SLASH.late + 0.011 + frames / 60 ? Math.max(speed, w.speed) : speed); }
   }
   // The swing is over, or something knocked you out of it. A hit that was on its way still counts, and so does letting go on a red ring when the giant then moved a little out of the way.
   finishSwing() {
     const s = this.swing; if (!s) return;
     if (s.landing) { if (!s.landed) { s.landed = true; if (!s.landing[0].dead) this.cut(...s.landing); } return; }
-    const a = s.sure; if (a && !s.hit && !a.titan.dead && a.titan.contact <= 0 && a.near <= REACH.sure * s.big) this.cut(a.titan, a.part, a.speed, REACH.nape);
+    const a = s.sure; if (a && !s.hit && !a.giant.dead && a.giant.contact <= 0 && a.near <= REACH.sure * s.big) this.cut(a.giant, a.part, a.speed, REACH.neckSpot);
   }
   // A hit is settled at once, then breaks when the blades reach it, so the axes come first and the ice after.
   land(t, part, speed, off = null) {
@@ -157,41 +157,41 @@ export class Game {
   // Why a swing touched nothing: always a matter of where you were. It goes by the neck you came closest to, and the straight line you were on.
   missReason(w) {
     const t = w.t, p = this.player; if (!t || t.dead) return null;
-    const nape = t.point('nape', p.pos), to = nape.clone().sub(p.pos), v = p.vel, ahead = to.dot(v) / Math.max(1, v.lengthSq()), gap = to.clone().addScaledVector(v, -ahead).length();
+    const neckSpot = t.point('neckSpot', p.pos), to = neckSpot.clone().sub(p.pos), v = p.vel, ahead = to.dot(v) / Math.max(1, v.lengthSq()), gap = to.clone().addScaledVector(v, -ahead).length();
     if (w.near >= 9 && !(ahead > 0 && ahead < 0.7 && gap < 4)) return null; // nowhere near one
     if (w.glanced) return null; // the scratch has already said why
-    if (w.gap < REACH.nape * w.big || gap < REACH.nape * w.big + 0.1) return 'Too far away';
+    if (w.gap < REACH.neckSpot * w.big || gap < REACH.neckSpot * w.big + 0.1) return 'Too far away';
     return Math.abs(w.off.y) > Math.hypot(w.off.x, w.off.z) ? (w.off.y < 0 ? 'Too high' : 'Too low') : 'Too far to the side';
   }
   // Any speed cuts. Speed only counts toward the score.
   cut(t, part, speed, off = null) {
     const p = this.player;
     t.contact = 1; this.swing.hit = true; for (const w of this.passes) if (w.t === t) w.used = true;
-    if (p.slashTarget?.titan !== t || p.slashTarget?.part !== part) p.aimSlice(t.point(part)); // the axes go through whatever broke
-    if (part === 'nape') return this.killTitan(t, speed, off);
+    if (p.slashTarget?.giant !== t || p.slashTarget?.part !== part) p.aimSlice(t.point(part)); // the axes go through whatever broke
+    if (part === 'neckSpot') return this.killGiant(t, speed, off);
     if (part === 'eyes') t.hurtEyes(); else t.hurtKnee(part.slice(-1));
-    this.renew(5); this.emit(part === 'eyes' ? 'eyes' : 'knee', { titan: t, point: t.point(part).clone(), dir: dir(p.vel) });
+    this.renew(5); this.emit(part === 'eyes' ? 'eyes' : 'knee', { giant: t, point: t.point(part).clone(), dir: dir(p.vel) });
   }
   miss(why) { this.emit('miss', { why }); }
-  killTitan(t, speed, off) {
-    if (off === null) { const p = this.player, to = t.point('nape', p.pos).sub(p.pos), v = p.vel, ahead = to.dot(v) / Math.max(1, v.lengthSq()); off = to.addScaledVector(v, -Math.max(0, ahead)).length(); } // where your line will pass it
+  killGiant(t, speed, off) {
+    if (off === null) { const p = this.player, to = t.point('neckSpot', p.pos).sub(p.pos), v = p.vel, ahead = to.dot(v) / Math.max(1, v.lengthSq()); off = to.addScaledVector(v, -Math.max(0, ahead)).length(); } // where your line will pass it
     const hands = (t.injured.L > 0) + (t.injured.R > 0), kill = gradeKill({ speed, off, knee: t.down, blind: t.blind > 0, hands }), { rank, great } = kill;
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const points = Math.max(10, Math.round(kill.points * clamp(1 + 0.1 * Math.sqrt(this.streak ** 3), 1, 1.5) / 10) * 10);
     this.score += points; this.renew(15);
     t.kill(); t.rank = rank;
-    this.emit('kill', { titan: t, points, rank, great, streak: this.streak, point: t.point('nape', this.player.pos), dir: dir(this.player.vel), speed });
+    this.emit('kill', { giant: t, points, rank, great, streak: this.streak, point: t.point('neckSpot', this.player.pos), dir: dir(this.player.vel), speed });
   }
   renew(s) { if (this.streak) this.streakLeft = Math.min(30, this.streakLeft + s); }
 
   // --- being hit -------------------------------------------------------------------------------------
-  checkTitanHits() {
+  checkGiantHits() {
     const p = this.player;
     this.playerContact = Math.max(0, this.playerContact - TICK);
     if (p.grabbed || p.evade) return;
-    for (const t of this.titans) {
+    for (const t of this.giants) {
       if (t.dead) continue;
-      if (t.biting && t.joints.mouth.distanceTo(closestOnSegment(t.joints.mouth, p.prevPos, p.pos)) < (t.attack.low && t.in(p.pos).z < t.local.nape.z ? TITAN.biteLow : REACH.mouth)) return this.die('eaten', t, 'bitten');
+      if (t.biting && t.joints.mouth.distanceTo(closestOnSegment(t.joints.mouth, p.prevPos, p.pos)) < (t.attack.low && t.in(p.pos).z < t.local.neckSpot.z ? GIANT.biteLow : REACH.mouth)) return this.die('eaten', t, 'bitten');
       const s = t.stomping;
       if (s && p.pos.y < 2.2) { const f = closestOnSegment(p.pos, t.joints['heel' + s], t.joints['toe' + s]); if (Math.hypot(f.x - p.pos.x, f.z - p.pos.z) < REACH.foot && f.y < 1.6 && p.canStun) return this.knock('stomp', t); }
       const k = t.kicking;
@@ -200,15 +200,15 @@ export class Game {
       if (h) {
         if (p.freeHands && (p.primed && p.waited > 0 && p.time - p.releasedAt >= SLASH.evadeGap || p.waited > 0 && p.slash === 0 && p.slashGap >= SLASH.evadeGap)) return; // you pressed in time: the hand closes a moment later, once the axes come round
         if (p.slashFrames > 0 && p.slashFrames <= SLASH.evadeFrames && p.slashGap >= SLASH.evadeGap) {
-          t.hurtHand(h); t.contact = 1; if (this.swing) this.swing.hit = true; p.aimSlice(t.hand(h)); p.startEvade(); this.renew(5); this.emit('evade', { titan: t, point: t.hand(h), dir: dir(p.slashVel) });
+          t.hurtHand(h); t.contact = 1; if (this.swing) this.swing.hit = true; p.aimSlice(t.hand(h)); p.startEvade(); this.renew(5); this.emit('evade', { giant: t, point: t.hand(h), dir: dir(p.slashVel) });
         } else if (t.swipe) { if (!p.canStun) continue; t.contact = 0.5; this.knock('kick', t, flat(p.pos.clone().sub(t.pos))); } // a wild arm throws you, it can't hold you
-        else { p.grab({ titan: t, side: h }); this.grabTime = 0; this.struggle = 0; t.hold(p, h); }
+        else { p.grab({ giant: t, side: h }); this.grabTime = 0; this.struggle = 0; t.hold(p, h); }
         return;
       }
       this.bumpInto(t);
     }
   }
-  knock(kind, t, out) { this.player.knock(kind, out); this.emit('stun', { kind, titan: t, point: this.player.pos.clone() }); }
+  knock(kind, t, out) { this.player.knock(kind, out); this.emit('stun', { kind, giant: t, point: this.player.pos.clone() }); }
   // Bodies are solid. The first touch costs half your speed.
   bumpInto(t) {
     const p = this.player;
@@ -220,7 +220,7 @@ export class Game {
       const into = p.vel.dot(n);
       if (into < 0) {
         p.vel.addScaledVector(n, -into);
-        if (t.bump <= 0) { p.vel.multiplyScalar(0.5); t.bump = 0.5; this.emit('bump', { titan: t }); }
+        if (t.bump <= 0) { p.vel.multiplyScalar(0.5); t.bump = 0.5; this.emit('bump', { giant: t }); }
       }
     }
   }
@@ -229,33 +229,33 @@ export class Game {
     const p = this.player, g = p.grabbed, tap = (input.slash && !this.heldF) || input.slashTap; this.heldF = input.slash;
     if (!g) { this.grip = Math.max(0, this.grip - TICK / STRUGGLE.fade); return; }
     this.grabTime += TICK;
-    const { titan, side } = g, spot = titan.hand(side);
-    if (titan.dead || !titan.holding && !(g.chop && g.chop.cut)) { p.letGo(); return; } // killed, or hurt enough to drop you
-    const fall = clamp01(1 - (titan.eatAt - this.grabTime) / EAT.drop); if (fall) spot.lerp(titan.point('mouth').lerp(titan.point('neck'), 0.5), fall * fall); // let go of, over its open mouth
-    const out = palmOf(titan, side); g.facing ??= p.forward.dot(out) < 0 ? -1 : 1; // looking into its palm, or out at you, whichever way she was caught
+    const { giant, side } = g, spot = giant.hand(side);
+    if (giant.dead || !giant.holding && !(g.chop && g.chop.cut)) { p.letGo(); return; } // killed, or hurt enough to drop you
+    const fall = clamp01(1 - (giant.eatAt - this.grabTime) / EAT.drop); if (fall) spot.lerp(giant.point('mouth').lerp(giant.point('neck'), 0.5), fall * fall); // let go of, over its open mouth
+    const out = palmOf(giant, side); g.facing ??= p.forward.dot(out) < 0 ? -1 : 1; // looking into its palm, or out at you, whichever way she was caught
     if (g.chop) { this.tickChop(g, spot, out); return; }
     p.pos.copy(spot); p.next.copy(spot); p.rot.slerp(lookRotation(out.multiplyScalar(g.facing)), 1 - Math.exp(-14 * TICK));
-    if (tap) { this.struggle += 1 / STRUGGLE.taps(this.grip); g.tugAt = this.time; this.emit('tug', { titan, side }); }
+    if (tap) { this.struggle += 1 / STRUGGLE.taps(this.grip); g.tugAt = this.time; this.emit('tug', { giant, side }); }
     if (this.grabTime >= this.dropAt) { // only in the tutorial, where it lets go by itself
-      this.struggle = 0; titan.letGo(); titan.settle(); titan.contact = 1; titan.clock.attack = 2; titan.bump = 0.5; p.breakFree(this.away(titan)); this.emit('escape', { titan, side, dropped: true, point: spot.clone(), dir: UP.clone() }); return;
+      this.struggle = 0; giant.letGo(); giant.settle(); giant.contact = 1; giant.clock.attack = 2; giant.bump = 0.5; p.breakFree(this.away(giant)); this.emit('escape', { giant, side, dropped: true, point: spot.clone(), dir: UP.clone() }); return;
     }
     if (this.struggle >= 1 - 1e-6) { // out: the hand is forced open, and she takes it off at the wrist before she goes
-      this.grip += 1; this.struggle = 0; g.chop = { t: 0, from: p.pos.clone(), arm: side === 'R' ? -1 : 1, cut: false }; this.emit('escape', { titan, side, point: spot.clone(), dir: UP.clone() }); return;
+      this.grip += 1; this.struggle = 0; g.chop = { t: 0, from: p.pos.clone(), arm: side === 'R' ? -1 : 1, cut: false }; this.emit('escape', { giant, side, point: spot.clone(), dir: UP.clone() }); return;
     }
-    if (this.grabTime >= titan.eatAt) this.die('eaten', titan);
+    if (this.grabTime >= giant.eatAt) this.die('eaten', giant);
   }
-  away(titan) { return titan.forward.multiplyScalar(CHOP.out).add(V(0, CHOP.up, 0)); }
+  away(giant) { return giant.forward.multiplyScalar(CHOP.out).add(V(0, CHOP.up, 0)); }
   // Up out of the opened hand, one axe over her head, and down through the wrist. Then she kicks off, still facing it.
   tickChop(g, spot, out) {
-    const p = this.player, { titan, side, chop } = g; chop.t += TICK; titan.eatAt += TICK; // the arm stays where it is meanwhile
+    const p = this.player, { giant, side, chop } = g; chop.t += TICK; giant.eatAt += TICK; // the arm stays where it is meanwhile
     if (!chop.cut) {
-      const wrist = titan.point('wrist' + side), in_ = dir(flat(wrist.clone().sub(titan.point('fingers' + side)))), stand = wrist.addScaledVector(in_, -CHOP.back).add(V(0, CHOP.over, 0)), u = clamp01(chop.t / CHOP.rise); chop.way = in_;
+      const wrist = giant.point('wrist' + side), in_ = dir(flat(wrist.clone().sub(giant.point('fingers' + side)))), stand = wrist.addScaledVector(in_, -CHOP.back).add(V(0, CHOP.over, 0)), u = clamp01(chop.t / CHOP.rise); chop.way = in_;
       p.pos.copy(chop.from).lerp(stand, 1 - (1 - u) ** 2.4); p.rot.slerp(lookRotation(in_), 1 - Math.exp(-16 * TICK));
-      if (chop.t >= CHOP.hit) { chop.cut = true; const point = titan.point('wrist' + side); titan.sever(side); titan.contact = 1; titan.clock.attack = 2; this.emit('sever', { titan, side, point, dir: dir(in_.clone().multiplyScalar(0.35).add(V(0, -1, 0))) }); }
+      if (chop.t >= CHOP.hit) { chop.cut = true; const point = giant.point('wrist' + side); giant.sever(side); giant.contact = 1; giant.clock.attack = 2; this.emit('sever', { giant, side, point, dir: dir(in_.clone().multiplyScalar(0.35).add(V(0, -1, 0))) }); }
     }
     p.next.copy(p.pos);
-    if (chop.t >= CHOP.leave) { titan.bump = 0.5; p.breakFree(this.away(titan), chop); } // its own body doesn't slow her on the way out
+    if (chop.t >= CHOP.leave) { giant.bump = 0.5; p.breakFree(this.away(giant), chop); } // its own body doesn't slow her on the way out
   }
-  get grabLeft() { return this.player.grabbed ? clamp01(1 - this.grabTime / TITAN.eatTime) : 1; }
-  die(how, titan, by = how) { this.player.dead = true; this.player.prevPos.copy(this.player.pos); this.player.prevRot.copy(this.player.rot); this.player.grabbed = null; if (titan) titan.letGo(); this.player.dropHooks(); this.over = { how, by, time: this.time }; this.emit('dead', { how, point: this.player.pos.clone() }); }
+  get grabLeft() { return this.player.grabbed ? clamp01(1 - this.grabTime / GIANT.eatTime) : 1; }
+  die(how, giant, by = how) { this.player.dead = true; this.player.prevPos.copy(this.player.pos); this.player.prevRot.copy(this.player.rot); this.player.grabbed = null; if (giant) giant.letGo(); this.player.dropHooks(); this.over = { how, by, time: this.time }; this.emit('dead', { how, point: this.player.pos.clone() }); }
 }

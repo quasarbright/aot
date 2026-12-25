@@ -25,7 +25,7 @@ export function reelAcceleration(speed, angleToHook) {
   return Math.min(B, base + B * Math.max(0, angleToHook) / 360);
 }
 
-const makeHook = () => ({ state: 'idle', target: V(), length: 0, max: 0, titan: null, bone: null, local: null, impulse: false });
+const makeHook = () => ({ state: 'idle', target: V(), length: 0, max: 0, giant: null, bone: null, local: null, impulse: false });
 
 export class Player {
   constructor(world, pos = V(0, 1, 0), yaw = 0) {
@@ -124,7 +124,7 @@ export class Player {
     this.height = hit ? hit.dist : 500;
     this.wasGrounded = this.grounded;
 
-    // HookLowPass: 1 when skimming the ground fast, 0 when clear of it.
+    // 1 when skimming the ground fast, 0 when clear of it.
     let want = this.height >= 2.5 ? 0 : this.height > 1.5 ? 1 - (this.height - 1.5) : 1;
     if (this.height >= 1.5 && this.speedXZ <= 30) want = 0;
     this.lowPass = lerp(this.lowPass, want, lerpPerFrame(0.1, dt));
@@ -378,7 +378,7 @@ export class Player {
       const fresh = !this.primed; if (fresh) { this.primed = true; this.emit('ready'); }
       this.wound += dt; this.waited = input.slash ? 0 : this.wound; // a tap is judged from when you pressed
       if (input.slash && !this.charged && this.wound >= SLASH.charge - 1e-6) { this.charged = true; this.emit('charged'); }
-      this.slashTarget = this.nearestTitan(); this.pickSide(fresh);
+      this.slashTarget = this.nearestGiant(); this.pickSide(fresh);
     } else if (this.primed) {
       if (can) this.releaseSlash();
       this.primed = false;
@@ -400,14 +400,14 @@ export class Player {
   // A hand on its way to you, close enough that cutting it is the thing to do.
   reachingHand() {
     let best = null, near = 11;
-    for (const titan of this.world.titans) { const h = titan.reaching; if (!h) continue; const p = titan.hand(h), d = p.distanceTo(this.pos); if (d < near) { near = d; best = p; } }
+    for (const giant of this.world.giants) { const h = giant.reaching; if (!h) continue; const p = giant.hand(h), d = p.distanceTo(this.pos); if (d < near) { near = d; best = p; } }
     return best;
   }
   releaseSlash() {
     if (this.wantCut < 0) this.heavy = this.charged;
     if (!this.freeHands) { this.wantCut = this.time; return; }
     this.wantCut = -9; this.cutHands = [this.free(0), this.free(1)];
-    this.slashTarget = this.nearestTitan(); this.pickSide(!this.primed); // fixed from here until the cut is over
+    this.slashTarget = this.nearestGiant(); this.pickSide(!this.primed); // fixed from here until the cut is over
     this.slashGap = this.time - this.releasedAt; this.releasedAt = this.time;
     this.slash = 0; this.slashSpeed = this.lastVel.length(); this.slashVel = this.lastVel.clone();
     this.emit('slash');
@@ -454,18 +454,18 @@ export class Player {
     if (!on && this.rot.angleTo(this.base) < 0.04) { this.rot.copy(this.base); this.turned = null; } else this.turned = this.rot.clone();
   }
   // What you're obviously going for: near, and close to where you look. It's the neck, unless something else is much closer. In front of its face, it's whichever of the eyes and the neck you look and fly closest to.
-  nearestTitan() {
+  nearestGiant() {
     let best = null, kept = null; const held = this.primed ? this.slashTarget : null; // while you hold, it stays on one spot unless another is clearly nearer
-    for (const titan of this.world.titans) {
-      if (titan.dead) continue;
-      const mine = held && held.titan === titan ? held.part : null, front = titan.in(this.pos).z < titan.local.eyes.z || mine === 'eyes' && titan.point('eyes').distanceTo(this.pos) < 5; // still the eyes as you brush past them
+    for (const giant of this.world.giants) {
+      if (giant.dead) continue;
+      const mine = held && held.giant === giant ? held.part : null, front = giant.in(this.pos).z < giant.local.eyes.z || mine === 'eyes' && giant.point('eyes').distanceTo(this.pos) < 5; // still the eyes as you brush past them
       const off = (from, d, at) => { const to = at.clone().sub(from); return to.addScaledVector(d, -to.dot(d)).length(); }, look = this.input ? this.input.look : this.forward, path = dir(this.vel);
-      const beside = (part) => { const at = titan.point(part, this.pos); return off(this.input ? this.input.eye : this.pos, look, at) + (this.speed > 5 && path.dot(titan.forward) < 0 ? 0.5 * off(this.pos, path, at) : 0); }; // where you look, and half as much where you're flying
-      const face = front && titan.blind <= 0 && look.dot(titan.forward) < 0 && (this.favor?.includes('eyes') || beside('eyes') < beside('nape') * (mine === 'eyes' ? 1.4 : mine === 'nape' ? 0.7 : 1) * (this.freeHands === 1 ? 1.5 : 1)); // while you hold, it only changes when that's clear
-      for (const part of front ? [face ? 'eyes' : 'nape'] : titan.down || titan.injured.knee > 0 ? ['nape'] : ['nape', 'calfL', 'calfR']) {
-        const p = titan.point(part, this.pos), d = p.distanceTo(this.pos);
-        if (d >= SLASH.range) continue; const off = 1 - dir(p.clone().sub(this.pos)).dot(this.input ? this.input.look : this.forward), c = { titan, part, dist: d, rank: d * (1 + off) * (part !== 'nape' ? 1 : 0.7) * (this.favor && this.favor.includes(part) ? 0.2 : 1) * (part !== 'nape' && d < 7 && this.freeHands === 1 ? 0.35 : 1), point: p, side: this.side.dot(p.clone().sub(this.pos)) < 0 ? -1 : 1 };
-        if (!best || c.rank < best.rank) best = c; if (held && held.titan === titan && held.part === part) kept = c;
+      const beside = (part) => { const at = giant.point(part, this.pos); return off(this.input ? this.input.eye : this.pos, look, at) + (this.speed > 5 && path.dot(giant.forward) < 0 ? 0.5 * off(this.pos, path, at) : 0); }; // where you look, and half as much where you're flying
+      const face = front && giant.blind <= 0 && look.dot(giant.forward) < 0 && (this.favor?.includes('eyes') || beside('eyes') < beside('neckSpot') * (mine === 'eyes' ? 1.4 : mine === 'neckSpot' ? 0.7 : 1) * (this.freeHands === 1 ? 1.5 : 1)); // while you hold, it only changes when that's clear
+      for (const part of front ? [face ? 'eyes' : 'neckSpot'] : giant.down || giant.injured.knee > 0 ? ['neckSpot'] : ['neckSpot', 'calfL', 'calfR']) {
+        const p = giant.point(part, this.pos), d = p.distanceTo(this.pos);
+        if (d >= SLASH.range) continue; const off = 1 - dir(p.clone().sub(this.pos)).dot(this.input ? this.input.look : this.forward), c = { giant, part, dist: d, rank: d * (1 + off) * (part !== 'neckSpot' ? 1 : 0.7) * (this.favor && this.favor.includes(part) ? 0.2 : 1) * (part !== 'neckSpot' && d < 7 && this.freeHands === 1 ? 0.35 : 1), point: p, side: this.side.dot(p.clone().sub(this.pos)) < 0 ? -1 : 1 };
+        if (!best || c.rank < best.rank) best = c; if (held && held.giant === giant && held.part === part) kept = c;
       }
     }
     return kept && kept.rank < best.rank * 2 + 3 ? kept : best;
@@ -475,20 +475,20 @@ export class Player {
   // A small help with aiming: close to a neck you can see, the hook goes for the neck, and just off a giant's body it goes for the body.
   snapAim(range) {
     const { eye, look } = this.input, deg = THREE.MathUtils.degToRad, straight = this.world.raycast(eye, look, range, HOOKABLE); let best = null;
-    const reach = (titan, spot, most, degrees, neck) => { // the hook must really be able to land there
-      const to = spot.clone().sub(eye), d = to.length(), along = to.dot(look); if (along < 3 || d > range || straight && !straight.titan && straight.dist < d * 0.6) return null; // aiming at something much closer means that
-      const off = to.clone().addScaledVector(look, -along).length(); if (off > Math.min(most, Math.tan(deg(degrees)) * along) * (this.snappedTo === titan && this.snappedNeck === !!neck ? SNAP.keep : 1)) return null; // what it already holds keeps it a little longer
-      const hit = this.world.raycast(eye, dir(to), range, HOOKABLE); return hit && hit.titan === titan ? { hit, off } : null;
+    const reach = (giant, spot, most, degrees, neck) => { // the hook must really be able to land there
+      const to = spot.clone().sub(eye), d = to.length(), along = to.dot(look); if (along < 3 || d > range || straight && !straight.giant && straight.dist < d * 0.6) return null; // aiming at something much closer means that
+      const off = to.clone().addScaledVector(look, -along).length(); if (off > Math.min(most, Math.tan(deg(degrees)) * along) * (this.snappedTo === giant && this.snappedNeck === !!neck ? SNAP.keep : 1)) return null; // what it already holds keeps it a little longer
+      const hit = this.world.raycast(eye, dir(to), range, HOOKABLE); return hit && hit.giant === giant ? { hit, off } : null;
     };
-    const wall = !!straight && !straight.titan, most = wall ? SNAP.wallMost : SNAP.bodyMost, wide = wall ? SNAP.wall : SNAP.body; // a building in reach under the crosshair is probably what you want
-    for (const titan of this.world.titans) {
-      if (titan.dead || titan.pos.distanceTo(eye) > range + 14) continue;
-      const neck = titan.in(eye).z > titan.local.nape.z - 0.55 && reach(titan, titan.point('nape'), SNAP.neckMost, SNAP.neck, true); // never through the throat from the front
+    const wall = !!straight && !straight.giant, most = wall ? SNAP.wallMost : SNAP.bodyMost, wide = wall ? SNAP.wall : SNAP.body; // a building in reach under the crosshair is probably what you want
+    for (const giant of this.world.giants) {
+      if (giant.dead || giant.pos.distanceTo(eye) > range + 14) continue;
+      const neck = giant.in(eye).z > giant.local.neckSpot.z - 0.55 && reach(giant, giant.point('neckSpot'), SNAP.neckMost, SNAP.neck, true); // never through the throat from the front
       if (neck && (!best || !best.neck || neck.off < best.off)) { best = { ...neck, neck: true }; continue; }
-      if (straight && straight.titan || best && best.neck) continue; // already on a giant
-      for (const c of titan.capsules()) { // the spot on this bone nearest the line you're aiming along, just inside its surface
+      if (straight && straight.giant || best && best.neck) continue; // already on a giant
+      for (const c of giant.capsules()) { // the spot on this bone nearest the line you're aiming along, just inside its surface
         const s = nearestToRay(eye, look, c.a, c.b), out = s.on.clone().sub(s.line), gap = out.length() - c.r; if (gap > most * SNAP.keep) continue;
-        const body = reach(titan, s.on.clone().addScaledVector(dir(out), -c.r * 0.9), most + c.r * 0.1, wide + (wall ? 0.25 : 0.5)); if (body && (!best || body.off < best.off)) best = body;
+        const body = reach(giant, s.on.clone().addScaledVector(dir(out), -c.r * 0.9), most + c.r * 0.1, wide + (wall ? 0.25 : 0.5)); if (body && (!best || body.off < best.off)) best = body;
       }
     }
     return best;
@@ -498,12 +498,12 @@ export class Player {
     const { input } = this;
     const range = this.hookRange(input.look);
     const camRight = rightOf(dir(flat(input.look)));
-    const snap = input.snap ? this.snapAim(range) : null, snapped = snap && snap.hit; this.snappedTo = snapped && snapped.titan; this.snappedNeck = !!(snap && snap.neck);
+    const snap = input.snap ? this.snapAim(range) : null, snapped = snap && snap.hit; this.snappedTo = snapped && snapped.giant; this.snappedNeck = !!(snap && snap.neck);
     for (const i of [0, 1]) {
       const sign = i ? 1 : -1, aim = this.aim[i];
       const hit = snapped || this.world.raycast(input.eye.clone().addScaledVector(camRight, 0.05 * sign), input.look, 500, HOOKABLE);
       aim.ok = !!hit; aim.snapped = !!snapped;
-      if (hit) { aim.point = hit.point; aim.titan = hit.titan || null; aim.bone = hit.bone; aim.normal = hit.normal; aim.kind = hit.kind; }
+      if (hit) { aim.point = hit.point; aim.giant = hit.giant || null; aim.bone = hit.bone; aim.normal = hit.normal; aim.kind = hit.kind; }
       aim.inRange = false;
       if (hit) {
         aim.inRange = hit.point.distanceTo(this.pos) <= range && hit.dist <= range; // only distance matters, whichever way she's facing
@@ -520,8 +520,8 @@ export class Player {
       const aim = this.aim[i]; if (!input.hooks[i] || !this.heldHooks[i]) this.slipped[i] = null;
       if (this.slipped[i] && !(aim.ok && aim.dist > 6 && dir(aim.point.clone().sub(this.pos)).dot(this.slipped[i]) > 0.3)) return; // a wall run let this cable go for you, so it only fires again ahead of you
       if (input.hooks[i] && h.state === 'idle' && aim.ok && aim.inRange) {
-        Object.assign(h, { state: 'flying', target: aim.point.clone(), length: 0, titan: aim.titan, bone: aim.bone, normal: aim.normal, kind: aim.kind });
-        h.local = aim.titan ? aim.titan.toLocal(aim.bone, aim.point) : null;
+        Object.assign(h, { state: 'flying', target: aim.point.clone(), length: 0, giant: aim.giant, bone: aim.bone, normal: aim.normal, kind: aim.kind });
+        h.local = aim.giant ? aim.giant.toLocal(aim.bone, aim.point) : null;
         if (this.attacking) this.cutHands[i] = false; this.emit('fire', { side: i });
       } else if (!input.hooks[i] && h.state === 'attached') this.releaseHook(i);
       else if (input.hooks[i] && !this.heldHooks[i] && h.state === 'idle') this.emit('nohook', { side: i });
@@ -531,7 +531,7 @@ export class Player {
   releaseHook(i) {
     const h = this.hooks[i];
     if (h.state !== 'attached' && h.state !== 'flying') return;
-    h.state = 'returning'; h.titan = null; this.emit('release', { side: i });
+    h.state = 'returning'; h.giant = null; this.emit('release', { side: i });
   }
   dropHooks() { this.releaseHook(0); this.releaseHook(1); }
 
@@ -539,14 +539,14 @@ export class Player {
     const step = HOOK.speed * this.dt;
     this.hooks.forEach((h, i) => {
       if (h.state === 'idle') return;
-      if (h.titan) {
-        if (h.titan.gone) { this.releaseHook(i); return; }
-        h.target.copy(h.titan.toWorld(h.bone, h.local));
+      if (h.giant) {
+        if (h.giant.gone) { this.releaseHook(i); return; }
+        h.target.copy(h.giant.toWorld(h.bone, h.local));
       }
       const dist = h.target.distanceTo(this.pos);
       if (h.state === 'flying') {
         h.length += step - this.vel.dot(dir(h.target.clone().sub(this.pos))) * this.dt; // the tip flies at its own speed, however fast you follow it
-        if (h.length >= dist) { h.state = 'attached'; h.length = h.max = dist; h.current = dist; this.slipped[i] = null; if (!this.wallRun) this.wallUsed = null; this.emit('attach', { side: i, point: h.target.clone(), normal: h.normal, titan: h.titan, kind: h.kind }); }
+        if (h.length >= dist) { h.state = 'attached'; h.length = h.max = dist; h.current = dist; this.slipped[i] = null; if (!this.wallRun) this.wallUsed = null; this.emit('attach', { side: i, point: h.target.clone(), normal: h.normal, giant: h.giant, kind: h.kind }); }
       } else if (h.state === 'returning') { h.length = Math.min(h.length, dist) - step; if (h.length <= 0) h.state = 'idle'; } else h.length = dist;
     });
   }

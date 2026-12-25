@@ -7,8 +7,8 @@ import { SPAWN } from '../src/config.js';
 
 // A run where nothing can hurt you, seen from one place. Gives every arrival with what the player saw.
 function watch(minutes, seed, look, each = () => {}) {
-  const g = new Game(city, { seed }), log = []; g.checkGrab = g.checkTitanHits = g.checkSlash = () => {};
-  for (let i = 0; i < minutes * 3000; i++) { const to = look(i, g); g.tick(input(g.player, { look: to })); each(g, i); for (const e of g.events) if (e.type === 'spawn') log.push({ time: g.time, pos: e.titan.pos.clone(), from: g.player.pos.clone(), look: to }); g.events.length = 0; }
+  const g = new Game(city, { seed }), log = []; g.checkGrab = g.checkGiantHits = g.checkSlash = () => {};
+  for (let i = 0; i < minutes * 3000; i++) { const to = look(i, g); g.tick(input(g.player, { look: to })); each(g, i); for (const e of g.events) if (e.type === 'spawn') log.push({ time: g.time, pos: e.giant.pos.clone(), from: g.player.pos.clone(), look: to }); g.events.length = 0; }
   return { g, log };
 }
 const turning = (i) => V(Math.sin(i / 200), 0, -Math.cos(i / 200));
@@ -19,14 +19,14 @@ test('Giants arrive faster and more can be alive the longer you last', () => {
   assert.deepEqual([last.wait, last.alive, last.few], [4, 10, 3]); assert.equal(arrivals(5000).wait, 4);
 });
 test('Every so often there is a breather when nobody arrives', () => {
-  const { log } = watch(5, 3, turning, (g, i) => { if (i % 400 === 0 && g.titans.length) g.titans[0].gone = true; });
+  const { log } = watch(5, 3, turning, (g, i) => { if (i % 400 === 0 && g.giants.length) g.giants[0].gone = true; });
   assert.ok(log.length > 12); assert.ok(arrivals(95).breather && !arrivals(80).breather && !arrivals(120).breather); for (const e of log) assert.ok(!arrivals(e.time).breather, `arrived at ${e.time}`);
 });
 test('There are never more giants alive than the limit for that moment', () => {
-  const { g } = watch(11, 5, turning, (h) => assert.ok(h.titans.filter((t) => !t.dead).length <= arrivals(h.time).alive)); assert.equal(g.titans.length, 10);
+  const { g } = watch(11, 5, turning, (h) => assert.ok(h.giants.filter((t) => !t.dead).length <= arrivals(h.time).alive)); assert.equal(g.giants.length, 10);
 });
 test('A giant never appears close to you or where you can see it', () => {
-  for (const seed of [1, 2]) for (const e of watch(4, seed, turning, (g, i) => { if (i % 300 === 0 && g.titans.length) g.titans[0].gone = true; }).log.slice(SPAWN.start)) {
+  for (const seed of [1, 2]) for (const e of watch(4, seed, turning, (g, i) => { if (i % 300 === 0 && g.giants.length) g.giants[0].gone = true; }).log.slice(SPAWN.start)) {
     const eye = e.from, to = e.pos.clone().setY(7).sub(eye); assert.ok(to.length() > SPAWN.clear);
     assert.ok(to.clone().normalize().dot(e.look) < SPAWN.inView || city.world.raycast(eye, to.clone().normalize(), to.length()), 'in plain view');
   }
@@ -35,6 +35,6 @@ test('A run starts with three giants already in town, well apart', () => {
   const { log } = watch(0.05, 4, turning); assert.equal(log.length, 3); for (const a of log) for (const b of log) assert.ok(a === b || a.pos.distanceTo(b.pos) >= SPAWN.apart);
 });
 test('With too few left to fight, the next giant comes within seconds', () => {
-  const { log } = watch(1, 2, turning, (g, i) => { if (i === 100) for (const t of g.titans) t.gone = true; });
+  const { log } = watch(1, 2, turning, (g, i) => { if (i === 100) for (const t of g.giants) t.gone = true; });
   assert.ok(log[SPAWN.start].time < 2 + SPAWN.soon + 1);
 });

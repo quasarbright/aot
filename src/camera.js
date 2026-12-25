@@ -52,7 +52,7 @@ export class ChaseCamera {
   clear(target, look, dist) { const hit = this.world.raycast(target, look.clone().negate(), dist + 0.3, this.mask ?? HOOKABLE, slim); return hit ? Math.max(0.35, Math.min(dist, hit.dist - 0.3)) : dist; }
   place(player, target, look, dist) {
     const back = look.clone().negate(), at = target.clone().addScaledVector(back, dist); at.y = Math.max(0.25, at.y);
-    if (player.grabbed) for (const c of player.grabbed.titan.capsules()) { // stay outside the body that is holding you
+    if (player.grabbed) for (const c of player.grabbed.giant.capsules()) { // stay outside the body that is holding you
       const q = closestOnSegment(at, c.a, c.b), n = at.clone().sub(q), l = n.length(); if (l < c.r + 0.7) at.addScaledVector(l > 0.01 ? n.divideScalar(l) : back, c.r + 0.7 - l);
     }
     return at;

@@ -68,8 +68,8 @@ test('Space jumps off a wall with hooks out, and lets go of them', () => {
   const r = reelInto(0, 0, true); assert.ok(r.p.wallRun); const log = run(g2(r.p), 3, (i) => ({ ...upKeys, hooks: [true, true], reel: i > 0, jumpPressed: i === 1 })); assert.ok(has(log, 'walljump')); assert.ok(r.p.hooks.every((h) => h.state !== 'attached'));
 });
 test('You can reel along a wall, let go of the rope and cut a neck beside it', () => {
-  const g = beside(30, 4, { y: 5, off: 1.2 }), p = g.player, t = g.addTitan(V(0, 0, 0), 0); t.roam = () => {}; t.alert = 0; const nape = t.point('nape'), spot = w.foot.clone().addScaledVector(w.along, 14).addScaledVector(w.out, 1.6); t.yaw = Math.atan2(-w.along.x, -w.along.z); g.tick(inputFor(p)); t.pos.add(spot.sub(t.point('nape')).setY(0)); p.pos.y = nape.y; p.vel.copy(w.along).multiplyScalar(30).addScaledVector(into, 4);
-  let held = true; const log = run(g, 60, () => { const d = p.pos.distanceTo(t.point('nape')); held = held && d > 4; return { y: 1, reel: true, hooks: [held, false], slash: held, look: w.along.clone().addScaledVector(into, 0.1).normalize() }; });
+  const g = beside(30, 4, { y: 5, off: 1.2 }), p = g.player, t = g.addGiant(V(0, 0, 0), 0); t.roam = () => {}; t.alert = 0; const neckSpot = t.point('neckSpot'), spot = w.foot.clone().addScaledVector(w.along, 14).addScaledVector(w.out, 1.6); t.yaw = Math.atan2(-w.along.x, -w.along.z); g.tick(inputFor(p)); t.pos.add(spot.sub(t.point('neckSpot')).setY(0)); p.pos.y = neckSpot.y; p.vel.copy(w.along).multiplyScalar(30).addScaledVector(into, 4);
+  let held = true; const log = run(g, 60, () => { const d = p.pos.distanceTo(t.point('neckSpot')); held = held && d > 4; return { y: 1, reel: true, hooks: [held, false], slash: held, look: w.along.clone().addScaledVector(into, 0.1).normalize() }; });
   assert.ok(has(log, 'kill'), log.map((e) => e.type + (e.why || '')).join(' '));
 });
 test('Reeling into the foot of a wall carries you up it too', () => {
@@ -139,7 +139,7 @@ test('Skimming a wall at a shallow angle runs you along it, even while you rise'
   for (const rise of [2, 8, 14, 20]) for (const deg of [5, 15, 25]) { const a = deg * Math.PI / 180, g = beside(20 * Math.cos(a), 20 * Math.sin(a), { rise }); const log = run(g, 25, () => ({ y: 1, look: w.along.clone().multiplyScalar(Math.cos(a)).addScaledVector(into, Math.sin(a)) })); assert.equal(log.find((e) => e.type === 'wallrun')?.kind, 'side', `${rise} up, ${deg} degrees`); }
 });
 // One smooth wall, far taller than anything in town.
-function tower() { const g = fresh(V(0, 1, 4)); g.player.world = new World([prism({ x: 0, z: -5, w: 60, d: 10, y1: 400 })]); g.player.world.titans = []; return g; }
+function tower() { const g = fresh(V(0, 1, 4)); g.player.world = new World([prism({ x: 0, z: -5, w: 60, d: 10, y1: 400 })]); g.player.world.giants = []; return g; }
 test('Without hooks, bursting and hopping up a wall never becomes a free way up, however you press', () => {
   // The most a full tank gives in the open air, and then the same presses at the wall for half a minute.
   const climb = (every, back, away, wall) => { const g = tower(), p = g.player; if (!wall) p.world = new World([]); let top = 0, long = 0, up = 0; run(g, wall ? 1500 : 300, (i) => { top = Math.max(top, p.pos.y); up = p.grounded ? 0 : up + 1; long = Math.max(long, up); return { look: V(0, 0, -1), y: back && i % (back * 2) < 12 ? away : 1, jumpPressed: i > 5 && i % every === 0 }; }); return { top, long }; };
