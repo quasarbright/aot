@@ -2,6 +2,7 @@
 // them, snow lying on whatever faces up, and icicles off whatever hangs.
 // The rules only know the joints, so this file can change freely.
 import { THREE, V, UP, clamp01, lerp, rng, dir } from '../math.js';
+import { TICK } from '../config.js';
 import { PARTS, EAT, restPose, solvePose } from '../giant.js';
 import { Skin, Body } from './body.js';
 import { ice, spotColor, Halos, SPOTS } from './look.js';
@@ -178,24 +179,25 @@ export class GiantArt {
     const i = id % LOOKS.length, m = cache[i] || (cache[i] = build(LOOKS[i])); this.scene = scene; this.model = m;
     this.material = ice(); this.body = new Body(m.geometry, this.material, BONES, m.bind); this.group = this.body.group; scene.add(this.group);
     const on = (g) => { const q = new THREE.Mesh(g, this.material); q.castShadow = q.receiveShadow = true; this.skull.add(q); return q; }; this.skull = this.body.attach('head', new THREE.Group(), m.bind.neck.clone().add(inHead(V()))); this.skull.scale.set(FACE.big, FACE.big * FACE.tall, FACE.big); // the jaw and eyes are built small, like the head
-    this.low = on(m.jaw.low); this.up = on(m.jaw.up); this.hole = on(m.jaw.hole); this.eyes = on(m.eyes); this.lids = on(m.lids); this.stump = this.body.attach('neck', new THREE.Mesh(stump(m.look.neck), this.material), m.bind.neck); this.stump.visible = false; this.roared = 9; this.cracks = []; this.lit = 1; this.shut = 0; this.bind = m.bind; this.halos = new Halos(); this.spots = SPOTS.map(() => 1); scene.add(this.halos.points); this.fingers = { L: { grip: 0, open: 0, curl: 0.4 }, R: { grip: 0, open: 0, curl: 0.4 } };
+    this.low = on(m.jaw.low); this.up = on(m.jaw.up); this.hole = on(m.jaw.hole); this.eyes = on(m.eyes); this.lids = on(m.lids); this.stump = this.body.attach('neck', new THREE.Mesh(stump(m.look.neck), this.material), m.bind.neck); this.stump.visible = false; this.stubs = Object.fromEntries(['L', 'R'].map((s) => { const q = this.body.attach('foreArm' + s, new THREE.Mesh(stump(m.look.fist * 0.68), this.material), m.bind['elbow' + s].clone().lerp(m.bind['wrist' + s], 0.97)); q.quaternion.setFromUnitVectors(UP, dir(m.bind['wrist' + s].clone().sub(m.bind['elbow' + s]))); q.visible = false; return [s, q]; })); this.roared = 9; this.lift = 0; this.cracks = []; this.lit = 1; this.shut = 0; this.bind = m.bind; this.halos = new Halos(); this.spots = SPOTS.map(() => 1); scene.add(this.halos.points); this.fingers = { L: { grip: 0, open: 0, curl: 0.4 }, R: { grip: 0, open: 0, curl: 0.4 } };
   }
 
   // Turns a hand and folds its fingers: open and spread as it reaches, shut round you when it has you.
-  hand(t, s, j) {
-    const m = this.bind['palm' + s], f = this.fingers[s], has = t.holding && t.holding.side === s, dropped = has && t.state === 'eat' && t.eatAt - t.t < EAT.drop, held = has && !dropped, reach = !held && t.reaching === s, hurt = t.injured[s] > 0 || t.dead, near = (n, to, k) => { f[n] += (to - f[n]) * k; }, let_ = this.sprung && this.sprung.s === s && this.sprung.left > 0, free = let_ || dropped; if (let_) { this.sprung.left -= 1 / 60; f.grip = 0; }
-    near('grip', held ? 1 : 0, held ? 0.22 : 0.15); f.shut = held ? t.t : dropped ? 9 : 0; near('open', free ? 1.5 : reach ? 1 : 0, free ? 0.6 : 0.2); near('curl', hurt ? 0.95 : t.state === 'clutch' ? 0.25 : 0.45, 0.12);
+  hand(t, s, j, dt, now) { // now: the giant's own clock, between steps
+    const m = this.bind['palm' + s], f = this.fingers[s], has = t.holding && t.holding.side === s, dropped = has && t.state === 'eat' && t.eatAt - t.t < EAT.drop, held = has && !dropped, out = held && !!t.holding.player.grabbed?.chop, reach = !held && t.reaching === s, hurt = t.injured[s] > 0 || t.dead, near = (n, to, k) => { f[n] += (to - f[n]) * (1 - (1 - k) ** (dt * 60)); }, let_ = this.sprung && this.sprung.s === s && this.sprung.left > 0, free = let_ || dropped || out; if (let_) { this.sprung.left -= dt; if (!out) f.grip = 0; } f.loose = out ? Math.min(1, (f.loose || 0) + dt / 0.14) : 0; // forced open, the hand stays under her and lies flat
+    near('grip', held ? 1 : 0, held ? 0.22 : 0.15); f.shut = held ? now : dropped ? 9 : 0; near('open', free ? 1.5 : reach ? 1 : 0, free ? 0.6 : 0.2); near('curl', hurt ? 0.95 : t.state === 'clutch' ? 0.25 : 0.45, 0.12);
     const H = this.body.bones['hand' + s].matrix, wrist = j['wrist' + s], q = new THREE.Quaternion().setFromRotationMatrix(H), one = V(1, 1, 1), size = V(1, 1, 1).multiplyScalar(1 - 0.16 * f.grip - 0.08 * Math.sin(Math.PI * clamp01((f.shut - 0.28) / 0.2))), row0 = dir(V(0, 0, -1).addScaledVector(m.d, m.d.z)), palm0 = m.out.clone().negate(), at = wrist.clone();
     if (f.grip > 0.01) { // the knuckles stand up in line with your body, so the fingers go round you
       const d = dir(j['fingers' + s].clone().sub(wrist).multiply(V(1, 0.25, 1))), row = dir(V(0, 1, 0).addScaledVector(d, -d.y)), side = row.clone().cross(d), palm = side.dot(palm0.clone().applyQuaternion(q)) < 0 && Math.abs(d.x) > 0.7 ? side : side, basis = (a, b, c) => new THREE.Matrix4().makeBasis(a, b, c);
       const flip = row0.clone().cross(m.d).dot(palm0) < 0 ? -1 : 1, to = new THREE.Quaternion().setFromRotationMatrix(basis(d, row, palm).multiply(basis(m.d, row0, palm0.clone().multiplyScalar(flip)).transpose())), p = palm0.clone().applyQuaternion(to);
       q.slerp(to, f.grip); const you = wrist.clone().lerp(j['fingers' + s], 0.6); at.lerp(you.addScaledVector(d, -0.5 * m.g).addScaledVector(p, -0.2 * m.g - 0.24), f.grip);
     }
-    if (held && this.heave > 0) { this.heave -= 0.07; at.add(V(Math.sin(this.heave * 19) * 0.16 * this.heave, 0.14 * this.heave, 0)); }
+    if (held) { this.heave = Math.max(0, (this.heave || 0) - 4.2 * dt); this.lift += (this.heave - this.lift) * (1 - Math.exp(-18 * dt)); at.y += 0.13 * this.lift; at.x += 0.05 * this.lift * Math.sin(now * 13); } // each tug swells and dies down, however fast they come
+    const gone = t.severed && t.severed[s]; f.whole = gone ? 0 : Math.min(1, (f.whole ?? 1) + dt / 0.9); this.stubs[s].visible = f.whole < 1; size.multiplyScalar(Math.max(1e-4, smooth(f.whole))); // cut off, then grown back out of the stump
     H.compose(at, q, size); // a little tighter as it squeezes, so your head and your boots both stick out
     const w0 = this.bind['wrist' + s], step = new THREE.Matrix4(), turn = new THREE.Quaternion(), aim = (a, spread) => m.d.clone().multiplyScalar(Math.cos(a)).addScaledVector(palm0, Math.sin(a)).addScaledVector(row0, spread).normalize();
     for (let i = 0; i < 4; i++) {
-      const A = `digit${s}${i}a`, B = `digit${s}${i}b`, thumb = i === 3, shut = held ? (1 - 0.32 * (this.force || 0) * (0.7 + 0.3 * Math.sin(t.t * 31 + i))) * smooth((f.shut - 0.03 - (thumb ? 3 : i) * 0.055) / 0.11) : clamp01(f.grip * 1.75 - (thumb ? 0.75 : i * 0.25)), a0 = dir(this.bind[B].clone().sub(this.bind[A])), b0 = dir(this.bind[B + 'End'].clone().sub(this.bind[B])), sp = (1 - i) * (0.06 + 0.3 * f.open);
+      const A = `digit${s}${i}a`, B = `digit${s}${i}b`, thumb = i === 3, shut = held ? (1 - f.loose) * (1 - 0.32 * (this.force || 0) * (0.7 + 0.3 * Math.sin(now * 31 + i))) * smooth((f.shut - 0.03 - (thumb ? 3 : i) * 0.055) / 0.11) : clamp01(f.grip * 1.75 - (thumb ? 0.75 : i * 0.25)), a0 = dir(this.bind[B].clone().sub(this.bind[A])), b0 = dir(this.bind[B + 'End'].clone().sub(this.bind[B])), sp = (1 - i) * (0.06 + 0.3 * f.open);
       const c = lerp(lerp(f.curl, -0.22, f.open), 1.25, shut), e = lerp(lerp(f.curl * 1.9, 0.25, f.open), 2.75, shut);
       const a1 = thumb ? dir(aim(lerp(0.5, 1.45, shut), lerp(lerp(0.9, 1.7, f.open), 0.12, shut))) : aim(c, sp), b1 = thumb ? dir(aim(lerp(0.6, 0.55, shut), lerp(lerp(0.5, 1.3, f.open), 0.05, shut))) : aim(e, sp * 0.7);
       const M = this.body.bones[A].matrix.copy(H).multiply(step.compose(this.bind[A].clone().sub(w0), turn.setFromUnitVectors(a0, a1), one)), mid = this.bind[A].clone().sub(w0).add(this.bind[B].clone().sub(this.bind[A]).applyQuaternion(turn));
@@ -203,7 +205,7 @@ export class GiantArt {
     }
   }
   // Jaw wide, chest up, head back. Never when it is dying: that is silent.
-  roar() { this.roared = 0; }
+  roar(quiet = false) { this.roared = 0; this.hush = quiet; } // quiet: hardly any breath, so you can see its face
   // You heaved at its fingers.
   tug() { this.heave = 1; }
   // A crack that runs out from a joint. Slots: 0 the neck, 1 the eyes, 2 the leg, 3 and 4 the hands.
@@ -219,6 +221,15 @@ export class GiantArt {
     this.group.updateMatrixWorld(true); const M = this.model, list = (M.slabs || (M.slabs = slabs(M))).filter((s) => !(this.headless && s.bone === 'head')), bones = this.body.mesh.skeleton;
     return list.map((s) => { const i = BONES.findIndex(([n]) => n === s.bone), matrix = this.group.matrixWorld.clone().multiply(this.body.bones[s.bone].matrix).multiply(bones.boneInverses[i]); return { bone: s.bone, geometry: s.geometry, material: this.material, matrix, center: s.center.clone().applyMatrix4(matrix), r: s.r }; });
   }
+  // The hand as it is right now, as a piece of its own to throw. The rules take it off, and then it isn't drawn here until it grows back.
+  handOff(s) {
+    this.group.updateMatrixWorld(true); const mesh = this.body.mesh, g = mesh.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, mine = new RegExp(`^(hand${s}|digit${s})`), out = { position: [], color: [] }, v = V(); mesh.skeleton.update();
+    for (let i = 0; i < si.count; i += 3) { let k = 0; for (let n = i; n < i + 3; n++) if (mine.test(BONES[sw.getX(n) >= sw.getY(n) ? si.getX(n) : si.getY(n)][0])) k++; if (k < 3) continue; for (let n = i; n < i + 3; n++) { mesh.applyBoneTransform(n, v.fromBufferAttribute(g.attributes.position, n)); v.applyMatrix4(mesh.matrixWorld); out.position.push(v.x, v.y, v.z); out.color.push(g.attributes.color.getX(n), g.attributes.color.getY(n), g.attributes.color.getZ(n)); } }
+    const geometry = new THREE.BufferGeometry(); for (const n in out) geometry.setAttribute(n, new THREE.Float32BufferAttribute(out[n], 3)); geometry.computeVertexNormals(); geometry.computeBoundingSphere(); const { center, radius } = geometry.boundingSphere;
+    return { bone: 'hand' + s, geometry, material: this.material, matrix: new THREE.Matrix4(), center: center.clone(), r: radius * 0.6 };
+  }
+  // Where a hand was, and which way is out of the stump.
+  stubAt(s) { const w = this.bind['wrist' + s], a = this.on('foreArm' + s, w); return { at: a, way: dir(a.clone().sub(this.on('foreArm' + s, this.bind['elbow' + s]))) }; }
   // It has swallowed you: the mouth shuts, a lump goes down the throat, and its head comes back down.
   swallow() { this.gulp = 0; }
   // Where you go in.
@@ -236,14 +247,14 @@ export class GiantArt {
     if (this.gulp >= 0) { this.gulp += dt; if (this.gulp > 2) this.gulp = -1; } const g = this.gulp >= 0 ? this.gulp : 9; nod += 0.45 * clamp01((0.75 - g) / 0.3) - 0.16 * clamp01((1.3 - g) / 0.3) * clamp01((g - 0.7) / 0.2);
     if (t.holding && t.state === 'eat') nod += 0.32 * clamp01((EAT.raise - (t.eatAt - t.t)) / 0.4); // head back, mouth up
     if (t.holding && t.eatAt - t.t > EAT.raise) { const s = t.holding.side, to = j['hand' + s] || j['fingers' + s], d = to.clone().sub(j.neck), near = clamp01((d.length() - 1.6) / 1.4); yaw = Math.max(-0.7, Math.min(0.7, Math.atan2(-d.x, -d.z) - p.twist - p.headYaw)) * near * 0.8; nod -= near * 0.22; } // looks at what it caught
-    this.gaze = (this.gaze || 0) + (yaw - (this.gaze || 0)) * 0.15; this.nod = (this.nod || 0) + (nod - (this.nod || 0)) * 0.4;
+    this.gaze = (this.gaze || 0) + (yaw - (this.gaze || 0)) * (1 - 0.85 ** (dt * 60)); this.nod = (this.nod || 0) + (nod - (this.nod || 0)) * (1 - (t.holding ? 0.88 : 0.6) ** (dt * 60));
     const face = p.twist + p.headYaw + this.gaze, tip = (n) => { if (j[n]) j[n].sub(j.neck).applyAxisAngle(V(Math.cos(face), 0, -Math.sin(face)), this.nod).add(j.neck); }; tip('headTop'); this.face = V(-Math.sin(face), 0.1 + this.nod * 0.6, -Math.cos(face));
     if (roar) for (const n of ['chest', 'shoulderL', 'shoulderR']) j[n].y += 0.16 * roar;
     this.body.pose(j, { pelvis: p.twist * 0.4, chest: p.twist, neck: p.twist + p.headYaw * 0.4 + this.gaze * 0.5, head: face }); if (this.headless) this.body.bones.head.matrix.scale(NONE); const gape = g < 2 ? Math.max(0, 1 - g / 0.13) * 1.5 : Math.max(p.jaw * (t.state === 'eat' ? 1 + 0.5 * clamp01((EAT.raise - (t.eatAt - t.t)) / 0.4) : 1), roar); this.lumpAt(g); this.roaring = roar;
-    for (const s of ['L', 'R']) this.hand(t, s, j);
+    for (const s of ['L', 'R']) this.hand(t, s, j, dt, t.t - (1 - alpha) * TICK);
     this.low.rotation.x = -0.42 * gape; this.low.position.y = -0.4 * this.model.look.head[1] * gape; // hinged at the back
     this.hole.position.y = 0.3 - 0.5 * gape; this.hole.scale.y = 0.26 + 0.5 * gape;
-    this.shut += ((t.blind > 0 ? clamp01(t.blind / 0.5) : 0) - this.shut) * 0.3; // frost shuts over cut eyes, and thaws as sight comes back
+    this.shut += ((t.blind > 0 ? clamp01(t.blind / 0.5) : 0) - this.shut) * (1 - 0.7 ** (dt * 60)); // frost shuts over cut eyes, and thaws as sight comes back
     this.lids.visible = this.shut > 0.5; this.eyes.visible = !this.lids.visible;
     if (t.dead) { // the light flickers out as the crack runs through it
       const k = clamp01((t.deadFor - 0.5) / 0.6); this.lit = (1 - k) * (k > 0 && k < 1 ? 0.55 + 0.45 * Math.sin(t.deadFor * 70) : 1); this.material.userData.frost.value = clamp01((t.deadFor - 0.8) / 2) * 0.12;

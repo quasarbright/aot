@@ -56,6 +56,8 @@ function deep(R, c, rods, curl, o = joints(R, c, curl, T)) {
 }
 export const depth = (R, c, rods, curl = 0) => ({ ...deep(R, c, rods, curl) });
 
+// How far an arm is from the kind of reach that was asked for, and one of each kind to start from.
+const wrong = (g, zone) => (zone > 0 ? 4 * Math.max(0, 0.75 - g[0]) + 4 * Math.max(0, 1.1 - g[2]) : zone < 0 ? 3 * Math.max(0, g[0] + 0.1) : 0), SEED = { 1: [55 * D, 30 * D, 145 * D, 125 * D], '-1': [-50 * D, 45 * D, -95 * D, 90 * D] };
 // The most natural way to put the wrist at `to`, starting from the angles `was`.
 // `zone`: 1 to come over the shoulder, -1 to come under it, 0 for whichever is easier. `at`: which way round its elbow was last time, to look near there first.
 export function solve(R, to, was, rods = [], curl = 0, zone = 0, at = null) {
@@ -69,11 +71,15 @@ export function solve(R, to, was, rods = [], curl = 0, zone = 0, at = null) {
       if (!angles(c, u.set(ex / R.upper, ey / R.upper, ez / R.upper), f.set((d.x * l - ex) / R.fore, (d.y * l - ey) / R.fore, (d.z * l - ez) / R.fore))) return;
       for (let i = 0; i < N; i++) g[i] = c[i]; limit(g); let over = 0; for (let i = 0; i < N; i++) over += Math.abs(g[i] - c[i]);
       const o = joints(R, g, curl, J), hit = deep(R, g, rods, curl, o), dx = o[6] - to.x, dy = o[7] - to.y, dz = o[8] - to.z;
-      const cost = 0.7 * Math.sqrt(dx * dx + dy * dy + dz * dz) + 1.5 * over + 5 * hit.sum + 0.22 * ey / R.upper + 0.1 * Math.abs(g[2]) + 0.12 * turnTo(was, g) + (zone > 0 ? 4 * Math.max(0, 0.75 - g[0]) + 4 * Math.max(0, 1.1 - g[2]) : zone < 0 ? 3 * Math.max(0, g[0] + 0.1) : 0); if (!best || cost < best.cost) best = { cost, c: [...g], w };
+      const cost = 0.7 * Math.sqrt(dx * dx + dy * dy + dz * dz) + 1.5 * over + 5 * hit.sum + 0.22 * ey / R.upper + 0.1 * Math.abs(g[2]) + 0.12 * turnTo(was, g) + wrong(g, zone); if (!best || cost < best.cost) best = { cost, c: [...g], w };
     };
     if (w0 !== null && w0 !== undefined) tryAt(w0); if (!best) for (let i = 0; i < 20; i++) tryAt(i * Math.PI / 10); if (!best) return { c: [...was], miss: 9, w: null };
     for (let step = Math.PI / 20; step > 0.02; step /= 2) { const w = best.w; tryAt(w - step); tryAt(w + step); }
     const o = joints(R, best.c, 0, J); sh.set(o[0], o[1], o[2]);
+  }
+  if (zone) for (const from of [was, SEED[zone]]) { // a spot it can't quite touch has no elbow that fits, so also start from a natural reach and lean toward it as far as the joints go
+    for (let i = 0; i < N; i++) g[i] = from[i]; stay(R, g, to, 9, 8); free(R, g, rods, curl, 4); const o = joints(R, g, curl, J), hit = deep(R, g, rods, curl, o), dx = o[6] - to.x, dy = o[7] - to.y, dz = o[8] - to.z;
+    const cost = 0.7 * Math.sqrt(dx * dx + dy * dy + dz * dz) + 5 * hit.sum + 0.22 * (o[4] - o[1]) / R.upper + 0.1 * Math.abs(g[2]) + 0.12 * turnTo(was, g) + wrong(g, zone); if (cost < best.cost) best = { cost, c: [...g], w: null };
   }
   free(R, best.c, rods, curl, 6); const o = joints(R, best.c, 0, J); return { c: best.c, w: best.w, cost: best.cost, miss: Math.sqrt((o[6] - to.x) ** 2 + (o[7] - to.y) ** 2 + (o[8] - to.z) ** 2) };
 }
@@ -96,9 +102,9 @@ export function free(R, c, rods, curl = 0, tries = 4) {
 }
 
 // Turns an arm just enough to leave its wrist where it was when the body moved under it. Changes `c`.
-export function stay(R, c, to, most = 0.5) {
+export function stay(R, c, to, most = 0.5, tries = 4) {
   const was = [...c], o = [0, 0, 0, 0], M = [];
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < tries; i++) {
     joints(R, c, 0, J); const x = J[6], y = J[7], z = J[8], ex = to.x - x, ey = to.y - y, ez = to.z - z; if (ex * ex + ey * ey + ez * ez < 1e-4) break;
     for (let k = 0; k < N; k++) { for (let n = 0; n < N; n++) o[n] = c[n]; o[k] += 0.01; joints(R, o, 0, J); M[k] = [(J[6] - x) * 100, (J[7] - y) * 100, (J[8] - z) * 100]; }
     const A = (i, j) => M.reduce((s, m) => s + m[i] * m[j], i === j ? 0.6 : 0), a = A(0, 0), b = A(0, 1), d = A(0, 2), e = A(1, 1), f = A(1, 2), g = A(2, 2), p = e * g - f * f, q = d * f - b * g, r = b * f - d * e, det = a * p + b * q + d * r;

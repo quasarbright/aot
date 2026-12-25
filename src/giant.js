@@ -374,7 +374,7 @@ export class Giant {
       const gone = !player || player.dead || player.grabbed, late = a.kind === 'back' ? this.backAt > 0.52 : this.t > GIANT.kickWindup - 0.12;
       if (!gone && !late) { a.aim.lerp(this.in(player.pos), 0.35); a.spot = this.out(a.aim); } else if (a.spot) a.aim.copy(this.in(a.spot));
       if (a.kind === 'back') { // up by the neck or lower down: if you drop from one to the other it has to bring its arm round and start again
-        const line = this.local['shoulder' + a.side].y - 0.1, over = a.over === undefined ? a.aim.y > line : a.aim.y > line + (a.over ? -0.5 : 0.5); if (a.over !== undefined && over !== a.over && !late) this.t = Math.min(this.t, GIANT.back * 0.12); if (a.over === undefined || !late) a.over = over;
+        const line = this.local['shoulder' + a.side].y - 0.9, over = a.over === undefined ? a.aim.y > line : a.aim.y > line + (a.over ? -0.5 : 0.5); if (a.over !== undefined && over !== a.over && !late) this.t = Math.min(this.t, GIANT.back * 0.12); if (a.over === undefined || !late) a.over = over;
       }
       if (a.kind === 'back' && !gone && !late && this.joints.chest.distanceTo(player.pos) > 11) { this.clock.attack = 0.5; this.settle(); return; } // you got away in time
       if (a.kind === 'back' ? this.backAt >= 1 : this.t > GIANT.kickEnd + 0.55) { this.clock.attack = GIANT.attackCooldown; this.settle(); } return;
@@ -496,7 +496,7 @@ export class Giant {
       q.headYaw = behind ? -x * lerp(0.5, a.over ? 0.8 : 1.15, soft(u / 0.2)) : clamp(Math.atan2(-aim.x, -aim.z), -1.1, 1.1); q.headRoll = behind ? x * (a.over ? -0.2 : 0.16) * on : 0; q.headPitch = clamp((aim.y - 13) * -0.06, -0.2, 0.4);
       q.pelvisY -= (low * 3 + 0.35) * on; q.pelvisX = x * 0.3 * on; q.pitch = lerp(q.pitch, a.over ? 0.16 : low * 0.25 - 0.04, on); q.twist = lerp(q.twist, behind ? -x * (a.over ? 0.35 : 0.8) : clamp(-Math.atan2(aim.x, Math.abs(aim.z) + 1) * 0.3, -0.5, 0.5), on); q.roll += x * (a.over ? -0.05 : 0.1) * on;
       if (behind && !a.over) { q['hand' + o].lerp(V(-x * 2.8, 9, -2.6), on); q['foot' + s].z += 0.9 * on; } // the other arm comes forward as it twists
-      if (u < GIANT.backGrab[1] + 0.02) { const spot = aim.clone(), back = this.local.neckSpot; if (behind) { spot.z = a.over ? clamp(spot.z, back.z + 0.4, back.z + 0.9) : Math.max(spot.z, 1.5); if (a.over) spot.x = clamp(spot.x * x, -0.7, 1.6) * x; spot.y = a.over ? Math.max(spot.y, back.y - 0.4) : Math.min(spot.y, back.y - 3); } q['hand' + s] = spot; handRate[s] = lerp(0.045, 0.3, soft((u - 0.02) / 0.6)); this.zone = { side: s, up: behind ? (a.over ? 1 : -1) : 0 }; q.curl = lerp(-0.2, 0.9, soft((u - 0.58) / 0.14)); } else handRate[s] = 0.06;
+      if (u < GIANT.backGrab[1] + 0.02) { const spot = aim.clone(), back = this.local.neckSpot; if (behind) { spot.z = a.over ? clamp(spot.z, back.z + 0.4, back.z + 1.7) : Math.max(spot.z, 1.5); if (a.over) spot.x = clamp(spot.x * x, -0.7, 1.6) * x; spot.y = a.over ? Math.max(spot.y + 0.2, back.y - 1.2) : Math.min(spot.y, back.y - 3); } q['hand' + s] = spot; handRate[s] = lerp(0.045, 0.3, soft((u - 0.02) / 0.6)); this.zone = { side: s, up: behind ? (a.over ? 1 : -1) : 0 }; q.curl = lerp(-0.2, 0.9, soft((u - 0.58) / 0.14)); } else handRate[s] = 0.06;
       return;
     }
     // Hands: draw back where you can see it, sweep through where you'll be, then return.
