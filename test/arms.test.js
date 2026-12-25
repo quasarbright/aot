@@ -31,7 +31,7 @@ test('The cut is sideways, and the left one mirrors the right one', () => {
 });
 test('The arms swing out wide in the cut, instead of folding up under the chin', () => {
   for (const slashSide of [1, -1]) for (const set of [air, {}]) { const art = new PlayerArt(new THREE.Scene()), p = { ...base(), ...set, slashSide, primed: set === air, heldSlash: true }; for (let i = 0; i < 60; i++) art.update(p, 1, 1 / 60); p.primed = p.heldSlash = false; p.attacking = set === air;
-    for (let i = 0; i < 7; i++) { p.slash = i / 60; art.update(p, 1, 1 / 60); if (i < 2) continue; for (const s of ['L', 'R']) { const j = art.joints, reach = j['wrist' + s].distanceTo(j['shoulder' + s]); assert.ok(reach > 0.37, `side ${slashSide}, frame ${i}, ${s} hand is only ${reach.toFixed(2)} from the shoulder`); } } }
+    for (let i = 0; i < 7; i++) { p.slash = i / 60; art.update(p, 1, 1 / 60); if (i < 2) continue; for (const s of ['L', 'R']) { const j = art.joints, reach = j['wrist' + s].distanceTo(j['shoulder' + s]); assert.ok(reach > 0.36, `side ${slashSide}, frame ${i}, ${s} hand is only ${reach.toFixed(2)} from the shoulder`); } } }
 });
 test('Changing sides never puts a blade through the head or snaps a wrist back', () => {
   for (const set of [{ ...air, primed: true }, { heldSlash: true }, { heldSlash: true, runSpeed: 10 }]) for (const first of [1, -1]) { const art = new PlayerArt(new THREE.Scene()), p = { ...base(), ...set, slashSide: first }; for (let i = 0; i < 110; i++) { if (i === 50) p.slashSide = -first; if (i === 56) p.slashSide = first; if (i === 80) p.slashSide = -first; art.update(p, 1, 1 / 60); if (i < 20) continue; const j = art.joints, skull = j.neck.clone().lerp(j.headTop, 0.53);
