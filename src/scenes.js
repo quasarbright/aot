@@ -22,7 +22,7 @@ function start(g, chase, id) {
 }
 function drill(g, id) {
   const n = g.drill = (g.drill || 0) + 1; if (n > 210) start(g, null, id); const w = plain(g), jump = { wallside: 38, wallup: 34, wallflip: 34 }[id], look = id === 'wallside' || id === 'knees' ? w.along : w.out.clone().negate();
-  return { y: id === 'wallflip' && n >= jump ? -1 : 1, x: 0, look: look.clone(), reelPressed: n === jump, reel: n >= jump && n < jump + 4 };
+  return { y: id === 'wallflip' && n >= jump ? -1 : 1, x: 0, look: look.clone(), jumpPressed: n === jump };
 }
 
 export const SCENES = [

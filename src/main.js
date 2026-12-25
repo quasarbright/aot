@@ -5,7 +5,8 @@ import { buildCity } from './city.js';
 import { Game } from './game.js';
 import { View } from './render.js';
 import { ChaseCamera } from './camera.js';
-import { Input, CONTROLS } from './input.js';
+import { Input, controls } from './input.js';
+import { onKeys } from './keys.js';
 import { Sound, quietFall } from './sound.js';
 import { Hud, clock } from './hud.js';
 import { Clock, LONGEST } from './clock.js';
@@ -16,7 +17,8 @@ for (const h of document.querySelectorAll('.gamename:empty')) h.textContent = do
 
 const $ = (id) => document.getElementById(id), canvas = $('view'), params = new URLSearchParams(location.search), scene = SCENES.find((s) => s.id === params.get('scene')), dev = params.has('dev') || !!scene;
 const store = { get(k, d) { try { const v = localStorage.getItem('aot.' + k); return v === null ? d : +v; } catch { return d; } }, set(k, v) { if (scene) return; try { localStorage.setItem('aot.' + k, v); } catch { /* private mode */ } } };
-for (const list of document.querySelectorAll('.keys')) for (const c of CONTROLS) { const d = document.createElement('div'), k = document.createElement('dt'), t = document.createElement('dd'); c.keys.forEach((n, i) => { if (i) k.append(' '); const b = document.createElement('kbd'); b.textContent = n; k.append(b); }); t.textContent = c.does; d.append(k, t); list.append(d); }
+const listKeys = () => { for (const list of document.querySelectorAll('.keys')) { list.textContent = ''; for (const c of controls()) { const d = document.createElement('div'), k = document.createElement('dt'), t = document.createElement('dd'); c.keys.forEach((n, i) => { if (i) k.append(' '); const b = document.createElement('kbd'); b.textContent = n; k.append(b); }); t.textContent = c.does; d.append(k, t); list.append(d); } } };
+listKeys(); onKeys(listKeys);
 
 let stale = new Set(); // keys held since before this menu opened, which must not press its buttons
 const steps = new Clock();
@@ -47,7 +49,7 @@ function boot() {
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && screen === 'play' && !input.drag) pause(); });
   addEventListener('blur', () => { if (screen === 'play') pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') pause(); });
   $('reload').onclick = () => location.reload();
-  // Space is also the gas key, so for a moment after dying it doesn't press the buttons.
+  // Space is also the jump key, so for a moment after dying it doesn't press the buttons.
   addEventListener('keydown', (e) => { if (screen === 'over' && performance.now() - overAt < 1500 && !['Tab', 'F5'].includes(e.code) && !e.metaKey && !e.ctrlKey) { e.preventDefault(); stale.add(e.code); } }, true);
   for (const type of ['keydown', 'keyup']) addEventListener(type, (e) => { if (screen === 'play' || !stale.has(e.code)) return; e.preventDefault(); e.stopPropagation(); if (type === 'keyup') stale.delete(e.code); }, true);
   // Chrome may refuse to take the mouse back without a click. Then it just stays paused.
@@ -98,7 +100,7 @@ function finish() {
   const best = bestBefore; keepBest(); $('endBest').textContent = Math.max(best, game.score).toLocaleString('en-US'); $('newBest').hidden = !(game.score > best && game.score > 0); show('over'); if (document.pointerLockElement) document.exitPointerLock();
 }
 
-const quiet = { x: 0, y: 0, reel: false, reelPressed: false, hooks: [false, false], split: false, vertical: 0, taps: [], slash: false };
+const quiet = { x: 0, y: 0, stop: false, reel: true, jumpPressed: false, hooks: [false, false], vertical: 0, taps: [], slash: false };
 const calm = () => !!settings.calm;
 function happened(e) {
   const p = game.player; view.react(e, game); sound.play(e, p); hud.react(e, game);

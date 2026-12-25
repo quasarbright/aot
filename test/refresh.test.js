@@ -9,7 +9,8 @@ import { rng } from '../src/math.js';
 
 const heard = {}; globalThis.addEventListener = (type, f) => (heard[type] ||= []).push(f); globalThis.document ??= {};
 const { Input } = await import('../src/input.js');
-const send = (type, t, o) => { for (const f of heard[type]) f({ timeStamp: t * 1000, preventDefault() {}, ...o }); };
+let mask = 0; const send = (type, t, o) => { if (o.button !== undefined) { const bit = [1, 4, 2][o.button]; mask = type === 'mousedown' ? mask | bit : mask & ~bit; o = { buttons: mask, ...o }; }
+  for (const f of heard[type]) f({ timeStamp: t * 1000, preventDefault() {}, ...o }); };
 const key = (t, code, on) => [t, on ? 'keydown' : 'keyup', { code }], mouse = (t, button, on) => [t, on ? 'mousedown' : 'mouseup', { button }];
 // Eight seconds: run, hook, gas, steer, a double tap, a turn of the mouse, and a slash through a neck.
 const script = () => {
