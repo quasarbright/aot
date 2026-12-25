@@ -54,7 +54,7 @@ function byWall(g, c, { off, up, back = 0, on = 0, into = 0, rise = 0, turn = 1 
 }
 const inward = (g) => plain(g).out.clone().negate();
 // Reeled right up to a hook and left hanging there. `spot(g)` is where the hook bites and which way that wall faces.
-const PLAIN = (g) => { const w = plain(g); return [w.foot.clone().setY(14), w.out]; };
+const PLAIN = (g) => { const w = g.city.sunny ??= plainWall(g.city, 6, 13, [V(-1, 0, 0)]); return [w.foot.clone().addScaledVector(w.along, 2.6).setY(11.6), w.out]; }; // in the sun, between two shields
 const bracing = (id, name, spot, slash = () => false) => ({ id, name, group: 'Walls', time: 4, on: 'hero', cam: [1.7, 0.05, 4], shows: ['perch'], set(g, c) { const [at, out] = spot(g); hero(g, c, at.clone().addScaledVector(out, 7).add(V(0, -2, 0)), out.clone().negate(), out.clone().multiplyScalar(-4).setY(5)); },
   act(g) { const p = g.player, [to, out] = spot(g); if (at(g, 0.1)) { Object.assign(p.hooks[0], { state: 'flying', titan: null, target: to.clone(), normal: out.clone(), length: 0 }); p.emit('fire', { side: 0 }); } return keys(out.clone().negate(), { hooks: [g.time > 0.08], pull: true, slash: slash(g.time) }); } });
 
@@ -107,9 +107,9 @@ export const MOVES = [
   { id: 'wallreel', name: 'Pulled to a wall, then running up it', group: 'Walls', time: 3, on: 'hero', cam: [1.6, -0.2, 5], shows: ['climb', 'hook'], events: ['attach', 'wallrun'], set(g, c) { byWall(g, c, { off: 13, up: 3, into: 6, rise: 5 }); }, act: (g) => keys(dir(inward(g).setY(0.55)), { y: 1, hooks: [g.time > 0.1], pull: true }) },
   { id: 'wallthump', name: 'Flying straight into a wall', group: 'Walls', time: 2.6, on: 'hero', cam: [1.5, 0, 5], shows: ['thump'], events: ['land'], set(g, c) { byWall(g, c, { off: 9, up: 7, into: 30, rise: 5 }); }, act: (g) => keys(inward(g)) },
   bracing('perch-edge', 'Hanging by a corner, one foot on the wall', () => [V(13.2, 14, 68.3), V(-1, 0, 0)]),
-  bracing('perch-beam', 'Hanging from a beam, legs in the air', () => [V(3, 31, 70.9), V(0, 0, 1)]),
+  bracing('perch-beam', 'Hanging from a beam, legs in the air', () => [V(-2.5, 31, 70.9), V(0, 0, 1)]),
   bracing('perch-slice', 'Hanging on a wall and slicing with the free hand', PLAIN, (t) => between(t, 1.4, 2.3)),
-  { id: 'perch', name: 'Hanging still on a wall', group: 'Walls', time: 4.5, on: 'hero', cam: [1.7, -0.4, 5], shows: ['perch'], events: ['attach'], set(g, c) { byWall(g, c, { off: 7, up: 12, into: 4, rise: 5 }); }, act: (g) => keys(dir(inward(g).setY(0.3)), { hooks: [true], pull: g.time < 3 }) },
+  bracing('perch', 'Hanging still on a wall', PLAIN),
 
   // --- slices -----------------------------------------------------------------------------------
   swing('ready-right', 'Ready to slice, from the right', 1, ['ready-right'], (t) => t > 0.4), swing('ready-left', 'Ready to slice, from the left', -1, ['ready-left'], (t) => t > 0.4),
