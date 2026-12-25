@@ -71,3 +71,19 @@ test('You can cut a neck beside a wall while reeling along it', () => {
   let held = true; const log = run(g, 60, () => { const d = p.pos.distanceTo(t.point('nape')); held = held && d > 4; return { y: 1, reel: true, hooks: [true, false], slash: held, look: w.along.clone().addScaledVector(into, 0.1).normalize() }; });
   assert.ok(has(log, 'kill'), log.map((e) => e.type + (e.why || '')).join(' '));
 });
+test('Reeling into the foot of a wall carries you up it too', () => {
+  const g = fresh(w.foot.clone().addScaledVector(w.out, 14).setY(1.8)), p = g.player, at = w.foot.clone().setY(1.4); p.vel.copy(into).multiplyScalar(30); let slowest = 99, top = 0;
+  const log = run(g, 60, (i) => { if (i < 45) slowest = Math.min(slowest, p.speed); top = Math.max(top, p.pos.y); return { y: 1, look: at.clone().sub(p.pos).normalize(), hooks: [true, false], reel: i > 2, reelPressed: i === 3 }; });
+  assert.ok(has(log, 'wallrun')); assert.ok(slowest > 6, `${slowest.toFixed(1)} m/s`); assert.ok(top > 8, `${top.toFixed(1)} m`);
+});
+test('After a climb, a held hook button does not fire back down the wall', () => {
+  const { p } = reelInto(0, 0, true), low = w.foot.clone().setY(3), log = run(g2(p), 90, () => ({ y: 1, reel: true, hooks: [true, true], look: low.clone().sub(p.pos).normalize() })); assert.ok(has(log, 'wallend')); assert.ok(!has(log, 'fire'));
+});
+test('Reeling into something small on a roof takes you over it with speed left', () => {
+  let tried = 0; const kept = [];
+  for (const c of city.world.convexes.filter((c) => c.kind === 'vent')) for (const d of [V(1, 0, 0), V(0, 0, 1)]) {
+    const at = V(c.x, c.y1 - 0.5, c.z), from = at.clone().addScaledVector(d, -16); if (tried > 40 || !city.world.raycast(from, d, 16)?.convex || city.world.raycast(from, d, 16).convex !== c) continue;
+    tried++; const g = fresh(from), p = g.player; p.vel.copy(d).multiplyScalar(30); let slowest = 99; run(g, 40, (i) => { if (i > 3) slowest = Math.min(slowest, p.speed); return { y: 1, look: at.clone().sub(p.pos).normalize(), hooks: [i < 28, false], reel: i > 2, reelPressed: i === 3 }; }); kept.push(slowest);
+  }
+  kept.sort((a, b) => a - b); assert.ok(tried > 5, `${tried} tries`); assert.ok(kept[kept.length >> 1] > 9, kept.map((k) => k.toFixed(0)).join(' '));
+});

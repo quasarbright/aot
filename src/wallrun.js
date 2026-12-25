@@ -8,7 +8,7 @@ const steep = (hit) => hit && Math.abs(hit.normal.y) < 0.3;
 function wish(p) { const l = dir(flat(p.input.look)), d = l.clone().multiplyScalar(p.input.y).addScaledVector(rightOf(l), p.input.x); return d.lengthSq() ? dir(d) : null; }
 // Reeling in on a cable that ends at this wall or beyond it.
 const towed = (p) => p.hooked && p.input.reel;
-const free = (p) => !p.grounded && !p.perched && !p.burst && p.height > R.minHeight;
+const free = (p) => !p.grounded && !p.perched && !p.burst && (p.height > R.minHeight || towed(p));
 
 // The wall you're flying into or skimming, if you're holding a key that way.
 function touch(p) {
@@ -22,6 +22,14 @@ function touch(p) {
   }
   return null;
 }
+// Reeling low over a roof, your feet clear a ridge or a chimney top instead of catching on it.
+function stepOver(p) {
+  const v = flat(p.vel), s = v.length(), want = wish(p); if (!towed(p) || !want || s < R.start || want.dot(v) <= 0) return;
+  const go = dir(v), reach = 0.4 + s * TICK, at = (y) => V(p.pos.x, p.pos.y + y, p.pos.z), foot = [-0.95, -0.7].map((y) => p.world.raycast(at(y), go, reach, OBSTACLE)).find(steep); if (!foot || p.world.raycast(at(-0.3), go, reach + 0.3, OBSTACLE)) return;
+  // The highest thing under the width of your body, since a roof's ridge can peak beside you.
+  const over = at(-0.05).addScaledVector(go, foot.dist + 0.1), tops = [-0.35, 0, 0.35].map((x) => { const o = over.clone().addScaledVector(rightOf(go), x), h = p.world.raycast(o, UP.clone().negate(), 1.1, OBSTACLE); return h ? o.y - h.dist : -Infinity; }), lift = Math.max(...tops) + 1.08 - p.pos.y;
+  if (lift > 0 && lift < 0.9 && !p.world.raycast(at(0.6), UP, lift, OBSTACLE)) { p.pos.y += lift; p.vel.y = Math.max(p.vel.y, 1); }
+}
 // One tick of it. Returns true while you're on the wall.
 export function tickWallRun(p) {
   const { input } = p;
@@ -34,7 +42,7 @@ export function tickWallRun(p) {
   if (!w && p.leftWall && !p.grounded) { if (p.time - p.leftWall.at > R.grace) p.leftWall = null; else if (input.reelPressed && !p.hooked) { jumpOff(p, p.leftWall); return false; } }
   if (!free(p) || p.kick && p.kick.t < 0.2 || p.flip) { if (w) leave(p); return false; }
   if (!w) {
-    const t = touch(p); if (!t) return false;
+    stepOver(p); const t = touch(p); if (!t) return false;
     const v = flat(p.vel), into = Math.max(0, -v.dot(t.n)), along = v.clone().addScaledVector(t.n, -v.dot(t.n)), a = along.length(), up = into > a * R.steep && wish(p).dot(t.n) < -0.5;
     const same = p.wallUsed && p.wallUsed.n.dot(t.n) > 0.9 ? p.wallUsed : null;
     if (up) {
@@ -48,7 +56,7 @@ export function tickWallRun(p) {
       p.vel.copy(dir(along)).multiplyScalar(Math.min(v.length() * R.keep, 55)).setY(clamp(p.vel.y * 0.5, -1, 4) + R.pop);
     }
     const heading = up ? t.n.clone().negate() : dir(along);
-    w = p.wallRun = { kind: up ? 'up' : 'side', n: t.n, t: 0, tired: !up && same ? same.t : 0, stride: 0, heading, side: Math.sign(rightOf(heading).dot(t.n)) * -1 || 1 }; // side 1: the wall is on your right
+    w = p.wallRun = { kind: up ? 'up' : 'side', n: t.n, into, t: 0, tired: !up && same ? same.t : 0, stride: 0, heading, side: Math.sign(rightOf(heading).dot(t.n)) * -1 || 1 }; // side 1: the wall is on your right
     p.emit('wallrun', { kind: w.kind });
   }
   const tow = towed(p) ? p.hookDirection() : null, pull = tow ? Math.max(0, tow.dot(w.kind === 'up' ? UP : w.heading)) * R.tow : 0; // the cable helps while it's ahead of you, and never drags you back
@@ -56,7 +64,7 @@ export function tickWallRun(p) {
   // Still there, still wanted?
   const chest = V(p.pos.x, p.pos.y - 0.4, p.pos.z), hit = p.world.raycast(chest, w.n.clone().negate(), R.reach + (w.t < 0.2 ? 2 : 0.5), OBSTACLE), want = wish(p);
   if (!steep(hit)) {
-    if (w.kind === 'up' && p.vel.y > 0) { p.vel.y = Math.max(p.vel.y, R.vault); p.vel.addScaledVector(w.n, -R.vault * 0.8); } // over the top and onto the roof
+    if (w.kind === 'up' && p.vel.y > 0) { p.vel.y = Math.max(p.vel.y, R.vault); p.vel.addScaledVector(w.n, -Math.max(R.vault * 0.8, w.into * (0.85 - w.t))); } // over the top and onto the roof
     leave(p, w.kind === 'up'); return false;
   }
   const n = dir(flat(hit.normal)); if (!want || want.dot(n) > R.away) { leave(p); return false; }
@@ -74,7 +82,7 @@ export function tickWallRun(p) {
 }
 // The cables you've already run past.
 const passed = (p, w) => [0, 1].filter((i) => p.hooks[i].state === 'attached' && p.hooks[i].target.clone().sub(p.pos).dot(w.kind === 'up' ? UP : w.heading) < 0);
-const letGo = (p, w) => { for (const i of passed(p, w)) { p.releaseHook(i); p.slipped[i] = true; } };
+const letGo = (p, w) => { for (const i of passed(p, w)) { p.releaseHook(i); p.slipped[i] = w.kind === 'up' ? UP : w.heading.clone(); } };
 const used = (p, w) => { p.wallUsed = { n: w.n, t: w.t + w.tired, up: w.kind === 'up' || !!(p.wallUsed && p.wallUsed.up && p.wallUsed.n.dot(w.n) > 0.9) }; };
 function leave(p, over = false) {
   const w = p.wallRun; used(p, w);
