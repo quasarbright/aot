@@ -77,6 +77,7 @@ export const STRUGGLE = { taps: (level) => 8 + 12 * level + 2 * level * level, f
 
 export const CAMERA = {
   fov: 60, fovExtra: 10, near: 3, far: 8, trail: 0.58, offsetX: 0.55, offsetY: 0.4, pitchMax: 80,
+  sideways: 52, tallest: 92, // on a narrow screen, see at least this many degrees from side to side, and never more than `tallest` up and down
   degreesPerPixel: 0.1,
 };
 

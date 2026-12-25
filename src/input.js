@@ -49,6 +49,9 @@ export class Input {
       this.moves.push({ t: e.timeStamp / 1000, x: e.movementX, y: e.movementY });
     });
   }
+  // What the on-screen controls press, by what it does. They also turn you.
+  press(id, on, t) { this.line.push({ t, code: codeOf(id), on }); }
+  aim(x, y, t) { this.moves.push({ t, x, y }); }
   clear() { this.down = new Set(); this.taps = []; this.line.length = this.moves.length = 0; this.jumpPressed = this.slashTap = this.slashFresh = false; }
   // Held keys that count from the first moment when play starts.
   resume() { const hold = [...Object.keys(MOVES), 'stop', 'giants'].map(codeOf); for (const k of this.held) if (hold.includes(plain(k))) this.down.add(plain(k)); }
