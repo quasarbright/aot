@@ -174,6 +174,15 @@ function stump(r) {
   s.loft(R.map((pts) => ({ w, pts })), (i) => C4[i], { capStart: false, capEnd: false }); for (let k = 0; k < n; k++) s.patch([R[3][k], R[3][(k + 1) % n], V(0, 0.08, 0)], w, GLOW, V(0, -2, 0)); return s.geometry();
 }
 
+// Melting, the body goes soft: the back folds forward and to one side, and the arms hang straight down from it. Every part keeps its length.
+const ARMS = ['elbow', 'wrist', 'fingers'], TOP = ['chest', 'neck', 'headTop', 'mouth', 'face', 'eyes', 'neckSpot'];
+function slump(j, k) {
+  const fold = (v, at, a) => v.sub(at).applyAxisAngle(V(-1, 0, 0), a).applyAxisAngle(V(0, 0, 1), a * 0.35).add(at), low = j.pelvis.clone();
+  for (const n of ['waist', ...TOP, ...['L', 'R'].flatMap((s) => ['shoulder' + s, ...ARMS.map((a) => a + s)])]) if (j[n]) fold(j[n], low, 0.32 * k);
+  const waist = j.waist.clone(); for (const n of [...TOP, ...['L', 'R'].flatMap((s) => ['shoulder' + s, ...ARMS.map((a) => a + s)])]) if (j[n]) fold(j[n], waist, 0.62 * k);
+  for (const s of ['L', 'R']) { const was = ['shoulder', ...ARMS].map((n) => j[n + s].clone()); ARMS.forEach((n, i) => { const v = was[i + 1].clone().sub(was[i]), l = v.length(); j[n + s].copy(j[(i ? ARMS[i - 1] : 'shoulder') + s]).addScaledVector(v.divideScalar(l).lerp(V(0, -1, 0), 0.85 * k).normalize(), l); }); }
+}
+
 export class GiantArt {
   constructor(scene, id = 0) {
     const i = id % LOOKS.length, m = cache[i] || (cache[i] = build(LOOKS[i])); this.scene = scene; this.model = m;
@@ -239,11 +248,11 @@ export class GiantArt {
   // You broke free: the fingers fly open.
   letGo(s) { this.sprung = { s, left: 0.5 }; }
   update(t, alpha, dt = 1 / 60) {
-    const j = {}, melt = this.rank === 'melted' ? clamp01((t.deadFor - 0.2) / 2) : 0, sag = melt * melt * (3 - 2 * melt); this.melt = sag;
-    for (const k in t.local) { j[k] = this.still ? this.still[k].clone() : t.prevLocal[k].clone().lerp(t.local[k], alpha); if (this.rank === 'iced') { const v = j[k], a = t.pose.fall * Math.PI / 2 * 0.97, y = v.y, z = v.z; v.y = Math.max(0.3, y * Math.cos(a) - z * -Math.sin(a) + t.pose.fall * 0.9); v.z = z * Math.cos(a) - y * Math.sin(a); } if (sag) { const h = Math.max(0, j[k].y / 14); j[k].z -= h * h * 2.2 * sag; j[k].x += Math.sin(j[k].y * 0.9) * 0.5 * sag; } } // melting: droops forward as it sinks
+    const j = {}, melt = this.rank === 'melted' ? clamp01((t.deadFor - 0.2) / 2.5) : 0, sag = melt * melt * (3 - 2 * melt); this.melt = sag; this.sunk = 14.5 * melt ** 1.7; // how far it has gone down into its own puddle, feet first, keeping its size
+    for (const k in t.local) { j[k] = this.still ? this.still[k].clone() : t.prevLocal[k].clone().lerp(t.local[k], alpha); if (this.rank === 'iced') { const v = j[k], a = t.pose.fall * Math.PI / 2 * 0.97, y = v.y, z = v.z; v.y = Math.max(0.3, y * Math.cos(a) - z * -Math.sin(a) + t.pose.fall * 0.9); v.z = z * Math.cos(a) - y * Math.sin(a); } } if (sag) slump(j, sag);
     this.group.position.lerpVectors(t.prevPos, t.pos, alpha);
     let dy = t.yaw - t.prevYaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.group.rotation.y = t.prevYaw + dy * alpha;
-    this.group.position.y -= 1.3 * clamp01((sag - 0.75) / 0.24); this.group.scale.set(1 + 0.5 * sag, 1 - 0.96 * sag, 1 + 0.5 * sag); this.roared += dt; const p = t.pose, roar = t.dead ? 0 : clamp01((this.roared - 0.05) / 0.15) * clamp01((1.5 - this.roared) / 0.4), shake = roar * Math.sin(this.roared * 46) * 0.05; let yaw = 0, nod = roar * 0.42 + shake;
+    { const at = this.group.position; this.material.userData.melt.value.set(at.x, at.y, at.z, clamp01(melt * 2.2)); at.y -= this.sunk; } this.roared += dt; const p = t.pose, roar = t.dead ? 0 : clamp01((this.roared - 0.05) / 0.15) * clamp01((1.5 - this.roared) / 0.4), shake = roar * Math.sin(this.roared * 46) * 0.05; let yaw = 0, nod = roar * 0.42 + shake;
     if (this.gulp >= 0) { this.gulp += dt; if (this.gulp > 2) this.gulp = -1; } const g = this.gulp >= 0 ? this.gulp : 9; nod += 0.45 * clamp01((0.75 - g) / 0.3) - 0.16 * clamp01((1.3 - g) / 0.3) * clamp01((g - 0.7) / 0.2);
     if (t.holding && t.state === 'eat') nod += 0.32 * clamp01((EAT.raise - (t.eatAt - t.t)) / 0.4); // head back, mouth up
     if (t.holding && t.eatAt - t.t > EAT.raise) { const s = t.holding.side, to = j['hand' + s] || j['fingers' + s], d = to.clone().sub(j.neck), near = clamp01((d.length() - 1.6) / 1.4); yaw = Math.max(-0.7, Math.min(0.7, Math.atan2(-d.x, -d.z) - p.twist - p.headYaw)) * near * 0.8; nod -= near * 0.22; } // looks at what it caught
@@ -256,8 +265,8 @@ export class GiantArt {
     this.hole.position.y = 0.3 - 0.5 * gape; this.hole.scale.y = 0.26 + 0.5 * gape;
     this.shut += ((t.blind > 0 ? clamp01(t.blind / 0.5) : 0) - this.shut) * (1 - 0.7 ** (dt * 60)); // frost shuts over cut eyes, and thaws as sight comes back
     this.lids.visible = this.shut > 0.5; this.eyes.visible = !this.lids.visible;
-    if (t.dead) { // the light flickers out as the crack runs through it
-      const k = clamp01((t.deadFor - 0.5) / 0.6); this.lit = (1 - k) * (k > 0 && k < 1 ? 0.55 + 0.45 * Math.sin(t.deadFor * 70) : 1); this.material.userData.frost.value = clamp01((t.deadFor - 0.8) / 2) * 0.12;
+    if (t.dead) { // the light fades out as the crack runs through it, with no flicker
+      const k = clamp01((t.deadFor - 0.5) / 0.6); this.lit = 1 - k * k * (3 - 2 * k); this.material.userData.frost.value = clamp01((t.deadFor - 0.8) / 2) * 0.12;
     } else this.lit = 1 - 0.35 * this.shut;
     if (t.dead && this.rank === 'shattered') this.lit = 1 + 2.2 * clamp01(t.deadFor / 0.2); else if (this.rank === 'melted') this.lit = 1 - 0.6 * sag;
     if (t.dead && this.rank === 'iced') this.material.userData.rime.value.set(this.bind.neckSpot.x, this.bind.neckSpot.y, this.bind.neckSpot.z, 24 * clamp01(t.deadFor / 0.7));
