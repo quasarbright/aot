@@ -15,7 +15,7 @@ export const SLIPS = {
   empty: 'Out of gas. Wait a moment.',
 };
 
-const hold = (side) => ({ start(t) { t.held = 0; }, tick(t, g) { t.held = g.player.hooks[side].state === 'attached' ? t.held + t.dt : 0; if (t.held > HOLD) t.done(); } });
+const hold = (side) => ({ start(t) { t.held = 0; }, tick(t, g) { const on = g.player.hooks.map((h) => h.state === 'attached'); t.held = (side === undefined ? on[0] || on[1] : side === 'both' ? on[0] && on[1] : on[side]) ? t.held + t.dt : 0; if (t.held > (side === 'both' ? HOLD / 2 : HOLD)) t.done(); } });
 // One weak spot. A slash that hits nothing says so here, since the game's own reasons are about the neck.
 const slash = (part, killed) => ({
   start(t, g) { t.swungAt = null; g.player.favor = part === 'eyes' ? ['eyes'] : ['calfL', 'calfR']; },
@@ -29,31 +29,33 @@ const slash = (part, killed) => ({
 });
 const on = (test) => ({ start() {}, tick(t, g, input, events) { if (events.some((e) => test(e, t))) t.done(); } });
 
+export const BUTTONS = { jump: 'Jump', burstDown: 'Down', slash: 'Slice' }; // what the on-screen buttons say
+// `thumb` is how a lesson goes on a touch screen, where it's different.
 export const STEPS = [
-  { id: 'left', line: ['Look at a house until a green hook shows, then hold', k('hookL'), 'to hook it'], ...hold(0) },
-  { id: 'right', line: ['Now hold', k('hookR'), 'for your other hook'], ...hold(1) },
-  { id: 'air', line: ['Hook three houses without landing. You keep your speed when you let go, and', k('forward'), k('left'), k('back'), k('right'), 'steer you in the air.'], of: HOOKS, count: 'hooks',
+  { id: 'left', thumb: { line: ['Drag to look at a house. When a green mark shows, tap to throw a hook there.'], ...hold() }, line: ['Look at a house until a green mark shows, then hold', k('hookL'), 'to hook it'], ...hold(0) },
+  { id: 'right', thumb: { line: ['Tap twice, fast, to throw both hooks'], ...hold('both') }, line: ['Now hold', k('hookR'), 'for your other hook'], ...hold(1) },
+  { id: 'air', thumb: { line: ['Hook three houses without landing. Look at the next one and tap to swing to it. The arrows steer you in the air.'] }, line: ['Hook three houses without landing. You keep your speed when you let go, and', k('forward'), k('left'), k('back'), k('right'), 'steer you in the air.'], of: HOOKS, count: 'hooks',
     start(t) { t.count = 0; t.last = null; },
     tick(t, g, input, events) { // each hook has to land somewhere new
       if (g.player.grounded) { if (t.count) t.tell('You landed, so start again'); t.count = 0; t.last = null; }
       for (const e of events) if (e.type === 'attach' && !e.titan && !(t.last && t.last.distanceTo(e.point) < APART)) { t.count++; t.last = e.point.clone(); t.tell(null); }
       if (t.count >= HOOKS) { t.count = HOOKS; t.done(); }
     } },
-  { id: 'stop', line: ['Hooks reel you in by themselves. Hold', k('stop'), 'to stop reeling and swing.'],
+  { id: 'stop', thumb: { line: ['Hooks reel you in until you slice. Tap', k('slash'), 'to let go.'], start(t) { t.on = false; }, tick(t, g, input, events) { if (events.some((e) => e.type === 'slash')) { if (t.on) t.done(); else t.tell('Hook a house first'); } t.on = g.player.hooked; } }, line: ['Hooks reel you in by themselves. Hold', k('stop'), 'to stop reeling and swing.'],
     start(t) { t.coast = 0; },
     tick(t, g, input) {
       const p = g.player; if (!t.stopped(input)) return;
       if (!p.hooked) t.tell('Hook a house first'); else if (p.grounded) t.tell('Let it pull you off the ground first');
       else if (!p.perched && !p.wallRun && p.speed > 4 && (t.coast += t.dt) > COAST) t.done();
     } },
-  { id: 'wallrun', line: ['Hook a house and keep holding', k('forward'), 'as you reach the wall to run on it'],
+  { id: 'wallrun', thumb: { line: ['Hook a house and keep holding the up arrow as you reach the wall to run on it'] }, line: ['Hook a house and keep holding', k('forward'), 'as you reach the wall to run on it'],
     start(t) { t.ran = t.hung = 0; },
     tick(t, g) {
       const p = g.player; if (p.wallRun && (t.ran += t.dt) > RUN) t.done(0.8);
-      t.hung = p.hooked && !p.grounded && !p.wallRun && p.speed < 1 ? t.hung + t.dt : 0; if (t.hung > 1) t.tell('Hold the key before you reach the wall');
+      t.hung = p.hooked && !p.grounded && !p.wallRun && p.speed < 1 ? t.hung + t.dt : 0; if (t.hung > 1) t.tell(t.touch ? 'Hold the arrow before you reach the wall' : 'Hold the key before you reach the wall');
     } }, // short, so you can be told to jump while you're still up there
-  { id: 'walljump', line: ['Run on a wall again, and press', k('jump'), 'to jump off it'], ...on((e) => e.type === 'walljump') },
-  { id: 'burst', tap: 'right', line: ['In the air, tap', k('right'), 'twice, fast, to burst right.', k('forward'), k('left'), k('back'), 'work the same way.'],
+  { id: 'walljump', thumb: { line: ['Run on a wall again, and tap', k('jump'), 'to jump off it'] }, line: ['Run on a wall again, and press', k('jump'), 'to jump off it'], ...on((e) => e.type === 'walljump') },
+  { id: 'burst', tap: 'right', thumb: { line: ['In the air, tap the right arrow twice, fast, to burst right. The other arrows work the same way.'] }, line: ['In the air, tap', k('right'), 'twice, fast, to burst right.', k('forward'), k('left'), k('back'), 'work the same way.'],
     start(t) { t.taps = 0; t.tapAt = -9; t.slip = t.slipAt = null; t.tried = false; },
     tick(t, g, input, events) {
       const now = g.time, late = BURST.doubleTap + 0.01, p = g.player;
@@ -68,7 +70,7 @@ export const STEPS = [
       if (t.slip) t.slipAt ??= now; else t.slipAt = null;
       if (t.taps === 1 && now - t.tapAt > late) t.taps = 0;
     } },
-  { id: 'gas', line: ['In the air, press', k('jump'), 'again to burst up, and', k('burstDown'), 'to burst down. A full gas bar is three bursts, and it refills by itself.'], of: 2, count: 'bursts',
+  { id: 'gas', thumb: { line: ['In the air, tap', k('jump'), 'again to burst up, and', k('burstDown'), 'to burst down. A full gas bar is three bursts, and it refills by itself.'] }, line: ['In the air, press', k('jump'), 'again to burst up, and', k('burstDown'), 'to burst down. A full gas bar is three bursts, and it refills by itself.'], of: 2, count: 'bursts',
     start(t) { t.count = 0; t.last = null; },
     tick(t, g, input, events) { for (const e of events) if (e.type === 'burst' && ['up', 'down'].includes(e.key) && e.key !== t.last && t.count < 2) { t.last = e.key; if (++t.count === 2) t.done(REST); } } },
   { id: 'dodge', giant: true, awake: true, line: ['A giant has seen you. Fly up to it, and burst away when it reaches for you.'],
@@ -81,20 +83,21 @@ export const STEPS = [
     } },
   { id: 'hand', giant: true, awake: true, line: ['Let it catch you this once, then tap', k('slash'), 'fast to break free before it eats you. That cuts its hand, so it can’t grab for a while.'], start() {},
     tick(t, g, input, events) { for (const e of events) if (e.type === 'evade' || e.type === 'escape' && !e.dropped) t.done(); else if (e.type === 'escape') t.tell('It let you go this time. Tap faster'); } },
-  { id: 'legs', giant: true, line: ['Now it has lost you. Get behind its legs and hold', k('slash'), 'to ready a slash. Let go when the ring on its leg turns red, and it drops to a knee.'], ...slash('knee', 'That killed it. Slash the back of a leg this time') },
+  { id: 'legs', giant: true, line: ['Now it has lost you. Get behind its legs and hold', k('slash'), 'to get ready. Let go when the ring on its leg turns red, and it drops to a knee.'], ...slash('knee', 'That killed it. Slash the back of a leg this time') },
   { id: 'eyes', giant: true, line: ['Now slash its eyes, from the front. That blinds it.'], ...slash('eyes', 'That killed it. Slash its eyes this time') },
   { id: 'neck', giant: true, line: ['Only the back of the neck kills it. Come in from behind, hold', k('slash'), 'and let go when the ring turns red.'], start() {}, tick(t, g, input, events) { if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
 ];
 
 export class Tutorial {
   // `stopped(input)` says whether the player is holding off the reel, whatever the controls call it.
-  constructor(game, { stopped = (i) => i.stop ?? !i.reel, dt = 1 / 50 } = {}) {
+  constructor(game, { stopped = (i) => i.stop ?? !i.reel, dt = 1 / 50, touch = false } = {}) {
+    this.touch = touch; this.steps = touch ? STEPS.map((s) => ({ ...s, ...s.thumb })) : STEPS;
     this.stopped = stopped; this.dt = dt; this.index = 0; this.finished = this.skipped = false; this.ending = null;
     game.spawning = false; game.titans.length = 0; game.player.reset(START);
     // You can be caught, but it always lets go, and nothing kills you.
     game.die = () => {}; this.addGiant(game); this.enter(game);
   }
-  get step() { return STEPS[this.index]; }
+  get step() { return this.steps[this.index]; }
   get number() { return this.index + 1; }
   get total() { return STEPS.length; }
   get passed() { return this.ending !== null && !this.jumped; } // for the moment between doing it and the next lesson

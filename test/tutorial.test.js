@@ -4,7 +4,7 @@ import { city, input, V } from './help.js';
 import { Game } from '../src/game.js';
 import { LIMIT } from '../src/config.js';
 import { ACTIONS } from '../src/keys.js';
-import { Tutorial, STEPS } from '../src/tutorial.js';
+import { Tutorial, STEPS, BUTTONS } from '../src/tutorial.js';
 
 function lesson(id) {
   const g = new Game(city, { seed: 7, titans: false }), t = new Tutorial(g); g.events.length = 0;
@@ -40,9 +40,18 @@ test('The gas lesson wants a burst up and a burst down, not two of one', () => {
 test('Holding off the reel on the ground says what to do first', () => { const { t, go } = lesson('stop'); go(20, () => ({ stop: true, reel: false })); assert.match(t.note, /Hook a house/); });
 test('A slash that hits nothing gets an answer, and the neck reasons stay out of the other lessons', () => { const { g, t, go } = lesson('eyes'), e = [{ type: 'slash' }, { type: 'miss', why: 'Come from behind' }]; t.tick(g, input(g.player), e); assert.equal(e.length, 1); go(40); assert.match(t.note, /Missed/); });
 test('Killing it in the legs lesson says to try again', () => { const { g, t } = lesson('legs'); t.tick(g, input(g.player), [{ type: 'kill' }]); assert.match(t.note, /That killed it/); assert.equal(t.ending, null); });
-test('Every key a lesson names is a real one', () => { for (const s of STEPS) for (const part of s.line.flat()) if (part.key) assert.ok(ACTIONS.some((a) => a.id === part.key), part.key); });
+test('Every key a lesson names is a real one', () => { for (const s of STEPS) for (const part of s.line) if (part.key) assert.ok(ACTIONS.some((a) => a.id === part.key), part.key); });
 test('A slip goes away once it is no longer true', () => { const { g, t, go } = lesson('burst'); go(30); go(8, taps(1, 5)); assert.equal(t.slip, 'ground'); air(g); go(2); assert.equal(t.slip, null); go(60); go(24, taps(2, 22)); assert.equal(t.slip, 'slow'); air(g, 90); go(110); assert.equal(t.slip, null); });
 test('Each weak spot is its own lesson, and only that cut passes it', () => { for (const [id, type] of [['legs', 'knee'], ['eyes', 'eyes'], ['neck', 'kill']]) { const { g, t } = lesson(id), other = id === 'eyes' ? 'knee' : 'eyes'; t.tick(g, input(g.player), [{ type: other }]); assert.equal(t.ending, null); t.tick(g, input(g.player), [{ type }]); assert.ok(t.ending !== null); } });
+test('By thumb, no lesson names a key, a mouse button or a hold on the reel', () => {
+  const t = new Tutorial(new Game(city, { seed: 7, titans: false }), { touch: true }); assert.equal(t.steps.length, STEPS.length);
+  for (const s of t.steps) for (const part of s.line) if (part.key) assert.ok(BUTTONS[part.key], `${s.id}: ${part.key}`);
+});
+test('By thumb, one hook, then both, then a slice to let go', () => {
+  const g = new Game(city, { seed: 7, titans: false }), t = new Tutorial(g, { touch: true }), hooks = (a, b, ev = []) => { g.player.hooks[0].state = a ? 'attached' : 'idle'; g.player.hooks[1].state = b ? 'attached' : 'idle'; for (let i = 0; i < 60 && t.ending === null; i++) t.step.tick(t, g, input(g.player), ev); };
+  hooks(0, 1); assert.ok(t.ending !== null); t.index = 1; t.enter(g); hooks(1, 0); assert.equal(t.ending, null); hooks(1, 1); assert.ok(t.ending !== null);
+  t.index = 3; t.enter(g); hooks(0, 0, [{ type: 'slash' }]); assert.match(t.note, /Hook/); hooks(1, 0); hooks(1, 0, [{ type: 'slash' }]); assert.ok(t.ending !== null);
+});
 test('Nothing in the tutorial mentions the boss', () => { for (const s of STEPS) assert.ok(!/boss|ymir/i.test(s.line.filter((x) => typeof x === 'string').join())); });
 test('Every lesson can be skipped, and skipping them all finishes', () => { const { t, go } = lesson(); for (const s of STEPS) { assert.equal(t.step, s); t.skip(); go(2); } assert.ok(t.finished); });
 test('Killing the giant early brings another for the last lesson', () => { const { t, go } = lesson(); t.giant.kill(); while (t.step.id !== 'neck') { t.skip(); go(2); } assert.ok(!t.giant.dead); });
