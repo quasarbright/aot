@@ -344,7 +344,8 @@ export class Player {
   tickBurst() {
     const b = this.burst; if (this.dash && (this.dash.t += this.dt) >= BURST.show) this.dash = null;
     if (!b) return; b.t += this.dt; const had = this.surge, left = Math.min(had, BURST.surge * Math.max(0, 1 - b.t / BURST.time) ** 2);
-    this.vel.addScaledVector(b.d, left - had); b.surge = left; if (b.t >= BURST.time - 1e-6) this.burst = null;
+    this.vel.addScaledVector(b.d, left - had); b.surge = left; if (this.dash && this.vel.dot(b.d) < 2) this.dash.t = Math.max(this.dash.t, BURST.hold); // stopped by a wall
+    if (b.t >= BURST.time - 1e-6) this.burst = null;
   }
   endBurst() { if (this.burst) this.vel.addScaledVector(this.burst.d, -this.surge); this.burst = this.dash = null; }
 

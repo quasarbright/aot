@@ -58,6 +58,8 @@ class Ribbon {
   }
 }
 
+// Two directions square to this one, and to each other.
+const across = (d) => { const x = dir(Math.abs(d.y) > 0.9 ? V(1, 0, 0) : d.clone().cross(UP)); return [x, x.clone().cross(d)]; };
 const WOOD = [0xe8bd84, 0xc98d56, 0x8a5a36], BRIGHT = [new THREE.Color(1.3, 1.34, 1.4), new THREE.Color(1, 1.1, 1.25)];
 export class View {
   constructor(canvas, city, { quality = 1 } = {}) {
@@ -102,11 +104,17 @@ export class View {
       const n = p.wallNormal || UP, hard = e.type === 'wallstep' ? 1 : 3, at = p.pos.clone().addScaledVector(n, -0.42).add(V(0, -0.85, 0));
       for (let i = 0; i < 3 * hard * w.few; i++) w.chip(at, n.clone().multiplyScalar(1.5 + Math.random() * 3).addScaledVector(rand(), 4), 0.04 + Math.random() * 0.06, { color: WOOD[i % 3], life: 0.6 }); for (let i = 0; i < hard; i++) this.puffs.add(at, n.clone().multiplyScalar(1.2).addScaledVector(rand(), 2), { size: 0.03, grow: 0.09, life: 0.4, color: 0xffffff, alpha: 0.8, puff: true });
     }
-    else if (e.type === 'burst') { // a jet out the other way, and a ring of it left hanging where you were
-      const at = (this.player.gasPoint || p.pos).clone(), d = e.dir, x = dir(Math.abs(d.y) > 0.9 ? V(1, 0, 0) : d.clone().cross(UP)), y = x.clone().cross(d), few = this.still ? 0.5 : 1;
-      for (let i = 0; i < 24 * few; i++) this.puffs.add(at.clone().addScaledVector(d, -Math.random() * 0.5), d.clone().multiplyScalar(-5 - Math.random() * 16).addScaledVector(rand(), 5), { size: 0.07, grow: 0.36, life: 0.3 + Math.random() * 0.3, color: i % 4 ? 0xffffff : 0xd3e2f4, alpha: 0.92, puff: true, drag: 5 });
-      for (let i = 0, n = Math.round(30 * few); i < n; i++) { const a = (i + Math.random()) / n * Math.PI * 2, k = 6 + Math.random() * 8; this.puffs.add(p.pos.clone().addScaledVector(d, -0.6), x.clone().multiplyScalar(Math.cos(a) * k).addScaledVector(y, Math.sin(a) * k).addScaledVector(d, -1 - Math.random() * 4), { size: 0.06, grow: 0.12 + Math.random() * 0.26, life: 0.25 + Math.random() * 0.25, color: 0xffffff, alpha: 0.85, puff: true, drag: 6 }); }
+    else if (e.type === 'burst') { // a jet out the other way from each hip, and an open hoop left hanging where you were, wide enough to see you go through it
+      const few = this.still ? 0.5 : 1;
+      for (let i = 0; i < 16 * few; i++) this.jet(p, e.dir, 1.4);
+      const [x, y] = across(e.dir), at = p.pos.clone(); for (let i = 0, n = Math.round(30 * few); i < n; i++) { const a = (i + Math.random()) / n * Math.PI * 2, out = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)); this.puffs.add(at.clone().addScaledVector(out, 1.25), out.multiplyScalar(5 + Math.random() * 8).addScaledVector(e.dir, -1 - Math.random() * 4), { size: 0.05, grow: 0.1 + Math.random() * 0.24, life: 0.25 + Math.random() * 0.25, color: 0xffffff, alpha: 0.85, puff: true, drag: 6 }); }
     }
+  }
+
+  // One puff of gas, from beside a hip and already clear of the body, so it never covers you.
+  jet(p, d, force, back = V()) {
+    const [x] = across(d), k = Math.random() < 0.5 ? -1 : 1, r = () => Math.random() - 0.5, at = p.pos.clone().add(back).addScaledVector(d, -0.8 - Math.random() * 0.5).addScaledVector(x, k * 0.42).add(V(r() * 0.3, r() * 0.3 - (Math.abs(d.y) > 0.9 ? 0 : 0.35), r() * 0.3));
+    this.puffs.add(at, d.clone().multiplyScalar(-(4 + Math.random() * 9) * force).addScaledVector(x, k * (1 + Math.random() * 2)).add(V(r() * 3, r() * 3, r() * 3)), { size: 0.03 + Math.random() * 0.05, grow: 0.08 + Math.random() * 0.2, life: 0.16 + Math.random() * 0.16, color: Math.random() < 0.7 ? 0xffffff : 0xd3e2f4, alpha: 0.9, puff: true, drag: 4 });
   }
 
   // Will the camera be at this body within the next few frames?
@@ -126,7 +134,7 @@ export class View {
       if (a.roaring > 0.4 && !(t.blind > 0) && Math.random() < dt * 40) this.wounds.breath(t.point('mouth'), a.face.clone()); if (a.kneeling === false && (t.state === 'kneel' || (t.state === 'fall' && t.t > 0.55))) { a.kneeling = true; this.wounds.snow(t.point('knee' + t.kneeSide), 16, 1.6); } else if (t.state !== 'kneel' && t.state !== 'fall') a.kneeling = false; if (t.dead && !a.broken && a.rank !== 'melted' && t.deadFor > 0.8 && Math.random() < dt * 10) { const c = t.capsules()[Math.floor(Math.random() * t.capsules().length)]; this.puffs.add(c.a.clone().lerp(c.b, Math.random()), V(0, 3 + Math.random() * 2, 0), { size: 0.2, grow: 1, life: 1.4, color: 0xf4faff, alpha: 0.6, drag: 0.3, puff: true }); }
       if (!t.dead) this.weep(t, a, dt); }
     for (const [t, a] of this.titans) if (!game.titans.includes(t)) { a.dispose(); this.titans.delete(t); }
-    if (!dead && (p.gas || p.burst)) { this.gasLeft += dt * (p.burst ? 240 : 32); while (this.gasLeft > 1) { this.gasLeft--; const k = Math.random(); this.puffs.add(this.player.gasPoint.clone().addScaledVector(p.vel, -dt * k), p.vel.clone().multiplyScalar(0.25).addScaledVector(V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), 1.4), { size: 0.04, grow: p.burst ? 0.22 : 0.16, life: p.burst ? 0.4 + Math.random() * 0.3 : 0.5, color: 0xffffff, alpha: 0.92, puff: true }); } }
+    if (!dead && p.burst) { this.gasLeft += dt * (this.still ? 70 : 150); while (this.gasLeft > 1) { this.gasLeft--; this.jet(p, p.burst.d, 1, p.vel.clone().multiplyScalar(-dt * Math.random())); } }
     if (!dead) this.scuff(p, dt);
     this.tread(game, p, dead);
     const spot = this.player.group.position, carry = spot.clone().sub(this.spot || spot); this.spot = spot.clone(); if (carry.length() > 5) carry.set(0, 0, 0);

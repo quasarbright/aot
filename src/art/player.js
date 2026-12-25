@@ -217,7 +217,7 @@ function flip(q) {
 
 // A burst: something yanks you that way by the body, and your arms and legs are left streaming behind.
 // `tip` is how the whole body turns for it [forward or back, sideways]. Up and down are the forward one, turned to face the sky or the ground.
-const DIVE = 1.0, TIP = { w: [-DIVE, 0], up: [Math.PI / 2 - DIVE, 0], down: [-Math.PI / 2 - DIVE, 0], s: [0.3, 0], d: [-0.12, -0.42], a: [-0.12, 0.42] };
+const DIVE = 1.0, TIP = { w: [-DIVE, 0], up: [1, 0], down: [-Math.PI / 2 - DIVE, 0], s: [0.3, 0], d: [-0.12, -0.42], a: [-0.12, 0.42] };
 function burstPose(q, key, t) {
   const late = smooth(t / 0.16), whip = Math.sin(t * 34) * Math.exp(-t * 5), w2 = Math.sin(t * 34 + 2.1) * Math.exp(-t * 5); // they snap straight, then shudder
   q.twist = 0; q.roll = 0; q.toe = 1; q.hips = 0.3; q.y = 0;
@@ -230,6 +230,7 @@ function burstPose(q, key, t) {
     q.footL.set(-0.62, -0.72 + 0.05 * w2, 0.2); q.footR.set(-0.36, -0.88 + 0.05 * whip, -0.06); if (key === 'a') flip(q); return;
   }
   q.pitch = lerp(0.1, -0.26, late); q.head = -0.5; q.handL.set(-0.5, 0.02 + 0.06 * whip, 0.4); q.handR.set(0.5, 0.02 + 0.06 * w2, 0.4); q.bladeL.set(-0.42 + 0.1 * whip, -0.62, 0.78); q.bladeR.set(0.42 + 0.1 * w2, -0.62, 0.78);
+  if (key === 'up') { q.pitch = lerp(0.1, -0.34, late); q.head = -0.3; q.handL.set(-0.6, 0.12 + 0.06 * whip, 0.44); q.handR.set(0.6, 0.12 + 0.06 * w2, 0.44); q.bladeL.set(-0.5 + 0.1 * whip, -0.42, 0.9); q.bladeR.set(0.5 + 0.1 * w2, -0.42, 0.9); q.footL.set(-0.27 - 0.05 * whip, -0.5, 0.78); q.footR.set(0.25 + 0.05 * w2, -0.7, 0.62); return; }
   q.footL.set(-0.2 - 0.05 * whip, -0.72, 0.62 + 0.08 * w2); q.footR.set(0.19 + 0.05 * w2, -0.92, 0.36 + 0.08 * whip);
 }
 
@@ -253,8 +254,9 @@ export class PlayerArt {
     const wr = !p.grabbed && !p.grounded && p.wallRun, side = wr && wr.kind === 'side' ? wr.side : 0, climb = wr && wr.kind === 'up' ? 1 : 0, flipping = !p.grabbed && p.flip ? clamp01((p.flip.t + (alpha - 1) * TICK) / p.flip.time) : -1, kick = !p.grabbed && !p.flip && p.kick ? clamp01(p.kick.t / p.kick.time) : -1;
     const lean = this.lean, ease = 1 - Math.exp(-13 * dt); lean.z = lerp(lean.z, side * 0.46, ease); lean.x = lerp(lean.x, climb * 0.3, ease); const over = flipping < 0 ? 0 : (flipping * 0.45 + 0.55 * flipping * flipping * (3 - 2 * flipping)) * Math.PI * 2;
     rot.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(lean.x + over, 0, lean.z, 'XYZ')));
-    const slicing = p.primed || p.attacking || this.swing >= 0 || p.heldSlash, dash = !p.grabbed && !p.grounded && !p.wall && !p.evade && p.dash ? p.dash : null, dashing = dash && dash.t + (alpha - 1) * TICK, spinning = !p.grabbed && p.spin ? clamp01((p.spin.t + (alpha - 1) * TICK) / SPIN.time) : -1;
-    const tipTo = dash && dashing < BURST.hold && !slicing ? TIP[dash.key] : [0, 0], tip = this.tip, snap = 1 - Math.exp(-(tipTo[0] || tipTo[1] ? 26 : slicing ? 24 : 9) * dt); tip.x = lerp(tip.x, tipTo[0], snap); tip.z = lerp(tip.z, tipTo[1], snap); if (Math.abs(tip.x) + Math.abs(tip.z) > 0.002) rot.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(tip.x, 0, tip.z, 'ZXY')));
+    const slicing = p.attacking || this.swing >= 0, winding = !slicing && (p.primed || p.heldSlash), dash = !p.grabbed && !p.grounded && !p.wall && !p.evade && p.dash ? p.dash : null, dashing = dash && dash.t + (alpha - 1) * TICK, spinning = !p.grabbed && p.spin ? clamp01((p.spin.t + (alpha - 1) * TICK) / SPIN.time) : -1;
+    const land = p.grounded || dash && dash.key === 'down' && p.height < 1.2 + p.speed * 0.14, tipTo = dash && dashing < BURST.hold && !slicing && !land ? TIP[dash.key].map((a) => a * (winding ? 0.55 : 1)) : [0, 0], tip = this.tip, snap = 1 - Math.exp(-(p.grounded ? 38 : tipTo[0] || tipTo[1] || land ? 26 : slicing ? 24 : 9) * dt); // feet under you before you hit the ground
+    tip.x = lerp(tip.x, tipTo[0], snap); tip.z = lerp(tip.z, tipTo[1], snap); if (Math.abs(tip.x) + Math.abs(tip.z) > 0.002) rot.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(tip.x, 0, tip.z, 'ZXY')));
     if (spinning >= 0) rot.multiply(new THREE.Quaternion().setFromAxisAngle(X, -0.3 * Math.sin(spinning * Math.PI))).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), SPIN.turns * Math.PI * 2 * (1 - (1 - spinning) ** 1.5)));
     // Going up, the hips hang out from the wall. Jumping off a side run, the body stays by the wall for a moment, coiled, before it goes.
     this.out = lerp(this.out || 0, climb * 0.15, ease); const coil = kick >= 0 && !p.wall ? Math.max(0, 1 - kick / 0.55) ** 2 * Math.min(p.kick.t, 0.09) * 9 : 0; if (p.wallNormal) pos.addScaledVector(p.wallNormal, this.out - coil);
@@ -334,6 +336,7 @@ export class PlayerArt {
         const down = Math.max(0, -up), rise = Math.max(0, up), after = cutting ? smooth((since - 0.02) / 0.2) : 0, mix = (n, a, b, k) => q[n].lerp(V(...a).lerp(V(...b), after), k); // they come through last, behind the arms
         mix('footL', [-0.14, -0.72, 0.42], [-0.15, -0.6, -0.3], down); mix('footR', [0.14, -0.86, 0.26], [0.15, -0.74, -0.06], down); mix('footL', [-0.15, -0.5, -0.26], [-0.13, -0.9, 0.22], rise); mix('footR', [0.15, -0.62, 0.02], [0.14, -0.8, 0.42], rise); q.head = lerp(q.head, lerp(0.2, 0.05, e), down); q.head = lerp(q.head, lerp(0.1, 0.35, e), rise);
       }
+      if (winding && dash && dashing < BURST.hold) { const b = copy(q); burstPose(b, dash.key, Math.max(0, dashing)); for (const n of ['footL', 'footR']) q[n].copy(b[n]); q.head = b.head * 0.6; q.toe = 1; } // a burst with a slash held: the axes stay wound up, the rest of you is yanked along
       if (cutting) { // the hands are done early, then the weight keeps going: hips catch up, chest sinks past them, legs swing round last
         const after = clamp01((since - 0.1) / 0.16), carry = after * after * (3 - 2 * after); q.hips = lerp(0.35, 0.62, carry); q.twist += 0.12 * carry; q.pitch += (0.08 + 0.14 * Math.max(0, -up) - 0.16 * Math.max(0, up)) * carry; for (const n of ['bladeL', 'bladeR']) q[n].applyAxisAngle(V(Math.sin(tilt), Math.cos(tilt), 0), 0.12 * carry * (1 - x)); if (!p.grounded) { q.footL.z += 0.25 * carry * (1 - x); q.footR.z -= 0.3 * carry * (1 - x); }
       } else { const breath = Math.sin(this.windup * 7.5) * clamp01(this.windup * 2 - 0.4); q.twist -= 0.06 * breath; q.pitch -= 0.03 * breath; q.handL.y += 0.014 * breath; q.handR.y += 0.02 * breath; if (!p.grounded) { q.footL.add(V(0, 0.03, 0.05).multiplyScalar(breath)); q.footR.add(V(0, -0.02, -0.06).multiplyScalar(breath)); } } // held tight, never frozen

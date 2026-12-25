@@ -45,7 +45,7 @@ export class ChaseCamera {
     const lean = this.calm ? 0 : wallLean(player); now.roll = lerp(was.roll, lean * 0.12, lerpPerFrame(0.09, dt)); now.low = lerp(was.low, player.grounded && player.sliding ? 0.45 : 0, lerpPerFrame(0.12, dt)); target.y -= now.low; if (!this.calm && (lean || player.sliding && player.grounded)) now.fov = Math.min(CAMERA.fov + CAMERA.fovExtra + 4, now.fov + 0.35);
     // Pulls in quickly but never in one jump, and drifts back out. Aiming always starts from open air.
     const open = this.clear(target, look, Math.max(d, was.dist)), room = player.grabbed ? open : Math.max(CLOSEST, open), want2 = Math.min(d, room);
-    now.dist = lerp(was.dist, want2, lerpPerFrame(want2 < was.dist && room < was.dist ? 0.28 : 0.08, dt)); this.eye = this.place(player, target, look, Math.min(now.dist, open));
+    now.dist = lerp(was.dist, want2, lerpPerFrame(want2 < was.dist && room < was.dist ? 0.28 : player.dash && want2 > was.dist ? 0.035 : 0.08, dt)); this.eye = this.place(player, target, look, Math.min(now.dist, open));
   }
   clear(target, look, dist) { const hit = this.world.raycast(target, look.clone().negate(), dist + 0.3, this.mask ?? HOOKABLE, slim); return hit ? Math.max(0.35, Math.min(dist, hit.dist - 0.3)) : dist; }
   place(player, target, look, dist) {
@@ -63,7 +63,7 @@ export class ChaseCamera {
     this.kick *= Math.exp(-7 * dt); this.fov -= this.kick;
     const s = this.spring; if (s.wide > 0.001 || s.open > 0.001 || s.at.lengthSq() > 1e-6) { // each eases toward an impulse that is itself dying away
       const die = Math.exp(-9 * dt), go = 1 - Math.exp(-26 * dt); s.v.multiplyScalar(die); s.wide *= die; s.at.lerp(s.v, go); s.open = lerp(s.open, s.wide, go); this.fov += CAMERA.burst.fov * s.open; this.roll += CAMERA.burst.roll * s.at.dot(right);
-      const off = right.clone().multiplyScalar(-0.45 * s.at.dot(right)).add(s.at).multiplyScalar(CAMERA.burst.back), l = off.length(), hit = l > 0.01 && this.world.raycast(this.position, dir(off), l + 0.3, this.mask ?? HOOKABLE, slim); if (hit) off.setLength(Math.max(0, hit.dist - 0.3)); this.position.add(off);
+      const off = right.clone().multiplyScalar(-0.45 * s.at.dot(right)).add(s.at).multiplyScalar(CAMERA.burst.back), l = off.length(), hit = l > 0.01 && this.world.raycast(this.position, dir(off), l + 0.3, this.mask ?? HOOKABLE, slim); if (hit) off.setLength(Math.max(0, hit.dist - 0.3)); const was = this.position.distanceTo(pos), to = this.position.clone().add(off), near = to.distanceTo(pos), least = Math.min(was, CLOSEST + 0.6); this.position.copy(near < least ? to.sub(pos).setLength(least).add(pos) : to); // never pushed into you
     }
     this.shake = Math.max(0, this.shake - dt * 2.5);
     if (this.shake > 0) { const t = performance.now() / 1000, a = this.shake * 0.12; this.position.addScaledVector(right, Math.sin(t * 71) * a).addScaledVector(UP, Math.sin(t * 83 + 1) * a); }
