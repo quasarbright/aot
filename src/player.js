@@ -48,7 +48,7 @@ export class Player {
     this.tank = BURST.tank; this.tankWait = 0; this.heldVertical = 0;
     this.burst = this.dash = this.spin = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
     this.wallRun = this.flip = this.kick = this.wallUsed = this.leftWall = null; this.slipped = [false, false]; this.snappedTo = null; this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
-    this.primed = false; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.jumpAgain = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
+    this.primed = this.charged = this.heavy = false; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.jumpAgain = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false, false]; this.heldSlash = false; this.cutHands = [false, false]; this.wantCut = -9;
     this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
@@ -367,22 +367,25 @@ export class Player {
   checkSlash() {
     const { input, dt } = this;
     if (!input.slash && this.time > this.freedAt + STRUGGLE.after) this.waitSlash = false; const can = this.wall !== WALL.stop && !this.stun && !this.waitSlash && !(this.spin && this.spin.t < SPIN.busy); // taps left over from breaking out of a giant's hand don't cut
-    this.heldSlash = input.slash;
+    this.heldSlash = input.slash; if (!this.primed) { this.wound = 0; this.charged = false; } // every cut earns its charge again
     if (this.slash >= 0) {
-      this.slash += dt; if (this.slash > SLASH.releaseTime) { this.slash = -1; this.cutHands = [false, false]; } else { if (this.slash <= HANDS.late + 1e-6) for (const i of [0, 1]) if (this.free(i)) this.cutHands[i] = true; return; }
+      this.slash += dt; if (this.slash > SLASH.releaseTime) { this.slash = -1; this.cutHands = [false, false]; this.heavy = false; } else { if (this.slash <= HANDS.late + 1e-6) for (const i of [0, 1]) if (this.free(i)) this.cutHands[i] = true; return; }
     }
-    if (input.slash && can) {
+    // Every cut has a wind-up. Let go early, or press and let go between two ticks, and it still finishes, then swings.
+    if (can && (input.slash || input.slashTap && !this.primed && this.wantCut < 0 || this.primed && this.wound < SLASH.windup - 1e-6)) {
       const fresh = !this.primed; if (fresh) { this.primed = true; this.emit('ready'); }
+      this.wound += dt; this.waited = input.slash ? 0 : this.wound; // a tap is judged from when you pressed
+      if (input.slash && !this.charged && this.wound >= SLASH.charge - 1e-6) { this.charged = true; this.emit('charged'); }
       this.slashTarget = this.nearestTitan(); this.pickSide(fresh);
     } else if (this.primed) {
       if (can) this.releaseSlash();
       this.primed = false;
     }
-    // A press and release that both land between two ticks still cuts.
-    if (input.slashTap && can && !this.primed && this.slash < 0) this.releaseSlash();
     // With both hands on ropes the swing waits a moment for one to come free.
-    if (this.wantCut >= 0 && this.slash < 0) { if (this.freeHands && can) this.releaseSlash(); else if (this.time > this.wantCut + HANDS.late + 1e-6 || !can) { this.wantCut = -9; if (can) this.emit('nohands'); } }
+    if (this.wantCut >= 0 && this.slash < 0) { if (this.freeHands && can) this.releaseSlash(); else if (this.time > this.wantCut + HANDS.late + 1e-6 || !can) { this.wantCut = -9; this.heavy = false; if (can) this.emit('nohands'); } }
   }
+  // How much further a charged cut reaches, from the moment it's charged until the swing is over.
+  get reach() { return this.charged || this.heavy ? SLASH.bigger : 1; }
   // Which side the blades wind up on: 1 is your right, -1 your left. It's the side the target will be on
   // as you pass it, and it only changes when the target is clearly across, so it doesn't flicker.
   pickSide(fresh = false) {
@@ -399,6 +402,7 @@ export class Player {
     return best;
   }
   releaseSlash() {
+    if (this.wantCut < 0) this.heavy = this.charged;
     if (!this.freeHands) { this.wantCut = this.time; return; }
     this.wantCut = -9; this.cutHands = [this.free(0), this.free(1)];
     this.slashTarget = this.nearestTitan(); this.pickSide(!this.primed); // fixed from here until the cut is over

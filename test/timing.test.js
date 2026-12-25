@@ -5,10 +5,10 @@ import { rng } from '../src/math.js';
 import { gradeKill, cutsNow } from '../src/game.js';
 
 // Flies level past the neck and lets go `off` seconds after the closest point (before it when negative).
-const past = (speed, off, dx = 0.9, dy = 0.4) => { const g = fresh(), t = g.addTitan(V(0, 0, 85), 0), n = t.point('nape').clone(), p = g.player; t.roam = () => {}; p.reset(V(n.x + dx, n.y + dy, n.z + speed * 0.7)); p.vel.set(0, 0, -speed); g.events.length = 0; const when = Math.round((0.7 + off) * 50), log = []; for (let i = 0; i < 80; i++) { if (p.pos.z > n.z - 1) p.vel.y = 0.26; log.push(...run(g, 1, () => ({ slash: i < when }))); } return log; };
+const past = (speed, off, dx = 0.9, dy = 0.4, hold = 9) => { const g = fresh(), t = g.addTitan(V(0, 0, 85), 0), n = t.point('nape').clone(), p = g.player; t.roam = () => {}; p.reset(V(n.x + dx, n.y + dy, n.z + speed * 0.7)); p.vel.set(0, 0, -speed); g.events.length = 0; const when = Math.round((0.7 + off) * 50), log = []; for (let i = 0; i < 80; i++) { if (p.pos.z > n.z - 1) p.vel.y = 0.26; log.push(...run(g, 1, () => ({ slash: i < when && i >= when - hold * 50 }))); } return log; };
 test('A neck cut counts if you come close enough during the swing, or were up to 0.2 s before it', () => { for (const v of [22, 35, 55]) { for (const off of [-0.3, -0.2, -0.1, 0, 0.06, Math.min(0.17, 7.6 / v)]) assert.ok(has(past(v, off), 'kill'), `${v} m/s, ${off} s`); for (const off of [-0.6, -0.54, 0.32, 0.4]) assert.ok(!has(past(v, off), 'kill'), `${v} m/s, ${off} s`); } });
 test('A miss is only ever about where you were, never about when you let go or what you bumped', () => { const said = new Set(); for (const v of [22, 35, 55]) for (const off of [-0.7, -0.5, 0.3, 0.45]) for (const dx of [0, 0.9, 3]) for (const e of past(v, off, dx)) if (e.type === 'miss') said.add(e.why); assert.ok(said.size); for (const w of said) assert.ok(['Too far away', 'Too far to the side', 'Too high', 'Too low'].includes(w), w); });
-test('A late release can’t save a pass that was too wide', () => assert.ok(!has(past(35, 0.06, 3.1, 0), 'kill')));
+test('A late release can’t save a pass that was too wide', () => { assert.ok(!has(past(35, 0.06, 3.1, 0, 0.3), 'kill')); assert.ok(!has(past(35, 0.06, 3.7, 0), 'kill')); });
 // Hangs at a spot, not moving at all, and lets go.
 const still = (spot, prep = () => {}) => { const g = fresh(), t = g.addTitan(V(0, 0, 85), 0), p = g.player; t.roam = () => {}; prep(t, g); p.reset(spot(t)); g.events.length = 0; const at = p.pos.clone(), log = []; for (let i = 0; i < 20; i++) { p.pos.copy(at); p.vel.set(0, 0, 0); log.push(...run(g, 1, () => ({ slash: i < 5 }))); } return { log, g, t }; };
 test('A cut needs no speed at all', () => { assert.ok(has(still((t) => t.point('nape').add(V(0.4, 0.3, 1.6))).log, 'kill')); assert.ok(has(still((t) => t.point('eyes').add(V(0, 0.4, -1.4)), (t) => { t.tryBite = () => false; }).log, 'eyes')); assert.ok(has(still((t) => t.point('calfR').add(V(0.3, 0, 1.3))).log, 'knee')); });
@@ -21,7 +21,7 @@ test('A decent player’s aim and timing kills most of the time, a sloppy one’
   const decent = rate(-0.03, 0.09, 0.8), sloppy = rate(-0.03, 0.14, 1.1), late = rate(0.05, 0.09, 0.8); assert.ok(decent > 0.85, `decent ${decent}`); assert.ok(sloppy > 0.65 && sloppy < 1, `sloppy ${sloppy}`); assert.ok(late > 0.75, `late ${late}`);
 });
 test('A miss gives the true reason', () => {
-  const why = (off, dx, dy) => past(35, off, dx, dy).find((e) => e.type === 'miss')?.why;
+  const why = (off, dx, dy) => past(35, off, dx, dy, 0.3).find((e) => e.type === 'miss')?.why;
   assert.equal(why(-0.1, 3.4, 0), 'Too far to the side'); assert.equal(why(-0.1, -3.4, 0), 'Too far to the side'); assert.equal(why(0, 4.2, 0.2), 'Too far to the side'); assert.equal(why(-0.55, 0.5, 0.2), 'Too far away'); assert.equal(why(-0.1, 0, 3.4), 'Too high');
   for (const off of [-0.5, -0.2, 0, 0.1]) for (const dx of [-4, -2.6, 0.9, 2.6, 4]) assert.notEqual(why(off, dx, 0.3), 'Come from behind', `${off} ${dx}`);
 });
