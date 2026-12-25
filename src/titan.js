@@ -51,7 +51,7 @@ export function solvePose(p) {
   for (const [s, k] of [['L', -1], ['R', 1]]) {
     const sh = j['shoulder' + s] = torso(V(k * B.shoulder, B.spine - B.shoulderDrop, 0));
     const hand = p['hand' + s];
-    const arm = reach(sh, hand, B.upperArm, B.foreArm, V(k * 0.7, -0.5, 0.9));
+    const up = clamp01((hand.y - sh.y + 1) / 3), arm = reach(sh, hand, B.upperArm, B.foreArm, rotY(V(k * lerp(0.7, 1, up), -0.5, lerp(0.9, -0.15, up)), p.twist)); // elbows point back, then out to the side as the hand goes up
     j['elbow' + s] = arm.mid; j['wrist' + s] = arm.end;
     const along = dir(arm.end.clone().sub(arm.mid)).addScaledVector(V(-k * 0.6, 0, -0.5), p.curl);
     j['fingers' + s] = arm.end.clone().addScaledVector(dir(along), B.hand);
@@ -341,12 +341,12 @@ export class Titan {
       const mouth = this.local.mouth, x = s === 'L' ? -1 : 1;
       q['hand' + s] = V(x * (m ? 0.35 : 0.9), mouth.y - (m ? 0.5 : 1.0), mouth.z - (m ? 0.9 : 2.6)); q.headPitch = 0.15; q.headYaw = 0; q.jaw = m || 0.25; handRate[s] = 0.06; q.curl = 1.1;
     }
-    for (const s of ['L', 'R']) if (this.injured[s] > 0 && !this.dead) { q['hand' + s] = V(s === 'L' ? -2.3 : 2.3, q.pelvisY - 1.9, 0.3); }
-    injuryPose(this, q, handRate, (r) => { rate = r; });
+    if (!this.dead) { const r = { body: rate, foot: footRate, hand: handRate }; injuryPose(this, q, r); rate = r.body; footRate = r.foot; }
     if (this.swipe && this.state === 'flail') this.sweepHand(q, handRate);
     if (this.dead) {
       q.fall = clamp01((this.t - 0.25) / 1.6) ** 2; q.handL.set(-2.6, 7.5, 0.6); q.handR.set(2.6, 7.5, 0.6); q.headPitch = 0.4; q.jaw = 0.5; q.headYaw = 0;
-      p.fall = q.fall * (this.wasKneeling ? 0.92 : 1); footRate = 0.05;
+      if (this.wasKneeling) { q.pelvisY = lerp(4.7, 7, q.fall); for (const n of ['footL', 'footR']) { q[n].z = lerp(3.1, 0.3, q.fall); } } // the folded legs straighten out as it goes over
+      p.fall = q.fall; footRate = 0.05;
     } else p.fall = 0;
     for (const n of ['pelvisY', 'pelvisX', 'pelvisZ', 'pitch', 'roll', 'twist', 'headPitch', 'headYaw', 'headRoll', 'jaw', 'curl']) p[n] = lerp(p[n], q[n], k(rate));
     near(p.handL, q.handL, k(handRate.L)); near(p.handR, q.handR, k(handRate.R)); near(p.footL, q.footL, k(footRate)); near(p.footR, q.footR, k(footRate));
