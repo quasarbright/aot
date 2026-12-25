@@ -10,11 +10,12 @@ const CUTS = [[0.82, 'Superb Cut!'], [0.6, 'Excellent Cut!'], [0.3, 'Great Cut!'
 
 export class Game {
   constructor(city, { seed = Date.now(), titans = true } = {}) {
-    this.city = city; this.world = city.world; this.rand = rng(seed); this.spawning = titans;
+    this.city = city; this.world = city.world; this.seed = seed; this.spawning = titans;
     this.player = new Player(this.world, city.playerSpawn, 0);
     this.reset();
   }
   reset() {
+    this.rand = rng(this.seed);
     this.player.reset(this.city.playerSpawn, 0); this.player.events.length = 0;
     this.titans = []; this.world.titans = this.titans; this.events = [];
     this.time = 0; this.kills = 0; this.score = 0; this.streak = 0; this.streakLeft = 0; this.bestStreak = 0; this.over = null;

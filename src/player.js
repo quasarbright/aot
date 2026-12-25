@@ -310,17 +310,19 @@ export class Player {
 
   checkBurstKeys() {
     const { input, time } = this;
-    if (!this.grounded && this.tank <= 1 && !this.burst && input.vertical && !this.heldVertical) this.emit('noburst');
+    const empty = !this.grounded && this.tank <= 1 && !this.burst;
+    if (empty && input.vertical && !this.heldVertical) this.emit('noburst');
     this.heldVertical = input.vertical;
-    if (this.grounded || this.tank <= 0) { this.burst = null; this.burstTurn = null; this.tankDrain = 0; return; }
+    if (this.grounded || this.tank <= 0) { this.burst = null; this.burstTurn = null; this.tankDrain = 0; if (!empty) return; }
     if (time <= this.burstAt + LIMIT.burstCooldown || this.wall === WALL.stop) return;
     for (const key of input.taps || []) {
       if (this.tap.key === key && time - this.tap.at <= BURST.doubleTap + 0.01) {
         this.tap = { key: null, at: -9 };
+        if (empty) { this.emit('noburst'); continue; }
         if (!this.burst) return this.startBurst(key);
       } else this.tap = { key, at: time };
     }
-    if (input.vertical && !this.burst) this.startBurst(input.vertical > 0 ? 'up' : 'down');
+    if (input.vertical && !this.burst && !empty) this.startBurst(input.vertical > 0 ? 'up' : 'down');
   }
 
   startBurst(key) {

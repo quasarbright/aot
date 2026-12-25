@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { city, run, input, V } from './help.js';
+import { Game } from '../src/game.js';
+import { SCENES } from '../src/scenes.js';
+import { BOARD } from '../src/sound.js';
+import { Recorder } from '../src/record.js';
+import { replay } from '../tools/replay.mjs';
+const src = (f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
+
+test('Every gym scene reaches the titan states it promises', () => { for (const s of SCENES) { const g = new Game(city, { seed: 3 }); s.set(g); const seen = new Set(g.titans.map((t) => t.state)); for (let i = 0; i < 420; i++) { run(g, 1); g.titans.forEach((t) => seen.add(t.state)); } for (const w of s.states) assert.ok(seen.has(w), `${s.id} never reaches ${w}`); } });
+test('Every titan state has a gym scene', () => { const all = new Set([...src('titan.js').matchAll(/this\.go\((?:[^()]*\? )?'(\w+)'(?: : '(\w+)')?/g)].flatMap((m) => [m[1], m[2]]).filter(Boolean)), have = new Set(SCENES.flatMap((s) => s.states)); assert.ok(all.size >= 8, [...all].join()); for (const s of all) assert.ok(have.has(s), `no scene for ${s}`); });
+test('Every sound is on the sound board', () => { const all = [...src('sound.js').split('// The steady sounds')[0].matchAll(/case '(\w+)'/g)].map((m) => m[1]), have = new Set(BOARD.map(([, e]) => e.type)); for (const s of all) assert.ok(have.has(s), `no button for ${s}`); });
+test('A copied run replays to the same end', () => {
+  const g = new Game(city, { seed: 11 }), tape = new Recorder(11); g.player.reset(city.playerSpawn);
+  for (let i = 0; i < 700; i++) { g.tick(tape.keep(input(g.player, { y: 1, reel: i % 90 > 30, reelPressed: i % 90 === 31, hooks: [i % 90 < 60 && i > 150, i % 120 > 60 && i > 150], look: V(Math.sin(i / 40) * 0.5, 0.2, -1).normalize(), slash: i % 70 > 40 }))); g.events.length = 0; }
+  const text = JSON.parse(tape.text(g)), h = replay(text); assert.ok(h.player.pos.distanceTo(g.player.pos) < 1e-6); assert.equal(h.titans.length, g.titans.length);
+});
+test('A double tap on an empty burst tank says so', () => { const g = new Game(city, { titans: false }); g.player.reset(V(0, 45, 170)); g.player.tank = 0; const log = run(g, 12, (i) => ({ taps: i === 4 || i === 8 ? ['a'] : [] })); assert.equal(log.filter((e) => e.type === 'noburst').length, 1); assert.ok(!log.some((e) => e.type === 'burst')); });

@@ -1,3 +1,4 @@
+import { V } from './math.js';
 // Every sound is made here from noise and simple tones. Nothing is loaded.
 const clampv = (x) => Math.max(0, Math.min(1, x));
 export class Sound {
@@ -50,3 +51,12 @@ export class Sound {
     set(this.wind.g.gain, 0.34 * s ** 1.4, 0.12); set(this.wind.b.frequency, 320 + 900 * s, 0.12); set(this.gas.g.gain, dead ? 0 : p.gas ? 0.055 : 0); set(this.winch.g.gain, !dead && p.gas && p.hooked ? 0.09 : 0); set(this.winch.b.frequency, 700 + 22 * p.speed);
   }
 }
+
+// One entry per sound, for the sound board: what it is and the event that plays it.
+const at = (x = 0, z = -8) => ({ pos: V(x, 0, z), forward: V(0, 0, -1) }), here = () => V(0, 0, -6);
+export const BOARD = [
+  ['Hook Fires', { type: 'fire' }], ['Hook Bites a Wall', { type: 'attach', point: here() }], ['Hook Bites a Titan', { type: 'attach', point: here(), titan: at() }], ['Hook Lets Go', { type: 'release' }], ['Hook Out of Reach', { type: 'nohook' }],
+  ['Burst', { type: 'burst' }], ['Burst Is Empty', { type: 'noburst' }], ['Blades Ready', { type: 'ready' }], ['Slash', { type: 'slash' }], ['Slash on the Ground', { type: 'noslash' }], ['Kill', { type: 'kill' }], ['Knee Cut', { type: 'knee' }], ['Hand Cut', { type: 'evade' }], ['Break Free', { type: 'escape' }], ['Miss', { type: 'miss' }],
+  ['Jump', { type: 'jump' }], ['Soft Landing', { type: 'land', fall: 4 }], ['Hard Landing', { type: 'land', fall: 30 }], ['Hit a Titan', { type: 'bump' }], ['Wall Jump', { type: 'walljump' }],
+  ['Titan Step, Near', { type: 'step', titan: at() }], ['Titan Step, Far', { type: 'step', titan: at(0, -45) }], ['Titan Falls', { type: 'step', titan: at(), heavy: true }], ['Titan Reaches', { type: 'attack', titan: at() }], ['Grabbed', { type: 'grabbed' }], ['Death', { type: 'dead' }],
+];
