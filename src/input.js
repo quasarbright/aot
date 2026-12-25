@@ -52,7 +52,7 @@ export class Input {
   read(look, eye, at = Infinity) {
     while (this.line.length && this.line[0].t <= at) this.apply(this.line.shift());
     const k = (c) => this.down.has(c), slash = k('KeyF');
-    const i = { x: k('KeyD') - k('KeyA'), y: k('KeyW') - k('KeyS'), reel: k('Space'), reelPressed: this.reelPressed, hooks: [k('Mouse0'), k('Mouse2')], split: k('ShiftLeft') || k('ShiftRight'), lock: k('KeyC'), vertical: k('KeyE') - k('KeyQ'), taps: this.taps, slash, slashTap: this.slashTap, look, eye };
+    const i = { x: k('KeyD') - k('KeyA'), y: k('KeyW') - k('KeyS'), reel: k('Space'), reelPressed: this.reelPressed, hooks: [k('Mouse0'), k('Mouse2')], split: k('ShiftLeft') || k('ShiftRight'), lock: k('KeyC'), snap: this.snap, vertical: k('KeyE') - k('KeyQ'), taps: this.taps, slash, slashTap: this.slashTap, look, eye };
     this.reelPressed = false; this.slashTap = false; this.slashFresh = false; this.taps = []; return i;
   }
 }
