@@ -19,7 +19,7 @@ export function pineGeometry() {
 }
 // spots: { x, y, z, h, turn }
 export function pineTrees(spots, shadow = true) {
-  const m = new THREE.InstancedMesh(pineGeometry(), poly({ rim: 0.25 }), spots.length), M = new THREE.Matrix4(), q = new THREE.Quaternion();
+  const m = new THREE.InstancedMesh(pineGeometry(), poly({ rim: 0.25, through: 'tree' }), spots.length), M = new THREE.Matrix4(), q = new THREE.Quaternion();
   spots.forEach((s, i) => { q.setFromAxisAngle(V(0, 1, 0), s.turn || 0); const w = s.h * (s.wide || 1); m.setMatrixAt(i, M.compose(V(s.x, s.y || 0, s.z), q, V(w, s.h, w))); });
   m.castShadow = m.receiveShadow = shadow; m.frustumCulled = false; return m;
 }

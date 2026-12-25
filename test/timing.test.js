@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { V, fresh, run, has, input as inputOf } from './help.js';
 import { rng } from '../src/math.js';
 import { gradeKill, cutsNow } from '../src/game.js';
+import { bonusLines } from '../src/hud.js';
 
 // Flies level past the neck and lets go `off` seconds after the closest point (before it when negative).
 const past = (speed, off, dx = 0.9, dy = 0.4, hold = 9) => { const g = fresh(), t = g.addTitan(V(0, 0, 85), 0), n = t.point('nape').clone(), p = g.player; t.roam = () => {}; p.reset(V(n.x + dx, n.y + dy, n.z + speed * 0.7)); p.vel.set(0, 0, -speed); g.events.length = 0; const when = Math.round((0.7 + off) * 50), log = []; for (let i = 0; i < 80; i++) { if (p.pos.z > n.z - 1) p.vel.y = 0.26; log.push(...run(g, 1, () => ({ slash: i < when && i >= when - hold * 50 }))); } return log; };
@@ -26,11 +27,30 @@ test('A miss gives the true reason', () => {
 });
 test('Speed and spacing make a kill worth more, and set its rank', () => {
   const pay = (speed, off = 0.5, o = {}) => gradeKill({ speed, off, ...o }); assert.equal(pay(48).rank, 'shattered'); assert.equal(pay(32, 0.8).rank, 'iced'); assert.equal(pay(20, 1.9).rank, 'melted'); assert.ok(pay(48).great && !pay(30).great);
-  for (let v = 9; v <= 60; v++) assert.ok(pay(v).points > pay(v - 1).points && pay(v, 0.4).points > pay(v, 2).points, `${v}`); assert.ok(pay(0).points > 0 && pay(0).points <= 100);
+  for (let v = 9; v <= 60; v++) assert.ok(pay(v).points > pay(v - 1).points && (v < 9 || pay(v, 0.4).points > pay(v, 2).points), `${v}`); assert.ok(pay(0).points > 0 && pay(0).points <= 100);
 });
-test('Cutting its legs, eyes or hands first makes the kill pay less, whatever you cut', () => {
-  const full = gradeKill({ speed: 40, off: 0.5 }).points; for (const o of [{ knee: true }, { blind: true }, { hands: 1 }, { hands: 2 }]) { const k = gradeKill({ speed: 40, off: 0.5, ...o }); assert.ok(k.points < full * 0.9, JSON.stringify(o)); assert.equal(k.rank, gradeKill({ speed: 40, off: 0.5 }).rank); }
-  assert.ok(gradeKill({ speed: 40, off: 0.5, knee: true, blind: true, hands: 2 }).points >= full * 0.349);
+test('Only a kneeling giant pays less: blinding it or cutting its hands costs nothing', () => {
+  const kill = (hurt) => { const { g, t, p } = stage(); hurt(t); const before = g.score; g.killTitan(t, 40, 0.5); void p; return g.score - before; }, full = kill(() => {});
+  assert.equal(kill((t) => t.hurtEyes()), full); assert.equal(kill((t) => { t.hurtHand('L'); t.hurtHand('R'); }), full); assert.ok(Math.abs(kill((t) => { t.down = true; }) - full / 2) <= 10);
+});
+const stage = () => { const g = fresh(V(0, 60, 200)), t = g.addTitan(V(0, 0, 85), 0); return { g, t, p: g.player }; };
+test('No hook on the giant for 5 seconds pays 400, no hook on anything pays 1,000 on top, and both need you in the air for all of it', () => {
+  const kill = ({ hook = -9, on = -9, foot = -9, down = false }) => { const { g, t } = stage(); g.time = 100; g.hookAt = 100 + hook; t.hookAt = 100 + on; g.footAt = 100 + foot; t.down = down; g.killTitan(t, 40, 0.5); return g.events.find((e) => e.type === 'kill'); };
+  const plain = kill({ hook: 0, on: 0 }), more = (o) => Math.round((kill(o).points - plain.points) / 1.1 / 100) * 100; assert.ok(plain.points > 500);
+  assert.equal(more({ hook: 0 }), 400); assert.equal(more({ hook: -1, on: -4.9 }), 0); assert.equal(more({ hook: -1, on: -5.1 }), 400); assert.equal(more({}), 1400); assert.equal(more({ hook: -4.9 }), 400); assert.equal(more({ foot: -4.9 }), 0); assert.equal(more({ hook: 0, foot: -4.9 }), 0); assert.equal(more({ foot: -5.1 }), 1400);
+  assert.ok(Math.abs(kill({ down: true }).points * 2 - kill({}).points) <= 20); assert.deepEqual([kill({}).rank, kill({ hook: 0 }).rank], [plain.rank, plain.rank]);
+  const slow = (free) => gradeKill({ speed: 32, off: 0.8, free }); assert.ok(!slow({}).great && !slow({ giant: true }).great && slow({ giant: true, none: true }).great);
+  assert.deepEqual(bonusLines(kill({}).bonuses).map(([n]) => n), ['No hook', 'No hook on giant', 'Speed', 'Accuracy']);
+});
+test('Running on a wall or hanging from one counts as in the air, a roof, the street and a slide do not', () => {
+  const g = fresh(V(0, 40, 60)), p = g.player, at = (o) => { g.time = 50; g.footAt = 0; Object.assign(p, { grounded: false, wall: 0, wallRun: null, perched: false, sliding: false, grabbed: null }, o); g.noteHooks(); return g.footAt === 50; };
+  assert.deepEqual([{ wallRun: {} }, { wall: 1 }, { perched: true }, {}, { grounded: true }, { grounded: true, sliding: true }].map(at), [false, false, false, false, true, true]);
+});
+test('Hooks out and feet on anything are noticed as they happen', () => {
+  const g = fresh(V(0, 40, 60)), p = g.player; run(g, 260); assert.ok(g.time - g.hookAt >= 4); const at = () => [g.time - g.hookAt < 0.03, g.time - g.footAt < 0.03]; run(g, 200); assert.deepEqual(at(), [false, true]); run(g, 5, () => ({ hooks: [true, false], look: V(0, 0.3, -1).normalize() })); assert.ok(at()[0] || p.hooks[0].state === 'idle');
+});
+test('Eyes, a leg and each hand pay once per giant', () => {
+  const { g, t } = stage(); g.swing = { hit: false }; assert.deepEqual(['eyes', 'eyes', 'knee', 'knee', 'handL', 'handR', 'handL'].map((k) => g.payCut(t, k)), [30, 0, 30, 0, 30, 30, 0]); assert.equal(g.score, 120);
 });
 test('Letting go on a red ring always cuts, even if the giant shifts aside or its arm knocks you away just before', () => {
   for (const shift of [0, 1.2]) for (const hit of [false, true]) {

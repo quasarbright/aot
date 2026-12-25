@@ -80,16 +80,19 @@ export const SLASH = {
   tilt: [6, 62], tiltSpeed: [4, 13], follow: 0.2, // flying steeper than this (degrees) starts to tilt the slice, until it's straight up or down. Below these speeds (m/s) the target's height decides instead. `follow` is how fast it keeps up, share per step
 };
 // Hit by a foot or a wild arm: thrown (out, up, in m/s) or flattened, then down for a while (s). `safe` is how long after it nothing can knock you down again.
-export const STUN = { out: 14, up: 6, kick: 0.7, stomp: 1.6, safe: 1.5, longest: 3 };
+export const STUN = { out: 14, up: 6, kick: 0.7, stomp: 2.6, safe: 1.5, longest: 3 };
 
-// What a neck kill is worth: points × pace × quality × help × streak. Pace and quality alone set the rank.
+// What a neck kill is worth: (base + speed + accuracy + no hook) × leg × streak. The first three alone set the rank.
 export const SCORE = {
-  points: 1000, pace: { from: 8, to: 45, top: 60, least: 0.1, bend: 1.2, extra: 0.25 }, // the speed you had: `least` of the points at `from`, all of them at `to`, and `extra` on top at `top`
-  any: 0.4, spacing: [0.4, 2.5], // this much for any cut, the rest for passing this close to the center of the neck, in meters
-  help: { knee: 0.5, blind: 0.6, hand: 0.85, least: 0.35 }, // cutting other parts first makes the kill easier, so it pays less
-  great: 880, // before the streak: the number turns gold and gets a bigger show
+  base: 100,
+  speed: { from: 8, to: 45, top: 60, points: 600, bend: 1.2, extra: 150 }, // the speed you had: all the points at `to`, and `extra` on top at `top`
+  accuracy: { points: 300, spacing: [0.4, 2.5], from: 8, to: 25 }, // for passing this close to the center of the neck, in meters. It grows with speed too, so hanging there slowly can't earn it
+  hook: { giant: 400, none: 1000, time: 5 }, // `giant` for no hook on the one you kill for `time` seconds, `none` on top of that for no hook on anything. Both need you in the air for all of it, and walls count as air
+  leg: 0.5, // a kneeling giant is easier, so it pays less. A blind one or a cut hand changes nothing
+  cut: 30, // eyes, a leg and each hand, once each per giant
+  show: 100, great: 900, // a bonus this big is named on screen, and a total this big, without the streak and `giant`, turns the number gold
 };
-export const RANK = { iced: 0.4, shattered: 0.88, hold: { melted: 0.04, iced: 0.07, shattered: 0.12, cut: 0.025 } };
+export const RANK = { iced: 500, shattered: 900, hold: { melted: 0.04, iced: 0.07, shattered: 0.12, cut: 0.025 } };
 // Breaking out of a hand: taps of the slash key, more with each time you've done it. That fades a level in `fade` seconds.
 export const STRUGGLE = { after: 0.5, taps: (level) => 8 + 12 * level + 2 * level * level, fade: 60 };
 
@@ -116,7 +119,8 @@ export const TITAN = {
 
 // Giants come faster the longer you last. Each list is [seconds into the run, value], straight lines between.
 export const SPAWN = {
-  start: 3, apart: 60, // how many are in town when you begin, and the room between them
+  start: 2, apart: 120, // how many are in town when you begin, and the room between them
+  alone: 75, most: [[0, 2], [75, 3], [150, 4]], // a gentle start: until your first kill, or this long, only the nearest one comes for you, and there are never more than `most` alive, or one more than you've killed
   wait: [[0, 18], [360, 7], [720, 4]], alive: [[0, 4], [360, 8], [600, 10]],
   few: [[0, 1], [120, 2], [300, 3]], soon: 4, // with fewer than this many left to fight, the next is never further off than `soon`
   rest: { from: 90, every: 90, time: 20 }, // breathers, when nobody arrives
