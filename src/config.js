@@ -7,8 +7,9 @@ export const GRAVITY = 13;
 
 export const SPEED = {
   run: 10, idleJump: 7, runJump: 8,
-  reelDouble: 3.15, reelSingle: 2.7,                       // multiply the acceleration curve
-  reelGravDouble: 4, reelGravSingle: 6, reelGravBrake: 15, // downward pull while hooked
+  // One hook pulls as hard as the reference's two together, or she'd sag past the necks she aims at.
+  reel: 3.15,                     // multiplies the acceleration curve
+  reelGrav: 4, reelGravBrake: 15, // downward pull while hooked
 };
 
 export const LIMIT = {
@@ -34,6 +35,8 @@ export const RUNWALL = {
   start: 8, stop: 5, reach: 1, gap: 0.5, minHeight: 1.6, away: 0.35, // how fast to catch a wall, and `away` is how far off it you may steer
   steep: 1.2, // you run up when you hit it more head-on than this, along it otherwise
   keep: 0.97, drag: 0.996, cruise: 12, pop: 2.5, light: 0.1, heavy: 0.9, time: 1.8, // along: most of your speed kept, gravity light at first
+  rise: 5, // moving up this fast into a wall, you run up it with that speed
+  hang: { reach: 2.2, speed: 3, leg: 1.3, feet: [-0.6, -0.85] }, // hanging at a hook: how near it, how slow, and how far a foot reaches
   lift: 0.45, hop: 7, climb: 18, climbGravity: 1.25, vault: 5, // up: your speed turned into height, then it runs out
   topJump: 30, // a wall jump only adds speed up to here, so bouncing between two walls never beats the hooks
   touch: 0.4, towLift: 0.62, towClimb: 28, tow: 16, towTop: 34, // reeling into a wall: how close counts as touching it, how much speed turns upward, and how much the cable adds
@@ -43,6 +46,9 @@ export const RUNWALL = {
 export const KNEE = { start: 19, end: 11.5, steer: 85, brake: 3, coast: 0.8 }; // landing this fast slides you on your knees down to a run. Keys turn it up to `steer` degrees a second, holding back brakes, holding on along it goes a little further
 
 export const HOOK = { speed: 250 };
+// Reeled all the way in you come to rest: hips this far `out` from the wall and this far `down` from the hook and to the `side` of it, so it's never by her head, or this far `under` a beam.
+// `pull` is how firmly (1/s). It takes hold at the distance it needs to stop you, never further than `reach`, and with a key held or on a giant only when you're `slow` and `near`.
+export const REST = { out: 0.78, down: 0.68, side: 0.58, under: 1.05, pull: 14, reach: 4.5, near: 1.4, slow: 6, turn: 14 };
 // Hooks snap a little: to the neck, or else to any part of a giant, when you aim this many degrees off it, and no more than this many meters. With a building in reach under the crosshair, the `wall` pair is used for the body. `keep` holds on a bit longer so it doesn't flicker.
 export const SNAP = { neck: 4, neckMost: 2.2, body: 3, bodyMost: 1.5, wall: 1.5, wallMost: 0.5, keep: 1.35 };
 
@@ -56,10 +62,10 @@ export const JUMP = { idleDelay: 0.327, runDelay: 0.308, idleTime: 0.42, runTime
 
 export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2 };
 
-// Each hand throws its own hook, and that hand's axe hangs at the hip until the hook is let go. One axe cuts eyes, legs and hands. A neck takes both.
+// The hook comes out of her left wrist, and the left axe hangs on her back until it's let go. The right one cuts eyes, legs and hands meanwhile. A neck takes both.
 export const HANDS = {
-  late: 0.15,  // letting go of a hook this long (s) after the slash still counts: the axe jumps to the hand and joins the swing
-  busy: 0.12,  // a hand in mid-swing throws its hook this long after the swing began
+  late: 0.15,  // letting go of the hook this long (s) after the slash still counts: the axe jumps to the hand and joins the swing
+  busy: 0.12,  // in the middle of a two-handed swing the hook only goes out this long after it began
 };
 
 export const SLASH = {
@@ -74,16 +80,19 @@ export const SLASH = {
   tilt: [6, 62], tiltSpeed: [4, 13], follow: 0.2, // flying steeper than this (degrees) starts to tilt the slice, until it's straight up or down. Below these speeds (m/s) the target's height decides instead. `follow` is how fast it keeps up, share per step
 };
 // Hit by a foot or a wild arm: thrown (out, up, in m/s) or flattened, then down for a while (s). `safe` is how long after it nothing can knock you down again.
-export const STUN = { out: 14, up: 6, kick: 0.7, stomp: 1.6, safe: 1.5, longest: 3 };
+export const STUN = { out: 14, up: 6, kick: 0.7, stomp: 2.6, safe: 1.5, longest: 3 };
 
-// What a neck kill is worth: points × pace × quality × help × streak. Pace and quality alone set the rank.
+// What a neck kill is worth: (base + speed + accuracy + no hook) × leg × streak. The first three alone set the rank.
 export const SCORE = {
-  points: 1000, pace: { from: 8, to: 45, top: 60, least: 0.1, bend: 1.2, extra: 0.25 }, // the speed you had: `least` of the points at `from`, all of them at `to`, and `extra` on top at `top`
-  any: 0.4, spacing: [0.4, 2.5], // this much for any cut, the rest for passing this close to the center of the neck, in meters
-  help: { knee: 0.5, blind: 0.6, hand: 0.85, least: 0.35 }, // cutting other parts first makes the kill easier, so it pays less
-  great: 880, // before the streak: the number turns gold and gets a bigger show
+  base: 100,
+  speed: { from: 8, to: 45, top: 60, points: 600, bend: 1.2, extra: 150 }, // the speed you had: all the points at `to`, and `extra` on top at `top`
+  accuracy: { points: 300, spacing: [0.4, 2.5], from: 8, to: 25 }, // for passing this close to the center of the neck, in meters. It grows with speed too, so hanging there slowly can't earn it
+  hook: { giant: 400, none: 1000, time: 5 }, // `giant` for no hook on the one you kill for `time` seconds, `none` on top of that for no hook on anything. Both need you in the air for all of it, and walls count as air
+  leg: 0.5, // a kneeling giant is easier, so it pays less. A blind one or a cut hand changes nothing
+  cut: 30, // eyes, a leg and each hand, once each per giant
+  show: 100, great: 900, // a bonus this big is named on screen, and a total this big, without the streak and `giant`, turns the number gold
 };
-export const RANK = { iced: 0.4, shattered: 0.88, hold: { melted: 0.04, iced: 0.07, shattered: 0.12, cut: 0.025 } };
+export const RANK = { iced: 500, shattered: 900, hold: { melted: 0.04, iced: 0.07, shattered: 0.12, cut: 0.025 } };
 // Breaking out of a hand: taps of the slash key, more with each time you've done it. That fades a level in `fade` seconds.
 export const STRUGGLE = { after: 0.5, taps: (level) => 8 + 12 * level + 2 * level * level, fade: 60 };
 
@@ -101,7 +110,7 @@ export const TITAN = {
   alertLimit: 50, forgetHidden: 3.3, forgetBlocked: 4.2, // how it notices and forgets you
   handHeals: 15, kneeHeals: 5,
   eatTime: 5.417 * 0.85,
-  biteWindup: 0.5, biteCooldown: 1.5, bitePath: 2, // head back and mouth open, then it snaps
+  biteWindup: 0.5, biteCooldown: 1.5, bitePath: 2, biteSees: 24, throat: 2.5, biteLunge: 4.5, biteLow: 3.2, // head back and mouth open, then it snaps
   swipeBack: 0.32, swipeEnd: 0.72, swipeGap: 0.1, bothArms: 0.45, // a blind swing draws back this long, then hits until here
   clutch: 0.8, flail: 5, // after an eye cut: holding its face, then going wild
   kickWindup: 0.6, kickEnd: 0.84, grabInstead: 0.35, // the foot drawn back, the kick, and how often it reaches down for you instead of kicking or stomping
@@ -110,7 +119,8 @@ export const TITAN = {
 
 // Giants come faster the longer you last. Each list is [seconds into the run, value], straight lines between.
 export const SPAWN = {
-  start: 3, apart: 60, // how many are in town when you begin, and the room between them
+  start: 2, apart: 120, // how many are in town when you begin, and the room between them
+  alone: 75, most: [[0, 2], [75, 3], [150, 4]], // a gentle start: until your first kill, or this long, only the nearest one comes for you, and there are never more than `most` alive, or one more than you've killed
   wait: [[0, 18], [360, 7], [720, 4]], alive: [[0, 4], [360, 8], [600, 10]],
   few: [[0, 1], [120, 2], [300, 3]], soon: 4, // with fewer than this many left to fight, the next is never further off than `soon`
   rest: { from: 90, every: 90, time: 20 }, // breathers, when nobody arrives

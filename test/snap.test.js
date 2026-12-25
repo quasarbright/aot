@@ -11,7 +11,7 @@ function look(spot, off, { o = {}, from = V(0, 16, 115), prep = () => {} } = {})
   g.tick(input(p, { look: l, snap: true, ...o })); return { t, p, aim: p.aim[0], both: p.aim };
 }
 const nape = (t) => t.point('nape');
-test('Aiming close to a neck snaps both hooks to the neck', () => { for (const off of [-3, 0, 3]) { const { t, both } = look(nape, off); for (const a of both) { assert.equal(a.titan, t); assert.ok(a.snapped && a.point.distanceTo(nape(t)) < 1.3, `${off}: ${a.point.distanceTo(nape(t))}`); } } });
+test('Aiming close to a neck snaps the hook to the neck', () => { for (const off of [-3, 0, 3]) { const { t, both } = look(nape, off); for (const a of both) { assert.equal(a.titan, t); assert.ok(a.snapped && a.point.distanceTo(nape(t)) < 1.3, `${off}: ${a.point.distanceTo(nape(t))}`); } } });
 test('Aiming just off a giant’s side snaps to its body, and well off it does not', () => {
   const edge = (t) => t.point('pelvis'); let first = null, last = null; for (let off = 0; off < 14; off += 0.25) { const { t, aim, both } = look(edge, off); if (aim.titan === t) { last = off; if (both[0].snapped) first ??= off; } } const plain = Array.from({ length: 56 }, (_, i) => i / 4).filter((off) => { const { t, aim } = look(edge, off, { o: { snap: false } }); return aim.titan === t; }).pop();
   assert.ok(last - plain >= 1 && last - plain <= 4, `snaps from ${first}, holds to ${last} degrees, without it ${plain}`);

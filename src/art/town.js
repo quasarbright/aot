@@ -19,7 +19,7 @@ class Pile {
   auto(pts, c, k = 1, raw = false) { this.face(pts, dir(pts[1].clone().sub(pts[0]).cross(pts[2].clone().sub(pts[0]))), c, k, raw); }
   // The same, turned so the side you see is the one away from `core` (or toward it, with sign -1).
   off(pts, core, c, k = 1, raw = false, sign = 1) { const n = pts[1].clone().sub(pts[0]).cross(pts[2].clone().sub(pts[0])), m = pts.reduce((a, q) => a.add(q), V()).divideScalar(pts.length).sub(core); this.auto(n.dot(m) * sign < 0 ? pts.slice().reverse() : pts, c, k, raw); }
-  mesh(shadow = true) { const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', this.pos], ['normal', this.nrm], ['color', this.col]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); g.setAttribute('aLoose', new THREE.Float32BufferAttribute(this.far, 1)); g.setIndex(this.idx); const m = new THREE.Mesh(g, poly({ flat: false, rim: 0.12, loose: true })); m.castShadow = shadow; m.receiveShadow = true; return m; }
+  mesh(shadow = true) { const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', this.pos], ['normal', this.nrm], ['color', this.col]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); g.setAttribute('aLoose', new THREE.Float32BufferAttribute(this.far, 1)); g.setIndex(this.idx); const m = new THREE.Mesh(g, poly({ flat: false, rim: 0.12, loose: true, through: 'town' })); m.castShadow = shadow; m.receiveShadow = true; return m; }
 }
 
 LIT.multiplyScalar(3); // brighter than white, so it shines by itself (see look.js)

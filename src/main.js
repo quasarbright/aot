@@ -14,15 +14,23 @@ import { Clock, LONGEST } from './clock.js';
 import { Pace, levels } from './pace.js';
 import { Recorder } from './record.js';
 import { SCENES } from './scenes.js';
+import { ABOUT } from './moves.js';
 import { MenuScene } from './menu-scene.js';
 import { EndScene } from './end-scene.js';
 import { Tutorial, DONE } from './tutorial.js';
 import { startMenus, title } from '../ui/menus.js';
 import { keysScreen } from '../ui/keys-screen.js';
-keysScreen(); startMenus();
 
 const $ = (id) => document.getElementById(id), canvas = $('view'), params = new URLSearchParams(location.search), scene = SCENES.find((s) => s.id === params.get('scene')), dev = params.has('dev') || !!scene;
 const store = { get(k, d) { try { const v = localStorage.getItem('aot.' + k); return v === null ? d : +v; } catch { return d; } }, set(k, v) { if (scene) return; try { localStorage.setItem('aot.' + k, v); } catch { /* private mode */ } } };
+
+// A scene opened from the gym starts on its own name, and leads back to its place in the gym.
+if (scene) {
+  const back = `gym.html#${scene.id}`, name = { ...scene, ...ABOUT[scene.id] }.name; document.body.classList.add('staged');
+  document.querySelector('.for-menu .goal').firstChild.replaceWith(name); document.querySelectorAll('.for-menu .goal br').forEach((e, i) => { e.nextSibling.remove(); if (i) e.remove(); else e.after('A scene from the gym, with you at the controls.'); });
+  $('tutorial').hidden = true; $('menu1').textContent = $('menu2').textContent = 'Gym'; for (const b of [$('menu1'), $('menu2'), document.querySelector('.for-menu [data-page]')]) b.dataset.page = back;
+}
+keysScreen(); startMenus();
 
 let stale = new Set(); // keys held since before this menu opened, which must not press its buttons
 const steps = new Clock();
@@ -41,19 +49,20 @@ function boot() {
   const useTouch = (on) => { if (on === touch.on) return; touch.use(on); input.drag = on || params.has('drag'); }; useTouch(matchMedia('(pointer: coarse)').matches);
   touch.button('Skip Lesson', () => { if (lesson && screen === 'play') lesson.skip(); });
   addEventListener('pointerdown', (e) => { const thumb = e.pointerType !== 'mouse'; if (screen !== 'play') useTouch(thumb); else if (thumb !== touch.on) pause(); }, true);
-  for (const [key, name, min, max, d] of [['sens', 'Aiming speed', 2, 60, 20], ['volume', 'Volume', 0, 100, 70]]) { // the same two sliders on the start and pause screens
+  for (const [key, name, min, max, d] of [['sens', 'Aim Sensitivity', 2, 60, 20], ['volume', 'Volume', 0, 100, 70]]) { // the same two sliders on the start and pause screens
     settings[key] = store.get(key, d); const all = []; const set = (v) => { settings[key] = +v; store.set(key, v); if (key === 'volume') sound.setVolume(v / 100); for (const [e, o] of all) { e.value = v; o.textContent = v; } };
     for (const box of document.querySelectorAll('.settings')) { const l = document.createElement('label'), e = document.createElement('input'), o = document.createElement('output'); Object.assign(e, { type: 'range', min, max, value: settings[key], className: key, oninput: () => set(e.value) }); o.textContent = settings[key]; l.append(name, e, o); box.append(l); all.push([e, o]); }
   }
-  // Yes or no settings, on the start and pause screens. Less flashing and shaking means no flashes, shake or stopping, and starts on when the computer asks for less motion.
-  for (const [key, name, d, use] of [['snap', 'Snap hooks to giants', 1, (v) => { input.snap = v; }], ['calm', 'Less flashing and shaking', matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0, (v) => { view.calm = chase.calm = hud.effects.calm = v; document.body.classList.toggle('calm', v); }]]) {
+  // Yes or no settings, on the start and pause screens. Reduce Motion means no flashes, shake or stopping, and starts on when the computer asks for less motion.
+  for (const [key, name, note, d, use] of [['snap', 'Aim Assist', 'Hooks snap to giants', 1, (v) => { input.snap = v; }], ['calm', 'Reduce Motion', 'No shaking or flashing', matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0, (v) => { view.calm = chase.calm = hud.effects.calm = v; document.body.classList.toggle('calm', v); }]]) {
     const boxes = [], set = (v) => { settings[key] = v ? 1 : 0; store.set(key, settings[key]); use(!!v); for (const b of boxes) b.checked = !!v; };
-    for (const box of document.querySelectorAll('.settings')) { const l = document.createElement('label'), b = document.createElement('input'); l.className = 'tick'; b.type = 'checkbox'; b.onchange = () => set(b.checked); l.append(name, b); box.append(l); boxes.push(b); }
+    for (const box of document.querySelectorAll('.settings')) { const l = document.createElement('label'), b = document.createElement('input'), n = document.createElement('span'), more = document.createElement('small'); more.textContent = note; n.append(name, more); l.className = 'tick'; b.type = 'checkbox'; b.onchange = () => set(b.checked); l.append(n, b); box.append(l); boxes.push(b); }
     set(store.get(key, d));
   }
   if (scene && scene.feel) feelPanel();
   addEventListener('resize', resize); resize(); toMenu();
-  $('play').onclick = $('again').onclick = $('taughtPlay').onclick = () => begin(); $('tutorial').onclick = () => begin(true); $('restart').onclick = () => begin(!!lesson); $('resume').onclick = () => capture(() => show('play')); $('taughtMenu').onclick = toMenu; for (const id of ['menu1', 'menu2']) { $(id).onclick = scene ? () => { location.href = 'gym.html'; } : toMenu; if (scene) $(id).textContent = 'Gym'; } // a scene was opened from the gym $('taughtText').textContent = DONE.replace(/\. /g, '.\n');
+  $('play').onclick = $('again').onclick = $('taughtPlay').onclick = () => begin(); $('tutorial').onclick = () => begin(true); $('restart').onclick = () => begin(!!lesson); $('resume').onclick = () => capture(() => show('play')); $('taughtMenu').onclick = toMenu; if (!scene) $('menu1').onclick = $('menu2').onclick = toMenu;
+  $('taughtText').textContent = DONE.replace(/\. /g, '.\n');
   addEventListener('keydown', (e) => { if (e.code === 'Enter' && screen === 'play' && lesson && !e.repeat) lesson.skip(); });
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && screen === 'play' && !input.drag) pause(); });
   addEventListener('blur', () => { if (screen === 'play') pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') pause(); });
@@ -102,13 +111,14 @@ function capture(then, orStay = false) {
 }
 function teach(l) { lesson = l; hud.teach(l); document.body.classList.toggle('teaching', !!l); }
 function taught() { input.clear(); sound.hush(); title($('taughtTitle'), lesson.skipped ? 'Time to|Play' : 'You’re|Ready'); if (!lesson.skipped) { store.set('taught', 1); hud.learned(); } teach(null); settle(); show('taught'); if (document.pointerLockElement) document.exitPointerLock(); }
-function begin(tutorial = false) { capture(() => { bestBefore = store.get('best2', 0); touch.start(); end.leave(); front.leave(view.camera); game = new Game(city); view.reset(); hud.reset(); teach(tutorial ? new Tutorial(game, { touch: touch.on }) : null); chase.reset(game.player.pos, tutorial ? 0.35 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
+function begin(tutorial = false) { capture(() => { bestBefore = store.get('best3', 0); touch.start(); end.leave(); front.leave(view.camera); game = new Game(city); view.reset(); hud.reset(); teach(tutorial ? new Tutorial(game, { touch: touch.on }) : null); chase.reset(game.player.pos, tutorial ? 0.35 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
+const LINGER = 3; // seconds you stay on the scene after you die, before the runestone
 let pausedAt = 0, bestBefore = 0, overAt = 0;
 // You may still be clicking when a run ends: clicks and keys only count a moment after its screen is up.
 function settle() { overAt = Infinity; requestAnimationFrame(() => requestAnimationFrame(() => { overAt = performance.now(); })); }
 function pause() { if (screen !== 'play') return; pausedAt = performance.now(); keepBest(); input.clear(); game.player.primed = false; sound.pause(); if (document.pointerLockElement) document.exitPointerLock(); $('stuck').hidden = true; show(game.over ? 'over' : 'pause'); if (game.over) finish(); }
 // Runs only end when you die, so a best score counts however you stop.
-function keepBest() { const best = store.get('best2', 0); if (!lesson && game.score > best) store.set('best2', game.score); return best; }
+function keepBest() { const best = store.get('best3', 0); if (!lesson && game.score > best) store.set('best3', game.score); return best; }
 const tapName = () => (document.body.classList.contains('touch') ? 'Slice' : keyName('slash')); // what frees you from a hand
 function finish() {
   input.clear(); sound.hush(); title($('overTitle'), 'A Giant|Ate You'); settle();
@@ -118,7 +128,7 @@ function finish() {
   end.enter(view, [...document.querySelectorAll('#sums > div:not([hidden])')].map((d) => [d.firstElementChild.textContent, d.lastElementChild.textContent])); show('over'); if (document.pointerLockElement) document.exitPointerLock();
 }
 
-const quiet = { x: 0, y: 0, stop: false, reel: true, jumpPressed: false, hooks: [false, false], vertical: 0, taps: [], slash: false };
+const quiet = { x: 0, y: 0, stop: false, reel: true, jumpPressed: false, hooks: [false], vertical: 0, taps: [], slash: false };
 const calm = () => !!settings.calm;
 function happened(e) {
   const p = game.player; view.react(e, game); sound.play(e, p); hud.react(e, game);
@@ -141,7 +151,7 @@ function frame(raw, now = Infinity) {
     });
     if (screen === 'play') { const [x, y] = input.ahead(); chase.peek(x * k, y * k); }
     const a = steps.part; chase.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.update(game, chase, a, dt); hud.update(game, view, dt); sound.update(p, !!game.over);
-    if (lesson && lesson.finished) taught(); else if (game.over && screen === 'play' && game.time - game.over.time > 1.3) finish();
+    if (lesson && lesson.finished) taught(); else if (game.over && screen === 'play' && game.time - game.over.time > LINGER) finish();
   } else if (screen === 'over') end.frame(view, dt, calm());
   else if (screen === 'menu') front.frame(view);
 }

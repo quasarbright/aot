@@ -31,10 +31,22 @@ test('A giant never appears close to you or where you can see it', () => {
     assert.ok(to.clone().normalize().dot(e.look) < SPAWN.inView || city.world.raycast(eye, to.clone().normalize(), to.length()), 'in plain view');
   }
 });
-test('A run starts with three giants already in town, well apart', () => {
-  const { log } = watch(0.05, 4, turning); assert.equal(log.length, 3); for (const a of log) for (const b of log) assert.ok(a === b || a.pos.distanceTo(b.pos) >= SPAWN.apart);
+test('A run starts with two giants already in town, well apart', () => {
+  const { log } = watch(0.05, 4, turning); assert.equal(log.length, 2); for (const a of log) for (const b of log) assert.ok(a === b || a.pos.distanceTo(b.pos) >= SPAWN.apart);
 });
 test('With too few left to fight, the next giant comes within seconds', () => {
   const { log } = watch(1, 2, turning, (g, i) => { if (i === 100) for (const t of g.titans) t.gone = true; });
   assert.ok(log[SPAWN.start].time < 2 + SPAWN.soon + 1);
+});
+test('Until your first kill or 75 seconds, only the nearest giant comes for you', () => {
+  watch(1.4, 4, turning, (g) => { if (g.time < 0.1) return; const live = g.titans.filter((t) => !t.dead), near = live.reduce((a, t) => (Math.hypot(t.pos.x - g.player.pos.x, t.pos.z - g.player.pos.z) < Math.hypot(a.pos.x - g.player.pos.x, a.pos.z - g.player.pos.z) ? t : a)); const after = live.filter((t) => t.lure).length; if (g.time < SPAWN.alone - 0.1) assert.ok(after <= 1 && live.length <= 2); else if (g.time > SPAWN.alone + 0.1) assert.equal(after, live.length); void near; });
+  const g = new Game(city, { seed: 4 }); for (let i = 0; i < 20; i++) g.tick(input(g.player)); g.kills = 1; g.tick(input(g.player)); assert.ok(g.titans.every((t) => t.lure));
+});
+test('The number alive grows with your kills early on, and never past the limit for that moment', () => {
+  const g = new Game(city, { seed: 4 }), at = (time, kills) => { g.time = time; g.kills = kills; return g.most(); };
+  assert.deepEqual([at(0, 0), at(20, 1), at(20, 2), at(20, 3), at(20, 9), at(80, 0), at(149, 0), at(151, 0)], [2, 2, 3, 4, 4, 3, 3, 5].map((n, i) => Math.min(n, arrivals([0, 20, 20, 20, 20, 80, 149, 151][i]).alive)));
+  for (let t = 160; t < 800; t += 40) assert.equal(at(t, 0), arrivals(t).alive);
+});
+test('A kill that makes room brings the next giant within seconds', () => {
+  const { g, log } = watch(0.7, 4, turning, (h, i) => { if (i === 500) { h.titans[0].gone = true; h.kills = 2; } }); assert.ok(log.some((e) => e.time > 10 && e.time < 10 + SPAWN.soon + 1.5), log.map((e) => e.time).join()); void g;
 });

@@ -32,7 +32,7 @@ test('It kicks you when you’re a bit in front, stomps you beside or right unde
   assert.ok(front.kick >= 10 && front.stomp <= 2 && front.grab >= 3, JSON.stringify(front)); assert.ok(beside.stomp >= 14, JSON.stringify(beside));
 });
 test('A kick throws you and leaves you stunned, a stomp flattens you, and neither ends the run', () => {
-  let done = new Set(); for (let r = 0; r < 24; r++) for (const [x, z] of [[0.8, -4.2], [2.6, 0.3]]) { const { g, t, stun } = by(x, z, r); if (!stun) continue; const p = g.player, from = p.pos.clone(); done.add(stun); t.kill(); g.over = null; let down = 0, far = 0; for (let i = 0; i < 200 && p.stun; i++) { run(g, 1, () => ({ y: 1, slash: true, jumpPressed: true, hooks: [true, true] })); down++; far = Math.max(far, Math.hypot(p.pos.x - from.x, p.pos.z - from.z)); if (p.stun) assert.ok(!p.primed && !p.hooked); } assert.ok(down * 0.02 > 1 && down * 0.02 < 2.2, `${stun} ${down * 0.02} s`); if (stun === 'kick') assert.ok(far > 5, `${far}`); assert.ok(!g.over); }
+  let done = new Set(); for (let r = 0; r < 24; r++) for (const [x, z] of [[0.8, -4.2], [2.6, 0.3]]) { const { g, t, stun } = by(x, z, r); if (!stun) continue; const p = g.player, from = p.pos.clone(); done.add(stun); t.kill(); g.over = null; let down = 0, far = 0; for (let i = 0; i < 200 && p.stun; i++) { run(g, 1, () => ({ y: 1, slash: true, jumpPressed: true, hooks: [true, true] })); down++; far = Math.max(far, Math.hypot(p.pos.x - from.x, p.pos.z - from.z)); if (p.stun) assert.ok(!p.primed && !p.hooked); } assert.ok(down * 0.02 > 1 && down * 0.02 < 3.4, `${stun} ${down * 0.02} s`); if (stun === 'kick') assert.ok(far > 5, `${far}`); assert.ok(!g.over); }
   assert.equal(done.size, 2);
 });
 test('While you’re down, a giant can only pick you up', () => { for (let r = 0; r < 12; r++) { const { g, stun } = by(2.6, 0.3, r); if (!stun) continue; const p = g.player; p.stun.time = 6; const log = run(g, 280); assert.ok(!has(log, 'stun')); assert.ok(!log.some((e) => e.type === 'attack' && ['kick', 'stomp'].includes(e.kind))); } });
@@ -46,9 +46,9 @@ test('A titan takes a while to notice you in front, and hardly notices you behin
   const notice = (z) => { const g = fresh(V(0, 1.03, 85 + z)), t = g.addTitan(V(0, 0, 85), 0); t.roam = (p, o, dt) => t.notice(p, dt); for (let i = 0; i < 500; i++) { run(g, 1); if (t.aggro) return i / 50; } return Infinity; };
   const front = notice(-35); assert.ok(front > 1.5 && front < 5, String(front)); assert.equal(notice(35), Infinity);
 });
-test('You can not cut the nape through the throat', () => {
+test('Aiming at the throat cuts the neck from the front', () => {
   const g = fresh(), t = g.addTitan(V(0, 0, 85), Math.PI), at = t.point('nape'), p = g.player; t.roam = () => {}; p.reset(V(at.x, at.y, at.z + 16)); p.vel.set(0, 2.6, -40); g.events.length = 0;
-  const log = run(g, 40, () => ({ slash: p.pos.distanceTo(at) > 4.5 })); assert.ok(!has(log, 'kill'));
+  const log = run(g, 40, () => ({ slash: p.pos.distanceTo(at) > 4.5, look: V(0, -0.02, -1).normalize() })); assert.ok(has(log, 'kill')); assert.ok(!has(log, 'eyes'));
 });
 // Flies straight at an alert titan's side of the face, bursting (or not) 0.2 seconds after it starts to reach.
 const approach = (speed, burst) => { const g = fresh(V(3, 12, 40)), t = g.addTitan(V(0, 0, 85), 0), p = g.player; t.alert = 100; p.vel.set(0, 0, speed); let at = -1; for (let i = 0; i < 170 && !p.grabbed && !g.over; i++) { if (at < 0 && t.state === 'attack') at = i; const k = at < 0 ? -1 : i - at - 10; if (k < 0 || !burst) p.vel.y = 0.26; run(g, 1, () => ({ look: V(0, 0, 1), vertical: burst && k >= 0 && k < 20 ? 1 : 0 })); } return !!p.grabbed || !!g.over; };

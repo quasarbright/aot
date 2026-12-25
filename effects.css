@@ -10,6 +10,7 @@
 #cutword .ice { fill: #a6dbec; } #cutword .lit { fill: #f4faff; } #cutword .mid { fill: #4c9bcd; } #cutword .deep { fill: #24609c; opacity: .8; } #cutword .glow { fill: #ff7a1f; }
 #cutword.melted .ice { fill: #7ff3ff; } #cutword.melted .lit { fill: #e3fdff; } #cutword.melted .mid { fill: #19c8f2; } #cutword.melted .deep { fill: #1187c4; }
 #cutword .under { margin-top: -9px; font-size: max(16px, calc(22 * var(--u))); font-weight: 800; color: #f4faff; paint-order: stroke; -webkit-text-stroke: 7px #14263d; stroke-linejoin: round; font-variant-numeric: tabular-nums; } #cutword .under b { margin-left: 14px; color: #ffb52e; font-size: max(16px, calc(28 * var(--u))); }
+#cutword .bonuses { margin-top: 2px; display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: max(14px, calc(17 * var(--u))); font-weight: 700; color: #dcebff; paint-order: stroke; -webkit-text-stroke: 6px #14263d; stroke-linejoin: round; font-variant-numeric: tabular-nums; } #cutword .bonuses b { color: #f4faff; margin-left: 4px; } #cutword .bonuses .big { font-size: max(18px, calc(26 * var(--u))); font-weight: 800; color: #ffc23d; } #cutword .bonuses .big b { color: #ffc23d; } #cutword:not(.calm) .bonuses span { animation: bonus .22s calc(.35s + var(--i) * .1s) ease-out both; } @keyframes bonus { 0% { opacity: 0; transform: translateY(-8px); } }
 #cutword.shattered .under { font-size: max(16px, calc(28 * var(--u))); } #cutword.shattered .under b { font-size: max(16px, calc(38 * var(--u))); }
 /* A very high score: the number turns gold, lands after the word with its own slam, and throws chips of light. */
 #cutword .said { position: relative; display: inline-block; } #cutword.great .said { color: #ffc23d; font-size: max(30px, calc(62 * var(--u))); font-weight: 900; line-height: 1.1; -webkit-text-stroke-width: 9px; } #cutword.great .under b { color: #f4faff; vertical-align: .25em; }
@@ -34,7 +35,7 @@
 #hud:has(#cutword.on) #hint, #hud:has(#cutword.on) #note { opacity: 0; }
 @media (max-width: 960px) and (max-aspect-ratio: 3/2) { #cutword { top: 124px; --u: clamp(.5px, .13vw, 1.1px); } } /* below the panels, where the words can't fit between them */
 /* Hook brackets on a neck sit outside the ring drawn there. */
-#hud .mark.wide { z-index: 1; } #markL.wide path { transform: translateX(-17px); } #markR.wide path { transform: translateX(17px); }
+#hud .mark.wide { z-index: 1; } .mark.wide g { transform: translateX(-17px); } .mark.wide g + g { transform: translateX(17px); }
 /* Stunned stays up until you can move again. */
 #shout.on.held { animation: held .18s both; } @keyframes held { 0% { opacity: 0; transform: scale(1.2); } 100% { opacity: 1; transform: none; } }
 /* The neck ring passes behind the gas bar. */

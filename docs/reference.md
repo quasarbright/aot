@@ -21,12 +21,12 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Where a hook can go | ahead of the body | anywhere you aim, in range | |
 | Reel pull from a standstill | 45 | 34, starting at 45% of that and all there after 0.3 | My note: reeling pulled too hard |
 | Reeling | hold Space | by itself, hold C to stop | My ask |
-| Reel multiplier, two hooks / one | 3.15 / 2.7 | 3.15 / 2.7 | |
-| Downward pull while reeling, two hooks / one | 4 / 6 | 4 / 6 | |
+| Reel multiplier, two hooks / one | 3.15 / 2.7 | one hook, 3.15 | One rope pulls as hard as two did |
+| Downward pull while reeling, two hooks / one | 4 / 6 | one hook, 4 | Same |
 | Downward pull while hooked, not reeling | 15 | 15 | |
 | W and S while gassing on a hook | nothing | W adds up to 11 of push where you look, S takes 30% off the pull and pushes back | My note: more control of my airspeed, but not much. The `feel` gym page changes both |
 | A and D while gassing on a hook | bend the pull a little | bend it twice as much | Same |
-| Sideways speed kept each step while reeling, two hooks / one | 0.92 / 0.97 | 0.92 / 0.97 | |
+| Sideways speed kept each step while reeling, two hooks / one | 0.92 / 0.97 | one hook, 0.92 | Same |
 | Letting go of a hook | keeps your speed | keeps your speed | |
 | Free air push | 25, uses gas | 25, but only adds speed up to 16 m/s after 1 second off a hook. No gas | Air movement is free, and it shouldn't be faster than hooking |
 | Main gas tank | 1,000 units, no gauge, running out does nothing | none | It never mattered in play |
@@ -41,7 +41,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Wall runs | speed only, no key needed, gas jumps off | a key held toward the wall, run along or up it, wall jump and backflip | I wanted a parkour wall run (2026-12-25) |
 | Reeling into a wall | stops you dead at the hook | W held carries your speed along or up it, and a hook you ran past lets go | Hitting a wall killed the flow. No key held still stops you |
 | Hooks near a giant | go exactly where you aim | snap to a neck within 4 degrees, or a body within 3, unless you turn it off | I asked for a little snap (2026-12-25). Lines in `SNAP` |
-| Knee slide | from 45 m/s down to 25 | from 19 m/s down to 11.5, and you can steer it hard, brake it or stretch it | I wanted it on any fast landing, with more freedom in it |
+| Knee slide | from 45 m/s down to 25 | from 19 m/s down to 11.5, whichever way you face, and you can steer it hard, brake it or stretch it | I wanted it on any fast landing, with more freedom in it |
 | Camera lag in the air | a tenth of the way to where you were 0.6 seconds ago | same, but never through a wall | Same note. Ours only lagged 0.2 seconds |
 
 ## Slash
@@ -52,7 +52,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Hooks or bursts while readied | cancel it | keep it ready | Readying should never cost you movement |
 | Tapping | slashes | slashes | |
 | Hooks on release | let go if a titan is within 30 along the aim, or right beside you | stay on. Only touch lets go of them | Mike: swinging shouldn't cancel the grapple (2026-12-25) |
-| Hands | hooks come from the hips, both hands always free | a hook comes out of each wrist. A hand on a rope can't swing, one free hand cuts eyes, legs and hands, and the neck takes both. A hand can swing as soon as its hook lets go, and the axe is drawn from the hip in 0.18 seconds, or faster in a swing, and a slash released with no hand free waits 0.15 seconds for one. Numbers in `HANDS` | Mike's idea, and it makes a kill a choice between pulling and cutting |
+| Hands | hooks come from the hips, both hands always free | one hook, out of her left wrist. That axe goes on her back while the hook is out, her right hand still cuts eyes, legs and hands, and the neck takes both | Mike: one grapple looks better (2026-12-25) |
 | Hook button still held after a slash | fires again | same | |
 | Releasing during a burst | the burst cancels the slash | it cuts | A release should always cut |
 | Side the slash comes from | the side the target is on | the side it will be on as you pass, and it only flips when that's clear | My ask, without flicker |
@@ -76,6 +76,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Noticing you | builds up over a few seconds, slower from behind | same | |
 | Big turn on the spot | at most every 2 seconds | same | |
 | Hand follows you for | the whole swing | the first 0.55 | Flying straight gets you caught, a burst in the windup saves you |
+| Bite at someone going for the front of its neck | none | once it has noticed you, unless you come faster than about 40 | My ask: going for the front should be a gamble |
 | Bite | when you're within 3.9 of the mouth, once it has noticed you | within 3.4 even if it hasn't noticed you, with half a second of warning | My ask: going near its mouth should get you bitten |
 | Coming straight at its face | often grabs first | keeps its hands down and times the bite | Same. The grab always won, so nobody got bitten in flight |
 | Heel cut | falls to a knee for 30, still grabs in front | up again after 5, from the back of the knee down to the heel | Shorter keeps it exciting |
@@ -83,7 +84,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Eye cut | none | holds its face for 0.8, then swings wild for 5 | My ask |
 | Getting out of its hand | often impossible | tap F fast: 8 taps the first time, 22 the second, 40 the third, easing off over a minute each | My ask |
 | Rest between grabs | 1.5 | 1.5 | |
-| Cutting the nape from the front | the head blocks it | not allowed | |
+| Cutting the neck from the front or side | the head blocks it | kills, unless you aim at the eyes | My ask |
 | Time held before being eaten | 4.6 | 4.6 | |
 | Kick and stomp | none | both stun you, and it can pick you up while you are. It grabs instead about a third of the time | My ask |
 | Hanging around its body | nothing | after 3.5 it reaches back for you | My ask |
@@ -91,6 +92,6 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 
 ## Controls
 
-WASD, left and right mouse for the hooks and F to slash are the reference's keys. Space jumps, and in the air it bursts
+WASD is the reference's. Right mouse hooks and left mouse slashes, with F as a second slash key. Space jumps, and in the air it bursts
 up. Shift bursts down, a double tap on a direction bursts that way, and C stops the reel. Reeling, hook spread and the
 giants-only aim have no key. Every key can be changed under Controls, and the choice is saved (`src/keys.js`).

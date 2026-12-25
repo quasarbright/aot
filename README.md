@@ -1,6 +1,6 @@
 # Jotunheim Offensive
 
-A browser game about swinging through a walled town on two hooks and cutting down frost giants. Its movement is
+A browser game about swinging through a walled town on a grappling hook and cutting down frost giants. Its movement is
 modeled on Roark's RAoTFG.
 
 Play it at https://quasarbright.github.io/aot/ on a computer or a phone.
