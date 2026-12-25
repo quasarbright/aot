@@ -38,6 +38,7 @@ export const SPOTS = ['nape', 'eyes', 'calfL', 'calfR', 'handL', 'handR'];
 export const spotColor = (name, strength = 1) => new THREE.Color(0, strength, 8 + SPOTS.indexOf(name));
 export const BEAT = { every: 1.15, low: [0.05, 0.6, 0.86], high: [0.6, 0.97, 1] }; // seconds a beat, and the two colors it goes between
 const beat = { value: 0.5 };
+export const beatNow = () => beat.value;
 export function setBeat(time, calm) { const s = 0.5 - 0.5 * Math.cos(time / BEAT.every * 2 * Math.PI); beat.value = calm ? 0.6 : s * s * (3 - 2 * s); }
 
 // The soft light round each weak spot, so you can find them from across the street. It only shows from the side the spot is on.
@@ -45,7 +46,7 @@ export class Halos {
   constructor() {
     const n = SPOTS.length, g = this.geometry = new THREE.BufferGeometry(); for (const k of ['position', 'side']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('how', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
     this.points = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: { uBeat: beat, uTall: { value: 720 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: `attribute vec3 side; attribute vec2 how; uniform float uBeat; uniform float uTall; varying float vA; void main() { vec4 p = viewMatrix * vec4(position, 1.0); float facing = dot(side, side) < 0.01 ? 1.0 : smoothstep(0.05, 0.55, dot(normalize(side), normalize(cameraPosition - position))); float far = length(p.xyz); vA = how.y * facing * (0.3 + 0.7 * uBeat) * smoothstep(2.0, 9.0, far); gl_Position = projectionMatrix * p; gl_PointSize = vA > 0.004 ? min(400.0, max(how.x * projectionMatrix[1][1] * uTall / far, 7.0)) : 0.0; }`,
+      vertexShader: `attribute vec3 side; attribute vec2 how; uniform float uBeat; uniform float uTall; varying float vA; void main() { vec4 p = viewMatrix * vec4(position, 1.0); float facing = dot(side, side) < 0.01 ? 1.0 : smoothstep(0.05, 0.55, dot(normalize(side), normalize(cameraPosition - position))); float far = length(p.xyz); if (dot(side, side) < 0.01) p.xyz *= 1.0 - min(1.5 / far, 0.4); /* in front of the limb it goes round */ vA = how.y * facing * (0.3 + 0.7 * uBeat) * smoothstep(2.0, 9.0, far); gl_Position = projectionMatrix * p; gl_PointSize = vA > 0.004 ? min(400.0, max(how.x * projectionMatrix[1][1] * uTall / far, 7.0)) : 0.0; }`,
       fragmentShader: `varying float vA; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; float a = max(0.0, 1.0 - d); gl_FragColor = vec4(vec3(0.16, 0.8, 1.0) * a * a * vA, 1.0); }` })); this.points.frustumCulled = false;
   }
   // r: how wide, in meters. on: 0 to 1. out: which way the spot faces, or none if it shows from everywhere.
