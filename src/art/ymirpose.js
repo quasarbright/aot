@@ -27,10 +27,10 @@ export function solveYmir(p) {
   j.nape = torso(V(0, B.spine + 1.3, 1.6));
   for (const [s, k] of SIDES) {
     const sh = j['shoulder' + s] = torso(V(k * B.shoulder, B.spine - B.shoulderDrop, 0)), c = p['cover' + s];
-    const on = torso(V(k * 2.7, B.spine + 1.5, 2.9)), hand = p['hand' + s].clone().lerp(on, c), over = Math.sin(c * Math.PI); hand.add(V(k * 3.2, 2.6, 1.2).multiplyScalar(over)); // goes round the horns, not through them
-    const up = clamp01((hand.y - sh.y + 3) / 7), pole = turnY(V(k * lerp(0.45, 1, up), lerp(-0.25, 0.3, up), lerp(0.9, -0.1, up)).lerp(V(k, 0.12, -0.25), c), p.twist), arm = reach(sh, hand, B.upperArm, B.foreArm, pole);
+    const on = torso(V(k * 0.6, B.spine + 1.9, 3.6)), hand = p['hand' + s].clone().lerp(on, c), over = Math.sin(c * Math.PI); hand.add(V(k * 3.2, 2.6, 1.2).multiplyScalar(over)); // goes round the horns, not through them
+    const up = clamp01((hand.y - sh.y + 3) / 7), pole = turnY(V(k * lerp(0.45, 1, up), lerp(-0.25, 0.3, up), lerp(0.9, -0.1, up)).lerp(V(k * 0.8, 1, 0), c), p.twist), arm = reach(sh, hand, B.upperArm, B.foreArm, pole);
     j['elbow' + s] = arm.mid; j['wrist' + s] = arm.end; const along = dir(arm.end.clone().sub(arm.mid)); j['hinge' + s] = dir(arm.mid.clone().sub(sh).cross(along));
-    j['fingers' + s] = arm.end.clone().addScaledVector(dir(along.lerp(turnY(V(-k, -0.12, -0.12), p.twist), c)), B.hand);
+    j['fingers' + s] = arm.end.clone().addScaledVector(dir(along.lerp(turnY(V(-k, -0.3, -0.05), p.twist), c)), B.hand);
     const hip = j['hip' + s] = turnY(V(k * B.hip, 0, 0), p.twist * 0.3).add(j.pelvis), foot = p['foot' + s], leg = reach(hip, V(foot.x, foot.y + B.ankle, foot.z), B.thigh, B.shin, V(k * 0.14, 0, -1)), tip = p['tiptoe' + s];
     j['knee' + s] = leg.mid; j['ankle' + s] = leg.end; j['calf' + s] = leg.mid.clone().lerp(leg.end, 0.72).add(V(0, 0, 1));
     const f = (z) => leg.end.clone().add(turnX(V(0, -0.5, z), -tip)); j['heel' + s] = f(1.4); j['toe' + s] = f(-2.8);
@@ -57,7 +57,7 @@ export function ymirPose(y) {
   }
   if (y.kneel) { const x = y.kneel === 'L' ? -1 : 1, good = x < 0 ? 'R' : 'L'; q.pelvisY = 7.9; q.pelvisX = -x * 0.4; q['foot' + y.kneel] = V(x * 2.4, 0.15, 5.4); q['tiptoe' + y.kneel] = 1.15; q['foot' + good] = V(-x * 3, 0, -4.4); q.pitch = 0.2; q.roll = x * 0.06; q.headPitch -= 0.05; q['hand' + good] = V(-x * 3.4, 10.4, -6.2); q['hand' + y.kneel] = V(x * 7.6, 4.2, -2.6); }
   for (const [s, x] of SIDES) if (y.limp && y.limp[s]) { q['hand' + s] = V(x * 7.4 + q.roll * 6, q.pelvisY - (y.kneel ? 5.2 : 4.4), 0.9 + Math.sin(ph - 1.1) * 1.3 * go); q['curl' + s] = 0.12; }
-  if (y.hit) { const x = /L$/.test(y.hit) ? -1 : 1, k = clamp01(t / 0.12) * clamp01((1 - t) / 0.6) * 1.9; q.twist -= x * 0.34 * k; q.roll -= x * 0.12 * k; q.headRoll += x * 0.16 * k; q.jaw = Math.max(q.jaw, 0.6 * k); if (/^leg/.test(y.hit)) { q.pelvisY -= 1.5 * k; q.pitch += 0.16 * k; } else { q.pitch -= 0.12 * k; if (/^arm/.test(y.hit)) q['hand' + y.hit.slice(-1)].add(V(x * 2.5, 3, 2).multiplyScalar(k)); } } // a plate just broke off him
+  if (y.hit) { const x = /L$/.test(y.hit) ? -1 : 1, k = clamp01(t / 0.12) * clamp01((1 - t) / 0.6) * 1.9; q.twist -= x * 0.34 * k; q.roll -= x * 0.12 * k; q.headRoll += x * 0.16 * k; q.jaw = Math.max(q.jaw, 0.35 * k); if (/^leg/.test(y.hit)) { q.pelvisY -= 1.5 * k; q.pitch += 0.16 * k; } else { q.pitch -= 0.06 * k; if (/^arm/.test(y.hit)) q['hand' + y.hit.slice(-1)].add(V(x * 2.5, 3, 2).multiplyScalar(k)); } } // a plate just broke off him
   if (y.guard) q['cover' + y.guard] = 1; if (y.guard) { const x = y.guard === 'L' ? -1 : 1; q['curl' + y.guard] = 0.5; q.roll += x * 0.03; q.headPitch += 0.08; }
   if (y.dead) { q.fall = clamp01((t - 0.3) / 2.4) ** 2.2; q.coverL = q.coverR = 0; q.handL = V(-7.2, 11.5, 1); q.handR = V(7.2, 11.5, 1); q.headPitch = 0.25; q.jaw = 0.35; if (y.kneel) q.pelvisY = lerp(7.9, YMIR.pelvis - 0.4, q.fall); }
   return q;
