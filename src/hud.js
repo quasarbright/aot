@@ -21,10 +21,10 @@ const HINTS = [
 const thumbs = () => document.body.classList.contains('touch');
 const BY_THUMB = {
   run: 'Hold the up arrow to run off the wall',
-  hook: 'Drag to look around. When a green mark shows, tap to shoot a hook there',
-  stop: 'Tap somewhere new to swing on, or tap Slice to let go',
-  both: 'Tap twice to shoot both hooks',
-  burst: 'Tap Jump in the air to burst up',
+  hook: 'Drag to look around. When a green mark shows, tap Hook to shoot a hook there',
+  stop: 'Tap Hook again to swing on, or tap Slice to let go',
+  jump: 'Tap Up to jump. Tap it again in the air to burst up',
+  burst: 'Tap Up in the air to burst up',
   slash: 'Fly at its neck. Hold Slice, then let go when the ring turns red',
 };
 export { clock };
@@ -35,7 +35,7 @@ export const bonusLines = (b = {}) => Object.entries(b).map(([k, v]) => [BONUS[k
 // Hanging still on a giant with its neck out of reach.
 export function stuckOn(p) { const h = p.hooks.find((k) => k.state === 'attached' && k.titan && !k.titan.dead); return !!h && !p.grounded && !p.grabbed && p.speed < 3 && h.titan.point('nape', p.pos).distanceTo(p.pos) > REACH.nape + 0.5 && h.titan.capsules().some((c) => closestOnSegment(p.pos, c.a, c.b).distanceTo(p.pos) < c.r + 3); }
 export class Hud {
-  constructor(remember = true) { this.effects = new Effects(); $('shout').onanimationend = () => { if (!$('shout').classList.contains('held')) $('shout').className = ''; }; this.remember = remember; try { this.killed = +localStorage.getItem('aot.killed') || 0; } catch { /* private mode */ } this.quiet = !remember; this.last = {}; this.hint = 0; this.reeled = 0; try { this.hint = +localStorage.getItem('aot.hint') || 0; } catch { /* private mode */ } try { this.both = +localStorage.getItem('aot.both') || 0; } catch { /* private mode */ } try { this.freed = !!localStorage.getItem('aot.freed'); } catch { /* private mode */ } if (this.quiet) this.hint = HINTS.length; try { $('burst').classList.toggle('known', !!localStorage.getItem('aot.burst')); } catch { /* private mode */ } this.marks = [$('markL'), $('markR')]; this.v = V(); onKeys(() => { this.last.hint = this.shown = null; }); new MutationObserver(() => { if (this.byThumb !== thumbs()) { this.byThumb = thumbs(); this.last.hint = this.shown = null; } }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
+  constructor(remember = true) { this.effects = new Effects(); $('shout').onanimationend = () => { if (!$('shout').classList.contains('held')) $('shout').className = ''; }; this.remember = remember; try { this.killed = +localStorage.getItem('aot.killed') || 0; } catch { /* private mode */ } this.quiet = !remember; this.last = {}; this.hint = 0; this.reeled = 0; try { this.hint = +localStorage.getItem('aot.hint') || 0; this.jumped = +localStorage.getItem('aot.jumped') || 0; } catch { /* private mode */ } try { this.freed = !!localStorage.getItem('aot.freed'); } catch { /* private mode */ } if (this.quiet) this.hint = HINTS.length; try { $('burst').classList.toggle('known', !!localStorage.getItem('aot.burst')); } catch { /* private mode */ } this.marks = [$('markL'), $('markR')]; this.v = V(); onKeys(() => { this.last.hint = this.shown = null; }); new MutationObserver(() => { if (this.byThumb !== thumbs()) { this.byThumb = thumbs(); this.last.hint = this.shown = null; } }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
   text(id, v) { if (this.last[id] !== v) { this.last[id] = v; $(id).textContent = v; } }
   cls(id, name, on) { const k = id + name; if (this.last[k] !== on) { this.last[k] = on; $(id).classList.toggle(name, on); } }
   reset() { this.effects.reset(); $('shout').className = ''; $('note').className = ''; $('tip').className = ''; this.reeled = 0; }
@@ -51,6 +51,7 @@ export class Hud {
     if (e.type === 'kill' && !thumbs() && !this.quiet) { this.freed = true; if (this.remember) try { localStorage.setItem('aot.freed', 1); } catch { /* private mode */ } } // killed one, so you know to let go of your hooks
     if (this.lesson) return;
     if (e.type === 'release' && this.hint === 2 && thumbs()) this.nextHint();
+    if (e.type === 'jump' && thumbs() && !this.jumped) { this.jumped = 1; if (this.remember) try { localStorage.setItem('aot.jumped', 1); } catch { /* private mode */ } }
     if (e.type === 'attach' && this.hint === 1 && e.point.distanceTo(game.player.pos) > 3) this.nextHint(); if (e.type === 'slash' && this.hint === 3 && this.last.hint === 'slash') this.nextHint();
   }
   nextHint() { this.hint++; if (this.remember) try { localStorage.setItem('aot.hint', this.hint); } catch { /* private mode */ } }
@@ -103,8 +104,8 @@ export class Hud {
     if (this.hint === 0 && p.pos.y < 49) this.nextHint();
     const reach = p.aim.some((a) => a.ok && a.inRange), ok = [true, !p.hooked && !p.grounded || reach && !p.hooked, p.hooked, !p.grounded && alive.length > 0][this.hint];
     const hint = HINTS[this.hint], spare = thumbs() && this.hint > 2 && !this.quiet && !p.grounded && !p.primed && !p.nearestTitan(); // nothing to cut, so there's time for the finer points, until you've done each once
-    if (p.both && !this.both) { this.both = 1; if (this.remember) try { localStorage.setItem('aot.both', 1); } catch { /* private mode */ } }
-    const more = !spare ? '' : !p.hooked && p.tank >= BURST.cost && !$('burst').classList.contains('known') ? 'burst' : p.hooked && !this.both ? 'both' : '';
+    this.tethered = p.hooked && !p.grounded && !p.primed && p.hooks.some((h) => h.state === 'attached' && h.titan) ? (this.tethered || 0) + dt : 0; const stuck = thumbs() && !this.quiet && this.tethered > 3; // dangling from a giant, so the way off it shows again
+    const more = stuck ? 'stop' : thumbs() && !this.jumped && !this.quiet && p.grounded && this.hint > 0 && !p.primed ? 'jump' : !spare ? '' : !p.hooked && p.tank >= BURST.cost && !$('burst').classList.contains('known') ? 'burst' : '';
     const want = game.over || p.grabbed ? '' : more || (hint && ok ? hint.id : ''); if (this.last.hint !== want) { this.last.hint = want; if (want) $('hint').innerHTML = thumbs() ? BY_THUMB[want] : hint.text(); $('hint').classList.toggle('on', !!want); }
   }
   // Points to the closest titan: above its head from a distance, at the edge of the screen when it's out of view.
@@ -115,7 +116,7 @@ export class Hud {
     const m = Math.max(Math.abs(x) / 0.93, Math.abs(y) / 0.86), off = behind || m > 1; e.classList.toggle('edge', off); if (off) { x /= m || 1; y /= m || 1; }
     const seen = bd < 32 && ['headTop', 'chest', 'pelvis', 'kneeL', 'kneeR', 'ankleL', 'ankleR'].some((k) => { const q = V().copy(best.joints[k]).applyMatrix4(cam.matrixWorldInverse); if (q.z > 0) return false; q.applyMatrix4(cam.projectionMatrix); return Math.abs(q.x) < 1 && Math.abs(q.y) < 1; });
     if (seen) { e.classList.remove('on'); return; }
-    if (thumbs() && ((x + 1) * w / 2 < 280 || (1 - x) * w / 2 < 140)) y = Math.max(y, 1 - 2 * (h - 225) / h); // above the on-screen buttons
+    if (thumbs() && (1 - Math.abs(x)) * w / 2 < 200) y = Math.max(y, 1 - 2 * (h - 225) / h); // above the on-screen buttons
     const low = 1 - 2 * (h - 120) / h, high = 1 - 2 * 170 / h; if (y < low && Math.abs(x) * w < 330) y = low; if (y > high && (this.lesson || Math.abs(x) * w > w - 480)) y = high; // clear of the panels
     const room = 42 * (w >= 1800 && h >= 1100 ? 1.4 : 1); if (Math.abs(x) * w / 2 < room && Math.abs(y) * h / 2 < room) y = (y < 0 ? -1 : 1) * room * 2 / h; // never on top of the crosshair and hook marks
     e.style.transform = `translate(${((x + 1) * w / 2).toFixed(1)}px,${((1 - y) * h / 2).toFixed(1)}px) rotate(${off ? Math.atan2(x * w, y * h) + Math.PI : 0}rad)`; e.classList.add('on');
