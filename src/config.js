@@ -51,7 +51,7 @@ export const SNAP = { neck: 4, neckMost: 2.2, body: 3, bodyMost: 1.5, wall: 1.5,
 export const BURST = { tank: 100, cost: 100 / 3, refill: 75, refillDelay: 1.5, quickTap: 0.2, doubleTap: 0.28, out: { level: 18, up: 18, down: 20 }, surge: 16, time: 0.2, hold: 0.45, show: 0.65 };
 // Breaking out of a hand: up onto its open palm in `rise` seconds, the axe through the wrist at `hit`, and away (out and up, m/s) at `leave`.
 // She stands `back` from the wrist and `over` it to swing. The swing is over `after` seconds past `hit`.
-export const CHOP = { rise: 0.22, hit: 0.36, leave: 0.44, after: 0.4, back: 1.12, over: 0.95, out: 13, up: 10 };
+export const CHOP = { rise: 0.22, hit: 0.36, leave: 0.44, after: 0.4, back: 1.12, over: 1.15, out: 13, up: 10 };
 
 export const JUMP = { idleDelay: 0.327, runDelay: 0.308, idleTime: 0.42, runTime: 0.82 };
 

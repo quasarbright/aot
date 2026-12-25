@@ -300,26 +300,26 @@ function flip(q) {
   return q;
 }
 
-// A burst: the shove throws your limbs back for a moment, then you take hold of it and ride it, braced.
+// A burst: the shove throws your head and legs for a moment, then you ride it, braced. The chest and arms go straight to where they stay, and hold still.
 // `tip` is how the whole body turns for it [forward or back, sideways]. Down is a dive, but only until you still see her back.
-const TIP = { w: [-0.8, 0], up: [-0.28, 0], down: [-1.6, 0], s: [0.24, 0], d: [-0.1, -0.4], a: [-0.1, 0.4] };
+const TIP = { w: [-0.8, 0], up: [-0.28, 0], down: [-1.85, 0], s: [0.34, 0], d: [-0.1, -0.4], a: [-0.1, 0.4] };
 // For each way: [thrown by the shove, in hold of it]. Sideways is drawn as a burst to the right.
 const BRACE = {
-  w: [{ pitch: -0.12, head: -0.3, handL: [-0.48, 0.04, 0.36], bladeL: [-0.42, -0.55, 0.8], footL: [-0.17, -0.74, 0.58], footR: [0.17, -0.9, 0.4] },
+  w: [{ head: -0.3, footL: [-0.17, -0.74, 0.58], footR: [0.17, -0.9, 0.4] },
     { pitch: 0.08, head: -0.42, handL: [-0.4, -0.04, 0.2], bladeL: [-0.3, -0.62, 0.78], footL: [-0.13, -0.6, 0.16], footR: [0.13, -0.95, 0.24] }],
-  s: [{ pitch: 0.62, head: 0.1, handL: [-0.36, 0.2, -0.7], bladeL: [-0.3, 0.2, -1], footL: [-0.15, -0.3, -0.92], footR: [0.15, -0.46, -0.86] },
-    { pitch: 0.42, head: -0.12, handL: [-0.4, 0.14, -0.46], bladeL: [-0.42, 0.3, -0.9], footL: [-0.14, -0.5, -0.84], footR: [0.16, -0.86, -0.46] }],
-  up: [{ pitch: -0.3, head: -0.5, handL: [-0.46, -0.16, 0.34], bladeL: [-0.42, -0.72, 0.55], footL: [-0.08, -0.96, 0.32], footR: [0.08, -0.99, 0.24] },
+  s: [{ head: 0.1, footL: [-0.15, -0.3, -0.92], footR: [0.15, -0.46, -0.86] },
+    { pitch: 0.42, head: -0.12, handL: [-0.4, 0.14, -0.46], bladeL: [-0.42, 0.3, -0.9], footL: [-0.3, -0.62, -0.72], footR: [0.26, -0.88, -0.38] }],
+  up: [{ head: -0.5, footL: [-0.08, -0.96, 0.32], footR: [0.08, -0.99, 0.24] },
     { pitch: -0.16, head: -0.44, handL: [-0.44, -0.14, 0.24], bladeL: [-0.4, -0.8, 0.45], footL: [-0.07, -0.97, 0.24], footR: [0.07, -1, 0.16] }],
-  down: [{ pitch: -0.06, head: -0.5, handL: [-0.4, -0.06, 0.32], bladeL: [-0.36, -0.7, 0.62], footL: [-0.08, -0.93, 0.26], footR: [0.08, -0.97, 0.16] },
+  down: [{ head: -0.5, footL: [-0.08, -0.93, 0.26], footR: [0.08, -0.97, 0.16] },
     { pitch: 0.02, head: -0.42, handL: [-0.36, -0.1, 0.24], bladeL: [-0.24, -0.85, 0.46], footL: [-0.07, -0.97, 0.16], footR: [0.07, -0.99, 0.1] }],
-  d: [{ pitch: 0.2, roll: -0.24, twist: 0.3, look: -0.3, head: 0, handL: [-0.62, 0.14, 0.1], bladeL: [-0.95, -0.1, 0.3], handR: [0.0, 0.16, -0.5], bladeR: [-0.9, 0.2, -0.5], footL: [-0.5, -0.76, 0.16], footR: [-0.3, -0.9, -0.04] },
+  d: [{ look: -0.3, head: 0, footL: [-0.5, -0.76, 0.16], footR: [-0.3, -0.9, -0.04] },
     { pitch: 0.26, roll: -0.14, twist: 0.24, look: -0.24, head: -0.06, handL: [-0.54, 0.08, 0.08], bladeL: [-0.8, -0.45, 0.4], handR: [0.22, 0.12, -0.46], bladeR: [-0.35, 0.45, -0.85], footL: [-0.34, -0.72, 0.1], footR: [-0.16, -0.94, 0.02] }],
 };
 function burstPose(q, key, t) {
-  const [a, b] = BRACE[key === 'a' ? 'd' : key], hold = smooth((t - 0.07) / 0.2), sway = 0.014 * Math.sin(t * 11), mix = (n) => lerp(a[n] || 0, b[n] || 0, hold);
-  q.toe = 1; q.hips = 0.3; q.y = 0; for (const n of ['pitch', 'roll', 'twist', 'look', 'head']) q[n] = mix(n);
-  for (const n of ['handL', 'bladeL', 'footL', 'footR', 'handR', 'bladeR']) { const of = (p) => (p[n] ? V(...p[n]) : V(...p[n.replace('R', 'L')]).multiply(V(-1, 1, 1))); q[n].copy(of(a)).lerp(of(b), hold); if (/hand/.test(n)) q[n].y += n === 'handL' ? sway : -sway; }
+  const [a, b] = BRACE[key === 'a' ? 'd' : key], hold = smooth((t - 0.07) / 0.2), mix = (n) => lerp(a[n] || 0, b[n] || 0, hold);
+  q.toe = 1; q.hips = 0.3; q.y = 0; for (const n of ['pitch', 'roll', 'twist']) q[n] = b[n] || 0; for (const n of ['look', 'head']) q[n] = mix(n);
+  for (const n of ['handL', 'bladeL', 'footL', 'footR', 'handR', 'bladeR']) { const of = (p) => (p[n] ? V(...p[n]) : V(...p[n.replace('R', 'L')]).multiply(V(-1, 1, 1))); q[n].copy(of(b)); if (/foot/.test(n)) q[n].copy(of(a)).lerp(of(b), hold); }
   if (key === 'a') flip(q);
 }
 
@@ -332,13 +332,13 @@ function pinned(q, t, heave) {
 const arms2 = (q, hand, blade) => { q.handL.set(-hand[0], hand[1], hand[2]); q.handR.set(...hand); q.bladeL.set(-blade[0], blade[1], blade[2]); q.bladeR.set(...blade); };
 
 // Taking the hand off: the right arm goes up and out, turns the axe over behind her head, and comes straight down through the wrist.
-// Times are seconds since the last heave. The other arm balances. Mirrored when it is the left.
+// Times are seconds since the last heave. The blow is drawn a little early, since the arm follows its pose a few frames late. The other arm balances. Mirrored when it is the left.
 const CLEAVE = [
   [0, { pitch: -0.1, twist: 0, head: 0, hand: [0.26, -0.1, 0.02], blade: [0.1, -0.95, 0.2], off: [-0.26, -0.1, 0.02], offBlade: [-0.1, -0.95, 0.2], footL: [-0.1, -0.95, 0.05], footR: [0.1, -0.95, 0.05] }],
-  [0.12, { pitch: -0.1, twist: -0.22, head: 0.02, hand: [0.56, 0.5, -0.24], blade: [0.5, 0.85, -0.1], off: [-0.46, 0.1, -0.22], offBlade: [-0.7, -0.1, -0.7], footL: [-0.17, -0.8, -0.24], footR: [0.17, -0.86, 0.22] }],
-  [0.27, { pitch: -0.16, twist: -0.34, head: 0.16, hand: [0.36, 0.84, -0.06], blade: [-0.12, 0.05, 1], off: [-0.44, 0.24, -0.4], offBlade: [-0.55, 0.1, -0.83], footL: [-0.2, -0.93, -0.26], footR: [0.2, -0.95, 0.26] }],
-  [CHOP.hit, { pitch: 0.62, twist: 0.2, head: 0.05, hand: [0.1, 0.2, -0.62], blade: [-0.08, -0.62, -0.78], off: [-0.46, 0.02, 0.06], offBlade: [-0.7, -0.4, 0.5], footL: [-0.2, -0.93, -0.3], footR: [0.2, -0.93, 0.3] }],
-  [CHOP.hit + 0.09, { pitch: 0.78, twist: 0.34, head: 0, hand: [-0.06, -0.14, -0.46], blade: [-0.32, -0.94, 0.05], off: [-0.5, 0.06, 0.14], offBlade: [-0.75, -0.3, 0.55], footL: [-0.18, -0.9, -0.24], footR: [0.18, -0.93, 0.3] }],
+  [0.11, { pitch: -0.1, twist: -0.22, head: 0.02, hand: [0.56, 0.5, -0.24], blade: [0.5, 0.85, -0.1], off: [-0.46, 0.1, -0.22], offBlade: [-0.7, -0.1, -0.7], footL: [-0.17, -0.8, -0.24], footR: [0.17, -0.86, 0.22] }],
+  [0.22, { pitch: -0.16, twist: -0.34, head: 0.16, hand: [0.36, 0.84, -0.06], blade: [-0.12, 0.05, 1], off: [-0.44, 0.24, -0.4], offBlade: [-0.55, 0.1, -0.83], footL: [-0.2, -0.93, -0.26], footR: [0.2, -0.95, 0.26] }],
+  [CHOP.hit - 0.05, { pitch: 0.62, twist: 0.2, head: 0.05, hand: [0.1, 0.2, -0.62], blade: [-0.08, -0.62, -0.78], off: [-0.46, 0.02, 0.06], offBlade: [-0.7, -0.4, 0.5], footL: [-0.2, -0.93, -0.3], footR: [0.2, -0.93, 0.3] }],
+  [CHOP.hit + 0.04, { pitch: 0.78, twist: 0.34, head: 0, hand: [-0.06, -0.14, -0.46], blade: [-0.32, -0.94, 0.05], off: [-0.5, 0.06, 0.14], offBlade: [-0.75, -0.3, 0.55], footL: [-0.18, -0.9, -0.24], footR: [0.18, -0.93, 0.3] }],
   [CHOP.hit + CHOP.after, { pitch: 0.24, twist: 0.08, head: 0.05, hand: [0.34, -0.02, -0.2], blade: [0.3, -0.7, -0.6], off: [-0.46, 0.08, -0.02], offBlade: [-0.6, -0.6, -0.3], footL: [-0.15, -0.7, -0.2], footR: [0.15, -0.88, 0.22] }],
 ];
 function cleave(q, t, arm) {
