@@ -26,6 +26,16 @@ export function prism({ x, z, yaw = 0, w, d, y0 = 0, y1, roof = 0, taper = false
   return { kind, x, z, yaw, w, d, y0, y1, roof, taper, ax, az, planes, min: V(x - r, y0, z - q), max: V(x + r, y1 + roof, z + q), ...rest };
 }
 
+// A solid that fits tightly round some points.
+export function hull(points, rest = {}) {
+  const planes = [], min = points[0].clone(), max = min.clone(); for (const p of points) { min.min(p); max.max(p); }
+  for (let i = 0; i < points.length; i++) for (let j = i + 1; j < points.length; j++) for (let k = j + 1; k < points.length; k++) {
+    const n = points[j].clone().sub(points[i]).cross(points[k].clone().sub(points[i])); if (n.lengthSq() < 1e-6) continue; n.normalize(); if (n.dot(points[i]) < (points.reduce((s, p) => s + n.dot(p), 0) / points.length)) n.negate();
+    const d = n.dot(points[i]); if (points.every((p) => n.dot(p) - d < 1e-4) && !planes.some((q) => q.n.dot(n) > 0.99999 && Math.abs(q.d - d) < 1e-3)) planes.push({ n, d });
+  }
+  return { x: (min.x + max.x) / 2, z: (min.z + max.z) / 2, y0: min.y, y1: max.y, planes, min, max, ...rest };
+}
+
 export function rayConvex(o, d, max, c) {
   let t0 = 0, t1 = max;
   for (const k of ['x', 'y', 'z']) {

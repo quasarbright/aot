@@ -9,7 +9,7 @@ import { Wounds, Snowfall } from './art/effects.js';
 import { TICK } from './config.js';
 import { EAT } from './titan.js';
 import { closestOnSegment } from './world.js';
-import { Snow, DEEP } from './art/snow.js';
+import { Snow, LooseSnow, DEEP, ROOF_DEEP } from './art/snow.js';
 import { setBeat, SUN, LIGHT, addLights } from './art/look.js';
 
 const SKY = LIGHT.haze;
@@ -70,14 +70,14 @@ export class View {
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(60, 1, 0.2, 1100); this.scene.fog = new THREE.Fog(SKY, 60, 900); this.scene.background = new THREE.Color(SKY);
     this.sun = addLights(this.scene).sun; this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0008; this.sun.shadow.normalBias = 0.12;
     const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 1; c.far = 330; 
-    const town = buildTown(city); this.scene.add(sky(), town); this.snow = new Snow(this.renderer, this.scene, town.userData.snow); this.player = new PlayerArt(this.scene); this.titans = new Map(); this.puffs = new Puffs(this.scene); this.wounds = new Wounds(this.scene, this.puffs); this.trails = [0xff7a1f, 0xffb52e].map((c) => new Ribbon(this.scene, 26, c, 0.15));
+    const town = buildTown(city); this.scene.add(sky(), town); this.snow = new Snow(this.renderer, this.scene, town.userData.snow); this.loose = new LooseSnow(town.userData.loose); this.player = new PlayerArt(this.scene); this.titans = new Map(); this.puffs = new Puffs(this.scene); this.wounds = new Wounds(this.scene, this.puffs); this.trails = [0xff7a1f, 0xffb52e].map((c) => new Ribbon(this.scene, 26, c, 0.15));
     this.cables = [0, 1].map(() => { const g = new THREE.CylinderGeometry(1, 1, 1, 5, 14, true).translate(0, 0.5, 0); g.userData = { base: g.attributes.position.array.slice() }; const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xc8321e })); m.frustumCulled = false; this.scene.add(m); return { m, hook: new Hook(this.scene) }; });
-    this.gasLeft = 0; this.snowfall = new Snowfall(this.scene);
+    this.scratch = [null, null]; this.gasLeft = 0; this.snowfall = new Snowfall(this.scene);
   }
   resize(w, h, ratio) { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   // Fewer pieces and no flash, for people who want it calmer.
   set calm(on) { this.still = on; this.wounds.few = on ? 0.3 : 1; }
-  reset() { this.snow.clear(); this.puffs.clear(); this.wounds.clear(); this.trails.forEach((t) => { t.points = []; }); for (const a of this.titans.values()) a.dispose(); this.titans.clear(); }
+  reset() { this.snow.clear(); this.loose.clear(); this.puffs.clear(); this.wounds.clear(); this.trails.forEach((t) => { t.points = []; }); for (const a of this.titans.values()) a.dispose(); this.titans.clear(); }
 
   // What just happened, as things to see.
   react(e, game) {
@@ -211,12 +211,26 @@ export class View {
   // Whatever touches the snow plows it aside: you, giants' feet, and bodies that have come down.
   tread(game, p, dead) {
     const s = this.snow, up = p.pos.y > 2.2, at = p.pos.clone(), from = this.trod && this.trod.distanceTo(at) < 3 ? this.trod : at;
-    if (!dead && p.grounded) { s.stamp(from, at, p.sliding ? 1.25 : 0.85, 1, up); this.trod = at; if (p.runSpeed > 5 && !up !== p.sliding && Math.random() < p.runSpeed * 0.022 * this.wounds.few) this.wounds.shards.add(at.clone().add(V(Math.random() - 0.5, -0.6, Math.random() - 0.5)), p.vel.clone().multiplyScalar(0.35).add(V((Math.random() - 0.5) * 3, 2 + Math.random() * 2, (Math.random() - 0.5) * 3)), { size: V(0.13, 0.17, 0.05), life: 0.6, color: BRIGHT[1], drop: 15, bounce: 0 }); } else this.trod = null;
+    if (!dead && p.grounded) { s.stamp(from, at, p.sliding ? 1.25 : 0.56, 1, up); this.trod = at; if (p.runSpeed > 5 && !up !== p.sliding && Math.random() < p.runSpeed * 0.022 * this.wounds.few) this.wounds.shards.add(at.clone().add(V(Math.random() - 0.5, -0.6, Math.random() - 0.5)), p.vel.clone().multiplyScalar(0.35).add(V((Math.random() - 0.5) * 3, 2 + Math.random() * 2, (Math.random() - 0.5) * 3)), { size: V(0.13, 0.17, 0.05), life: 0.6, color: BRIGHT[1], drop: 15, bounce: 0 }); } else this.trod = null;
+    // An axe head hanging in the snow only scratches it (the blade reaches a bit below the tip): a thin, shallow line beside your own track.
+    this.player.tips.forEach((tip, i) => { const low = !dead && p.grounded && tip.y < p.pos.y - 1.025 + (up ? ROOF_DEEP : DEEP) + 0.24, was = this.scratch[i]; if (low) s.scratch(was && was.distanceTo(tip) < 3 ? was : tip, tip, up); this.scratch[i] = low ? tip.clone() : null; });
+    if (!dead) this.shed(p); this.loose.update(this.dt, p.pos);
     for (const t of game.titans) { const a = this.titans.get(t); if (a && (a.broken || a.melt > 0)) continue;
       for (const k of ['L', 'R']) { const h = t.point('heel' + k), o = t.point('toe' + k); if (Math.min(h.y, o.y) < 0.55) s.stamp(h, o, 1.6); if (t.down) { const n = t.point('knee' + k); if (n.y < 1.6) s.stamp(n, n, 1.7); } }
       if (t.dead && t.pose.fall > 0.6) for (const c of t.capsules()) if (Math.min(c.a.y, c.b.y) < c.r + 0.8) s.stamp(c.a, c.b, c.r * 1.7);
     }
     s.update(this.dt, p.pos);
+  }
+  // Snow on ledges, beams and eaves breaks off where you touch it, in chunks that fall past you.
+  shed(p) {
+    const from = p.prevPos, far = from.distanceTo(p.pos), n = Math.min(4, 1 + Math.floor(far / 0.6)), w = this.wounds, r = () => Math.random() - 0.5;
+    for (let i = 1; i <= n; i++) { const at = from.clone().lerp(p.pos, i / n);
+      for (const o of this.loose.touch(at.clone().add(V(0, -0.8, 0)), at.clone().add(V(0, 0.6, 0)), 0.42)) {
+        if (o.press) this.snow.stamp(o.a, o.b, 1.3, 1, true); const big = Math.min(0.5, 0.16 + o.r * 0.6);
+        for (let k = 0; k < 6 * w.few; k++) { const s = big * (0.5 + Math.random() * 0.8); w.shards.add(o.a.clone().lerp(o.b, Math.random()).add(V(r() * o.r, r() * o.r, r() * o.r)), p.vel.clone().multiplyScalar(0.18 + 0.2 * Math.random()).add(V(r() * 3, 0.5 + Math.random() * 1.5, r() * 3)), { size: V(s, s * 0.8, s), life: 1.6 + Math.random(), color: k % 3 ? 0xffffff : 0xdfe9f7, drop: 20, spin: 4, bounce: 0 }); }
+        for (let k = 0; k < 3; k++) this.puffs.add(o.a.clone().lerp(o.b, Math.random()), p.vel.clone().multiplyScalar(0.15).add(V(r() * 2, r(), r() * 2)), { size: 0.12, grow: 0.5, life: 0.6, color: 0xffffff, alpha: 0.7, puff: true });
+        if (this.onShed) this.onShed(o);
+      } }
   }
   // What your feet, hands and knees throw up: chips and snow off a wall, and a fan of snow from a knee slide.
   scuff(p, dt) {
