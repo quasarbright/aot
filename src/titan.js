@@ -431,13 +431,19 @@ export class Titan {
     }
     if (a.kind === 'kick') { // the leg swings back where you can see it, then through you
       const f = 'foot' + s, w = this.t, tx = clamp(aim.x, x < 0 ? -2.6 : -0.6, x < 0 ? 0.6 : 2.6); setRate(0.2);
-      if (w < TITAN.kickWindup) { q[f].set(x * 1.2, 1.9, 3); q.pitch = 0.22; q.pelvisY -= 0.3; q.twist = x * -0.25; } else if (w < TITAN.kickEnd + 0.12) { const u = clamp01((w - TITAN.kickWindup) / (TITAN.kickEnd - TITAN.kickWindup)); q[f].set(tx, lerp(0.5, 2.6, u * u), lerp(1, clamp(aim.z - 1.4, -5.8, -3), u)); q.pitch = -0.12; q.pelvisZ = -0.4; q.twist = x * 0.3; }
+      const o = s === 'L' ? 'R' : 'L', away = V(-x * 4.4, 8.6, -1.6), back = V(-x * 3.4, 7.4, 2.2); // the other arm swings against the leg, to keep its balance
+      if (w < TITAN.kickWindup) { const u = clamp01(w / TITAN.kickWindup); q[f].set(x * 1.3, 2.4, 3.4); q.pitch = 0.3; q.pelvisY -= 0.55; q.pelvisX = -x * 0.5; q.twist = x * -0.34; q.roll = -x * 0.06; q['hand' + o].copy(back); q['hand' + s] = V(x * 3.6, 8.4, -2.4); setRate(0.16 + 0.06 * u); }
+      else if (w > TITAN.kickEnd + 0.06 && w < TITAN.kickEnd + 0.26) { q[f].set(tx, 4.4, -5.4); q.pitch = -0.24; q.pelvisZ = -0.5; q.pelvisX = -x * 0.4; q.twist = x * 0.42; q['hand' + o].copy(away); q['hand' + s] = V(x * 3.8, 7.6, 2.4); setRate(0.16); }
+      else if (w < TITAN.kickEnd + 0.12) { const u = clamp01((w - TITAN.kickWindup) / (TITAN.kickEnd - TITAN.kickWindup)); q[f].set(tx, lerp(0.5, 2.6, u * u), lerp(1, clamp(aim.z - 1.4, -5.8, -3), u)); q.pitch = -0.12; q.pelvisZ = -0.4; q.pelvisX = -x * 0.4; q.twist = x * 0.3; q['hand' + o].copy(away); }
       q.headPitch = 0.35; return;
     }
     if (a.kind === 'back') { // head round to look, the arm up and out, then behind it to where you hang
       const u = this.backAt, shoulder = this.local['shoulder' + s], to = aim.clone().sub(shoulder), l = to.length(), spot = shoulder.clone().addScaledVector(dir(to), clamp(l - 0.7, 1.2, 5.4)), low = clamp01((8.5 - aim.y) / 5); setRate(0.14);
-      q.headYaw = clamp(Math.atan2(-aim.x, -aim.z), -1.1, 1.1); q.pelvisY -= low * 3; q.pitch = -0.05 + low * 0.2; q.twist = clamp(-Math.atan2(aim.x, Math.abs(aim.z) + 1) * 0.3, -0.5, 0.5) - x * 0.3 * (aim.z > 0);
-      if (u < 0.48) { q['hand' + s] = shoulder.clone().add(V(x * 3.4, 2.4, 0.6)); handRate[s] = 0.14; q.curl = -0.25; } else if (u < TITAN.backGrab[1] + 0.03) { q['hand' + s] = spot; handRate[s] = 0.34; q.curl = u > 0.66 ? 1 : 0; } else handRate[s] = 0.1;
+      const o = s === 'L' ? 'R' : 'L', go = u >= 0.48 && u < TITAN.backGrab[1] + 0.06, behind = aim.z > 0;
+      q.headYaw = behind ? -x * (u < 0.1 ? 0.6 : 1.15) : clamp(Math.atan2(-aim.x, -aim.z), -1.1, 1.1); q.headRoll = behind ? x * 0.16 : 0; q.headPitch = clamp((aim.y - 13) * -0.06, -0.2, 0.4); q.pelvisY -= low * 3 + (go ? 0.1 : 0.45); q.pelvisX = x * (go ? 0.5 : -0.35);
+      q.pitch = (go ? -0.2 : 0.1) + low * 0.2; q.twist = behind ? -x * (u < 0.12 ? 0.1 : go ? 0.85 : 0.5) : clamp(-Math.atan2(aim.x, Math.abs(aim.z) + 1) * 0.3, -0.5, 0.5); q.roll = x * (go ? 0.14 : -0.08);
+      if (behind) { q['hand' + o].set(-x * (go ? 2.6 : 3.2), go ? 9.6 : 8, go ? -3.4 : -1.6); q['foot' + s].z += 0.9; } // the other arm goes forward as it twists
+      if (u < 0.48) { q['hand' + s] = shoulder.clone().add(u < 0.14 ? V(x * 2.2, -2.6, -1.6) : V(x * 3.2, 3.6, 0.8)); handRate[s] = 0.14; q.curl = -0.25; } else if (u < TITAN.backGrab[1] + 0.03) { q['hand' + s] = spot; handRate[s] = 0.34; q.curl = u > 0.66 ? 1 : 0; } else handRate[s] = 0.1;
       return;
     }
     // Hands: draw back where you can see it, sweep through where you'll be, then return.
