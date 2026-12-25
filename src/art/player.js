@@ -489,7 +489,7 @@ export class PlayerArt {
     const ways = roped.map((on, i) => on && pointing(i ? 1 : -1, wayTo(i).applyQuaternion(this.hang.clone().invert()).applyQuaternion(chest.clone().invert()))); if (hung && this.joints) { const head = this.body.bones.head.matrix, back = chest.clone().invert(), horns = [-1, 1].map((e) => HORN.map(([x, y, z]) => V(x * e, y, z).multiplyScalar(SKULL).applyMatrix4(head).sub(hips).applyQuaternion(back))); ways.forEach((w, i) => { if (w) ways[i] = miss(w, V((i ? 1 : -1) * B.shoulder, B.spine, -0.03), horns); }); }
     if (ways[0] && ways[1]) [ways[0], ways[1], this.over] = part(...ways, this.over);
     this.ropes.forEach((r, i) => {
-      const s = i ? 'R' : 'L', side = i ? 1 : -1; r.on = clamp01(r.on + (roped[i] ? dt / 0.07 : -dt / 0.05)); r.stow = clamp01(r.stow + (roped[i] ? dt / 0.11 : -dt / (cutting ? 0.06 : 0.12))); // off a rope, the hand goes by the hip for its axe
+      const s = i ? 'R' : 'L', side = i ? 1 : -1; r.on = clamp01(r.on + (roped[i] ? dt / 0.07 : -dt / 0.05)); r.stow = clamp01(r.stow + (roped[i] ? dt / 0.11 : -dt / (cutting ? 0.06 : r.stow > 0.5 ? 0.12 : 0.26))); // off a rope, the hand goes by the hip for its axe
       if (roped[i]) { const way = ways[i]; r.way = r.way && r.on > 0.2 ? dir(r.way.lerp(way, k(32))) : way; }
       if (r.stow && !roped[i] && this.grab[i]) { const w = r.stow > 0.5 ? smooth((1 - r.stow) / 0.42) : smooth(r.stow / 0.5), g = this.grab[i]; shown['hand' + s] = o['hand' + s].clone().lerp(V(g.x / 0.88, g.y + 0.08, g.z / 0.9), w); shown['elbow' + s] = o['elbow' + s].clone().multiplyScalar(1 - w); }
       if (!r.on || !r.way) return; const at = V(side * B.shoulder, B.spine, -0.03).addScaledVector(r.way, this.sag > 0.05 ? Math.min(ARM, Math.max(0.3, r.long - 0.1)) : ARM).applyQuaternion(chest).add(hips);
@@ -512,7 +512,8 @@ export class PlayerArt {
         const hip = this.body.bones.pelvis.matrix, u = roped[i] ? smooth(r.stow) : smooth(r.stow / 0.5), about = new THREE.Quaternion().setFromRotationMatrix(hip), leg = dir(j['hip' + s].clone().sub(j['knee' + s])), to = STOW.way.clone().setX(STOW.way.x * side).applyQuaternion(about).lerp(leg.add(V(-side * 0.2, 0, -0.42).applyQuaternion(about)).normalize(), this.trail).normalize(), top = V(STOW.head.x * side, STOW.head.y, STOW.head.z).applyMatrix4(hip), edge = STOW.edge.clone().applyQuaternion(about);
         r.lift = lerp(r.lift ?? 0, p.grounded ? clamp01((to.y - (top.y + 0.94) / 0.88) / 0.4) : 0, k(20)); if (r.lift > 0.001) to.lerp(V(-side * 0.34, 0.1, -0.94).applyQuaternion(about), r.lift).normalize(); // low on her knees the haft swings back behind her, out of the snow
         this.grab[i] = top.clone().addScaledVector(to, -0.12); const at = top.addScaledVector(to, -0.79), turn = facing(to, edge);
-        g.position.lerp(at, u); g.position.x += side * 0.16 * Math.sin(u * Math.PI); g.quaternion.slerp(turn, u);
+        if (roped[i] || r.stow > 0.5) { g.position.lerp(at, u); g.position.x += side * 0.16 * Math.sin(u * Math.PI); g.quaternion.slerp(turn, u); }
+        else { g.quaternion.slerp(turn, u); g.position.addScaledVector(V(0, 0, -1).applyQuaternion(g.quaternion), -0.67 * u); g.position.lerp(at, smooth((r.stow - 0.35) / 0.15)); } // picked up just under the head, and the haft slides through her hand as it comes out
       }
       const out = V(0, 0, -1).applyQuaternion(g.quaternion); this.tips[i].copy(g.position).addScaledVector(out, 0.98).applyQuaternion(rot).add(pos); this.hands[i].copy(g.position).addScaledVector(out, 0.35).applyQuaternion(rot).add(pos);
     });

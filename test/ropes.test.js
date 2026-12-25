@@ -28,8 +28,8 @@ test('One-handed slices work in every slant with the other hand on a rope', () =
     run(art, p, 20); p.primed = true; run(art, p, 30, (f) => check(art, `${say}, wind-up ${f}`)); const from = art.tips[1 - i].clone(), rest = art.tips[i].clone(); p.primed = false; p.attacking = true; p.slash = 0; p.cutHands = [i !== 0, i !== 1]; let moved = 0, idle = 0; run(art, p, 16, (f) => { check(art, `${say}, cut ${f}`); human(art, `${say}, cut ${f}`); moved = Math.max(moved, from.distanceTo(art.tips[1 - i])); idle = Math.max(idle, rest.distanceTo(art.tips[i])); });
     assert.ok(moved > 1, `${say}: the free axe only moved ${moved.toFixed(2)}`); assert.ok(art.ropes[i].stow === 1 && idle < moved, `${say}: the hip axe swung`); }
 });
-test('An axe goes to the hip when its hand hooks, and is back in the hand in just over a tenth of a second', () => {
-  const [art, p] = flying(null, V(0.3, 0.6, -0.7)); run(art, p, 8); const j = art.joints, held = (i) => art.blades[i].position.distanceTo(j['grip' + 'LR'[i]]); assert.equal(art.ropes[1].stow, 1); assert.equal(art.ropes[0].stow, 0); assert.ok(art.blades[1].position.distanceTo(art.joints.gripR) > 0.3); p.hooks = hooks(null, null); p.hooked = false; run(art, p, 8); assert.ok(art.blades[1].position.distanceTo(art.joints.gripR) < 0.01, `${held(1)}`);
+test('An axe goes to the hip when its hand hooks, and is back in the hand in a fifth of a second', () => {
+  const [art, p] = flying(null, V(0.3, 0.6, -0.7)); run(art, p, 8); const j = art.joints, held = (i) => art.blades[i].position.distanceTo(j['grip' + 'LR'[i]]); assert.equal(art.ropes[1].stow, 1); assert.equal(art.ropes[0].stow, 0); assert.ok(art.blades[1].position.distanceTo(art.joints.gripR) > 0.3); p.hooks = hooks(null, null); p.hooked = false; run(art, p, 12); assert.ok(art.blades[1].position.distanceTo(art.joints.gripR) < 0.01, `${held(1)}`);
 });
 test('Hip axes and rope arms stay out of the snow, her legs and walls', () => {
   const walls = { 'running along a wall on the right': V(1, 0, 0), 'running along a wall on the left': V(-1, 0, 0), 'running up a wall': V(0, 0, -1) }, v = V();
