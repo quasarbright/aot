@@ -91,8 +91,8 @@ export const STEPS = [
       for (const e of events) if (e.type === 'evade' || e.type === 'sever') t.done(CHEER); else if (e.type === 'escape' && e.dropped) t.tell('In a real run, it would have eaten you. Tap faster.', 4);
     } },
   { id: 'legs', giant: true, line: ['Now it has lost you. Get behind its legs and hold', k('slash'), 'until the ring on a leg turns red, then let go.'], fact: 'It’s down on one knee for a few seconds', ...slash('knee', 'That killed it. Cut the back of a leg this time') },
-  { id: 'eyes', giant: true, line: ['Now its eyes. Hook its head from the front, let the hook pull you in, and cut the same way.'], fact: 'It’s blind. In a real run it goes wild, so get clear.', ...slash('eyes', 'That killed it. Cut its eyes this time') },
-  { id: 'neck', giant: true, line: ['Only the back of the neck kills it, and that takes both axes. Come in from behind with no hooks out, hold', k('slash'), 'and let go when the ring turns red.'], start() {}, tick(t, g, input, events) { if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
+  { id: 'eyes', giant: true, thumb: { line: ['Now its eyes. Hook its head from the front, let the hook pull you in, and cut the same way.'] }, line: ['Now its eyes. Hook its head from the front with one hand, let the hook pull you in, and cut with the other.'], fact: 'It’s blind. In a real run it goes wild, so get clear.', ...slash('eyes', 'That killed it. Cut its eyes this time') },
+  { id: 'neck', giant: true, thumb: { line: ['Only the back of the neck kills it. Come in from behind, hold', k('slash'), 'and let go when the ring turns red.'] }, line: ['Only the back of the neck kills it, and that takes both axes. Reel in from behind, holding', k('slash'), 'as you go. Let go of your hooks close to the neck, then let go of', k('slash'), 'when the ring turns red.'], start() {}, tick(t, g, input, events) { if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
 ];
 
 export class Tutorial {

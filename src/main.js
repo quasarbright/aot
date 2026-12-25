@@ -143,7 +143,7 @@ function frame(raw, now = Infinity) {
     const a = steps.part; chase.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.update(game, chase, a, dt); hud.update(game, view, dt); sound.update(p, !!game.over);
     if (lesson && lesson.finished) taught(); else if (game.over && screen === 'play' && game.time - game.over.time > 1.3) finish();
   } else if (screen === 'over') end.frame(view, dt, calm());
-  else if (screen === 'menu') front.frame(view, dt, calm());
+  else if (screen === 'menu') front.frame(view);
 }
 function loop(now) {
   requestAnimationFrame(loop); const raw = (now - last) / 1000 || 0; last = now; if (document.hidden) return;

@@ -12,15 +12,15 @@ export const strain = (k, v) => liked(k, v).off;
 function between(l, r, half) {
   let near = 9; for (let i = 1; i <= 6; i++) { const a = V(-half, 0, 0).addScaledVector(l, ARM * i / 6); for (let n = 1; n <= 6; n++) near = Math.min(near, a.distanceTo(V(half, 0, 0).addScaledVector(r, ARM * n / 6))); } return near;
 }
-const turned = (way, lean, yaw) => { const up = rotateTowards(UP, way, Math.min(lean * angle(UP, way), 62) * RAD); return new THREE.Quaternion().setFromUnitVectors(UP, up).multiply(new THREE.Quaternion().setFromAxisAngle(UP, yaw)); };
+const turned = (way, lean, yaw) => { const up = rotateTowards(UP, way, Math.min(lean * angle(UP, way), 44) * RAD); return new THREE.Quaternion().setFromUnitVectors(UP, up).multiply(new THREE.Quaternion().setFromAxisAngle(UP, yaw)); };
 
 // The turn of the whole body for these ropes. `ways` are [left, right] directions as the body stands now, or null. `chest` is
 // how the chest is turned on the hips. `stiff`: busy with a slice or a burst, so she only leans a little and keeps facing her way. `firm`: her feet are on something, so she only turns.
 export function hang(ways, chest, last, stiff, firm) {
   const on = ways.map((v, i) => v && { v, k: i ? 1 : -1 }).filter(Boolean); if (!on.length) return { q: new THREE.Quaternion(), lean: 0, yaw: 0 };
-  const sum = on.reduce((a, o) => a.add(o.v), V()), way = sum.length() > 0.25 ? dir(sum) : V(0, 1, 0), back = chest.clone().invert(), like = stiff ? 0.1 : 0.32, round = stiff ? 3 : 0.32;
+  const sum = on.reduce((a, o) => a.add(o.v), V()), way = sum.length() > 0.25 ? dir(sum) : V(0, 1, 0), back = chest.clone().invert(), like = stiff ? 0.1 : 0.32, round = stiff ? 0.7 : 0.32;
   const cost = (lean, yaw) => {
-    const inv = turned(way, lean, yaw).invert().premultiply(back), arms = on.map((o) => o.v.clone().applyQuaternion(inv)); let c = round * (1 - Math.cos(yaw)) + (stiff ? 2 : 0.35) * (lean - like) ** 2;
+    const inv = turned(way, lean, yaw).invert().premultiply(back), arms = on.map((o) => o.v.clone().applyQuaternion(inv)); let c = round * (1 - Math.cos(yaw)) + (stiff ? 1 : 0.5) * (lean - like) ** 2;
     arms.forEach((v, i) => { c += (Math.max(0, strain(on[i].k, v) - FREE) * RAD) ** 2; }); if (arms.length > 1) c += 14 * Math.max(0, 0.22 - between(arms[0], arms[1], 0.158));
     return c + (last ? 0.16 * (1 - Math.cos(yaw - last.yaw)) : 0); // stays as she is unless another way is clearly better
   };
@@ -44,14 +44,14 @@ export function part(l, r, over) {
 const GAP = 0.17;
 export function clear(rope, free, blade, sides, i) {
   const way = dir(rope[1].clone().sub(rope[0])), off = V(0, 1, 0).addScaledVector(way, -way.y); if (off.lengthSq() < 0.04) off.set(0, 0, 1).addScaledVector(way, -way.z); off.normalize();
-  const line = [free[0].clone().lerp(free[1], 0.55), free[1], free[1].clone().addScaledVector(blade, 0.9)], long = rope[1].distanceTo(rope[0]) + 0.1; let most = 0, near = 9, at = 0; const seen = [];
+  const line = [free[0].clone().lerp(free[1], 0.55), free[1], free[1].clone().addScaledVector(blade, 0.9)], long = rope[1].distanceTo(rope[0]) + 1.4 /* the rope past the hand too */; let most = 0, near = 9, at = 0; const seen = [];
   for (let n = 0; n <= 24; n++) { const p = n <= 8 ? line[0].clone().lerp(line[1], n / 8) : line[1].clone().lerp(line[2], (n - 8) / 16), v = p.sub(rope[0]), t = clamp(v.dot(way), 0.12, long); v.addScaledVector(way, -t); const s = v.dot(off), l = Math.sqrt(Math.max(0, v.lengthSq() - s * s)), d = v.length(); seen.push([s, l]); if (d < near) { near = d; at = s; } }
   if (near > GAP * 1.6 || !sides[i]) sides[i] = at < 0 ? -1 : 1;
   for (const [s, l] of seen) if (l < GAP) most = Math.max(most, Math.sqrt(GAP * GAP - l * l) - s * sides[i]);
   return off.multiplyScalar(sides[i] * Math.min(most, 0.4));
 }
 // Turn an arm's way just enough that it passes the helmet's horns, wherever the head has turned them.
-export function miss(way, shoulder, horns, room = 0.1) {
+export function miss(way, shoulder, horns, room = 0.115) {
   for (let n = 0; n < 4; n++) {
     let near = room, off = null, far = 1; for (const h of horns) for (let i = 1; i < h.length; i++) for (let u = 0; u <= 1; u += 0.25) { const v = h[i - 1].clone().lerp(h[i], u).sub(shoulder), t = clamp(v.dot(way), 0.15, ARM + 0.1), d = way.clone().multiplyScalar(t).sub(v), l = d.length(); if (l < near) { near = l; off = d; far = t; } }
     if (!off) break; way = dir(way.clone().addScaledVector(dir(off), (room - near) / far));

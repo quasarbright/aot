@@ -66,7 +66,7 @@ export function ice() {
     if (vColor.b > 6.0) { float on = 0.0; for (int i = 0; i < 6; i++) if (abs(vColor.b - 8.0 - float(i)) < 0.5) on = uWeak[i]; outgoingLight = mix(vec3(0.012, 0.028, 0.07), mix(vec3(${BEAT.low.map((v) => v.toFixed(3)).join()}), vec3(${BEAT.high.map((v) => v.toFixed(3)).join()}), uBeat) * mix(1.0, vColor.g, 0.7), on * min(uGlow, 1.0)); }
     else if (max(vColor.r, max(vColor.g, vColor.b)) > 1.5) outgoingLight = mix(vec3(0.16, 0.28, 0.42), min(vColor.rgb * 0.3, vec3(1.0)) * vec3(0.5, 0.52, 0.62), min(uGlow, 1.0)); // the light in the other gaps stays low
     else { outgoingLight += diffuseColor.rgb * (edge * 0.55 + through * 0.9) * vec3(0.7, 1.0, 1.1) + glint * 0.35; outgoingLight = mix(outgoingLight, vec3(0.80, 0.86, 0.93) * (0.55 + 0.45 * dot(outgoingLight, vec3(0.33))), uFrost); }
-    if (uRime.w > 0.0) { float q = distance(vRest, uRime.xyz) + 0.9 * zig(dot(vRest, vec3(0.7, 0.4, 0.5))) + 0.5 * zig(dot(vRest, vec3(-0.9, 1.3, 0.6))); outgoingLight = mix(outgoingLight, outgoingLight * 0.6 + vec3(0.24, 0.35, 0.48), 0.8 * (1.0 - smoothstep(uRime.w - 0.5, uRime.w, q))); }
+    if (uRime.w > 0.0) { float q = distance(vRest, uRime.xyz) + 0.9 * zig(dot(vRest, vec3(0.7, 0.4, 0.5))) + 0.5 * zig(dot(vRest, vec3(-0.9, 1.3, 0.6))); outgoingLight = mix(outgoingLight, outgoingLight * 0.72 + vec3(0.13, 0.22, 0.36), 0.8 * (1.0 - smoothstep(uRime.w - 0.5, uRime.w, q))); }
     float split = cracked(vRest), lit = min(uGlow, 1.0), flare = max(uGlow - 1.0, 0.0); outgoingLight *= mix(vec3(0.5, 0.56, 0.68), vec3(1.0), lit); outgoingLight = mix(outgoingLight, mix(vec3(0.24, 0.4, 0.6), vec3(0.62, 0.98, 1.0), lit) + flare * vec3(0.16, 0.02, 0.02), split);
     #include <opaque_fragment>`); };
   m.customProgramCacheKey = () => 'ice'; return m;

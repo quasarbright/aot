@@ -114,12 +114,12 @@ export class Wounds {
     }
   }
   // The head comes off whole and turns over in the air. Melted: it slides off and melts where it lands. Iced: it flies and
-  // lies there frozen. Shattered: it goes up high and bursts.
+  // lies there frozen. Shattered: it flies out ahead of the shards and bursts.
   behead(head, rank, way, vel) {
     const go = V(way.x, 0, way.z); if (go.length() > 0.01) go.normalize(); const on = V(vel.x, 0, vel.z).multiplyScalar(0.22), turn = { axis: dir(V(go.z, 0.25, -go.x)), drop: 15 };
     if (rank === 'melted') this.slabs.add(head, go.multiplyScalar(3.4).addScaledVector(on, 0.4).add(V(0, 3.5, 0)), 1.6, 3.4, { ...turn, melt: 2.6 });
     else if (rank === 'iced') this.slabs.add(head, go.multiplyScalar(7).add(on).add(V(0, 10, 0)), 4, 6.5, turn);
-    else this.slabs.add(head, go.multiplyScalar(4).add(on).add(V(0, 16, 0)), 9, 4, { ...turn, pop: 0.62, then: (at, v) => { this.cut(at, UP, { k: 1.7, chips: 46, chunks: 6, drops: 70, up: 7, speed: 9 }); this.bloom(at, 18, 3); for (let i = 0; i < 16 * this.few; i++) this.puffs.add(at, jit().multiplyScalar(22), { size: 0.3, grow: 1.1, life: 0.7, color: i % 2 ? 0xffffff : 0xd3e8f4, alpha: 0.8, puff: true, drag: 3 }); } });
+    else this.slabs.add(head, go.multiplyScalar(11).add(on).add(V(0, 9, 0)), 7, 4, { ...turn, pop: 0.8, then: (at, v) => { this.cut(at, UP, { k: 1.7, chips: 46, chunks: 6, drops: 70, up: 7, speed: 9 }); this.bloom(at, 18, 3); for (let i = 0; i < 16 * this.few; i++) this.puffs.add(at, jit().multiplyScalar(22), { size: 0.3, grow: 1.1, life: 0.7, color: i % 2 ? 0xffffff : 0xd3e8f4, alpha: 0.8, puff: true, drag: 3 }); } });
   }
   flat(geometry, material, at, y, life, size) { const m = new THREE.Mesh(geometry, material); m.receiveShadow = true; m.position.set(at.x, at.y + y, at.z); m.rotation.y = Math.random() * 6; this.scene.add(m); this.flats.push({ m, life, size, age: 0 }); }
   puddle(at, r) { const s = (k) => (a) => { const g = r * k * (1 - (1 - clamp01(a / 2.2)) ** 2) * clamp01((7 - a) / 1.5); return [g, 1, g * 0.8]; }; const turn = this.flats.length; this.flat(BLOT, this.rim, at, 0.05, 7, s(1.13)); this.flat(BLOT, this.pool, at, 0.08, 7, s(1)); this.flats[turn + 1].m.rotation.y = this.flats[turn].m.rotation.y; }

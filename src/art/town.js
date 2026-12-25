@@ -24,6 +24,7 @@ class Pile {
 
 LIT.multiplyScalar(3); // brighter than white, so it shines by itself (see look.js)
 
+export const fire = { at: null }; // a time to hold every flame at, or null to let them burn
 // Every flame in town, licking up out of its basket. spots: { x, y, z, s }
 function flames(spots) {
   const g = new THREE.BufferGeometry(), pos = [], col = [], hot = C(0xfff0a8), mid = C(0xffae34), tip = C(0xf2541f), r = rng(3);
@@ -31,7 +32,7 @@ function flames(spots) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   const m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ vertexColors: true }), spots.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), up = V(), s = V(); m.frustumCulled = false;
   const pose = (t) => { spots.forEach((o, i) => { const f = t * 7 + i * 2.4, w = o.s * (1 + 0.07 * Math.sin(f * 1.7)); q.setFromEuler(e.set(0.09 * Math.sin(f * 0.8), i + 0.25 * Math.sin(f * 0.5), 0.09 * Math.sin(f * 1.1))); m.setMatrixAt(i, M.compose(up.set(o.x, o.y, o.z), q, s.set(w, o.s * (1 + 0.16 * Math.sin(f) + 0.09 * Math.sin(f * 2.3)), w))); }); m.instanceMatrix.needsUpdate = true; };
-  pose(0); m.onBeforeRender = () => pose(performance.now() / 1000); return m;
+  pose(0); m.onBeforeRender = () => pose(fire.at ?? performance.now() / 1000); return m;
 }
 
 // Runes, each a list of strokes in a box from -1 to 1 across and 0 to 1 up.
@@ -155,7 +156,7 @@ export function buildTown(city) {
   };
   // A cut-corner pyramid that keeps to the solid's own four slopes, split into facets. top: what lies on them.
   const heap = (c, y, col, top, rough) => { const s = sides(c), tip = V(c.x, y + c.roof, c.z); s.forEach((q, i) => { const R = 5, N = 4, at2 = (u, v) => q.a.clone().lerp(q.b, u).setY(y).lerp(tip, v), g = Array.from({ length: R + 1 }, (_, r) => Array.from({ length: N + 1 }, (_, k) => at2(k && k < N && r && r < R ? (k + pick(-0.25, 0.25)) / N : k / N, r / R).addScaledVector(q.n, r && r < R && k && k < N ? pick(-rough, 0.12) : 0))); rect(q, 0, q.w, 0, y, 0, col, 0.95); for (let r = 0; r < R; r++) for (let k = 0; k < N; k++) { const A = g[r][k], B = g[r][k + 1], D = g[r + 1][k + 1], E = g[r + 1][k]; for (const t of r === R - 1 ? [[A, B, D]] : (r + k) % 2 ? [[A, B, D], [A, D, E]] : [[A, B, E], [B, D, E]]) p.off(t, V(c.x, 0, c.z), top(r, i, k), pick(0.95, 1.05), true); } }); };
-  const berg = (c) => { heap(c, c.y1, ICE, (r, i) => (r > 3 || i === 2 && r > 1 ? SNOW : r % 2 ? ICE : FROST), 0.9); for (let i = 0; i < 14; i++) { const t = i / 14 * 6.283; shard(frame(c)(Math.cos(t) * c.w * 0.62, 0, Math.sin(t) * c.d * 0.62), pick(0.8, 2.2), pick(0.6, 2.4), i % 2 ? ICE : SNOW); } };
+  const berg = (c) => { heap(c, c.y1, ICE, (r, i) => (r > 3 || i === 2 && r > 1 ? SNOW : r % 2 ? ICE : FROST), 0.9); for (let i = 0; i < 14; i++) { const t = i / 14 * 6.283; shard(frame(c)(Math.cos(t) * c.w * 0.62, 0, Math.sin(t) * c.d * 0.62), pick(0.7, 1.3), pick(0.4, 1.1), i % 2 ? ICE : SNOW); } };
   const mound = (c) => { // a burial mound: snow over turf, a door of great stones on one side, and a carved post on the top
     heap(c, c.y1, BANK, (r, i, k) => (r === 0 ? (k + i) % 4 === 3 ? BANK : TURF : r === 1 && k === (i * 2 + 1) % 4 ? TURF : SNOW), 0.1); const f = frame(c), v = c.d / 2, block3 = (u, w, y0, y1, z) => bit(c, f(u, 0, z), w, 1.5, y0, y1, STONE, 1.05, true, SNOW); for (const e of [-1, 1]) block3(e * 1.9, 1.1, 0, 3, v - 0.7); block3(0, 5.6, 3, 4, v - 0.7); p.face([f(-1.4, 0, v + 0.02), f(1.4, 0, v + 0.02), f(1.4, 3, v + 0.02), f(-1.4, 3, v + 0.02)], c.az, DARK, 0.7);
     for (let i = 0; i < 11; i++) { const t = i / 11 * 6.283; shard(f(Math.cos(t) * (c.w / 2 + 1.2), 0, Math.sin(t) * (c.d / 2 + 1.2)), pick(0.5, 0.9), pick(0.9, 1.7), STONE, 4); }
@@ -170,7 +171,7 @@ export function buildTown(city) {
     const f = frame(c), col = LOG[Math.floor(c.tint * 5)], N = 12, L = c.w / 2 + 1.2, rib = (i) => { const t = i / N * 2 - 1, a = Math.abs(t), half = 3.1 * (1 - a ** 2.6) + 0.12, keel = 1 + 2.6 * a ** 5, rail = 3.9 + 3.2 * a ** 3.2; return [[0, keel], [0.55, keel + (rail - keel) * 0.16], [0.84, keel + (rail - keel) * 0.42], [0.97, keel + (rail - keel) * 0.7], [1, rail]].map(([k, y]) => [t * L, y, half * k]); };
     for (let i = 0; i < N; i++) { const A = rib(i), B = rib(i + 1); for (const s of [-1, 1]) { const q = (r) => f(r[0], r[1], r[2] * s); for (let k = 0; k < 4; k++) { p.off([q(A[k]), q(B[k]), q(B[k + 1]), q(A[k + 1])], f(A[4][0] * 0.96, 4.4, 0), k === 3 ? OCHRE : col, k % 2 ? 0.92 : 1.1); if (k > 0) p.off([q(A[k]), q(B[k]), q(B[k + 1]), q(A[k + 1])].map((v) => v.clone().lerp(V(c.x, v.y, c.z), 0.03)), f(A[4][0] * 0.96, 4.4, 0), DARK, 1.5, false, -1); } beam(q(A[4]), q(B[4]), 0.13, TRIM); if (i > 2 && i < N - 3 || i === 2 || i === N - 3) shield(q(A[4]).lerp(q(B[4]), 0.5).setY(A[4][1] - 0.5), c.az.clone().multiplyScalar(s), 0.95, PAINT[i % 3]); } p.off([f(A[2][0], 3, A[2][2]), f(B[2][0], 3, B[2][2]), f(B[2][0], 3, -B[2][2]), f(A[2][0], 3, -A[2][2])], V(c.x, 0, c.z), SNOW, i % 2 ? 0.97 : 1, true); }
     for (const e of [-1, 1]) { beam(f(e * (L - 0.3), 3.2, 0), f(e * (L + 0.5), 6.8, 0), 0.26, TRIM); beast(f(e * (L + 0.3), 6.6, 0), c.ax.clone().multiplyScalar(e), 1.9); }
-    if (c.iced) { for (let i = 0; i < 26; i++) { const t = i / 26 * 6.283, o = f(Math.cos(t) * (L + 0.2), 0, Math.sin(t) * 3.1), r = pick(0.7, 1.7); shard(o, r, pick(0.5, 1.9), i % 3 ? ICE : SNOW); } for (let k = 0; k < 9; k++) icicles(f(-L + 3 + k * 2.4, 3.7, 3.25), f(-L + 4.4 + k * 2.4, 3.7, 3.25), 3); }
+    if (c.iced) { for (let i = 0; i < 26; i++) { const t = i / 26 * 6.283, o = f(Math.cos(t) * (L + 0.2), 0, Math.sin(t) * 3.1), r = pick(0.7, 1.7); shard(o, r, pick(0.4, 1), i % 3 ? ICE : SNOW); } for (let k = 0; k < 9; k++) icicles(f(-L + 3 + k * 2.4, 3.7, 3.25), f(-L + 4.4 + k * 2.4, 3.7, 3.25), 3); }
     else for (const u of [-7, -2.4, 2.4, 7]) { beam(f(u, 0.45, -3.6), f(u, 0.45, 3.6), 0.45, LOG[3]); for (const s of [-1, 1]) beam(f(u, 0.4, s * 3.4), f(u, 2.6, s * 2.4), 0.16, TRIM); } // rollers and props
     for (const s of [-1, 1]) { for (const u of [-L + 1, L - 1]) beam(f(0, 34.4, 0), f(u, 6.4, 0), 0.06, ROPE); for (const u of [-3, 3]) beam(f(0, 34, 0), f(u, 4, s * 2.9), 0.06, ROPE); }
   };
@@ -250,7 +251,7 @@ export function buildTown(city) {
     p.off([P(-11, 0, -T + 1), P(11, 0, -T + 1), P(11, 40, -T + 1), P(-11, 40, -T + 1)], back, ICE, 1, true);
     for (const x of [-7.4, -3.7, 0, 3.7, 7.4]) { beam(P(x, 1.5, F - 0.4), P(x, 40, F - 0.4), 0.52, LOG[Math.abs(Math.round(x)) % 2 ? 3 : 1]); beam(P(x, 1, -T + 0.8), P(x, 40, -T + 0.8), 0.5, LOG[3]); } for (const y of [7, 15, 23, 31]) { beam(P(-11, y, F), P(11, y, F), 0.5, TRIM); beam(P(-11, y + 0.56, F), P(11, y + 0.56, F), 0.2, SNOW); beam(P(-11, y, -T + 0.4), P(11, y, -T + 0.4), 0.45, TRIM); for (const x of [-7.4, -3.7, 0, 3.7, 7.4]) beam(P(x, y, F + 0.45), P(x, y, F + 0.75), 0.3, IRON); for (let i = 0; i < 5; i++) if (rand() < 0.7) icicles(P(-9 + i * 4, y - 0.5, F + 0.1), P(-6.5 + i * 4, y - 0.5, F + 0.1), 3, 2.2); }
     for (const x of [-9.2, 9.2]) for (let y = 40; y > 9; y -= 1.7) beam(P(x, y, F + 0.5), P(x + (Math.round(y) % 2 ? 0.25 : -0.25), y - 1.3, F + 0.5), 0.2, IRON); // the chains it was raised with
-    for (let i = 0; i < 26; i++) { const x = pick(-13, 13), k = 1 - Math.abs(x) / 16; shard(P(x, 0, F + pick(0.2, 2.2)), pick(1, 2.4), pick(1.2, 6) * k + 0.6, i % 3 ? ICE : SNOW); }
+    for (let i = 0; i < 26; i++) { const x = pick(-13, 13), k = 1 - Math.abs(x) / 16; shard(P(x, 0, F + pick(0.2, 2.2)), pick(0.5, 1.2), pick(0.4, 0.7) * k + 0.4, i % 3 ? ICE : SNOW); }
     { const q = [P(-15, 0.05, -T), P(15, 0.05, -T), P(60, 0.05, -90), P(120, 0.05, -330), P(-120, 0.05, -330), P(-60, 0.05, -90)]; p.off(q, P(0, -99, -60), FROST, 1, true); for (let i = 0; i < 40; i++) { const d = pick(12, 200), x = pick(-0.55, 0.55) * d; shard(P(x, 0, -T - d), pick(1.5, 6), pick(1, 7), i % 2 ? ICE : SNOW); } } // the frozen sea outside
   };
   // Rock and ice that the wall was built up against: steep toward the town, sloping away outside.
