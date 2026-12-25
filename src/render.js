@@ -4,6 +4,7 @@ import { Hook } from './art/hook.js';
 import { buildTown } from './art/town.js';
 import { TitanArt } from './art/titan.js';
 import { PlayerArt } from './art/player.js';
+import { bite } from './art/ropes.js';
 import { YmirArt } from './art/ymir.js';
 import { Wounds, Snowfall } from './art/effects.js';
 import { TICK } from './config.js';
@@ -238,8 +239,8 @@ export class View {
   // A red rope with a slight sag that goes straight under load, and the picks at its end.
   cable({ m, hook }, h, from, p, dead, dt, other, side) {
     const on = !dead && h.state !== 'idle'; m.visible = on; if (!on) return hook.hide();
-    const goal = h.target.clone(), apart = other.state === 'idle' ? 1 : goal.distanceTo(other.target); if (apart < 0.7) goal.addScaledVector(dir(goal.clone().sub(from).cross(UP)), side * 0.32); // two picks in one spot sit side by side
-    const to = goal.sub(from), L = to.length() || 1, k = h.state === 'attached' ? 1 : clamp01(h.length / L), d = dir(to), end = hook.place(from.clone().addScaledVector(to, k), d, h.normal, h.state === 'attached', this.camera.position, dt), sag = (h.state === 'returning' ? 0.09 : p.input && p.input.reel ? 0 : 0.012) * L * k, a = m.geometry.attributes.position, b = m.geometry.userData.base;
+    const goal = bite(h, other, p.pos, side > 0 ? 1 : 0);
+    const to = goal.sub(from), L = to.length() || 1, k = h.state === 'attached' ? 1 : clamp01(h.length / L), d = dir(to), end = hook.place(from.clone().addScaledVector(to, k), h.state === 'attached' && h.normal.y < 0.5 && L < 1.6 ? dir(d.clone().lerp(UP, clamp01((1.6 - L) / 0.7))) : d, h.normal, h.state === 'attached', this.camera.position, dt), sag = (h.state === 'returning' ? 0.09 : p.input && p.input.reel ? 0 : 0.012) * L * k, a = m.geometry.attributes.position, b = m.geometry.userData.base;
     const x = d.clone().cross(V(0, 1, 0.001)).normalize(), y = x.clone().cross(d);
     for (let i = 0; i < a.count; i++) { const t = b[i * 3 + 1], r = 0.02 + 0.0011 * L * k * t, q = from.clone().lerp(end, t).addScaledVector(x, b[i * 3] * r).addScaledVector(y, b[i * 3 + 2] * r); q.y -= Math.sin(t * Math.PI) * sag; a.setXYZ(i, q.x, q.y, q.z); }
     a.needsUpdate = true;

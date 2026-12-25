@@ -58,4 +58,12 @@ export function miss(way, shoulder, horns, room = 0.115) {
   }
   return way;
 }
+// Where a hook is drawn. Two that bite the same spot sit side by side, each on its own hand's side, with room for the claws.
+export function bite(h, other, pos, i) {
+  const at = h.target.clone(), near = other && other.state !== 'idle' && other.target ? at.distanceTo(other.target) : 9; if (near >= 0.9) return at;
+  const n = h.normal, face = n && Math.hypot(n.x, n.z) > 0.6 ? V(-n.x, 0, -n.z) : at.clone().sub(pos).setY(0); if (face.lengthSq() < 0.01) face.set(0, 0, -1);
+  return at.addScaledVector(dir(face.cross(UP)), (i ? 1 : -1) * (0.9 - near) / 2);
+}
+// Where the ring is that the rope runs to: out from a wall by half a hook, and a little below the bite. Up close that's what her hand goes to.
+export function ring(h, other, pos, i) { const at = bite(h, other, pos, i), n = h.normal; return h.state === 'attached' && n && n.y < 0.5 ? at.addScaledVector(n, 0.34).add(V(0, -0.12, 0)) : at; }
 export { ARM };

@@ -5,6 +5,8 @@ import { THREE, V } from '../src/math.js';
 import { RUNWALL } from '../src/config.js';
 import { PlayerArt } from '../src/art/player.js';
 import { faults } from '../tools/motion-graph.mjs';
+import { SCENES } from '../src/scenes.js';
+import { Stage } from '../src/stage.js';
 import { MenuScene } from '../src/menu-scene.js';
 import { city } from './help.js';
 import { POSES, base, air, tick, check, human } from './poses.js';
@@ -45,4 +47,14 @@ test('Flying past what she’s hooked to, the arm follows it round without a jum
 });
 test('The hero on the title screen has a real pose, with one hand on the rope and the other ready to cut', () => {
   const m = new MenuScene(city), p = m.game.player, art = new PlayerArt(new THREE.Scene()); run(art, p, 40); for (const [n, v] of Object.entries(art.joints)) if (v.isVector3) assert.ok(Number.isFinite(v.x + v.y + v.z), n); human(art, 'title screen'); assert.equal(art.ropes[0].on, 1); assert.equal(art.ropes[1].on, 0);
+});
+// Mike's photo: hips back, feet braced on the wall, a hand on the hook close to it. "But if there's no wall ahead, just have the legs hang."
+for (const [id, feet] of [['perch', [1, 1]], ['perch-one', [1, 1]], ['perch-edge', null], ['perch-beam', [0, 0]], ['perch-slice', [1, 1]]]) test(`Reeled up to a hook, scene ${id}: feet go on the wall where there is one, and nothing goes into it`, () => {
+  const s = new Stage(city, SCENES.find((x) => x.id === id)), art = new PlayerArt(new THREE.Scene()), v = V(), inside = (at) => city.world.convexes.some((c) => at.x > c.min.x && at.x < c.max.x && at.z > c.min.z && at.z < c.max.z && at.y < c.max.y && c.planes.every((f) => f.n.dot(at) < f.d - 0.03)); let last = null;
+  for (let n = 0; n < 190; n++) { s.tick(); const p = s.game.player; art.update(p, 1, 1 / 50); if (n < 15) continue; human(art, `${id} at ${(n / 50).toFixed(2)} s`); art.group.updateMatrixWorld(true); const j = art.joints;
+    for (const k of ['pelvis', 'chest', 'headTop', 'kneeL', 'kneeR', 'ankleL', 'ankleR', 'toeL', 'toeR', 'wristL', 'wristR', 'elbowL', 'elbowR']) assert.ok(!inside(art.group.localToWorld(v.copy(j[k]))), `${id} at ${(n / 50).toFixed(2)} s: ${k} is in the wall`);
+    art.blades.forEach((b, i) => { for (let u = 0; u <= 1; u += 0.1) assert.ok(!inside(b.localToWorld(v.set(0, 0, -u))), `${id} at ${(n / 50).toFixed(2)} s: axe ${i} is in the wall`); });
+    const now = [j.pelvis, j.ankleL, j.ankleR].map((q) => art.group.localToWorld(q.clone())); if (last && n > 40) now.forEach((q, i) => assert.ok(q.distanceTo(last[i]) < 0.12, `${id} at ${(n / 50).toFixed(2)} s jumps ${q.distanceTo(last[i]).toFixed(2)}`)); last = now; }
+  const b = art.brace; if (feet) feet.forEach((on, i) => assert.ok(Math.abs(b.foot[i] - on) < 0.05, `foot ${i}`)); else assert.ok(Math.abs(b.foot[0] - b.foot[1]) > 0.9, 'one foot on, one hanging');
+  ['L', 'R'].forEach((k, i) => { if (b.foot[i] < 0.9) return; const at = art.group.localToWorld(art.joints['ankle' + k].clone()), hit = city.world.raycast(at, b.n.clone().negate(), 1); assert.ok(hit && hit.dist < 0.14, `${id}: foot ${k} is ${hit && hit.dist.toFixed(2)} from the wall`); });
 });
