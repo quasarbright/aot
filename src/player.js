@@ -418,6 +418,7 @@ export class Player {
   aimSlice(point) { if (this.attacking && point) this.sliceGoal = { ...this.slice, ...this.pointAt(point) }; }
   // Turns the body for a cut. That's only how you're seen: how you move goes on from `base`, so aiming a cut never steers you.
   faceCut() {
+    this.slice.was = { tilt: this.slice.tilt, pitch: this.slice.pitch }; // the figure glides between steps
     this.base = this.rot.clone(); const on = (this.primed || this.attacking) && !this.wallRun && !this.flip && !this.evade; if (!this.primed && !this.attacking) this.sliceGoal = null; if (!on && !this.turned) { this.sliced = false; return; }
     if (on) {
       const held = this.primed && !this.attacking, want = held || !this.sliced ? this.sliceNow() : this.sliceGoal; // a tap has had no wind-up, so it takes its direction at once
