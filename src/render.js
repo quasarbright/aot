@@ -1,6 +1,5 @@
 // Draws a game: town, titans, player, cables, gas, blade trails and dust.
 import { THREE, V, UP, clamp01, dir, flat, lerp, rng } from './math.js';
-import { inValley } from './layout.js';
 import { Hook } from './art/hook.js';
 import { buildTown } from './art/town.js';
 import { TitanArt } from './art/titan.js';
@@ -89,8 +88,8 @@ export class View {
     } else if (e.type === 'escape') { w.cut(e.point, e.dir, { k: 0.8, chips: 18, drops: 20 }); if (art) art.letGo(e.side || (e.titan.hand('L').distanceTo(e.point) < e.titan.hand('R').distanceTo(e.point) ? 'L' : 'R')); }
     else if (e.type === 'dead') this.wounds.snow(e.point, 10, 1);
     else if (e.type === 'step') { const t = e.titan; if (t.dead && art && (art.broken || art.rank === 'melted')) {} else if (e.heavy && t.dead && art) this.smash(art, t); else if (e.heavy) dust(t.pos.clone().add(t.forward.multiplyScalar(3)), 18, 2.4); else dust(t.pos, 4, 1); } else if (e.type === 'land' && e.fall > 6) dust(p.pos.clone().add(V(0, -1, 0)), 9, 0.9);
-    else if (e.type === 'attach') { // the picks bite: ice out of a giant, splinters out of timber, stone out of the cliff, and snow off anything flat
-      const n = e.normal || UP, cliff = !e.titan && inValley(e.point.x, e.point.z) < 7, tones = e.titan || (n.y > 0.9 && e.point.y < 0.5) ? [0x8fd0ea, 0xdff2fb, 0x4c9bcd] : cliff ? [0x7f93b5, 0xa9b8d2] : [0xd9a56b, 0xb67c4a, 0x8a5a36];
+    else if (e.type === 'attach') { // the picks bite: ice out of a giant, splinters out of timber, and snow off anything flat
+      const n = e.normal || UP, tones = e.titan || (n.y > 0.9 && e.point.y < 0.5) ? [0x8fd0ea, 0xdff2fb, 0x4c9bcd] : [0xd9a56b, 0xb67c4a, 0x8a5a36];
       for (let i = 0; i < 11 * w.few; i++) w.chip(e.point.clone().addScaledVector(n, 0.1), n.clone().multiplyScalar(3 + Math.random() * 5).addScaledVector(rand(), 7).add(V(0, 2, 0)), 0.07 + Math.random() * 0.13, { color: tones[i % tones.length], life: 0.7 + Math.random() * 0.6 });
       for (let i = 0; i < (n.y > 0.4 ? 9 : 4); i++) this.puffs.add(e.point, n.clone().multiplyScalar(2 + Math.random() * 2).addScaledVector(rand(), 4), { size: 0.08, grow: 0.3, life: 0.45, color: n.y > 0.4 || e.titan ? 0xffffff : 0xe2d3c0, alpha: 0.8, puff: true });
     }

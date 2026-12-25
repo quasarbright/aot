@@ -28,7 +28,7 @@ export const SQUARE = { x: 0, z: 4, half: 31 }; // open ground in the middle of 
 const toLine = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
 // How far a spot is from the nearest street or the square. Below zero is on it.
 export const offStreet = (x, z) => { let d = Math.max(Math.abs(x - SQUARE.x), Math.abs(z - SQUARE.z)) - SQUARE.half; for (const [w, p] of STREETS) for (let i = 1; i < p.length; i++) d = Math.min(d, toLine(x, z, p[i - 1], p[i]) - w); return d; };
-// How far inside the cliffs a spot is.
+// How far inside the wall a spot is.
 export const inValley = (x, z) => { let d = 1e9; RING.forEach(([ax, az], i) => { const [bx, bz] = RING[(i + 1) % RING.length], l = Math.hypot(bx - ax, bz - az); d = Math.min(d, (-(bz - az) * (x - ax) + (bx - ax) * (z - az)) / l); }); return d; };
 
 const foot = (c, grow = 0) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [c.x + c.ax.x * u * (c.w / 2 + grow) + c.az.x * v * (c.d / 2 + grow), c.z + c.ax.z * u * (c.w / 2 + grow) + c.az.z * v * (c.d / 2 + grow)]);
