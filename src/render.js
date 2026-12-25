@@ -44,18 +44,19 @@ class Puffs {
 
 // The slash: a solid crescent swept by the blade, smooth along its edge and thinning to nothing at the tail.
 class Ribbon {
-  constructor(scene, n, color, life, smooth = 4) {
-    this.n = n * smooth; this.smooth = smooth; this.life = life; this.points = []; this.geo = new THREE.BufferGeometry(); this.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.n * 6), 3));
+  constructor(scene, n, color, life, moon = false, smooth = 4) {
+    this.n = n * smooth; this.smooth = smooth; this.life = life; this.moon = moon; this.points = []; this.geo = new THREE.BufferGeometry(); this.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.n * 6), 3));
     const idx = []; for (let i = 0; i < this.n - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); this.geo.setIndex(idx);
     this.mesh = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false })); this.mesh.frustumCulled = false; scene.add(this.mesh);
   }
+  // A `moon` comes to a point at both ends, for a wide one that would look like a wedge while it's young.
   // `carry` is how far you moved since the last frame: the crescent travels with you, so it keeps its shape at any speed.
   update(dt, a, b, carry) {
     for (const p of this.points) { p.age += dt; p.a.add(carry); p.b.add(carry); } this.points = this.points.filter((p) => p.age < this.life);
     if (a) this.points.unshift({ a: a.clone(), b: b.clone(), age: 0 });
     const q = this.points, last = q.length - 1, P = this.geo.attributes.position; this.mesh.visible = last > 0; if (last < 1) return;
     const at = (k, u, key) => { const g = (i) => q[Math.min(last, Math.max(0, i))][key], [p0, p1, p2, p3] = [g(k - 1), g(k), g(k + 1), g(k + 2)], v = V(); for (const c of ['x', 'y', 'z']) v[c] = 0.5 * (2 * p1[c] + (p2[c] - p0[c]) * u + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * u * u + (3 * p1[c] - p0[c] - 3 * p2[c] + p3[c]) * u ** 3); return v; };
-    for (let i = 0; i < this.n; i++) { const x = Math.min(last, i / this.smooth), k = Math.min(last - 1, Math.floor(x)), u = x - k, old = clamp01(lerp(q[k].age, q[k + 1].age, u) / this.life), out = at(k, u, 'b'), inn = at(k, u, 'a').lerp(out, Math.max(old, x / last) ** 0.8); P.setXYZ(i * 2, inn.x, inn.y, inn.z); P.setXYZ(i * 2 + 1, out.x, out.y, out.z); }
+    for (let i = 0; i < this.n; i++) { const x = Math.min(last, i / this.smooth), k = Math.min(last - 1, Math.floor(x)), u = x - k, old = clamp01(lerp(q[k].age, q[k + 1].age, u) / this.life), out = at(k, u, 'b'), inn = at(k, u, 'a').lerp(out, this.moon ? Math.max(old ** 0.8, Math.abs(2 * x / last - 1) ** 1.8) : Math.max(old, x / last) ** 0.8); P.setXYZ(i * 2, inn.x, inn.y, inn.z); P.setXYZ(i * 2 + 1, out.x, out.y, out.z); }
     P.needsUpdate = true;
   }
 }
@@ -70,7 +71,7 @@ export class View {
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(60, 1, 0.2, 1100); this.scene.fog = new THREE.Fog(SKY, 60, 900); this.scene.background = new THREE.Color(SKY);
     this.sun = addLights(this.scene).sun; this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0008; this.sun.shadow.normalBias = 0.12;
     const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 1; c.far = 330; 
-    const town = buildTown(city); this.scene.add(sky(), town); this.snow = new Snow(this.renderer, this.scene, town.userData.snow); this.player = new PlayerArt(this.scene); this.titans = new Map(); this.puffs = new Puffs(this.scene); this.wounds = new Wounds(this.scene, this.puffs); this.trails = [0xff7a1f, 0xffb52e].map((c) => new Ribbon(this.scene, 26, c, 0.15)); this.air = [0xffd21f, 0xffe95c].map((c) => new Ribbon(this.scene, 30, c, 0.24));
+    const town = buildTown(city); this.scene.add(sky(), town); this.snow = new Snow(this.renderer, this.scene, town.userData.snow); this.player = new PlayerArt(this.scene); this.titans = new Map(); this.puffs = new Puffs(this.scene); this.wounds = new Wounds(this.scene, this.puffs); this.trails = [0xff7a1f, 0xffb52e].map((c) => new Ribbon(this.scene, 26, c, 0.15)); this.air = [0xffd21f, 0xffe95c].map((c) => new Ribbon(this.scene, 30, c, 0.24, true)); for (const a of this.air) a.mesh.material.opacity = 0.85;
     this.cables = [0, 1].map(() => { const g = new THREE.CylinderGeometry(1, 1, 1, 5, 14, true).translate(0, 0.5, 0); g.userData = { base: g.attributes.position.array.slice() }; const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xc8321e })); m.frustumCulled = false; this.scene.add(m); return { m, hook: new Hook(this.scene) }; });
     this.gasLeft = 0; this.snowfall = new Snowfall(this.scene);
   }
@@ -166,7 +167,9 @@ export class View {
     const spot = this.player.group.position, carry = spot.clone().sub(this.spot || spot); this.spot = spot.clone(); if (carry.length() > 5) carry.set(0, 0, 0);
     this.trails.forEach((t, i) => { const on = !dead && (this.player.cutting && !(p.attacking && p.slash > 0.2) || p.evade || p.spin); const hand = this.player.hands[i], tip = this.player.tips[i], heavy = on && p.heavy && !p.evade && !p.spin; t.update(dt, on ? hand.clone().lerp(tip, 0.25) : null, tip, carry);
       // A charged cut sweeps a blade of air past the axes along the same path. Its edge is as far out as the cut really reaches.
-      const out = tip.clone().sub(spot), far = out.length(); this.air[i].update(dt, heavy && far > 0.5 ? tip.clone().addScaledVector(out, 0.06 / far) : null, spot.clone().addScaledVector(out, Math.max(far + 0.12, game.cutReach) / far), carry); });
+      const out = tip.clone().sub(spot), far = out.length(), { tilt, pitch, side } = p.slice, ahead = V(0, Math.sin(pitch), -Math.cos(pitch)).applyQuaternion(p.rot), over = V(-side * Math.cos(tilt), Math.sin(tilt), 0).applyQuaternion(p.rot);
+      const off = ahead.cross(over).normalize(); out.addScaledVector(off, -out.dot(off) * 0.55 * (1 - this.player.steeped)).normalize(); // a level or slanted one stays in the plane of the slice, wherever the axe was held
+      const edge = Math.max(far + 0.12, game.cutReach), from = heavy && far > 0.5 && !(p.primed && !p.attacking); this.air[i].update(dt, from ? spot.clone().addScaledVector(out, Math.max(far + 0.06, edge * 0.7)) : null, spot.clone().addScaledVector(out, edge), carry); });
     this.cables.forEach((c, i) => this.cable(c, p.hooks[i], this.player.reelPoint[i], p, dead, dt, p.hooks[1 - i], i ? 1 : -1)); this.player.stowed.forEach((s, i) => { s.visible = p.hooks[i].state === 'idle'; });
     chase.apply(this.camera); if (!chase.free) { this.stage(game, chase, dt); this.floor(game, chase, dt); } /* the gym's own camera stays where you put it */ this.camera.position.y = Math.max(this.camera.position.y, DEEP + 0.3); // never under the snow
     for (const [t, a] of this.titans) { a.halos.points.visible = a.group.visible = !a.broken && !(a.melt > 0.995); a.halos.tall(this.renderer.domElement.height / 2); a.material.userData.near.value = chase.free || t.holding ? 0.3 : a.rank === 'shattered' ? 1.7 : 1.7 + (t.dead ? 7 * clamp01(t.deadFor / 0.3) : 0); } // near the lens a giant dissolves, so it never blocks the view
