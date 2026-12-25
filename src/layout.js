@@ -57,7 +57,7 @@ function overlap(a, b, gap) { // do two footprints come closer than `gap`?
 }
 
 export function layTown() {
-  const rand = rng(42), pick = (a, b) => a + (b - a) * rand(), houses = [], extras = [], pines = [];
+  const rand = rng(219), pick = (a, b) => a + (b - a) * rand(), houses = [], extras = [], pines = [];
   const free = (c, gap = 1.4, graves = false) => {
     const e = foot(c), pts = [...e, ...e.map((p, i) => [(p[0] + e[(i + 1) % 4][0]) / 2, (p[1] + e[(i + 1) % 4][1]) / 2]), [c.x, c.z]];
     return pts.every(([x, z]) => offStreet(x, z) > 0.6 && inValley(x, z) > 7 && offIce(x, z) > 1.5 && (graves || offGraves(x, z) > 0.5)) && ![...houses, ...extras].some((o) => overlap(c, o, gap)) && !pines.some((o) => overlap(c, o, 0.5));
