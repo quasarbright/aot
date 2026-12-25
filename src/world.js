@@ -1,8 +1,8 @@
-// Solid things: convex shapes made of planes, a ground plane, and titans (moving capsules).
+// Solid things: convex shapes made of planes, a ground plane, and giants (moving capsules).
 import { V, dir, THREE } from './math.js';
 
-export const OBSTACLE = 1, GROUND = 2, TITAN = 4;
-export const SOLID = OBSTACLE | GROUND, HOOKABLE = OBSTACLE | GROUND | TITAN;
+export const OBSTACLE = 1, GROUND = 2, GIANT = 4;
+export const SOLID = OBSTACLE | GROUND, HOOKABLE = OBSTACLE | GROUND | GIANT;
 
 // A house-like prism: a yawed box of w (x) by d (z), y0 to y1, with an optional gable roof whose
 // ridge runs along x. `taper` turns the roof into a pyramid (for towers).
@@ -76,7 +76,7 @@ export function nearestToRay(o, d, a, b) {
 }
 
 export class World {
-  constructor(convexes = [], bounds = null) { this.convexes = convexes; this.bounds = bounds; this.titans = []; }
+  constructor(convexes = [], bounds = null) { this.convexes = convexes; this.bounds = bounds; this.giants = []; }
 
   // `past` says which solids to look straight past.
   raycast(o, d, max, mask = SOLID, past = null) {
@@ -88,13 +88,13 @@ export class World {
       const h = rayConvex(o, d, best ? best.dist : max, c);
       if (h) take(h.dist, h.normal, OBSTACLE, { convex: c });
     }
-    if (mask & TITAN) for (const titan of this.titans) {
-      if (titan.dead) continue; // it is falling to pieces: nothing to hook, and the camera flies through
-      const to = titan.pos.clone().sub(o); to.y = 0;
+    if (mask & GIANT) for (const giant of this.giants) {
+      if (giant.dead) continue; // it is falling to pieces: nothing to hook, and the camera flies through
+      const to = giant.pos.clone().sub(o); to.y = 0;
       const along = Math.max(0, to.dot(d)); if (along > max + 12) continue;
-      for (const s of titan.capsules()) {
+      for (const s of giant.capsules()) {
         const t = rayCapsule(o, d, best ? best.dist : max, s.a, s.b, s.r);
-        if (t !== null) { const p = o.clone().addScaledVector(d, t); take(t, dir(p.clone().sub(closestOnSegment(p, s.a, s.b))), TITAN, { titan, bone: s.bone }); }
+        if (t !== null) { const p = o.clone().addScaledVector(d, t); take(t, dir(p.clone().sub(closestOnSegment(p, s.a, s.b))), GIANT, { giant, bone: s.bone }); }
       }
     }
     if (best) best.point = o.clone().addScaledVector(d, best.dist);

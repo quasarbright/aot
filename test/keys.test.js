@@ -17,8 +17,8 @@ test('A click with Ctrl held fires the left hook, even where the browser calls i
   for (const button of [0, 2]) { send('mousedown', { button, buttons: 1, ctrlKey: true }); assert.deepEqual(ask().hooks, [true, false]); send('mousedown', { button: 2, buttons: 3, ctrlKey: true }); assert.deepEqual(ask().hooks, [true, true]); send('mouseup', { button, buttons: 2, ctrlKey: true }); assert.deepEqual(ask().hooks, [false, true]); send('mouseup', { button: 2, buttons: 0 }); assert.deepEqual(ask().hooks, [false, false]); }
 });
 test('A changed key is saved, a taken one swaps, and Reset brings them all back', () => {
-  let told = 0; const quiet = onKeys(() => told++); assert.equal(bind('slash', 'KeyC'), null); assert.equal(codeOf('slash'), 'KeyC'); assert.equal(codeOf('stop'), 'KeyF'); assert.ok(told === 1 && !isDefault() && JSON.parse(kept['aot.keys']).slash === 'KeyC');
+  let told = 0; const quiet = onKeys(() => told++); assert.equal(bind('slash', 'KeyC'), null); assert.equal(codeOf('slash'), 'KeyC'); assert.equal(codeOf('stop'), 'KeyF'); assert.ok(told === 1 && !isDefault() && JSON.parse(kept['jotunheim.keys']).slash === 'KeyC');
   assert.equal(bind('burstDown', 'AltRight'), null); assert.equal(codeOf('burstDown'), 'Alt'); send('keydown', { code: 'KeyC' }); assert.ok(ask().slash); send('keyup', { code: 'KeyC' }); assert.ok(controls().some((c) => c.keys.includes('C') && /slash/.test(c.does)));
-  resetKeys(); assert.ok(isDefault() && !kept['aot.keys']); quiet();
+  resetKeys(); assert.ok(isDefault() && !kept['jotunheim.keys']); quiet();
 });
 test('Keys the browser or computer needs are refused with a reason', () => { for (const c of ['Escape', 'MetaLeft', 'F5', '', ...(MAC ? [] : ['ControlLeft'])]) assert.match(bind('slash', c), /\.$/); assert.ok(isDefault()); });

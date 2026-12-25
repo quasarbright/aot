@@ -1,6 +1,6 @@
 // The player's figure: joints for each thing you can be doing, and the look on top of them.
 import { THREE, V, clamp, clamp01, lerp, dir, rng } from '../math.js';
-import { reach } from '../titan.js';
+import { reach } from '../giant.js';
 import { SLASH, TICK, GRAVITY, BURST, SPIN } from '../config.js';
 import { pace } from '../wallrun.js';
 import { Skin, Body, mirror, around } from './body.js';
@@ -378,7 +378,7 @@ export class PlayerArt {
     if (p.grabbed || down) {
       const kickL = Math.sin(t * 12), kickR = Math.sin(t * 12 + 2.6), push = 0.05 * Math.sin(t * 11); q.twist = 0.22 * Math.sin(t * 5.3); q.footL.set(-0.12, -0.92 + 0.16 * Math.max(0, kickL), 0.42 * kickL); q.footR.set(0.12, -0.92 + 0.16 * Math.max(0, kickR), 0.42 * kickR); feet = 24; arms([0.5, 0.42 + push, -0.16], [0.8, 0.25, -0.4]);
       for (const [s, k, a] of [['L', -1, Math.sin(t * 8.5)], ['R', 1, Math.sin(t * 8.5 + 2.2)]]) { q['hand' + s].y += 0.2 * a; q['hand' + s].z -= 0.14 * Math.max(0, -a); q['blade' + s].set(k * 0.6, 0.25 + 0.75 * a, -0.55); } // hacking down at the fingers, one axe and then the other
-      if (p.grabbed && p.grabbed.titan && p.grabbed.titan.point) { const body = p.grabbed.titan.point('chest').sub(pos).applyQuaternion(rot.clone().invert()), k = body.x < 0 ? -1 : 1, s = k < 0 ? 'L' : 'R'; q['hand' + s].set(k * 0.3, 0.4, -0.3); q['blade' + s].set(k * 0.1, 0.95, -0.25); } // the arm next to its body has no room to swing
+      if (p.grabbed && p.grabbed.giant && p.grabbed.giant.point) { const body = p.grabbed.giant.point('chest').sub(pos).applyQuaternion(rot.clone().invert()), k = body.x < 0 ? -1 : 1, s = k < 0 ? 'L' : 'R'; q['hand' + s].set(k * 0.3, 0.4, -0.3); q['blade' + s].set(k * 0.1, 0.95, -0.25); } // the arm next to its body has no room to swing
       if (down) { q.handL.set(-0.36, 0.85, 0.05); q.handR.set(0.36, 0.85, 0.05); q.bladeL.set(-0.4, 0.8, 0.1); q.bladeR.set(0.4, 0.8, 0.1); const tuck = smooth((down - 0.35) / 0.35); for (const [s, k] of [['L', -1], ['R', 1]]) { q['hand' + s].lerp(V(k * 0.3, 0.12, -0.12), tuck); q['blade' + s].lerp(V(k * 0.12, -0.98, -0.1), tuck); } } q.pitch = 0.1 + push; q.roll = 0.16 * Math.sin(t * 7); q.head = 0.22 * Math.sin(t * 9);
     } else if (st) {
       const flail = Math.sin(t * 17), daze = Math.sin(t * 5); feet = 18; fast = 18; rate = 16; q.twist = 0;

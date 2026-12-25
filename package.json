@@ -1,1 +1,1 @@
-{ "name": "aot", "private": true, "type": "module", "scripts": { "test": "node --test test/*.test.js" } }
+{ "name": "jotunheim-offensive", "private": true, "type": "module", "scripts": { "test": "node --test test/*.test.js" } }

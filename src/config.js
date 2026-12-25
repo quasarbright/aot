@@ -95,9 +95,9 @@ export const CAMERA = {
   degreesPerPixel: 0.1, burst: { fov: 11, back: 1.1, roll: 0.09 }, // the kick of a burst: how much wider, how far it's left behind, and how it tips on a sideways one
 };
 
-export const TITAN = {
+export const GIANT = {
   reach: 7.1, chaseSpeed: 6, wanderSpeed: 5,
-  pace: 0.75, turnTime: 1.16, // everything a titan does with its body runs at this much of the reference's speed: they're giants
+  pace: 0.75, turnTime: 1.16, // everything a giant does with its body runs at this much of the reference's speed: they're giants
   windup: 0.3, commit: 0.55, // an extra moment to see it coming; then the hand goes for one place, so a late dodge beats it
   attackCooldown: 1.5, turnCooldown: 2, walkCooldown: 2, lead: 0.85, // aims at where you'll be this long after the reach begins
   alertLimit: 50, forgetHidden: 3.3, forgetBlocked: 4.2, // how it notices and forgets you

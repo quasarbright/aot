@@ -14,11 +14,11 @@ const at = (a) => V(...a);
 
 export class MenuScene {
   constructor(city, shot = SHOT) {
-    this.shot = shot; const game = this.game = new Game(city, { seed: 3, titans: false }), p = game.player;
-    let t; do { t = game.addTitan(V(shot.giant[0], 0, shot.giant[1]), shot.giant[2]); } while (t.id % 3 !== 2); // the horned one
-    game.titans = [t]; this.giant = t; t.roam = () => {};
+    this.shot = shot; const game = this.game = new Game(city, { seed: 3, giants: false }), p = game.player;
+    let t; do { t = game.addGiant(V(shot.giant[0], 0, shot.giant[1]), shot.giant[2]); } while (t.id % 3 !== 2); // the horned one
+    game.giants = [t]; this.giant = t; t.roam = () => {};
     // Ready the axes for real, out over open ground, then hold that pose here.
-    const look = t.point('nape').sub(at(shot.hero)).normalize(); p.reset(V(0, 40, 100)); p.vel.copy(at(shot.vel));
+    const look = t.point('neckSpot').sub(at(shot.hero)).normalize(); p.reset(V(0, 40, 100)); p.vel.copy(at(shot.vel));
     for (let i = 0; i < 16; i++) p.tick({ x: 0, y: 0, reel: false, reelPressed: false, hooks: [false, false], split: false, vertical: 0, taps: [], slash: i > 2, look, eye: p.pos.clone() });
     p.rot.setFromEuler(new THREE.Euler(shot.dive, shot.turn, 0, 'YXZ')); // facing the neck, coming down on it
     for (let i = 0; i < 40; i++) t.tick(null, []);
@@ -27,12 +27,12 @@ export class MenuScene {
   hold() {
     const p = this.game.player, t = this.giant, s = this.shot;
     p.slashSide = p.slice.side = s.side; p.slice.tilt = s.tilt; p.slice.pitch = s.pitch; p.slice.cross = 0; p.slice.was = { ...p.slice, was: null }; p.slashTarget = null; p.pos.copy(at(s.hero)); p.prevPos.copy(p.pos); p.prevRot.copy(p.rot); p.vel.copy(at(s.vel));
-    const bite = t.out(t.local.nape.clone().add(at(s.hook)));
-    Object.assign(p.hooks[0], { state: 'attached', target: bite, normal: V(0, 0, 1).applyAxisAngle(V(0, 1, 0), s.giant[2]), length: p.pos.distanceTo(bite), max: 20, current: 10, titan: null }); p.hooks[1].state = 'idle';
+    const bite = t.out(t.local.neckSpot.clone().add(at(s.hook)));
+    Object.assign(p.hooks[0], { state: 'attached', target: bite, normal: V(0, 0, 1).applyAxisAngle(V(0, 1, 0), s.giant[2]), length: p.pos.distanceTo(bite), max: 20, current: 10, giant: null }); p.hooks[1].state = 'idle';
   }
   // The models are run until they settle into the pose, and after that only the camera is set, so it fits a window that changes size.
   frame(view) {
-    if (!view.titans.has(this.giant)) { view.beat = this.shot.beat; for (let i = 0; i < 40; i++) view.update(this.game, this, 1, TICK); view.beat = this.shot.beat; view.update(this.game, this, 1, 0); }
+    if (!view.giants.has(this.giant)) { view.beat = this.shot.beat; for (let i = 0; i < 40; i++) view.update(this.game, this, 1, TICK); view.beat = this.shot.beat; view.update(this.game, this, 1, 0); }
     fire.at = 0.4; this.apply(view.camera);
   }
   // Stands in for the chase camera.

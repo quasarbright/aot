@@ -7,7 +7,7 @@ import { ACTIONS } from '../src/keys.js';
 import { Tutorial, STEPS, BUTTONS } from '../src/tutorial.js';
 
 function lesson(id) {
-  const g = new Game(city, { seed: 7, titans: false }), t = new Tutorial(g); g.events.length = 0;
+  const g = new Game(city, { seed: 7, giants: false }), t = new Tutorial(g); g.events.length = 0;
   if (id) { t.index = STEPS.findIndex((s) => s.id === id); if (t.step.giant) g.player.reset(V(0, 9, 100)); t.enter(g); }
   const go = (ticks, how = () => ({})) => { for (let i = 0; i < ticks && !t.finished; i++) { const key = input(g.player, how(i, g.player)); g.tick(key); t.tick(g, key, g.events); g.events.length = 0; } return t; };
   return { g, t, go };
@@ -30,14 +30,14 @@ test('A double tap on the ground says to hook something first', () => { const { 
 test('A double tap with no gas says so', () => { const { g, t, go } = lesson('burst'); air(g); g.player.tank = 0; go(8, taps(1, 5)); assert.equal(t.slip, 'empty'); });
 test('Steering in the air takes two hooks in new places, and every hook that does not count says why', () => {
   const { g, t } = lesson('air'), at = (grounded, ...es) => { g.player.grounded = grounded; t.step.tick(t, g, {}, es.map((e) => ({ type: 'attach', ...e }))); }, z = (n) => ({ point: V(0, 9, n) });
-  at(false, z(0)); assert.equal(t.count, 1); at(false, z(2)); assert.equal(t.count, 1); assert.match(t.note, /Too close/); at(false, { ...z(40), titan: {} }); assert.equal(t.count, 1); assert.match(t.note, /giant/);
+  at(false, z(0)); assert.equal(t.count, 1); at(false, z(2)); assert.equal(t.count, 1); assert.match(t.note, /Too close/); at(false, { ...z(40), giant: {} }); assert.equal(t.count, 1); assert.match(t.note, /giant/);
   at(true); assert.equal(t.count, 0); assert.match(t.note, /landed/); at(false, z(0), z(20)); assert.ok(t.ending !== null);
 });
 test('Hanging still with the reel stopped says to swing', () => { const { g, t } = lesson('stop'), p = g.player; p.hooks[0].state = 'attached'; p.grounded = false; p.vel.set(0, 0, 0); for (let i = 0; i < 50; i++) t.step.tick(t, g, input(p, { stop: true }), []); assert.match(t.note, /hanging still/); assert.equal(t.ending, null); });
 test('Bursting before the hand comes says it was too early', () => { const { g, t } = lesson('dodge'); g.player.reset(V(0, 9, 82)); t.step.tick(t, g, input(g.player), [{ type: 'burst', key: 'd' }]); assert.match(t.note, /Too early/); });
 test('A giant lesson never starts with the giant out of sight or across town, when there is a street in view', () => {
   for (const id of ['dodge', 'legs', 'eyes']) for (const at of [V(0, 1.03, 184), V(0, 30, 184), V(-60, 1.03, 20), V(0, 25, 0)]) {
-    const g = new Game(city, { seed: 7, titans: false }), t = new Tutorial(g); g.player.reset(at); t.index = STEPS.findIndex((s) => s.id === id); t.enter(g); const d = t.giant.pos.distanceTo(at); assert.ok(d < 46, `${id} ${d}`); assert.ok(t.sees(g, t.giant.pos.x, t.giant.pos.z), id + at.toArray()); assert.equal(g.titans.length, 1);
+    const g = new Game(city, { seed: 7, giants: false }), t = new Tutorial(g); g.player.reset(at); t.index = STEPS.findIndex((s) => s.id === id); t.enter(g); const d = t.giant.pos.distanceTo(at); assert.ok(d < 46, `${id} ${d}`); assert.ok(t.sees(g, t.giant.pos.x, t.giant.pos.z), id + at.toArray()); assert.equal(g.giants.length, 1);
   }
 });
 test('Hanging in the wall jump lesson, or bursting instead of jumping, says why it did not count', () => {
@@ -46,7 +46,7 @@ test('Hanging in the wall jump lesson, or bursting instead of jumping, says why 
 });
 test('A giant you lost turns up on a street near you, facing you when it hunts and away when it does not', () => {
   for (const id of ['dodge', 'hand', 'legs', 'neck']) for (const at of [V(90, 1.03, -60), V(-80, 1.03, 150), V(0, 1.03, 190)]) {
-    const { g, t, go } = lesson(id); g.player.reset(at); const was = t.giant; for (let i = 0; i < 250 && t.giant === was; i++) go(1); const G = t.giant, d = G.pos.distanceTo(g.player.pos); assert.notEqual(G, was, id); assert.ok(d > 15 && d < 56, String(d)); assert.equal(g.titans.length, 1);
+    const { g, t, go } = lesson(id); g.player.reset(at); const was = t.giant; for (let i = 0; i < 250 && t.giant === was; i++) go(1); const G = t.giant, d = G.pos.distanceTo(g.player.pos); assert.notEqual(G, was, id); assert.ok(d > 15 && d < 56, String(d)); assert.equal(g.giants.length, 1);
     assert.ok(id === 'dodge' || id === 'hand' ? Math.abs(G.facing(g.player.pos)) < 0.5 : Math.abs(G.facing(g.player.pos)) > 2.6, id);
   }
 });
@@ -63,11 +63,11 @@ test('Every key a lesson names is a real one', () => { for (const s of STEPS) fo
 test('A slip goes away once it is no longer true', () => { const { g, t, go } = lesson('burst'); go(30); go(8, taps(1, 5)); assert.equal(t.slip, 'ground'); air(g); go(2); assert.equal(t.slip, null); go(60); go(24, taps(2, 22)); assert.equal(t.slip, 'slow'); air(g, 90); go(110); assert.equal(t.slip, null); });
 test('Each weak spot is its own lesson, and only that cut passes it', () => { for (const [id, type] of [['legs', 'knee'], ['eyes', 'eyes'], ['neck', 'kill']]) { const { g, t } = lesson(id), other = id === 'eyes' ? 'knee' : 'eyes'; t.tick(g, input(g.player), [{ type: other }]); assert.equal(t.ending, null); t.tick(g, input(g.player), [{ type }]); assert.ok(t.ending !== null); } });
 test('By thumb, no lesson names a key, a mouse button or a hold on the reel', () => {
-  const t = new Tutorial(new Game(city, { seed: 7, titans: false }), { touch: true }); assert.equal(t.steps.length, STEPS.length);
+  const t = new Tutorial(new Game(city, { seed: 7, giants: false }), { touch: true }); assert.equal(t.steps.length, STEPS.length);
   for (const s of t.steps) for (const part of s.line) if (part.key) assert.ok(BUTTONS[part.key], `${s.id}: ${part.key}`);
 });
 test('By thumb, one hook, then both, then a slice to let go', () => {
-  const g = new Game(city, { seed: 7, titans: false }), t = new Tutorial(g, { touch: true }), hooks = (a, b, ev = []) => { g.player.hooks[0].state = a ? 'attached' : 'idle'; g.player.hooks[1].state = b ? 'attached' : 'idle'; for (let i = 0; i < 60 && t.ending === null; i++) t.step.tick(t, g, input(g.player), ev); };
+  const g = new Game(city, { seed: 7, giants: false }), t = new Tutorial(g, { touch: true }), hooks = (a, b, ev = []) => { g.player.hooks[0].state = a ? 'attached' : 'idle'; g.player.hooks[1].state = b ? 'attached' : 'idle'; for (let i = 0; i < 60 && t.ending === null; i++) t.step.tick(t, g, input(g.player), ev); };
   hooks(0, 1); assert.ok(t.ending !== null); t.index = 1; t.enter(g); hooks(1, 0); assert.equal(t.ending, null); hooks(1, 1); assert.ok(t.ending !== null);
   t.index = 3; t.enter(g); hooks(0, 0, [{ type: 'slash' }]); assert.match(t.note, /Hook/); hooks(1, 0); hooks(1, 0, [{ type: 'slash' }]); assert.ok(t.ending !== null);
 });

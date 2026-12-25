@@ -64,7 +64,7 @@ function build() {
   const wrap = (bone, w, cuts, o) => { let R; chunk(bone, () => { R = slab(plate.ice, cuts, w, o); }); plate.chunks[plate.chunks.length - 1].split = { a: cuts[0][0].clone(), b: cuts[cuts.length - 1][0].clone() }; R.bone = bone; return R; };
 
   const j = {}, hips = { pelvis: 1 }, chest = { chest: 1 }, neckW = { chest: 0.45, neck: 0.55 }, W = { head: 1 };
-  Object.assign(j, { pelvis: V(0, YMIR.pelvis, 0), waist: V(0, YMIR.pelvis + YMIR.waist, 0), chest: V(0, 23.5, -0.2), neck: V(0, 25, -0.7), headTop: V(0, 29.4, -1.6), nape: V(0, 24.9, 1.6) });
+  Object.assign(j, { pelvis: V(0, YMIR.pelvis, 0), waist: V(0, YMIR.pelvis + YMIR.waist, 0), chest: V(0, 23.5, -0.2), neck: V(0, 25, -0.7), headTop: V(0, 29.4, -1.6), neckSpot: V(0, 24.9, 1.6) });
   for (const n in j) j[n].divideScalar(K);
 
   // The trunk: a starved waist under great ribs, and the breastplate he never loses.
@@ -123,7 +123,7 @@ function build() {
   const HD = V(0, 24, -1.4), [fw, fd, fh] = [2.05, 1.95, 4.1], nod = -0.12, h = (x, y, z) => HD.clone().add(V(x * fw, y * fh, z * fd).applyAxisAngle(V(1, 0, 0), nod));
   { // the neck under his collar glows by itself, like every giant's
     const ring = (y, z, r, w) => ({ w, pts: Array.from({ length: 7 }, (_, i) => { const q = (i + 0.5) / 7 * 6.283; return V(Math.cos(q) * 1.95 * r, y, z + Math.sin(q) * 1.95 * r); }) });
-    pale.loft([ring(21.5, -0.4, 0.95, chest), ring(22.2, -0.45, 0.82, neckW), ring(22.9, -0.5, 0.76, neckW), ring(23.7, -0.56, 0.74, neckW), ring(24.94, -0.58, 0.76, W)], (i, k) => spotColor('nape', [0.45, 0.9, 1, 0.75][i] - 0.07 * ((k + i) % 2)));
+    pale.loft([ring(21.5, -0.4, 0.95, chest), ring(22.2, -0.45, 0.82, neckW), ring(22.9, -0.5, 0.76, neckW), ring(23.7, -0.56, 0.74, neckW), ring(24.94, -0.58, 0.76, W)], (i, k) => spotColor('neckSpot', [0.45, 0.9, 1, 0.75][i] - 0.07 * ((k + i) % 2)));
   }
   slab(pale, [[h(0, -0.17, 0.16), fw * 0.72, fd * 0.62], [h(0, -0.08, 0.02), fw * 0.86, fd * 0.84], [h(0, 0.24, 0), fw * 0.98, fd * 0.96], [h(0, 0.55, 0.06), fw * 0.9, fd * 0.88], [h(0, 0.78, 0.14), fw * 0.46, fd * 0.5]], W, { n: 10, turn: 0.5, rough: 0.05 });
   const eyes = new Skin(names), lids = new Skin(names);
@@ -220,7 +220,7 @@ export class YmirArt {
       if (q.breaking) { q.breaking += dt; const u = clamp01(q.breaking / 0.22); lit = lerp(lit, 2.6, u); if (u >= 1 && q.on) { q.on = false; q.breaking = 0; if (q.burst) q.burst(this.parts(n), this.group.localToWorld(j[{ arm: 'crackArm', leg: 'crackLeg', nec: 'crackNeck' }[n.slice(0, 3)] + n.slice(-1)].clone())); } }
       q.ice.visible = q.on; q.light.visible = q.faint.visible = q.on && CRACKS.on; q.light.material.color.setRGB(...BEAT.low.map((v, i) => lerp(v, BEAT.high[i], n === 'chest' ? 0.2 : b)), THREE.LinearSRGBColorSpace).multiplyScalar(lit); if (lit > 1.2) q.light.material.color.lerp(new THREE.Color(1, 1, 1), clamp01((lit - 1.2) / 1.4));
     }
-    this.bare += ((this.plates.neckL.on || this.plates.neckR.on || y.dead ? 0 : 1) - this.bare) * (1 - Math.exp(-dt * 5)); this.halos.set('nape', this.group.localToWorld(j.neck.clone().lerp(j.chest, 0.5)), null, 9, 0.85 * this.bare); // the soft light round it, once nothing covers it
+    this.bare += ((this.plates.neckL.on || this.plates.neckR.on || y.dead ? 0 : 1) - this.bare) * (1 - Math.exp(-dt * 5)); this.halos.set('neckSpot', this.group.localToWorld(j.neck.clone().lerp(j.chest, 0.5)), null, 9, 0.85 * this.bare); // the soft light round it, once nothing covers it
   }
   set near(v) { this.skin.userData.near.value = v; this.armor.userData.near.value = v; }
   dispose() { this.scene.remove(this.group, this.halos.points); this.halos.dispose(); this.skin.dispose(); this.eyes.material.dispose(); this.armor.dispose(); for (const n in this.plates) { this.plates[n].light.material.dispose(); this.plates[n].faint.material.dispose(); } this.body.mesh.skeleton.dispose(); }

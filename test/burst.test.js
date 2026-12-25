@@ -28,11 +28,11 @@ test('With less than a third of the bar there is no burst, and it says so', () =
 test('A hook can be thrown in the middle of a burst', () => { const g = fresh(V(0, 14, 120)), log = run(g, 12, (i) => ({ look: V(-0.8, 0, -0.6), vertical: i === 2 ? 1 : 0, hooks: [i > 3, false] })); assert.ok(log.some((e) => e.type === 'fire' && e.i <= 6)); });
 test('A burst away from a hook is not stopped by the cable', () => { const g = fresh(V(0, 14, 120)), p = g.player, look = V(-0.8, 0, -0.6), held = { look, hooks: [true, false] }; run(g, 30, () => held); assert.ok(p.left); const away = p.pos.clone().sub(p.hooks[0].target).normalize(), from = p.pos.clone(); run(g, 14, (i) => ({ ...held, ...press('s')(i) })); assert.ok(p.pos.clone().sub(from).dot(away) > 2, String(p.pos.clone().sub(from).dot(away))); });
 test('Breaking out of a hand throws you clear in a spin', () => {
-  const g = fresh(V(0, 11, 78)), t = g.addTitan(V(0, 0, 85), 0), p = g.player; p.grab({ titan: t, side: 'R' }); g.grabTime = 0; t.hold(p, 'R'); g.struggle = 0.999; g.events.length = 0;
+  const g = fresh(V(0, 11, 78)), t = g.addGiant(V(0, 0, 85), 0), p = g.player; p.grab({ giant: t, side: 'R' }); g.grabTime = 0; t.hold(p, 'R'); g.struggle = 0.999; g.events.length = 0;
   let log = run(g, 1, () => ({ slashTap: true })); assert.ok(has(log, 'escape') && has(log, 'spin') && p.spin); assert.ok(p.speed > SPIN.out - 2, String(p.speed)); const from = p.pos.clone(); log = run(g, Math.ceil(SPIN.time / TICK)); assert.ok(!p.spin && p.pos.distanceTo(from) > 6 && !has(log, 'grabbed'));
 });
 test('A hand that reaches you while you spin is cut, and can’t hold you', () => {
-  const go = (spin) => { const g = fresh(V(0, 11, 78)), t = g.addTitan(V(0, 0, 85), 0), p = g.player; t.alert = 100; const log = run(g, 150, () => { p.pos.set(0, 11, 78); p.vel.set(0, 0, 0); if (spin) p.spin = { t: 0 }; return {}; }); return [has(log, 'grabbed'), has(log, 'evade')]; }; assert.deepEqual(go(false), [true, false]); assert.deepEqual(go(true), [false, true]);
+  const go = (spin) => { const g = fresh(V(0, 11, 78)), t = g.addGiant(V(0, 0, 85), 0), p = g.player; t.alert = 100; const log = run(g, 150, () => { p.pos.set(0, 11, 78); p.vel.set(0, 0, 0); if (spin) p.spin = { t: 0 }; return {}; }); return [has(log, 'grabbed'), has(log, 'evade')]; }; assert.deepEqual(go(false), [true, false]); assert.deepEqual(go(true), [false, true]);
 });
 
 const inner = (art, v) => { const o = art.pose, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-o.pitch, o.twist, o.roll, 'YXZ')); return v.clone().sub(art.joints.pelvis).applyQuaternion(q.invert()); };

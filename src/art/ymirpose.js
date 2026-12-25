@@ -1,7 +1,7 @@
 // How Ymir stands, walks, guards his neck, roars, grabs, kneels and falls. Only numbers here, no drawing,
 // so the rules can use the same joints. Local space is the giants': forward -Z, right +X, feet on y = 0.
 import { V, clamp01, lerp, dir } from '../math.js';
-import { reach } from '../titan.js';
+import { reach } from '../giant.js';
 
 export const SIDES = [['L', -1], ['R', 1]];
 export const PLATES = ['armL', 'armR', 'legL', 'legR', 'neckL', 'neckR']; // the armor that comes off. The chest plate never does.
@@ -24,7 +24,7 @@ export function solveYmir(p) {
   j.waist = turnY(turnX(V(0, B.waist, 0), -p.pitch * 0.5), p.twist * 0.4).add(j.pelvis); j.chest = torso(V(0, B.spine, -0.2));
   const head = (v) => turnY(turnZ(turnX(v, -p.pitch * 0.45 - p.headPitch), p.roll * 0.5 + p.headRoll), p.twist + p.headYaw).add(j.neck);
   j.neck = torso(V(0, B.spine + B.neck, -0.7)); j.headTop = head(V(0, B.head, -0.9)); j.eyes = head(V(0, 2.5, -3.0)); j.face = head(V(0, 2.2, -3.6)); j.mouth = head(V(0, 0.75, -3.0));
-  j.nape = torso(V(0, B.spine + 1.3, 1.6));
+  j.neckSpot = torso(V(0, B.spine + 1.3, 1.6));
   for (const [s, k] of SIDES) {
     const sh = j['shoulder' + s] = torso(V(k * B.shoulder, B.spine - B.shoulderDrop, 0)), c = p['cover' + s];
     const on = torso(V(k * 0.6, B.spine + 1.9, 3.6)), hand = p['hand' + s].clone().lerp(on, c), over = Math.sin(c * Math.PI); hand.add(V(k * 3.2, 2.6, 1.2).multiplyScalar(over)); // goes round the horns, not through them
