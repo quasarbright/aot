@@ -54,7 +54,7 @@ export class Game {
     const spots = this.city.titanSpawns.map((pos, i) => ({ pos, i, d: pos.distanceTo(this.player.pos) })).filter((s) => s.i !== this.lastSpawn && !this.titans.some((t) => t.pos.distanceTo(s.pos) < 9));
     if (!spots.length) { this.spawnIn = 1; return; }
     const spot = spots.reduce((a, s) => (s.d > a.d ? s : a));
-    this.addTitan(spot.pos, Math.PI); this.lastSpawn = spot.i;
+    this.addTitan(spot.pos, spot.pos.yaw); this.lastSpawn = spot.i;
     const decay = Math.min(SPAWN.maxWait - SPAWN.minWait, this.spawned * 70 / SPAWN.killsToMin);
     this.spawned++;
     this.spawnIn = SPAWN.minWait + (SPAWN.maxWait - decay - SPAWN.minWait) * ratio(alive + 1, 0, SPAWN.max);
