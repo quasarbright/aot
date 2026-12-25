@@ -5,6 +5,8 @@ import { THREE, V } from '../src/math.js';
 import { RUNWALL } from '../src/config.js';
 import { PlayerArt } from '../src/art/player.js';
 import { faults } from '../tools/motion-graph.mjs';
+import { MenuScene } from '../src/menu-scene.js';
+import { city } from './help.js';
 import { POSES, base, air, tick, check, human } from './poses.js';
 
 const rad = Math.PI / 180, WAYS = []; for (const el of [-60, -20, 20, 55, 88]) for (let az = 0; az < 360; az += el > 80 ? 360 : 60) WAYS.push(V(Math.sin(az * rad) * Math.cos(el * rad), Math.sin(el * rad), -Math.cos(az * rad) * Math.cos(el * rad)));
@@ -40,4 +42,7 @@ test('Hip axes and rope arms stay out of the snow, her legs and walls', () => {
 test('Flying past what she’s hooked to, the arm follows it round without a jump', () => {
   for (const at of [V(3, 6, -14), V(-3, 6, -14), V(8, 0, -14), V(-8, 0, -14), V(0.5, 10, -14)]) for (const i of [0, 1]) { const [art, p] = flying(null, null); p.hooks[i] = { state: 'attached', target: at }; const seen = { hand: [], elbow: [], axe: [] }, s = 'LR'[i]; for (let f = 0; f < 160; f++) { p.pos.z = p.prevPos.z = -Math.max(0, f - 40) * 0.25; run(art, p, 1); if (f < 40) continue; seen.hand.push(art.joints['wrist' + s].toArray()); seen.elbow.push(art.joints['elbow' + s].toArray()); seen.axe.push(art.tips[i].clone().sub(p.pos).toArray()); check(art, `past ${name(at)}, ${s} arm, frame ${f}`, 0.045); }
     for (const [n, v] of Object.entries(seen)) { const o = faults(v); assert.ok(Math.max(...o.move) < 0.25, `past ${name(at)}, ${s} hook: the ${n} moves ${Math.max(...o.move).toFixed(2)} in a frame`); } }
+});
+test('The hero on the title screen has a real pose, with one hand on the rope and the other ready to cut', () => {
+  const m = new MenuScene(city), p = m.game.player, art = new PlayerArt(new THREE.Scene()); run(art, p, 40); for (const [n, v] of Object.entries(art.joints)) if (v.isVector3) assert.ok(Number.isFinite(v.x + v.y + v.z), n); human(art, 'title screen'); assert.equal(art.ropes[0].on, 1); assert.equal(art.ropes[1].on, 0);
 });
