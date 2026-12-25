@@ -57,8 +57,9 @@ export const SLASH = {
   releaseTime: 0.32,       // how long the cut itself lasts
   late: 0.2, lateReach: 9, // a cut lands if you're in reach at any moment of it, or were this long before, and no further than this from it now
   evadeFrames: 6, evadeGap: 0.5, // no hand cut if you slashed just before, so mashing doesn't work
-  near: 12, turnIn: 0.2, swingIn: 0.45, yaw: 80, pitch: 55, // with a target this close the body turns to it (share per step), never further than this from where you look
+  near: 12, turnIn: 0.2, swingIn: 0.45, yaw: 80, pitch: 55, free: 60, // with a target this close the body turns to it (share per step), never further than this from where you look
   range: 30,
+  tilt: [6, 62], tiltSpeed: [4, 13], follow: 0.2, // flying steeper than this (degrees) starts to tilt the slice, until it's straight up or down. Below these speeds (m/s) the target's height decides instead. `follow` is how fast it keeps up, share per step
 };
 // Hit by a foot or a wild arm: thrown (out, up, in m/s) or flattened, then down for a while (s). `safe` is how long after it nothing can knock you down again.
 export const STUN = { out: 14, up: 6, kick: 0.7, stomp: 1.6, safe: 1.5, longest: 3 };

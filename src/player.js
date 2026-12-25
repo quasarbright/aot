@@ -50,7 +50,7 @@ export class Player {
     this.tank = BURST.tank; this.tankDrain = 0; this.tankWait = 0;
     this.burst = null; this.burstTurn = null; this.burstAnim = 0; this.burstAt = -9; this.tap = { key: null, at: -9 }; this.burstKind = 0;
     this.wallRun = this.flip = this.kick = this.wallUsed = this.leftWall = null; this.slipped = [false, false]; this.snappedTo = null; this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
-    this.primed = false; this.base = this.rot.clone(); this.turned = null; this.cutDir = null; this.slashPitch = 0; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
+    this.primed = false; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false, false]; this.heldSlash = false; this.slashDrops = false;
     this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
@@ -440,8 +440,8 @@ export class Player {
     this.heldSlash = input.slash;
     if (this.slash >= 0) { this.slash += dt; if (this.slash > SLASH.releaseTime) { this.slash = -1; } else return; }
     if (input.slash && can) {
-      if (!this.primed) { this.primed = true; this.emit('ready'); }
-      this.slashTarget = this.nearestTitan(); this.pickSide();
+      const fresh = !this.primed; if (fresh) { this.primed = true; this.emit('ready'); }
+      this.slashTarget = this.nearestTitan(); this.pickSide(fresh);
     } else if (this.primed) {
       if (can) this.releaseSlash();
       this.primed = false;
@@ -451,8 +451,8 @@ export class Player {
   }
   // Which side the blades wind up on: 1 is your right, -1 your left. It's the side the target will be on
   // as you pass it, and it only changes when the target is clearly across, so it doesn't flicker.
-  pickSide() {
-    const hand = this.reachingHand(), t = hand ? { point: hand } : this.slashTarget; if (!t) return; // nothing near: keep the last side
+  pickSide(fresh = false) {
+    const hand = this.reachingHand(), t = hand ? { point: hand } : this.slashTarget; if (!t) { if (fresh) this.slashSide = 1; return; } // nothing near: right to left
     const to = flat(t.point.clone().sub(this.pos)), v = dir(flat(this.vel)), dist = to.length();
     if (!hand && this.speedXZ > 5 && to.dot(v) > 0) to.addScaledVector(v, -to.dot(v)); // where it is at the closest point
     const across = to.dot(rightOf(dir(flat(this.input.look)))); // left or right as you see it
@@ -465,26 +465,43 @@ export class Player {
     return best;
   }
   releaseSlash() {
-    this.slashTarget = this.nearestTitan(); this.pickSide(); this.cutDir = this.aimCut(); // fixed from here until the cut is over
+    this.slashTarget = this.nearestTitan(); this.pickSide(!this.primed); // fixed from here until the cut is over
     this.slashDrops = !!this.slashTarget && this.facingTitan(this.slashTarget.titan); // lets go of hooks
     this.slashGap = this.time - this.releasedAt; this.releasedAt = this.time;
     this.slash = 0; this.slashSpeed = this.lastVel.length(); this.slashVel = this.lastVel.clone();
     this.emit('slash');
   }
-  // Which way a cut goes: at a hand coming for you, else at the target if it's near, else where you look. It's always
-  // out ahead of the camera, never back toward it.
-  aimCut() {
-    const look = this.input.look, deg = THREE.MathUtils.degToRad, hand = this.reachingHand(), t = this.slashTarget, soon = Math.max(SLASH.near, this.speed * 0.45);
-    const spot = hand || (t && t.dist < soon ? t.point : null), to = spot ? spot.clone().sub(this.pos) : look.clone(); if (to.length() < 0.3) to.copy(look);
-    const l = dir(flat(look)), f = dir(flat(to)).lengthSq() ? dir(flat(to)) : l, away = angle(l, f) > SLASH.yaw ? rotateTowards(l.clone(), f, deg(SLASH.yaw)) : f;
-    const pitch = clamp(Math.atan2(to.y, Math.hypot(to.x, to.z)), -deg(SLASH.pitch), deg(SLASH.pitch)) * (spot ? 1 : 0.5); return { dir: away.clone().multiplyScalar(Math.cos(pitch)).setY(Math.sin(pitch)), pitch, flat: away };
+  // --- the slice: the one direction that the wind-up, the swing and what you see of the hit all share ---
+  // side: 1 winds up on your right, -1 on your left.
+  // tilt: which way the blades travel. 0 is sideways, π/2 straight up, -π/2 straight down, and between them it slants.
+  // pitch: how far up or down the swing points, so that it goes through the target. yaw: where the body turns to.
+  // It follows you and the target while you hold, and stays as it is from the moment you let go.
+  sliceNow() {
+    const hand = this.reachingHand(), t = this.slashTarget, soon = Math.max(SLASH.near, this.speed * 0.45), spot = hand || (t && t.dist < soon ? t.point : null);
+    const at = this.pointAt(spot), climb = this.grounded ? 0 : ratio(this.speed, ...SLASH.tiltSpeed);
+    // How steeply you fly decides the tilt. The slower you go, the more the target's height does.
+    const steep = lerp(spot ? at.rise : 0, Math.atan2(this.vel.y, this.speedXZ), climb), tilt = Math.sign(steep) * Math.PI / 2 * ratio(Math.abs(steep), ...SLASH.tilt.map(THREE.MathUtils.degToRad));
+    return { side: this.slashSide, tilt: this.grounded ? tilt * 0.4 : tilt, pitch: at.pitch, yaw: at.yaw };
   }
-  // While you ready or swing, the body turns and tilts so the axes sweep through the target. That's only how you're
-  // seen: how you move goes on from `base`, so aiming a cut never steers you.
+  // Turned toward a spot, or left as you are with none. Always out ahead of the camera, never back toward it.
+  pointAt(spot) {
+    const look = this.input.look, deg = THREE.MathUtils.degToRad, l = dir(flat(look)), yawOf = (d) => Math.atan2(-d.x, -d.z);
+    if (!spot) { const f = dir(flat(V(0, 0, -1).applyQuaternion(this.base))), d = f.lengthSq() ? f : l; return { yaw: yawOf(rotateTowards(l.clone(), d, deg(SLASH.free))), pitch: Math.asin(clamp(look.y, -1, 1)) * 0.5, rise: 0 }; }
+    const to = spot.clone().sub(this.pos), out = Math.hypot(to.x, to.z), f = dir(flat(to).addScaledVector(l, Math.max(0, 1.5 - out))), away = f.lengthSq() ? angle(l, f) : 0; // right above or below you there's no way to turn
+    const most = SLASH.yaw, turn = away <= most ? away : most * (180 - away) / (180 - most), rise = to.length() < 0.3 ? 0 : Math.atan2(to.y, Math.max(out, 0.8)); // something behind you doesn't swing you round and back
+    return { yaw: yawOf(turn < 0.1 ? l : rotateTowards(l.clone(), f, deg(turn))), pitch: clamp(rise, -deg(SLASH.pitch), deg(SLASH.pitch)), rise };
+  }
+  easeSlice(want, k) { const s = this.slice; s.side = want.side; for (const n of ['tilt', 'pitch']) s[n] += (want[n] - s[n]) * k; s.yaw += Math.atan2(Math.sin(want.yaw - s.yaw), Math.cos(want.yaw - s.yaw)) * k; }
+  // Bends a swing that's already going toward what it really hit.
+  aimSlice(point) { if (this.attacking && point) this.sliceGoal = { ...this.slice, ...this.pointAt(point) }; }
+  // Turns the body for a cut. That's only how you're seen: how you move goes on from `base`, so aiming a cut never steers you.
   faceCut() {
-    this.base = this.rot.clone(); const on = (this.primed || this.attacking) && !this.wallRun && !this.flip && !this.evade; if (!on && !this.turned) { this.slashPitch = 0; return; }
-    const cut = !on ? null : this.attacking && this.cutDir || this.aimCut(), want = cut ? lookRotation(this.grounded ? cut.flat : cut.dir) : this.base; this.slashPitch = lerp(this.slashPitch, cut ? cut.pitch : 0, 0.3);
-    this.rot.copy(this.prevRot).slerp(want, this.attacking ? SLASH.swingIn : SLASH.turnIn);
+    this.base = this.rot.clone(); const on = (this.primed || this.attacking) && !this.wallRun && !this.flip && !this.evade; if (!this.primed && !this.attacking) this.sliceGoal = null; if (!on && !this.turned) { this.sliced = false; return; }
+    if (on) {
+      const held = this.primed && !this.attacking, want = held || !this.sliced ? this.sliceNow() : this.sliceGoal; // a tap has had no wind-up, so it takes its direction at once
+      if (want) this.easeSlice(want, this.sliced ? SLASH.follow : 1); this.sliced = true;
+    } else this.sliced = false;
+    this.rot.copy(this.prevRot).slerp(on ? new THREE.Quaternion().setFromAxisAngle(UP, this.slice.yaw) : this.base, this.attacking ? SLASH.swingIn : SLASH.turnIn);
     if (!on && this.rot.angleTo(this.base) < 0.04) { this.rot.copy(this.base); this.turned = null; } else this.turned = this.rot.clone();
   }
   // The reference lets go of the hooks when a titan is in view along the aim, or right next to you.
