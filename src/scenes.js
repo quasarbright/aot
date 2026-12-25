@@ -1,6 +1,7 @@
 // Small staged moments in the real game, one link each. gym.html lists them, and a test opens every one.
 import { plainWall } from './wallrun.js';
 import { V } from './math.js';
+import { MOVES } from './moves.js';
 const spot = (g, chase, pos, look = 0, pitch = 0) => { g.spawning = false; g.titans.length = 0; g.player.reset(pos); if (chase) chase.reset(g.player.pos, look, pitch); };
 const titan = (g, x, z, yaw = 0, alert = 0) => { const t = g.addTitan(V(x, 0, z), yaw); t.alert = alert; return t; };
 // Where you float to watch each cut: behind the neck for kills, close to the wound for the rest.
@@ -51,4 +52,5 @@ export const SCENES = [
   { id: 'wall', name: 'Flying into a wall run', states: [], set(g, c) { atWall(g, c, 5, 5, 0.9); g.player.vel.addScaledVector(plain(g).along, 20).addScaledVector(plain(g).out, -8).setY(4); } },
   // These four play themselves, over and over.
   ...[['wallside', 'Wall run along a wall, then jump off'], ['wallup', 'Wall run straight up, then hop'], ['wallflip', 'Wall run straight up, then backflip'], ['knees', 'Knee slide from a fast landing']].map(([id, name]) => ({ id, name, states: [], set(g, c) { start(g, c, id); }, act(g) { return drill(g, id); } })),
+  ...MOVES, // the rest of the gym: every move, pose and effect, in src/moves.js
 ];
