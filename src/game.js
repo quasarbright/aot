@@ -219,6 +219,6 @@ export class Game {
     }
     if (this.grabTime >= this.eatAt) this.die('eaten', titan);
   }
-  die(how, titan, by = how) { this.player.dead = true; this.player.grabbed = null; if (titan) titan.letGo(); this.player.dropHooks(); this.over = { how, by, time: this.time }; this.emit('dead', { how, point: this.player.pos.clone() }); }
+  die(how, titan, by = how) { this.player.dead = true; this.player.prevPos.copy(this.player.pos); this.player.prevRot.copy(this.player.rot); this.player.grabbed = null; if (titan) titan.letGo(); this.player.dropHooks(); this.over = { how, by, time: this.time }; this.emit('dead', { how, point: this.player.pos.clone() }); }
   get escapeSoon() { return this.player.grabbed && Number.isFinite(this.escapeAt) ? clamp01(this.grabTime / this.escapeAt) : 0; }
 }

@@ -71,11 +71,13 @@ export function closestOnSegment(p, a, b) {
 export class World {
   constructor(convexes = [], bounds = null) { this.convexes = convexes; this.bounds = bounds; this.titans = []; }
 
-  raycast(o, d, max, mask = SOLID) {
+  // `past` says which solids to look straight past.
+  raycast(o, d, max, mask = SOLID, past = null) {
     let best = null;
     const take = (dist, normal, kind, extra) => { if (!best || dist < best.dist) best = { dist, normal, kind, ...extra }; };
     if ((mask & GROUND) && d.y < 0 && o.y > 0) { const t = -o.y / d.y; if (t <= max) take(t, V(0, 1, 0), GROUND); }
     if (mask & OBSTACLE) for (const c of this.convexes) {
+      if (past && past(c)) continue;
       const h = rayConvex(o, d, best ? best.dist : max, c);
       if (h) take(h.dist, h.normal, OBSTACLE, { convex: c });
     }

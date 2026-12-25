@@ -12,7 +12,7 @@ import { Clock, LONGEST } from './clock.js';
 import { Recorder } from './record.js';
 import { SCENES } from './scenes.js';
 // The game's name lives only in index.html's title.
-for (const h of document.querySelectorAll('.gamename')) h.textContent = document.title;
+for (const h of document.querySelectorAll('.gamename:empty')) h.textContent = document.title;
 
 const $ = (id) => document.getElementById(id), canvas = $('view'), params = new URLSearchParams(location.search), scene = SCENES.find((s) => s.id === params.get('scene')), dev = params.has('dev') || !!scene;
 const store = { get(k, d) { try { const v = localStorage.getItem('aot.' + k); return v === null ? d : +v; } catch { return d; } }, set(k, v) { if (scene) return; try { localStorage.setItem('aot.' + k, v); } catch { /* private mode */ } } };
@@ -116,7 +116,7 @@ function frame(raw, now = Infinity) {
       game.tick(i); chase.tick(p, i.look); for (const e of game.events.splice(0)) happened(e);
     });
     if (screen === 'play') { const [x, y] = input.ahead(); chase.peek(x * k, y * k); }
-    const a = steps.part; chase.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.update(game, chase, a, dt); if (chase.dist < 1.1 && !p.grabbed) view.player.setVisible(false); hud.update(game, view, dt); sound.update(p, !!game.over);
+    const a = steps.part; chase.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.update(game, chase, a, dt); hud.update(game, view, dt); sound.update(p, !!game.over);
     if (game.over && screen === 'play' && game.time - game.over.time > 1) finish();
   } else if (screen === 'menu') { // the town from the top of the wall
     steps.advance(dt, now, () => { for (const t of game.titans) { t.tick(null, game.titans); t.events.length = 0; } });
