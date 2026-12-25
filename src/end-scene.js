@@ -58,9 +58,9 @@ export class EndScene {
   apply(c) {
     const a = c.aspect, k = 1 - Math.exp(-this.time * 0.12), to = this.at(SHOT.to); let x = 0.5 + Math.min(0.2, a * 0.13), y = 0.47;
     c.position.copy(this.position).addScaledVector(this.look, k * 0.35); c.fov = SHOT.fov;
-    if (a < TALL) { // a tall window: step in until the tally fills the gap between the words and the buttons
-      const top = document.getElementById('overTip').getBoundingClientRect().bottom / innerHeight, foot = document.getElementById('again').getBoundingClientRect().top / innerHeight, room = Math.max(0.2, foot - top - 0.03), eye = 9;
-      to.copy(this.at([0, (WORDS[0] + WORDS[1]) / 2, 0.65])); c.position.copy(this.at([0, 2.9, 0.65 + eye - k * 0.2])); c.fov = 2 * Math.atan(Math.min((WORDS[1] - WORDS[0]) / room, 9) / 2 / eye) * 180 / Math.PI; x = 0.5; y = (top + foot) / 2;
+    if (a < TALL || innerHeight < 420) { // a tall window: step in until the tally fills the gap between the words and the buttons. A phone on its side: until it fills the height
+      const flat = a >= TALL, top = flat ? 0.02 : document.getElementById('overTip').getBoundingClientRect().bottom / innerHeight, foot = flat ? 1 : document.getElementById('again').getBoundingClientRect().top / innerHeight, room = Math.max(0.2, foot - top - 0.03), eye = 9;
+      to.copy(this.at([0, (WORDS[0] + WORDS[1]) / 2, 0.65])); c.position.copy(this.at([0, 2.9, 0.65 + eye - k * 0.2])); c.fov = 2 * Math.atan(Math.min((WORDS[1] - WORDS[0]) / room, 9) / 2 / eye) * 180 / Math.PI; x = flat ? 0.72 : 0.5; y = (top + foot) / 2;
     }
     c.lookAt(to); c.setViewOffset(a, 1, (0.5 - x) * a, 0.5 - y, a, 1); c.updateMatrixWorld(); // the middle of the stone goes to x, y in the window
   }

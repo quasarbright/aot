@@ -68,5 +68,7 @@ export class ChaseCamera {
     this.shake = Math.max(0, this.shake - dt * 2.5);
     if (this.shake > 0) { const t = performance.now() / 1000, a = this.shake * 0.12; this.position.addScaledVector(right, Math.sin(t * 71) * a).addScaledVector(UP, Math.sin(t * 83 + 1) * a); }
   }
-  apply(cam) { cam.position.copy(this.position); cam.rotation.set(this.pitch, this.yaw, this.roll || 0, 'YXZ'); if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); } }
+  // A window taller than it's wide sees more up and down, so you still see enough to the sides.
+  widen(fov, aspect) { const half = Math.tan(THREE.MathUtils.degToRad(CAMERA.sideways / 2)) / aspect; return Math.max(fov, Math.min(CAMERA.tallest, THREE.MathUtils.radToDeg(2 * Math.atan(half)) + fov - CAMERA.fov)); }
+  apply(cam) { cam.position.copy(this.position); cam.rotation.set(this.pitch, this.yaw, this.roll || 0, 'YXZ'); const fov = this.widen(this.fov, cam.aspect); if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); } }
 }
