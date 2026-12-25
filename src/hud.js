@@ -3,6 +3,7 @@ import { V, clamp } from './math.js';
 import { BURST } from './config.js';
 import { cutsNow } from './game.js';
 import { Effects } from './effects.js';
+import { overCross } from './marks.js';
 import { SLIPS, BUTTONS } from './tutorial.js';
 import { keyName, onKeys } from './keys.js';
 
@@ -77,8 +78,14 @@ export class Hud {
     const goal = game.over || p.grabbed ? null : p.nearestTitan(), neck = goal && goal.part === 'nape' && p.primed && !(p.input && p.input.cutDrops) && goal.point.distanceTo(p.pos) < 14; // about to cut a neck, which takes both hands
     if (this.tied && p.freeHands >= (this.tied === 'one' ? 1 : 2)) this.untie();
     if (!neck) this.asked = false; else if (!this.asked && !this.freed && p.freeHands < 2) { this.asked = true; this.tied = 'both'; this.tip('Let go of your hooks to cut the neck'); }
-    // One mark per hook, where it would land. A green hook when it will reach, a small cross when it won't.
-    this.marks.forEach((m, i) => { const a = p.aim[i], idle = p.hooks[i].state === 'idle' && !neck && !p.grabbed && !p.stun && !game.over; let on = idle && a.ok; if (on && !a.snapped) m.style.transform = `translate(${w / 2}px,${h / 2}px)`; else on = on && this.place(m, a.point, cam, w, h); m.classList.toggle('on', !!on); m.classList.toggle('far', !a.inRange); m.classList.toggle('flesh', !!a.titan); m.classList.toggle('wide', !!a.titan && a.point.distanceTo(a.titan.point('nape')) < 1.3); }); // on a neck the brackets open up around the ring
+    // One mark per hook, where it would land: a green bracket on its own side when it will reach (gold on a giant), a small cross when it won't.
+    let under = false; const k = w >= 1800 && h >= 1100 ? 1.4 : 1; // the size step in style.css
+    this.marks.forEach((m, i) => {
+      const a = p.aim[i], idle = p.hooks[i].state === 'idle' && !neck && !p.grabbed && !p.stun && !game.over, wide = !!a.titan && a.point.distanceTo(a.titan.point('nape')) < 1.3; let on = idle && a.ok; // on a neck the brackets open up around the ring
+      if (on && !a.snapped) m.style.transform = `translate(${w / 2}px,${h / 2}px)`; else if (on && (on = this.place(m, a.point, cam, w, h))) under = under || overCross(this.v.x * w / 2, -this.v.y * h / 2, i, wide, k);
+      m.classList.toggle('on', !!on); m.classList.toggle('far', !a.inRange); m.classList.toggle('flesh', !!a.titan); m.classList.toggle('wide', wide);
+    });
+    this.cls('cross', 'under', under);
     // The ring on the neck is red while letting go would cut. Heels and eyes only show while your axes are ready.
     let near = game.over || p.grabbed || p.attacking ? null : p.nearestTitan(); if (near && near.part !== 'nape' && !p.primed) near = { ...near, part: 'nape', point: near.titan.point('nape', p.pos) }; const knee = near && near.part !== 'nape';
     const spot = near && near.point, show = near && !game.city.world.blocked(cam.position, spot) && this.place($('nape'), spot, cam, w, h); this.cls('nape', 'on', !!show); if (show) { this.cls('nape', 'knee', !!knee); ['no-l', 'no-r'].forEach((c, i) => this.cls('nape', c, !knee && p.primed && !p.free(i) && !(p.input && p.input.cutDrops))); } if (show) { this.cls('nape', 'fast', true); this.cls('nape', 'now', !p.attacking && cutsNow(near, p)); }
@@ -102,6 +109,7 @@ export class Hud {
     if (seen) { e.classList.remove('on'); return; }
     if (thumbs() && ((x + 1) * w / 2 < 280 || (1 - x) * w / 2 < 140)) y = Math.max(y, 1 - 2 * (h - 225) / h); // above the on-screen buttons
     const low = 1 - 2 * (h - 120) / h, high = 1 - 2 * 170 / h; if (y < low && Math.abs(x) * w < 330) y = low; if (y > high && (this.lesson || Math.abs(x) * w > w - 480)) y = high; // clear of the panels
+    const room = 42 * (w >= 1800 && h >= 1100 ? 1.4 : 1); if (Math.abs(x) * w / 2 < room && Math.abs(y) * h / 2 < room) y = (y < 0 ? -1 : 1) * room * 2 / h; // never on top of the crosshair and hook marks
     e.style.transform = `translate(${((x + 1) * w / 2).toFixed(1)}px,${((1 - y) * h / 2).toFixed(1)}px) rotate(${off ? Math.atan2(x * w, y * h) + Math.PI : 0}rad)`; e.classList.add('on');
   }
 }
