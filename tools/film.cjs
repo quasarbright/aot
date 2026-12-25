@@ -16,6 +16,7 @@ const { chromium } = require('playwright'), fs = require('fs'), { spawnSync } = 
   if (!only) await p.evaluate(async () => { window.film = (await import('/tools/film-sound.js')).film; film.start(); });
   let n = 0; const motion = [], t0 = Date.now();
   for (const [from, to, slow, zoom = 1, cam = null] of JSON.parse(segs)) {
+    if (n) { await p.evaluate(() => document.getElementById('restart').click()); await p.waitForTimeout(400); }
     await p.evaluate(async ([z, from, slow, cam]) => {
       const { RANK } = await import('/src/config.js'); window.holds ??= { ...RANK.hold }; Object.assign(RANK.hold, window.holds); if (slow > 1) for (const k in RANK.hold) RANK.hold[k] = 0; // the stop on a hit is an instant in play, and a long freeze when slowed down
       aot.game.run = null; const c = aot.view.camera; aot.view.reset(); c.zoom = 1; c.clearViewOffset();
