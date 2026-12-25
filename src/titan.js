@@ -78,7 +78,7 @@ export class Titan {
     this.pose = restPose(); this.local = solvePose(this.pose); this.prevLocal = this.local;
     this.state = 'idle'; this.t = 0; this.speed = 0; this.phase = 0; this.walkRatio = 0.7 + 0.3 * rand();
     this.clock = { attack: 0, bite: 0, turn: 0, walk: 0.5 }; this.alert = 0; this.hiddenFor = 0; this.blockedFor = 0;
-    this.injured = { L: 0, R: 0, knee: 0 }; this.blind = 0; this.down = false; this.swipe = null; this.eatAt = TITAN.eatTime; this.dead = false; this.gone = false; this.deadFor = 0;
+    this.injured = { L: 0, R: 0, knee: 0 }; this.blind = 0; this.down = false; this.swipe = null; this.felt = 0; this.only = null; this.eatAt = TITAN.eatTime; this.dead = false; this.gone = false; this.deadFor = 0;
     this.attack = null; this.path = null; this.holding = null; this.bump = 0; this.contact = 0;
     this.events = []; this.sway = rand() * 9; this.refresh();
   }
@@ -125,6 +125,7 @@ export class Titan {
       const alive = player && !player.dead;
       if (this.state !== 'fall') this.injured.knee = Math.max(0, this.injured.knee - dt);
       this.blind = Math.max(0, this.blind - dt);
+      this.feel(alive ? player : null, dt);
       switch (this.state) {
         case 'fall': this.speed = 0; if (this.t > 1) this.settle(); break;
         case 'kneel':
@@ -158,21 +159,24 @@ export class Titan {
     else if (!this.hiddenFor || this.aggro) this.alert = clamp(this.alert + 1.2 * (20 * near + 10 * side + 15 * hooked) * dt, 0, 100);
   }
 
-  // Blind: staggers about near where it was cut, and swings at places where you might be. It never aims.
+  // Blind: goes wild near where it was cut, whirling, lurching and swinging one arm after the other. It never aims.
   tickFlail(others, dt) {
     const r = this.rand;
     if (this.blind <= 0) { this.alert = 0; this.settle(); return; }
     if (this.down) this.speed = 0;
     else {
-      if ((this.lurch -= dt) <= 0) { this.lurch = 0.6 + r() * 1.6; const back = this.hurtAt ? this.facing(this.hurtAt) : 0, away = this.hurtAt ? Math.hypot(this.hurtAt.x - this.pos.x, this.hurtAt.z - this.pos.z) : 9; this.lurchTo = this.yaw + back * 0.7 + (r() - 0.5) * 2.4; this.lurchSpeed = r() < 0.45 || away < 5 ? 0 : TITAN.chaseSpeed * (0.25 + 0.4 * r()); }
-      this.yaw += clamp(this.lurchTo - this.yaw, -1.1 * dt, 1.1 * dt); this.speed += clamp(this.lurchSpeed - this.speed, -5 * dt, 5 * dt); this.move(others, dt, true);
+      if ((this.lurch -= dt) <= 0) {
+        this.lurch = 0.4 + r() * 0.8; const away = this.hurtAt ? Math.hypot(this.hurtAt.x - this.pos.x, this.hurtAt.z - this.pos.z) : 9, back = this.hurtAt && away > 7 ? this.facing(this.hurtAt) : 0;
+        this.whirl = back ? clamp(back, -1, 1) * 2 : (this.whirl > 0 ? -1 : 1) * (0.9 + 1.9 * r()) * (r() < 0.25 ? -1 : 1); this.lurchSpeed = r() < 0.35 ? 0 : TITAN.chaseSpeed * (0.4 + 0.6 * r());
+      }
+      this.spin = (this.spin || 0) + clamp((this.whirl || 0) - (this.spin || 0), -9 * dt, 9 * dt); this.yaw += this.spin * dt; this.speed += clamp(this.lurchSpeed - this.speed, -9 * dt, 9 * dt); this.move(others, dt, true);
     }
     const s = this.swipe;
-    if (s) { s.t += dt; if (s.t >= TITAN.swipeEnd + 0.25) { this.swipe = null; this.swipeIn = 0.05 + r() * TITAN.swipeGap; } return; }
+    if (s) { s.t += dt; if (s.t >= TITAN.swipeEnd + 0.06) { this.lastSwipe = s.side; this.swipe = null; this.swipeIn = r() * TITAN.swipeGap; } return; }
     if ((this.swipeIn -= dt) > 0) return;
     const free = ['L', 'R'].filter((k) => this.injured[k] <= 0); if (!free.length) { this.swipeIn = 0.5; return; }
-    const side = free[Math.floor(r() * free.length)], k = side === 'L' ? -1 : 1, top = this.down ? 9.5 : 14;
-    this.swipe = { side, t: 0, aim: V(k * (r() * 1.6 - 0.8), r() < 0.25 ? 1 + r() * 2 : 3 + r() * (top - 3), -1.8 - r() * 3.6) }; this.emit('attack', { kind: 'swipe' });
+    const side = free.length > 1 && this.lastSwipe && r() < 0.8 ? (this.lastSwipe === 'L' ? 'R' : 'L') : free[Math.floor(r() * free.length)], k = side === 'L' ? -1 : 1, top = this.down ? 9.5 : 14.5;
+    this.swipe = { side, both: free.length > 1 && r() < TITAN.bothArms, t: 0, back: r() < 0.5, aim: V(k * (r() * 1.6 - 0.8), r() < 0.25 ? 1 + r() * 2 : 3 + r() * (top - 3), -1.8 - r() * 3.6) }; this.emit('attack', { kind: 'swipe' });
   }
 
   // How soon your path passes the mouth, if it goes close enough to bite. Only from the front, in the air.
@@ -183,7 +187,7 @@ export class Titan {
   }
   // Too close to the mouth, whether it had noticed you or not. Only from the front.
   tryBite(player) {
-    this.saving = false; if (this.clock.bite > 0 || player.grabbed || player.evade) return false;
+    this.saving = false; if (this.clock.bite > 0 || player.grabbed || player.evade || player.stun) return false;
     const when = this.aggro ? this.mouthPass(player) : null;
     if (when !== null) { // coming right at its mouth: it keeps its hands down and times the bite
       if (when > TITAN.biteWindup + 0.14) { this.saving = true; return false; }
@@ -289,23 +293,53 @@ export class Titan {
       }
     } else if (p.distanceTo(hips) <= R && p.y <= hips.y - R * 0.2 && p.y >= hips.y - R * 0.5) {
       if (front ? now.z < 0 : Math.abs(p.x) >= R * 0.35 && Math.abs(p.x) <= R * 0.8) kind = both ? null : 'low';
-    } else if (p.length() <= R * 1.05 && p.y <= 2 && front) kind = !kneeling && Math.hypot(p.x, p.z) < 3.4 ? 'stomp' : both ? null : 'low';
+    } else if (p.length() <= R * 1.05 && p.y <= 2 && front) kind = both ? null : 'low';
+    // Down by its feet it kicks when you're a bit in front, stomps when you're beside or behind a leg or right under it, and now and then reaches down for you instead. Knocked down, you can only be picked up.
+    const near = Math.hypot(now.x, now.z);
+    if (!kneeling && now.y <= 2.6 && near < 6.2 && player.canStun !== false && !player.stun) {
+      const foot = now.z < -2.4 && Math.abs(now.x) < 2.6 && player.canStun ? 'kick' : near < 3.6 && player.canStun ? 'stomp' : null, can = kind === 'low' || kind === 'grab';
+      if (foot && !(can && this.rand() < TITAN.grabInstead)) kind = foot;
+    }
+    if (this.only && kind && !(player.stun)) { if (!['kick', 'stomp'].includes(kind)) return false; kind = this.only; } // the gym shows one at a time
     if (!kind) return false;
     let side = p.x < 0 ? 'L' : 'R';
-    if (kind !== 'stomp' && this.injured[side] > 0) { if (Math.abs(p.x) > 2) return false; side = side === 'L' ? 'R' : 'L'; }
+    if (kind === 'stomp' || kind === 'kick') p.copy(now); else if (this.injured[side] > 0) { if (Math.abs(p.x) > 2) return false; side = side === 'L' ? 'R' : 'L'; }
     this.attack = { kind, side, aim: p, hit: false, kneeling };
     this.go('attack'); this.emit('attack', { kind });
     return true;
   }
+  // Hanging around right against its body: after a good while it feels you there, turns its head and reaches back for you.
+  feel(player, dt) {
+    if (!player || player.grabbed || this.blind > 0 || !['idle', 'turn', 'kneel'].includes(this.state)) return;
+    const wide = Math.hypot(player.pos.x - this.pos.x, player.pos.z - this.pos.z) > 9, gap = wide ? 9 : Math.min(...this.shape.map((c) => closestOnSegment(player.pos, c.a, c.b).distanceTo(player.pos) - c.r));
+    this.felt = gap < TITAN.close ? this.felt + dt : Math.max(0, this.felt - dt); if (this.felt < TITAN.closeFor || player.stun) return;
+    const p = this.in(player.pos), near = p.x < 0 ? 'L' : 'R', side = this.injured[near] > 0 ? (near === 'L' ? 'R' : 'L') : near, low = p.y < 3 && this.state !== 'kneel'; if (this.injured[side] > 0 && !low) return;
+    this.felt = 0; this.alert = Math.max(this.alert, TITAN.alertLimit); this.attack = { kind: low ? 'stomp' : 'back', side: low ? near : side, aim: p, hit: false, kneeling: this.state === 'kneel' }; this.go('attack'); this.emit('attack', { kind: this.attack.kind });
+  }
   // Attacks play a windup, then the reference's motion at a giant's pace.
   get swingTime() { return Math.max(0, this.t - TITAN.windup) * TITAN.pace; }
-  get activeHand() { const a = this.attack, w = this.swipe; if (w) return this.state === 'flail' && w.t > 0.5 && w.t <= TITAN.swipeEnd && this.injured[w.side] <= 0 ? w.side : null; return this.state === 'attack' && a.kind !== 'bite' && a.kind !== 'stomp' && this.swingTime > 0.3 && this.swingTime <= 0.67 && this.injured[a.side] <= 0 ? a.side : null; }
+  get backAt() { return this.t / TITAN.back; } // 0 to 1 over a reach behind it
+  get handOut() { const a = this.attack; return this.state === 'attack' && !['bite', 'stomp', 'kick'].includes(a.kind) && this.injured[a.side] <= 0; }
+  get activeHand() {
+    const a = this.attack, w = this.swipe; if (w) return this.state === 'flail' && w.t > TITAN.swipeBack && w.t <= TITAN.swipeEnd && this.injured[w.side] <= 0 ? w.side : null; if (!this.handOut) return null;
+    if (a.kind === 'back') return this.backAt >= TITAN.backGrab[0] && this.backAt <= TITAN.backGrab[1] ? a.side : null;
+    return this.swingTime > 0.3 && this.swingTime <= 0.67 ? a.side : null;
+  }
+  // Every hand that would hit you now: one, or both when it swings both arms at once.
+  get liveHands() { const h = this.activeHand; return !h ? [] : this.swipe && this.swipe.both ? ['L', 'R'].filter((s) => this.injured[s] <= 0) : [h]; }
   // The hand coming for you, from the moment it starts forward.
-  get reaching() { const a = this.attack; return this.activeHand || (this.state === 'attack' && a.kind !== 'bite' && a.kind !== 'stomp' && this.t > TITAN.windup && this.swingTime <= 0.67 && this.injured[a.side] <= 0 ? a.side : null); }
+  get reaching() { const a = this.attack; return this.activeHand || (this.handOut && (a.kind === 'back' ? this.backAt > 0.48 && this.backAt <= TITAN.backGrab[1] : this.t > TITAN.windup && this.swingTime <= 0.67) ? a.side : null); }
+  get kicking() { return this.state === 'attack' && this.attack.kind === 'kick' && this.t >= TITAN.kickWindup && this.t <= TITAN.kickEnd ? this.attack.side : null; }
   get biting() { return this.state === 'attack' && this.attack.kind === 'bite' && this.t > TITAN.biteWindup + 0.04 && this.t <= TITAN.biteWindup + 0.3; }
   get stomping() { return this.state === 'attack' && this.attack.kind === 'stomp' && this.swingTime >= 0.45 && this.swingTime < 0.75 ? this.attack.side : null; }
   tickAttack(player, dt) {
     const a = this.attack, end = a.kind === 'stomp' ? 1.5 : 1.208;
+    if (a.kind === 'back' || a.kind === 'kick') {
+      const gone = !player || player.dead || player.grabbed, late = a.kind === 'back' ? this.backAt > 0.52 : this.t > TITAN.kickWindup - 0.12;
+      if (!gone && !late) { a.aim.lerp(this.in(player.pos), 0.35); a.spot = this.out(a.aim); } else if (a.spot) a.aim.copy(this.in(a.spot));
+      if (a.kind === 'back' && !gone && !late && this.joints.chest.distanceTo(player.pos) > 11) { this.clock.attack = 0.5; this.settle(); return; } // you got away in time
+      if (a.kind === 'back' ? this.backAt >= 1 : this.t > 1.35) { this.clock.attack = TITAN.attackCooldown; this.settle(); } return;
+    }
     if (player && !player.dead && !player.grabbed && this.t < TITAN.commit) { // follows you until it commits
       const want = this.in(player.pos.clone().addScaledVector(player.vel, player.grounded ? 0.1 : Math.max(0.08, TITAN.lead - this.t)));
       if (a.kind === 'bite') { want.copy(this.in(player.pos.clone().addScaledVector(player.vel, player.grounded ? 0 : Math.max(0, TITAN.biteWindup + 0.08 - this.t)))); want.z = Math.min(want.z, this.local.mouth.z - 0.4); } // never a spot behind its face
@@ -315,7 +349,7 @@ export class Titan {
     if (a.kind === 'stomp' && this.swingTime >= 0.6 && !a.hit) { a.hit = true; this.emit('step', { heavy: true }); }
     if (this.swingTime >= end) { this.clock.attack = TITAN.attackCooldown; this.settle(); }
   }
-  hold(player, side, eatAt = TITAN.eatTime) { this.holding = { player, side }; this.eatAt = eatAt; this.attack = null; this.swipe = null; this.go('eat'); }
+  hold(player, side) { this.holding = { player, side }; this.attack = null; this.swipe = null; this.go('eat'); }
   letGo() { this.holding = null; }
   hurtHand(side) { this.injured[side] = TITAN.handHeals; this.clock.attack = TITAN.attackCooldown; if (this.state === 'attack' || this.state === 'eat' || this.state === 'flail') { this.holding = null; this.settle(); } }
   hurtKnee(side) { if (this.injured.knee > 0) return false; this.injured.knee = TITAN.kneeHeals; this.kneeSide = side; this.down = true; this.attack = null; this.swipe = null; this.holding = null; this.go('fall'); return true; }
@@ -356,7 +390,7 @@ export class Titan {
       q['hand' + s] = V(x * (m ? 0.35 : 0.9), mouth.y - (m ? 0.5 : 1.0), mouth.z - (m ? 0.9 : 2.6)); q.headPitch = 0.15; q.headYaw = 0; q.jaw = m || 0.25; handRate[s] = m ? 0.14 : 0.06; q.curl = 1.1;
     }
     if (!this.dead) { const r = { body: rate, foot: footRate, hand: handRate }; injuryPose(this, q, r); rate = r.body; footRate = r.foot; }
-    if (this.swipe && this.state === 'flail') this.sweepHand(q, handRate);
+    if (this.swipe && this.state === 'flail') { this.sweepHand(q, handRate, this.swipe.side); if (this.swipe.both) this.sweepHand(q, handRate, this.swipe.side === 'L' ? 'R' : 'L'); }
     if (this.dead) {
       q.fall = clamp01((this.t - 0.25) / 1.6) ** 2; q.handL.set(-2.6, 7.5, 0.6); q.handR.set(2.6, 7.5, 0.6); q.headPitch = 0.4; q.jaw = 0.5; q.headYaw = 0;
       if (this.wasKneeling) { q.pelvisY = lerp(4.7, 7, q.fall); for (const n of ['footL', 'footR']) { q[n].z = lerp(3.1, 0.3, q.fall); } } // the folded legs straighten out as it goes over
@@ -366,12 +400,12 @@ export class Titan {
     near(p.handL, q.handL, k(handRate.L)); near(p.handR, q.handR, k(handRate.R)); near(p.footL, q.footL, k(footRate)); near(p.footR, q.footR, k(footRate));
     this.local = solvePose(p);
   }
-  // A blind swing: draws back for half a second, then sweeps all the way across the front.
-  sweepHand(q, handRate) {
-    const { side: s, t, aim } = this.swipe, k = s === 'L' ? -1 : 1;
-    const out = -aim.z + 0.8, on = (u) => { const a = lerp(1.5, -1.15, u) * k; return V(aim.x + Math.sin(a) * out * 1.15, aim.y, -Math.cos(a) * out); };
-    if (t < 0.5) { q['hand' + s] = eased(this.pose['hand' + s], on(0).add(V(k * 0.6, 0.4, 0.8)), 2.6); handRate[s] = 0.16; q.curl = -0.25; }
-    else if (t < TITAN.swipeEnd) { const u = (t - 0.5) / (TITAN.swipeEnd - 0.5); q['hand' + s] = on(u); handRate[s] = 0.42; q.curl = 0.6; q.twist = k * (u - 0.5) * 1.1; }
+  // A blind swing: a quick draw back, then all the way round, from behind its own shoulder across the front, or back the other way.
+  sweepHand(q, handRate, s) {
+    if (this.injured[s] > 0) return; const { t, aim: at, back, side } = this.swipe, k = s === 'L' ? -1 : 1, aim = s === side ? at : V(-at.x, Math.min(14, at.y + 1.5), at.z), W = TITAN.swipeBack;
+    const out = -aim.z + 0.8, on = (u) => { const a = lerp(2.95, -1.15, back ? 1 - u : u) * k; return V(aim.x * 0.5 + Math.sin(a) * out * 1.15, aim.y, -Math.cos(a) * out); };
+    if (t < W) { q['hand' + s] = eased(this.pose['hand' + s], on(0).add(V(k * 0.4, 0.4, 0)), 3.6); handRate[s] = 0.24; q.curl = -0.25; q.twist = k * (back ? 0.6 : -0.6); }
+    else if (t < TITAN.swipeEnd) { const u = (t - W) / (TITAN.swipeEnd - W); q['hand' + s] = on(u); handRate[s] = 0.5; q.curl = 0.6; q.twist = k * (back ? 0.6 - u * 1.4 : u * 1.4 - 0.6); }
     const low = clamp01((9.5 - aim.y) / 8.5); q.pitch = Math.max(q.pitch, 0.1 + low); q.pelvisY -= low * (this.down ? 0.8 : 3); q.pelvisZ = low * -0.4;
   }
   animateAttack(q, handRate, setRate) {
@@ -386,9 +420,20 @@ export class Titan {
     }
     if (a.kind === 'stomp') {
       const f = 'foot' + s, r = clamp(Math.hypot(aim.x, aim.z), 0.8, TITAN.reach * 0.715), d = dir(flat(aim));
-      const tx = d.x * r, tz = Math.min(-0.8, d.z * r) + 0.9; setRate(0.2);
+      const tx = d.x * r, tz = clamp(d.z * r + 0.55, -4.5, 3); setRate(0.2); // the middle of the foot comes down on you, in front, beside or behind
       if (t < 0.9) { q[f].set(clamp(tx, x < 0 ? -4 : -0.6, x < 0 ? 0.6 : 4), t < 0.45 ? 3.4 : 0, tz); q.pelvisZ = -0.7; q.pelvisY -= 0.5; q.roll = x * 0.12; }
       q.pitch = 0.3; q.headPitch = 0.4; return;
+    }
+    if (a.kind === 'kick') { // the leg swings back where you can see it, then through you
+      const f = 'foot' + s, w = this.t, tx = clamp(aim.x, x < 0 ? -2.6 : -0.6, x < 0 ? 0.6 : 2.6); setRate(0.2);
+      if (w < TITAN.kickWindup) { q[f].set(x * 1.2, 1.9, 3); q.pitch = 0.22; q.pelvisY -= 0.3; q.twist = x * -0.25; } else if (w < TITAN.kickEnd + 0.12) { const u = clamp01((w - TITAN.kickWindup) / (TITAN.kickEnd - TITAN.kickWindup)); q[f].set(tx, lerp(0.5, 2.6, u * u), lerp(1, clamp(aim.z - 1.4, -5.8, -3), u)); q.pitch = -0.12; q.pelvisZ = -0.4; q.twist = x * 0.3; }
+      q.headPitch = 0.35; return;
+    }
+    if (a.kind === 'back') { // head round to look, the arm up and out, then behind it to where you hang
+      const u = this.backAt, shoulder = this.local['shoulder' + s], to = aim.clone().sub(shoulder), l = to.length(), spot = shoulder.clone().addScaledVector(dir(to), clamp(l - 0.7, 1.2, 5.4)), low = clamp01((8.5 - aim.y) / 5); setRate(0.14);
+      q.headYaw = clamp(Math.atan2(-aim.x, -aim.z), -1.1, 1.1); q.pelvisY -= low * 3; q.pitch = -0.05 + low * 0.2; q.twist = clamp(-Math.atan2(aim.x, Math.abs(aim.z) + 1) * 0.3, -0.5, 0.5) - x * 0.3 * (aim.z > 0);
+      if (u < 0.48) { q['hand' + s] = shoulder.clone().add(V(x * 3.4, 2.4, 0.6)); handRate[s] = 0.14; q.curl = -0.25; } else if (u < TITAN.backGrab[1] + 0.03) { q['hand' + s] = spot; handRate[s] = 0.34; q.curl = u > 0.66 ? 1 : 0; } else handRate[s] = 0.1;
+      return;
     }
     // Hands: draw back where you can see it, sweep through where you'll be, then return.
     const shoulder = this.local['shoulder' + s], low = clamp01((9.5 - aim.y) / 8), far = clamp01((Math.hypot(aim.x, aim.z) - 3.5) / 3);

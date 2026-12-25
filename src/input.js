@@ -56,7 +56,7 @@ export class Input {
   turn(at = Infinity) { let x = 0, y = 0; while (this.moves.length && this.moves[0].t <= at) { const m = this.moves.shift(); x += m.x; y += m.y; } return [x, y]; }
   ahead() { let x = 0, y = 0; for (const m of this.moves) { x += m.x; y += m.y; } return [x, y]; }
   apply({ code, on }) {
-    if (on === 'up') { if (code === codeOf('slash') && this.slashFresh && this.down.has(code)) this.slashTap = true; this.down.delete(code); return; }
+    if (on === 'up') { for (const id in MOVES) if (code === codeOf(id) && this.down.has(code)) this.taps.push(MOVES[id].toUpperCase()); if (code === codeOf('slash') && this.slashFresh && this.down.has(code)) this.slashTap = true; this.down.delete(code); return; }
     this.down.add(code); if (on === 'again') return;
     if (code === codeOf('jump')) this.jumpPressed = true;
     if (code === codeOf('slash')) this.slashFresh = true;

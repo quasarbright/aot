@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, fresh, run, has, pass, city } from './help.js';
 import { Game } from '../src/game.js';
+import { STRUGGLE } from '../src/config.js';
 import { input } from './help.js';
 
 const facing = (t, p) => t.forward.angleTo(p.pos.clone().sub(t.pos).setY(0)) * 180 / Math.PI;
@@ -9,13 +10,36 @@ test('Cutting the nape kills, from a quick release to a slightly early one', () 
 test('Passing a little beside the nape still counts', () => { for (const [dx, dy] of [[1.4, 0], [-1.4, 0], [0, 1.4], [1, 1]]) assert.ok(has(pass({ dx, dy }).log, 'kill'), `${dx},${dy}`); });
 test('A release far too early misses, and so does never letting go', () => { assert.ok(!has(pass({ frames: 24 }).log, 'kill')); assert.ok(!has(pass({ frames: -60 }).log, 'kill')); });
 test('A quick tap of slash cuts too', () => assert.ok(has(pass({ tap: true }).log, 'kill')));
-test('Too slow a cut says so and does not kill', () => { const { log } = pass({ speed: 14, frames: 3 }); assert.ok(!has(log, 'kill')); assert.equal(log.find((e) => e.type === 'miss')?.why, 'Too slow'); });
+test('A slow pass kills too', () => assert.ok(has(pass({ speed: 14, frames: 3 }).log, 'kill')));
 test('One cut never kills the same titan twice', () => assert.equal(pass({}).log.filter((e) => e.type === 'kill').length, 1));
 test('Cutting a knee drops the titan without killing it', () => { const { log, t } = pass({ part: 'kneeL', speed: 35 }); assert.ok(has(log, 'knee')); assert.ok(!t.dead); assert.ok(t.injured.knee > 0); });
 test('A titan that has noticed you turns to face you wherever you stand near it', () => {
   for (const [x, z] of [[9, 0], [-9, 0], [0, 10], [6, 7]]) { const g = fresh(V(x, 1.03, 85 + z)), t = g.addTitan(V(0, 0, 85), 0); t.alert = 100; let best = 180; for (let i = 0; i < 400 && !g.player.grabbed && !g.over; i++) { run(g, 1); if (!g.player.grabbed) best = Math.min(best, facing(t, g.player)); } assert.ok(best < 45, `standing at ${x},${z}: ${best.toFixed(0)} degrees off`); }
 });
-test('A titan grabs you when you stand in front of it, and the first grab can be broken', () => { for (const z of [81, 79, 77, 72, 65]) { const g = fresh(V(0, 1.03, z)); g.addTitan(V(0, 0, 85), 0); const log = run(g, 600); assert.ok(has(log, 'grabbed'), `standing ${85 - z} m in front`); assert.ok(has(log, 'escape')); } });
+// Taps slash `rate` times a second once grabbed.
+const tapping = (g, rate) => (i, p) => ({ slash: !!p.grabbed && rate > 0 && Math.floor(i * rate / 25) % 2 === 1 });
+test('A titan that has noticed you gets you when you stand in front of it: a grab, or a kick or stomp first', () => { let grabs = 0; for (const z of [81, 79, 77, 72, 65]) { const g = fresh(V(0, 1.03, z)); g.addTitan(V(0, 0, 85), 0); const log = run(g, 900); assert.ok(has(log, 'grabbed') || has(log, 'stun'), `standing ${85 - z} m in front`); if (has(log, 'grabbed')) grabs++; } assert.ok(grabs >= 3, `${grabs}`); });
+const held = (grip, rate) => { const g = fresh(V(0, 11, 78)), t = g.addTitan(V(0, 0, 85), 0), p = g.player; g.grip = grip; p.grab({ titan: t, side: 'R' }); g.grabTime = 0; t.hold(p, 'R'); g.events.length = 0; const log = run(g, 260, tapping(g, rate)); return { g, log, out: has(log, 'escape') }; };
+test('Tapping slash breaks a grip: easy at first, hard the second time, close to impossible the third', () => {
+  assert.ok(held(0, 2.5).out); assert.ok(!held(0, 0).out); assert.ok(held(1, 6).out && !held(1, 4).out); assert.ok(!held(2, 8).out); assert.equal(held(0, 0).g.over?.how, 'eaten');
+});
+test('Holding slash is not tapping, and the last tap out doesn’t ready a cut', () => { const g = fresh(V(0, 11, 78)), t = g.addTitan(V(0, 0, 85), 0), p = g.player; p.grab({ titan: t, side: 'R' }); t.hold(p, 'R'); assert.ok(!has(run(g, 220, () => ({ slash: true })), 'escape')); const h = held(0, 4), at = h.log.find((e) => e.type === 'escape').i; assert.ok(!h.log.some((e) => e.type === 'slash' && e.i < at + 8)); });
+test('An escape makes the next grip harder, and that fades slowly and smoothly', () => { const { g } = held(0, 3); assert.ok(g.grip > 0.9 && g.grip <= 1); g.titans.length = 0; g.player.reset(V(0, 1.03, 120)); run(g, 50 * 30); assert.ok(Math.abs(g.grip - 0.45) < 0.12, `${g.grip}`); assert.equal(Math.round(STRUGGLE.taps(0)), 8); assert.ok(STRUGGLE.taps(1) >= 20 && STRUGGLE.taps(2) >= 38); });
+// Stands still at a spot by an alert giant until something happens.
+const by = (x, z, rand = 7) => { const g = fresh(V(x, 1.03, 85 + z)), t = g.addTitan(V(0, 0, 85), 0); for (let i = 0; i < rand; i++) t.rand(); t.alert = 100; t.clock.turn = 9; const log = []; for (let i = 0; i < 400 && !has(log, 'stun') && !g.player.grabbed; i++) log.push(...run(g, 1)); return { g, t, log, stun: log.find((e) => e.type === 'stun')?.kind }; };
+test('It kicks you when you’re a bit in front, stomps you beside or right under it, and sometimes grabs instead', () => {
+  const count = (x, z) => { const n = { kick: 0, stomp: 0, grab: 0 }; for (let r = 0; r < 24; r++) { const b = by(x, z, r); n[b.stun || 'grab']++; } return n; }, front = count(0.8, -4.2), beside = count(2.6, 0.3);
+  assert.ok(front.kick >= 10 && front.stomp <= 2 && front.grab >= 3, JSON.stringify(front)); assert.ok(beside.stomp >= 14, JSON.stringify(beside));
+});
+test('A kick throws you and leaves you stunned, a stomp flattens you, and neither ends the run', () => {
+  let done = new Set(); for (let r = 0; r < 24; r++) for (const [x, z] of [[0.8, -4.2], [2.6, 0.3]]) { const { g, t, stun } = by(x, z, r); if (!stun) continue; const p = g.player, from = p.pos.clone(); done.add(stun); t.kill(); g.over = null; let down = 0, far = 0; for (let i = 0; i < 200 && p.stun; i++) { run(g, 1, () => ({ y: 1, slash: true, jumpPressed: true, hooks: [true, true] })); down++; far = Math.max(far, Math.hypot(p.pos.x - from.x, p.pos.z - from.z)); if (p.stun) assert.ok(!p.primed && !p.hooked); } assert.ok(down * 0.02 > 1 && down * 0.02 < 2.2, `${stun} ${down * 0.02} s`); if (stun === 'kick') assert.ok(far > 5, `${far}`); assert.ok(!g.over); }
+  assert.equal(done.size, 2);
+});
+test('While you’re down, a giant can only pick you up', () => { for (let r = 0; r < 12; r++) { const { g, stun } = by(2.6, 0.3, r); if (!stun) continue; const p = g.player; p.stun.time = 6; const log = run(g, 280); assert.ok(!has(log, 'stun')); assert.ok(!log.some((e) => e.type === 'attack' && ['kick', 'stomp'].includes(e.kind))); } });
+test('Hanging right by its body for a good while makes it reach back for you, and a normal pass never does', () => {
+  let caught = 0, n = 0; for (const [x, y, z] of [[0, 13.5, 2.2], [0, 11, 2.4], [1.6, 13.6, 1.8], [-1.6, 12, 2], [2.8, 11, 1], [-2.4, 14.6, 1.4], [0, 9, 2.4], [1, 15.6, 1.6], [0, 7.5, 2.2], [-1.4, 6.5, 2.2]]) { n++; const g = fresh(V(x, y, 85 + z)), t = g.addTitan(V(0, 0, 85), 0), p = g.player; t.notice = () => {}; t.wander = () => t.pos.clone().add(V(0, 0, -20)); t.move = () => {}; let when = 0; for (let i = 0; i < 400 && !p.grabbed; i++) { p.pos.set(x, y, 85 + z); p.vel.set(0, 0, 0); const log = run(g, 1); if (!when && log.some((e) => e.kind === 'back')) when = i * 0.02; } assert.ok(when > 3, `${x},${y},${z}: ${when}`); if (p.grabbed) caught++; }
+  assert.ok(caught / n >= 0.9, `${caught} of ${n}`); for (const speed of [15, 25, 40]) assert.ok(!pass({ speed, frames: -60 }).log.some((e) => e.kind === 'back'));
+});
 test('A titan reaches for you in the air in front of its face', () => { let grabs = 0; for (let k = 0; k < 6; k++) { const g = fresh(V(0, 10, 78)); g.addTitan(V(0, 0, 85), 0); for (let i = 0; i < 300 && !g.player.grabbed && !g.over; i++) { g.player.vel.set(0, 0, 0); g.player.pos.y = 9 + k * 0.6; run(g, 1); } if (g.player.grabbed || g.over) grabs++; } assert.ok(grabs >= 5, `${grabs} of 6`); });
 test('Standing still is not a way to win', () => { const g = new Game(city, { seed: 5 }); g.player.reset(V(0, 1.03, 60)); for (let i = 0; i < 50 * 300 && !g.over; i++) { g.tick(input(g.player, { slash: i % 20 < 10 })); g.events.length = 0; } assert.ok(g.over, 'survived five minutes'); assert.equal(g.kills, 0); });
 test('A titan takes a while to notice you in front, and hardly notices you behind it', () => {
