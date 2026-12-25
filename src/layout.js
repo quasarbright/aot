@@ -8,7 +8,7 @@ import { prism } from './world.js';
 export const RING = [[-118, 210], [-166, 152], [-182, 44], [-162, -72], [-106, -160], [-20, -206], [72, -198], [142, -142], [180, -42], [178, 72], [150, 162], [94, 210]];
 // Where ice giants come in: glowing caves of ice that broke through the wall at the ends of the lanes.
 export const CAVES = [[-104, -136], [130, -122], [2, -184], [-160, 8], [160, 36]];
-export const CAVE = { half: 8, high: 19, deep: 7.5 }; // the hole each one leaves in the wall
+export const CAVE = { half: 7.4, high: 19, deep: 7.5 }; // the hole each one leaves in the wall
 
 // Where rock and ice break through the wall: which side of the ring, how far along it, and how wide.
 export const CRAGS = [[1, 60, 60], [4, 48, 52], [5, 66, 40], [7, 68, 54], [9, 48, 56]];
@@ -93,6 +93,8 @@ export function layTown() {
   // Pines fill the gaps: tall ones to hook, right up to the street in places.
   const pine = (x, z, h) => { const c = prism({ kind: 'pine', x, z, yaw: rand() * 1.5, w: h * 0.27, d: h * 0.27, y0: h * 0.12, y1: h * 0.16, roof: h * 0.84, taper: true, tint: rand(), h }); if (free(c, 0.4)) pines.push(c); };
   for (let i = 0; i < 5000 && pines.length < 120; i++) pine(pick(-178, 178), pick(-200, 205), i < 1500 ? pick(20, 31) : pick(13, 20));
+  // Tall carved pillars inside the square, so you can hook your way in from any street.
+  for (const [x, z] of [[-17, 24], [17, 24], [-29, -6], [30, -5]]) add({ kind: 'pillar', x, z, w: 2.4, d: 2.4, y1: 30 }, extras);
   return { houses, extras, pines };
 }
 
