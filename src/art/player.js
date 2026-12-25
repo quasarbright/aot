@@ -236,7 +236,7 @@ export class PlayerArt {
     }
     // On the ground a slash can't cut, but the swords still move.
     const held = p.heldSlash && !p.primed && !p.attacking && !p.grabbed; if (this.ready && !held && !p.primed && !p.attacking && !p.grabbed) this.swing = -dt; this.ready = held; if (this.swing > -1 && ((this.swing += dt) > SLASH.releaseTime || p.primed || p.attacking || held)) this.swing = -1;
-    const cutting = p.attacking || this.swing >= 0, since = p.attacking ? p.slash : this.swing; this.cutting = cutting && since < 0.17;
+    const cutting = p.attacking || this.swing >= 0, since = p.attacking ? p.slash : this.swing; this.cutting = cutting;
     if (p.primed || cutting || held) {
       const legs = [q.footL.clone(), q.footR.clone()], bob = q.y, still = p.grounded && run <= 0.02, side = p.slashSide < 0 ? -1 : 1, before = this.turn;
       // Winds up on the target's side. If the side changes while holding, the arms sweep round the front, along the first half of a cut and back up the mirrored one.
