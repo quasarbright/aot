@@ -20,7 +20,7 @@ const DROP = drop(), BLOCK = chunk(), SPLINTER = splinter(), UP = V(0, 1, 0);
 export class Pieces {
   // wet: drops that stretch as they fly and flatten where they land. Otherwise solid blocks.
   constructor(scene, n, wet, shape = BLOCK) {
-    this.n = n; this.i = 0; this.wet = wet; this.list = Array.from({ length: n }, () => ({ life: 0 })); this.mesh = new THREE.InstancedMesh(shape, wet ? new THREE.MeshBasicMaterial({ vertexColors: true }) : poly({ rim: 0.5 }), n);
+    this.n = n; this.i = 0; this.wet = wet; this.list = Array.from({ length: n }, () => ({ life: 0 })); this.mesh = new THREE.InstancedMesh(shape, wet ? new THREE.MeshBasicMaterial({ vertexColors: true }) : poly({ rim: 0.5, near: true }), n); if (!wet) this.mesh.material.userData.near.value = 2.4; /* a chip right at the lens would cover her */;
     this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); this.mesh.frustumCulled = false; this.mesh.castShadow = !wet; this.mesh.receiveShadow = !wet; this.mesh.count = 0; scene.add(this.mesh); this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.c = new THREE.Color();
   }
   add(p, v, { size = V(0.3, 0.3, 0.3), life = 2, color = 0xffffff, drop = 22, spin = 8, bounce = 0.32, carry = null, grow = 0, aim = null }) { const r = () => Math.random() - 0.5; Object.assign(this.list[this.i = (this.i + 1) % this.n], { p: p.clone(), v: v.clone(), size: size.clone(), life, max: life, color, drop, bounce, carry: carry && carry.clone(), axis: V(r(), r(), r() + 0.01).normalize(), angle: Math.random() * 6, spin: (0.4 + Math.random()) * spin, down: false, grow, age: 0, aim: aim && aim.clone(), root: p.clone() }); }

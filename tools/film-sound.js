@@ -37,7 +37,7 @@ export const film = {
     const step = (f) => { s.slow = f.slow; for (const x of f.plays) { if (x.t) x.e.titan = Object.assign(x.t.shell, x.t.was); const before = s.made; play.call(s, x.e, x.p); x.heard = s.made > before; } if (f.p) update.call(s, f.p, f.dead); };
     step(frames[0]); for (let i = 1; i < frames.length; i++) c.suspend(i / FPS).then(() => { try { step(frames[i]); } catch (err) { console.log('ERR', err.stack); } c.resume(); });
     const out = await c.startRendering(), l = out.getChannelData(0), r = out.getChannelData(1), n = l.length, fade = Math.min(n, RATE * 0.15); let peak = 0; for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(l[i]), Math.abs(r[i]));
-    const k = peak > 0.97 ? 0.97 / peak : 1, v = new DataView(new ArrayBuffer(44 + n * 4)), word = (at, w) => [...w].forEach((ch, i) => v.setUint8(at + i, ch.charCodeAt(0)));
+    const k = peak > 0.7 ? 0.7 / peak : 1, v = new DataView(new ArrayBuffer(44 + n * 4)), word = (at, w) => [...w].forEach((ch, i) => v.setUint8(at + i, ch.charCodeAt(0)));
     word(0, 'RIFF'); v.setUint32(4, 36 + n * 4, true); word(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, RATE, true); v.setUint32(28, RATE * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); word(36, 'data'); v.setUint32(40, n * 4, true);
     for (let i = 0; i < n; i++) { const g = k * Math.min(1, (n - i) / fade) * 32767; v.setInt16(44 + i * 4, l[i] * g, true); v.setInt16(46 + i * 4, r[i] * g, true); }
     const b = new Uint8Array(v.buffer); let text = ''; for (let i = 0; i < b.length; i += 32768) text += String.fromCharCode(...b.subarray(i, i + 32768)); return { wav: btoa(text), peak, seconds };
