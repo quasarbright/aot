@@ -37,7 +37,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #a9cbd9; col
 #shout.on { animation: shout 1.5s forwards; } #shout.good b { color: #ffe2a0; } #shout.bad b { color: #ffb2a2; }
 @keyframes shout { 0% { opacity: 0; transform: scale(1.2); } 9% { opacity: .95; transform: none; } 65% { opacity: .95; } 100% { opacity: 0; } }
 #hint, #note, #tip { position: absolute; left: 50%; transform: translateX(-50%); max-width: 90vw; padding: 9px 16px; background: var(--ink); border-radius: 6px; font-size: 16px; opacity: 0; transition: opacity .25s; }
-#hint { bottom: 112px; white-space: nowrap; } #hint.on { opacity: 1; } #hint, #tip { height: 46px; line-height: 28px; } #hint.covered { opacity: 0; transition: none; } #tip { bottom: 112px; background: #14171a; white-space: nowrap; } #tip.on { animation: note 1.8s forwards; } #note { top: 20px; } #note.on { animation: note 6s forwards; }
+#hint { top: 24px; white-space: nowrap; } #hint.on { opacity: 1; } #hint, #tip { height: 46px; line-height: 28px; } #hint.covered { opacity: 0; transition: none; } #tip { top: 24px; background: #14171a; white-space: nowrap; } #tip.on { animation: note 1.8s forwards; } #note { top: 84px; } #note.on { animation: note 6s forwards; }
 @keyframes note { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
 
 kbd { display: inline-block; min-width: 26px; padding: 2px 7px; border: 1px solid #6a7178; border-bottom-width: 3px; border-radius: 4px; background: #30363b; color: #fff; font: 600 12px/18px var(--font-ui, system-ui, sans-serif); text-align: center; }
@@ -57,6 +57,8 @@ kbd { display: inline-block; min-width: 26px; padding: 2px 7px; border: 1px soli
 @media (max-height: 760px) { .sheet { padding: 18px 24px; margin: 12px 0; } .sheet h1 { font-size: 40px; } .sheet p { margin: 8px 0 12px; } #play { height: 50px; } .keys { margin-top: 12px; } .keys div { min-height: 30px; } }
 mike-footer { padding: 5px 14px !important; } mike-footer { color: #fff !important; } mike-footer a { color: #f29a84 !important; } mike-footer::before { content: ''; position: absolute; z-index: -1; left: 50%; top: 2px; bottom: 2px; width: 230px; margin-left: -115px; border-radius: 6px; background: rgba(18, 21, 24, .82); }
 @media (min-height: 960px) and (min-width: 1500px) { .sheet { zoom: 1.3; } #hud .tally, #burst, #hint, #note, #tip { zoom: 1.25; } #cross, .mark { --s: 54px; } #nape { width: 64px; margin: -32px; } #finder { width: 32px; margin: -16px; } #shout span { font-size: 30px; } }
-@media (max-height: 680px) { [data-screen=pause] mike-footer { position: relative !important; inset: auto !important; transform: none !important; justify-self: center; } }
+@media (max-height: 680px) { [data-screen=pause] mike-footer, [data-screen=menu] mike-footer { position: relative !important; inset: auto !important; transform: none !important; justify-self: center; } }
+@media (max-width: 960px) { #hint, #tip { top: 124px; } #note { top: 180px; } }
+@media (max-width: 520px) { .sheet { padding: 18px; } .row { flex-wrap: wrap; } .row button { flex: 1 0 auto; padding: 0 12px; } .sheet label { grid-template-columns: 118px 1fr 28px; gap: 8px; font-size: 13px; } [data-screen=pause] mike-footer, [data-screen=menu] mike-footer { position: relative !important; inset: auto !important; transform: none !important; justify-self: center; } .keys div { grid-template-columns: 1fr; gap: 3px; padding: 5px 0; } #hint { white-space: normal; height: auto !important; width: 90vw; text-align: center; } }
 body:not(.keyboard) .go:focus-visible { outline: none; }
 .for-loading p, #failText { margin-bottom: 0; }

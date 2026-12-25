@@ -50,7 +50,7 @@ export class Player {
     this.tank = BURST.tank; this.tankDrain = 0; this.tankWait = 0;
     this.burst = null; this.burstTurn = null; this.burstAnim = 0; this.burstAt = -9; this.tap = { key: null, at: -9 }; this.burstKind = 0;
     this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.wallEntered = false; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
-    this.primed = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = -1; this.slashSpeed = 0; this.slashTarget = null;
+    this.primed = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false, false]; this.heldSlash = false; this.slashDrops = false;
     this.gas = false; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
@@ -446,8 +446,7 @@ export class Player {
     if (this.slash >= 0) { this.slash += dt; if (this.slash > SLASH.releaseTime) { this.slash = -1; } else return; }
     if (input.slash && can) {
       if (!this.primed) { this.primed = true; this.emit('ready'); }
-      const t = this.slashTarget = this.nearestTitan();
-      if (t) this.slashSide = t.side;
+      this.slashTarget = this.nearestTitan(); this.pickSide();
     } else if (this.primed) {
       this.primed = false;
       if (can) this.releaseSlash();
@@ -455,8 +454,17 @@ export class Player {
     // A press and release that both land between two ticks still cuts.
     if (input.slashTap && can && !this.primed && this.slash < 0) this.releaseSlash();
   }
+  // Which side the blades wind up on: 1 is your right, -1 your left. It's the side the target will be on
+  // as you pass it, and it only changes when the target is clearly across, so it doesn't flicker.
+  pickSide() {
+    const t = this.slashTarget; if (!t) return; // nothing near: keep the last side
+    const to = flat(t.point.clone().sub(this.pos)), v = dir(flat(this.vel)), dist = to.length();
+    if (this.speedXZ > 5 && to.dot(v) > 0) to.addScaledVector(v, -to.dot(v)); // where it is at the closest point
+    const across = to.dot(dir(flat(this.side)));
+    if (Math.abs(across) > Math.max(0.6, dist * 0.06)) this.slashSide = Math.sign(across);
+  }
   releaseSlash() {
-    this.slashTarget = this.nearestTitan();
+    this.slashTarget = this.nearestTitan(); this.pickSide(); // fixed from here until the cut is over
     this.slashDrops = !!this.slashTarget && this.facingTitan(this.slashTarget.titan); // lets go of hooks
     this.slashGap = this.time - this.releasedAt; this.releasedAt = this.time;
     this.slash = 0; this.slashSpeed = this.lastVel.length(); this.slashVel = this.lastVel.clone();

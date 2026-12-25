@@ -44,6 +44,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Hooks on release | let go if a titan is within 30 along the aim, or right beside you | same | |
 | Hook button still held after a slash | fires again | same | |
 | Releasing during a burst | the burst cancels the slash | it cuts | A release should always cut |
+| Side the slash comes from | the side the target is on | the side it will be on as you pass, and it only flips when that's clear | My ask, without flicker |
 | Cut window on the nape | 14 frames | 14 frames | |
 | Slowest speed that cuts, nape / knee | 20 / 15 | 20 / 15 | |
 | Nape test | when you enter a trigger zone | swept path within 1.9 m, every step | The zone could be skipped at high speed |
