@@ -93,7 +93,7 @@ export class Game {
     // From behind or beside the neck, never through the throat or from the face. It goes by where you were when you came closest.
     const close = closestOnSegment(t.point('nape'), p.prevPos, p.pos);
     const nape = by('nape'); if (nape <= REACH.nape && t.in(close).z > t.local.nape.z - 0.55 && !Game.faceOn(t, p.vel)) out.push({ part: 'nape', d: nape });
-    const eyes = by('eyes'); if (t.blind <= 0 && eyes <= REACH.eyes && Math.min(now, was) < t.local.eyes.z + 0.35) out.push({ part: 'eyes', d: eyes });
+    const eyes = by('eyes'); if (t.blind <= 0 && eyes <= REACH.eyes && p.vel.dot(t.forward) <= 0.7 * p.speed && /* not when you fly over its head from behind */ Math.min(now, was) < t.local.eyes.z + 0.35) out.push({ part: 'eyes', d: eyes });
     // The back of the leg, from the knee down to the heel.
     if (t.injured.knee <= 0 && !t.down) for (const s of ['L', 'R']) { const d = Math.min(by('knee' + s), by('calf' + s), by('heel' + s)); if (d <= (p.grounded ? REACH.step : REACH.calf) && Math.max(now, was) > t.local['calf' + s].z - 1.2) out.push({ part: 'calf' + s, d }); }
     return out.sort(this.closer(t));
