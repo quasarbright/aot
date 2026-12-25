@@ -445,7 +445,7 @@ export class PlayerArt {
     for (const n of ['footL', 'footR']) o[n].lerp(q[n], k(feet));
     for (const n of ['handL', 'handR', 'bladeL', 'bladeR', 'elbowL', 'elbowR', 'edgeL', 'edgeR']) o[n].lerp(q[n], k(fast));
     if (p.grounded && !p.landing && !p.jump && !p.stun) for (const s of ['L', 'R']) { // hands and axes stay out of the ground, however low she is
-      const h = o['hand' + s], b = dir(o['blade' + s]), sharp = Math.min(0, dir(o['edge' + s]).y) * 0.235, low = -0.89, under = low - (h.y + b.y * 0.98 + sharp); if (under <= 0) continue;
+      const h = o['hand' + s], b = dir(o['blade' + s]), sharp = Math.min(0, dir(o['edge' + s]).y) * 0.235, low = -0.86, under = low - (h.y + b.y * 0.98 + sharp); if (under <= 0) continue;
       h.y += under * 0.5; b.y = Math.min(0.9, Math.max(b.y, (low - sharp - h.y) / 0.98)); const f = Math.sqrt((1 - b.y * b.y) / Math.max(0.01, b.x * b.x + b.z * b.z)); b.x *= f; b.z *= f; o['blade' + s].copy(b);
     }
     this.elbows.most = 32 * dt; const j = this.joints = joints(o, this.elbows); this.body.pose(j, { pelvis: o.twist * o.hips, chest: o.twist, head: o.look });
