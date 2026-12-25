@@ -12,11 +12,11 @@ export function title(el, text = el.textContent, cap = +el.dataset.carve) {
 // Every item has a hook waiting out of sight on the left. It shoots through the words of a button, and stops just short of a row on a board.
 // Rows in a board's second column get theirs from the right edge, so no rope crosses the first column.
 function hang(el, to, size, right) {
-  const box = document.createElement('i'), rope = right ? 1500 : FAR; box.className = right ? 'rope right' : 'rope'; box.style.setProperty('--away', right ? `${rope}px` : `${-(to + 140)}px`); box.style[right ? 'right' : 'left'] = `${-rope}px`; box.innerHTML = hook(rope + to, size); el.prepend(box);
+  const box = document.createElement('i'), rope = right ? 1500 : FAR; box.className = right ? 'rope right' : 'rope'; box.style.setProperty('--away', right ? `${-rope}px` : `${-(to + 140)}px`); box.style[right ? 'right' : 'left'] = `${-rope}px`; box.innerHTML = hook(rope + to, size); el.prepend(box);
 }
 function item(b) {
   const text = b.textContent.trim(), cap = 48; b.setAttribute('aria-label', text); b.innerHTML = `${carve(text, cap)}${carve(text, cap, 'ember')}`; b.children[0].classList.add('ice'); b.children[1].classList.add('ember');
-  const w = parseFloat(b.children[0].getAttribute('width')); b.style.width = `${w + 62 + 96}px`; hang(b, 62 + w + 82, 0.24);
+  const w = parseFloat(b.children[0].getAttribute('width')); b.style.width = `${w + 62 + 104}px`; hang(b, 62 + w + 90, 0.24);
 }
 const rows = () => $$('.settings label, .key:not(.fixed)').forEach((r) => { if (!r.querySelector('.rope')) hang(r, -10, 0.125, !narrow && r.dataset.side === 'right'); });
 // A slider's track is a splinter of ice that fills up.

@@ -81,6 +81,7 @@ export const STRUGGLE = { after: 0.5, taps: (level) => 8 + 12 * level + 2 * leve
 
 export const CAMERA = {
   fov: 60, fovExtra: 10, near: 3, far: 8, trail: 0.58, offsetX: 0.55, offsetY: 0.4, pitchMax: 80,
+  sideways: 52, tallest: 92, // on a narrow screen, see at least this many degrees from side to side, and never more than `tallest` up and down
   degreesPerPixel: 0.1, burst: { fov: 11, back: 1.1, roll: 0.09 }, // the kick of a burst: how much wider, how far it's left behind, and how it tips on a sideways one
 };
 

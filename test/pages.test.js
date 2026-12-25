@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { city, run, input, V } from './help.js';
 import { Game } from '../src/game.js';
@@ -24,4 +24,4 @@ test('A copied run replays to the same end', () => {
 });
 test('A double tap on an empty burst tank says so', () => { const g = new Game(city, { titans: false }); g.player.reset(V(0, 45, 170)); g.player.tank = 0; const log = run(g, 12, (i) => ({ taps: i === 4 || i === 8 ? ['a'] : i === 6 ? ['A'] : [] })); assert.equal(log.filter((e) => e.type === 'noburst').length, 1); assert.ok(!log.some((e) => e.type === 'burst')); });
 test('Every cut has its settled line, and every letter it needs is drawn', () => { assert.deepEqual(WORDS, { melted: 'Melted', iced: 'Sliced and Iced', shattered: 'Shattered', eyes: 'Blinded', knee: 'Cold Feet', evade: 'Frostbite' }); for (const w of Object.values(WORDS)) for (const c of w.toUpperCase().replace(/ /g, '')) assert.ok(LETTERS.includes(c), c); });
-test('Every file the pages load can be read by a browser', () => { for (const f of ['src', 'ui'].flatMap((d) => readdirSync(new URL(`../${d}/`, import.meta.url), { recursive: true }).map((f) => `${d}/${f}`)).filter((f) => f.endsWith('.js'))) { const r = spawnSync(process.execPath, ['--check', '--experimental-default-type=module', fileURLToPath(new URL('../' + f, import.meta.url))], { encoding: 'utf8' }); assert.equal(r.status, 0, `${f}: ${r.stderr}`); } });
+test('Every script can be read by the browser', () => { for (const dir of ['../src/', '../src/art/', '../ui/']) for (const f of readdirSync(new URL(dir, import.meta.url)).filter((n) => n.endsWith('.js'))) execFileSync(process.execPath, ['--check', fileURLToPath(new URL(dir + f, import.meta.url))], { stdio: 'pipe' }); });

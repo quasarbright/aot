@@ -1,15 +1,17 @@
 // Ties it together: menus, the clock, and handing what happened to the picture, sound and HUD.
 import { lerp } from './math.js';
-import { FEEL, FEELS, RANK } from './config.js';
+import { FEEL, FEELS, RANK, TICK } from './config.js';
 import { buildCity } from './city.js';
 import { Game } from './game.js';
 import { View } from './render.js';
 import { ChaseCamera } from './camera.js';
 import { Input, controls } from './input.js';
 import { keyName, onKeys } from './keys.js';
+import { Touch } from './touch.js';
 import { Sound, quietFall } from './sound.js';
 import { Hud, clock } from './hud.js';
 import { Clock, LONGEST } from './clock.js';
+import { Pace, levels } from './pace.js';
 import { Recorder } from './record.js';
 import { SCENES } from './scenes.js';
 import { MenuScene } from './menu-scene.js';
@@ -24,18 +26,21 @@ const store = { get(k, d) { try { const v = localStorage.getItem('aot.' + k); re
 
 let stale = new Set(); // keys held since before this menu opened, which must not press its buttons
 const steps = new Clock();
-let screen = 'loading', last = 0, ratio = Math.min(devicePixelRatio || 1, 2), slow = 0;
+const pace = new Pace(levels(Math.min(devicePixelRatio || 1, 2), matchMedia('(pointer: coarse)').matches)), fps = params.has('fps') ? document.createElement('output') : null; // ?fps shows how fast it's running
+let screen = 'loading', last = 0, drawn = 0;
 const settings = {};
-let city, game, view, chase, input, sound, hud, tape, front, end, lesson = null; // `lesson` is the tutorial while it's running, front and end are the pictures behind the main menu and the death screen
+let city, game, view, chase, input, touch, sound, hud, tape, front, end, lesson = null; // `lesson` is the tutorial while it's running, front and end are the pictures behind the main menu and the death screen
 const show = (name) => { screen = name; document.body.dataset.screen = name; if (input) { input.active = name === 'play'; if (input.active) input.resume(); } stale = new Set(input ? input.held : []); const go = document.querySelector(`.for-${name} .go`); if (go) go.focus({ preventScroll: true }); };
 const fail = (msg, reload = false) => { $('failText').textContent = msg; $('reload').hidden = !reload; show('fail'); };
 
 function boot() {
-  const touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; if (touch) return fail('This game needs a keyboard and mouse.\nOpen it on a computer.');
   city = buildCity(); game = new Game(city);
   try { view = new View(canvas, city); } catch (e) { console.error(e); return fail('This browser can’t draw 3D graphics (WebGL). Try another browser, or turn on hardware acceleration.'); }
-  chase = new ChaseCamera(city.world); front = new MenuScene(city); end = new EndScene(city); input = new Input(canvas); sound = new Sound(store.get('volume', 70) / 100); hud = new Hud(!scene); input.drag = params.has('drag');
-  for (const [key, name, min, max, d] of [['sens', 'Mouse sensitivity', 2, 60, 20], ['volume', 'Volume', 0, 100, 70]]) { // the same two sliders on the start and pause screens
+  chase = new ChaseCamera(city.world); front = new MenuScene(city); end = new EndScene(city); input = new Input(canvas); sound = new Sound(store.get('volume', 70) / 100); hud = new Hud(!scene); input.drag = params.has('drag'); touch = new Touch(input, () => pause());
+  // Thumbs or a mouse: whichever you last used on a menu. A phone starts with thumbs.
+  const useTouch = (on) => { if (on === touch.on) return; touch.use(on); input.drag = on || params.has('drag'); }; useTouch(matchMedia('(pointer: coarse)').matches);
+  addEventListener('pointerdown', (e) => { if (screen !== 'play') useTouch(e.pointerType !== 'mouse'); }, true);
+  for (const [key, name, min, max, d] of [['sens', 'Aiming speed', 2, 60, 20], ['volume', 'Volume', 0, 100, 70]]) { // the same two sliders on the start and pause screens
     settings[key] = store.get(key, d); const all = []; const set = (v) => { settings[key] = +v; store.set(key, v); if (key === 'volume') sound.setVolume(v / 100); for (const [e, o] of all) { e.value = v; o.textContent = v; } };
     for (const box of document.querySelectorAll('.settings')) { const l = document.createElement('label'), e = document.createElement('input'), o = document.createElement('output'); Object.assign(e, { type: 'range', min, max, value: settings[key], className: key, oninput: () => set(e.value) }); o.textContent = settings[key]; l.append(name, e, o); box.append(l); all.push([e, o]); }
   }
@@ -51,6 +56,8 @@ function boot() {
   addEventListener('keydown', (e) => { if (e.code === 'Enter' && screen === 'play' && lesson && lesson.stuck) lesson.skip(); });
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && screen === 'play' && !input.drag) pause(); });
   addEventListener('blur', () => { if (screen === 'play') pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') pause(); });
+  // Thumbs were still busy when you died, so taps don't choose anything for a moment.
+  addEventListener('click', (e) => { if (touch.on && screen === 'over' && performance.now() - overAt < 900) { e.preventDefault(); e.stopPropagation(); } }, true);
   $('reload').onclick = () => location.reload();
   // Space is also the jump key, so for a moment after dying it doesn't press the buttons.
   addEventListener('keydown', (e) => { if (screen === 'over' && performance.now() - overAt < 1500 && !['Tab', 'F5'].includes(e.code) && !e.metaKey && !e.ctrlKey) { e.preventDefault(); stale.add(e.code); } }, true);
@@ -61,6 +68,7 @@ function boot() {
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('The 3D view stopped working. Reload to keep playing.', true); });
   if (dev) { $('devRow').hidden = false; $('copyRun').onclick = () => navigator.clipboard.writeText(tape ? tape.text(game) : '').then(() => { $('copyRun').textContent = 'Copied'; setTimeout(() => { $('copyRun').textContent = 'Copy State and Moves'; }, 1500); }); }
   if (dev) window.aot = { get game() { return game; }, view, chase, input, hud, step: frame, city };
+  if (fps) { fps.id = 'fps'; document.body.append(fps); }
   requestAnimationFrame(loop);
 }
 // The gym's feel page: two sliders and three presets, on the start and pause screens, and keys 1 to 3 while flying.
@@ -78,7 +86,7 @@ function feelPanel() {
   }
   addEventListener('keydown', (e) => { const f = FEELS[{ Digit1: 0, Digit2: 1, Digit3: 2 }[e.code]]; if (f && screen === 'play') { set(f); hud.tip(f.name); } }); set({});
 }
-function resize() { view.resize(innerWidth, innerHeight, ratio); if (screen === 'pause' || screen === 'taught') view.render(); }
+function resize() { view.resize(innerWidth, innerHeight, pace.now.ratio); if (screen === 'pause' || screen === 'taught') view.render(); }
 
 function toMenu() {
   if (document.pointerLockElement) document.exitPointerLock(); teach(null); end.leave(); game.reset(); view.reset(); hud.reset(); sound.hush(); show('menu');
@@ -90,17 +98,19 @@ function capture(then, orStay = false) {
   const give = () => { if (orStay) { $('stuck').hidden = false; return; } input.drag = true; then(); hud.note('Your browser won’t hold the mouse, so turning stops at the window’s edge'); }; ask();
 }
 function teach(l) { lesson = l; hud.teach(l); document.body.classList.toggle('teaching', !!l); }
-function taught() { input.clear(); sound.hush(); if (!lesson.skipped) { store.set('taught', 1); hud.learned(); } teach(null); show('taught'); if (document.pointerLockElement) document.exitPointerLock(); }
+function taught() { input.clear(); sound.hush(); title($('taughtTitle'), lesson.skipped ? 'Time to Play' : 'You’re Ready'); if (!lesson.skipped) { store.set('taught', 1); hud.learned(); } teach(null); show('taught'); if (document.pointerLockElement) document.exitPointerLock(); }
 function begin(tutorial = false) { capture(() => { bestBefore = store.get('best2', 0); end.leave(); front.leave(view.camera); game = new Game(city); view.reset(); hud.reset(); teach(tutorial ? new Tutorial(game) : null); chase.reset(game.player.pos, tutorial ? 0.35 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
 let pausedAt = 0, bestBefore = 0, overAt = 0;
 function pause() { if (screen !== 'play') return; pausedAt = performance.now(); keepBest(); input.clear(); game.player.primed = false; sound.pause(); if (document.pointerLockElement) document.exitPointerLock(); $('stuck').hidden = true; show(game.over ? 'over' : 'pause'); if (game.over) finish(); }
 // Runs only end when you die, so a best score counts however you stop.
 function keepBest() { const best = store.get('best2', 0); if (!lesson && game.score > best) store.set('best2', game.score); return best; }
+const tapName = () => (document.body.classList.contains('touch') ? 'Slice' : keyName('slash')); // what frees you from a hand
 function finish() {
-  input.clear(); sound.hush(); title($('overTitle'), 'A Giant|Ate You'); const near = game.titans.reduce((a, t) => (!a || t.pos.distanceTo(game.player.pos) < a.pos.distanceTo(game.player.pos) ? t : a), null); end.enter(view, near ? near.id % 3 : 2); overAt = performance.now();
-  $('overTip').textContent = { bitten: 'It bites when you fly close to its mouth.', eaten: `Tap ${keyName('slash')} fast to break free, or cut the hand before it grabs you.` }[game.over.by || game.over.how];
-  for (const [id, v] of [['endScore', game.score.toLocaleString('en-US')], ['endKills', game.kills], ['endStreak', game.bestStreak], ['endTime', clock(game.over.time)]]) $(id).textContent = v;
-  const best = bestBefore; keepBest(); const fresh = game.score > best; $('endBest').textContent = best.toLocaleString('en-US'); $('newBest').hidden = !fresh; $('bestRow').hidden = fresh || !best; show('over'); if (document.pointerLockElement) document.exitPointerLock();
+  input.clear(); sound.hush(); title($('overTitle'), 'A Giant|Ate You'); overAt = performance.now();
+  $('overTip').innerHTML = { bitten: 'It bites when you fly close to its mouth.', eaten: `Tap <kbd>${tapName().replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</kbd> fast to break free,<br>or cut the hand before it grabs you.` }[game.over.by || game.over.how];
+  for (const [id, v] of [['endScore', game.score.toLocaleString('en-US')], ['endKills', game.kills], ['endTime', clock(game.over.time)]]) $(id).textContent = v;
+  const best = bestBefore; keepBest(); const fresh = game.score > best; $('endBest').textContent = best.toLocaleString('en-US'); $('bestRow').hidden = !best; $('bestName').textContent = fresh ? 'Old best' : 'Best score'; $('scoreName').textContent = fresh ? 'New best score' : 'Score';
+  end.enter(view, [...document.querySelectorAll('#sums > div:not([hidden])')].map((d) => [d.firstElementChild.textContent, d.lastElementChild.textContent])); show('over'); if (document.pointerLockElement) document.exitPointerLock();
 }
 
 const quiet = { x: 0, y: 0, stop: false, reel: true, jumpPressed: false, hooks: [false, false], vertical: 0, taps: [], slash: false };
@@ -121,7 +131,7 @@ function frame(raw, now = Infinity) {
   if (screen === 'play') {
     steps.advance(dt, now, (at) => {
       let i = quiet;
-      if (screen === 'play') { const [x, y] = input.turn(at), look = chase.turn(x * k, y * k); i = input.read(look, chase.eye || p.pos.clone(), at); if (scene && scene.act) Object.assign(i, scene.act(game, i)); if (tape) i = tape.keep(i); }
+      if (screen === 'play') { const [x, y] = input.turn(at), look = chase.turn(x * k, y * k); i = input.read(look, chase.eye || p.pos.clone(), at); if (touch.on) touch.step(p, i, at, TICK); if (scene && scene.act) Object.assign(i, scene.act(game, i)); if (tape) i = tape.keep(i); }
       game.tick(i); if (lesson && screen === 'play') lesson.tick(game, i, game.events); chase.tick(p, i.look); for (const e of game.events.splice(0)) happened(e);
     });
     if (screen === 'play') { const [x, y] = input.ahead(); chase.peek(x * k, y * k); }
@@ -132,8 +142,8 @@ function frame(raw, now = Infinity) {
 }
 function loop(now) {
   requestAnimationFrame(loop); const raw = (now - last) / 1000 || 0; last = now; if (document.hidden) return;
-  if (!['pause', 'fail', 'taught'].includes(screen)) { frame(raw, now / 1000); view.render(); }
-  // Draw fewer pixels on a machine that can't keep up, and give them back when it can.
-  if (screen === 'play' && raw < 0.5 && !dev) { slow = lerp(slow, raw > 1 / 48 ? 1 : 0, 0.02); if (slow > 0.6 && ratio > 0.7) { ratio = Math.max(0.7, ratio * 0.8); slow = 0; resize(); } }
+  if (!['pause', 'fail', 'taught'].includes(screen)) { frame(raw, now / 1000); const shadows = view.renderer.shadowMap; shadows.autoUpdate = pace.now.shadows === 1; if (drawn++ % pace.now.shadows === 0) shadows.needsUpdate = true; view.render(); }
+  if (screen === 'play' && raw < 0.5 && !dev && pace.frame(raw)) resize();
+  if (fps) fps.textContent = `${Math.round(1 / Math.max(pace.mean, 1e-3))} frames a second, sharpness ${pace.now.ratio.toFixed(1)}`;
 }
 requestAnimationFrame(() => setTimeout(boot, 30));
