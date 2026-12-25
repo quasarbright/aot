@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { city, input, V } from './help.js';
 import { Game } from '../src/game.js';
+import { LIMIT } from '../src/config.js';
 import { Tutorial, STEPS } from '../src/tutorial.js';
 
 function lesson(id) {
@@ -18,6 +19,8 @@ test('The first two lessons need their own hook, and being pulled by it', () => 
   const a = lesson(); a.go(150, at(0.4, [false, true])); assert.equal(a.t.step.id, 'left');
   const b = lesson(); b.go(150, at(-0.4, [true, false])); assert.equal(b.t.step.id, 'right');
 });
+test('The next burst lesson only starts once another burst is allowed', () => { const { g, t, go } = lesson('burst-d'); air(g); go(9, taps(2, 8)); const at = g.player.burstAt; while (t.step.id === 'burst-d') go(1); assert.ok(g.time - at > LIMIT.burstCooldown); });
+test('A single tap to steer is never called too slow', () => { const { g, t, go } = lesson('burst-d'); air(g, 80); go(40, taps(2)); assert.equal(t.slip, null); assert.ok(t.tried); });
 test('A double tap in the air passes the burst lesson', () => { const { g, t, go } = lesson('burst-d'); air(g); go(12, taps(2, 8)); assert.equal(t.taps, 2); assert.ok(t.ending !== null); });
 test('One tap lights the first key, then it goes out', () => { const { g, t, go } = lesson('burst-d'); air(g); go(4, taps(2)); assert.equal(t.taps, 1); go(20); assert.equal(t.taps, 0); assert.equal(t.slip, null); });
 test('Tapping too slowly says so, and the late tap still starts a new pair', () => { const { g, t, go } = lesson('burst-d'); air(g); go(23, taps(2, 22)); assert.equal(t.slip, 'slow'); assert.equal(t.taps, 1); go(6, taps(4)); assert.equal(t.taps, 2); });

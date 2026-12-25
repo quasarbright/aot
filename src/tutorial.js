@@ -4,7 +4,8 @@ import { V } from './math.js';
 import { BURST } from './config.js';
 
 const START = V(0, 1.03, 184), GIANT = V(0, 0, 70); // the giant stands down the street with its back to you
-const PULL = 6, SWINGS = 3, COAST = 0.6, STUCK = 25, LINGER = 1.6;
+export const DONE = 'Giants never stop coming, and they turn around and grab. Stay behind them, burst away from their hands, and score all you can.';
+const PULL = 6, SWINGS = 3, COAST = 0.6, STUCK = 25, LINGER = 1.6; // `LINGER` outlasts the wait between bursts, so the next lesson's first try always counts
 const k = (key) => ({ key });
 
 // Why a double tap didn't become a burst.
@@ -23,12 +24,13 @@ const pull = (side) => ({
 });
 const burst = (key, name) => ({
   id: `burst-${key}`, tap: name,
-  line: ['In the air, tap', k(name), k(name), `fast to burst ${name}`],
-  start(t) { t.taps = 0; t.tapAt = -9; t.slip = null; },
+  line: ['In the air, tap', k(name), `twice, fast, to burst ${name}`],
+  start(t) { t.taps = 0; t.tapAt = -9; t.slip = null; t.tried = false; },
   tick(t, g, input, events) {
     const now = g.time, late = BURST.doubleTap + 0.01;
     if (events.some((e) => e.type === 'burst' && e.key === key)) { t.taps = 2; t.slip = null; t.done(); return; }
     for (const tap of input.taps || []) if (tap === key) {
+      t.tried = true; // until then the keys play the rhythm by themselves
       const gap = now - t.tapAt; t.tapAt = now;
       if (gap > late) { t.taps = 1; t.slip = gap < 1 ? 'slow' : null; } // late, but it still counts as a first tap
       else { t.taps = 0; t.slip = g.player.grounded ? 'ground' : g.player.tank <= 1 ? 'empty' : null; }
@@ -38,9 +40,9 @@ const burst = (key, name) => ({
 });
 
 export const STEPS = [
-  { id: 'left', line: ['Aim at a house and hold', k('hookL'), 'The hook pulls you in'], ...pull(0) },
+  { id: 'left', line: ['Aim at a house and hold', k('hookL'), 'to hook it'], ...pull(0) },
   { id: 'right', line: ['Now hold', k('hookR'), 'for your other hook'], ...pull(1) },
-  { id: 'chain', line: ['Let go to keep your speed. Hook again before you land'], of: SWINGS,
+  { id: 'chain', line: ['Let go to keep your speed. Hook again before you land.'], of: SWINGS,
     start(t) { t.count = 0; },
     tick(t, g, input, events) {
       if (g.player.grounded) t.count = 0;
@@ -51,15 +53,15 @@ export const STEPS = [
     tick(t, g, input) { const p = g.player; if (p.hooked && !p.grounded && !p.perched && t.stopped(input) && (t.coast += t.dt) > COAST) t.done(); } },
   burst('d', 'right'),
   burst('a', 'left'),
-  { id: 'stamina', bar: true, line: ['Bursts use stamina. It refills by itself'], start() {}, tick(t, g) { if (g.time - t.since > 3.5) t.done(0); } },
-  { id: 'kill', giant: true, line: ['Get to it from behind. Hold', k('slash'), 'and let go when the ring on its neck turns red'],
+  { id: 'stamina', bar: true, line: ['Bursts use stamina. It refills by itself.'], start() {}, tick(t, g) { if (g.time - t.since > 3.5) t.done(0); } },
+  { id: 'kill', giant: true, line: ['Come in from behind. Hold', k('slash'), 'and let go when the ring on its neck turns red.'],
     start() {}, tick(t, g, input, events) { if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
 ];
 
 export class Tutorial {
   // `stopped(input)` says whether the player is holding off the reel, whatever the controls call it.
   constructor(game, { stopped = (i) => !i.reel, dt = 1 / 50 } = {}) {
-    this.stopped = stopped; this.dt = dt; this.index = 0; this.finished = false; this.ending = null;
+    this.stopped = stopped; this.dt = dt; this.index = 0; this.finished = this.skipped = false; this.ending = null;
     game.spawning = false; game.titans.length = 0; game.player.reset(START); this.addGiant(game); this.enter(game);
   }
   get step() { return STEPS[this.index]; }
@@ -71,7 +73,7 @@ export class Tutorial {
   }
   enter(g) { this.since = this.now = g.time; this.ending = null; if (this.step.giant && this.giant.dead) this.addGiant(g); this.step.start(this); }
   done(wait = LINGER) { if (this.ending === null) this.ending = this.now + wait; }
-  skip() { if (this.ending === null) this.done(0); }
+  skip() { if (this.ending === null) { this.skipped = true; this.done(0); } } // a skipped tutorial leaves the usual hints on
 
   // Call after each game step, with that step's input and events.
   tick(g, input, events) {
