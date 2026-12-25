@@ -1,7 +1,7 @@
 // Where everything in the timber town stands. Positions are in meters: +x east, -z north.
 // The streets are drawn by hand. Longhouses are then set along them from a fixed seed, so the town is
 // the same every time.
-import { V, rng } from './math.js';
+import { V, rng, dir } from './math.js';
 import { prism } from './world.js';
 
 // The wall round the town, as the corners of their inner face's middle line, going west to east by the north.
@@ -12,6 +12,11 @@ export const CAVE = { half: 7.4, high: 19, deep: 7.5 }; // the hole each one lea
 
 // Where rock and ice break through the wall: which side of the ring, how far along it, and how wide.
 export const CRAGS = [[1, 60, 60], [4, 48, 52], [5, 66, 40], [7, 68, 54], [9, 48, 56]];
+export const WALL_HEIGHT = 50, WALL_THICK = 10;
+export const STAKES = 2.9; // how far the sharpened trunks along the wall's outer edge reach in over the walk
+// The way each side of the wall faces, into the town, and the corner before side i, `o` meters in from the wall's middle line.
+export const INWARD = RING.map(([ax, az], i) => { const [bx, bz] = RING[(i + 1) % RING.length], l = Math.hypot(bx - ax, bz - az); return V(-(bz - az) / l, 0, (bx - ax) / l); });
+export const joint = (i, o) => { const N = RING.length, n = INWARD[i % N], h = dir(n.clone().add(INWARD[(i + N - 1) % N])); return V(RING[i % N][0], 0, RING[i % N][1]).addScaledVector(h, o / h.dot(n)); };
 export const SEAGATE = 9; // the one on this side is the harbor's water gate: two towers, a frozen grating between them
 
 // Streets: half their width, then the points they run through.
@@ -34,6 +39,18 @@ export const SQUARE = { x: 0, z: 4, half: 31 }; // open ground in the middle of 
 export const SHORE = [[176, 80], [150, 60], [128, 54], [98, 50], [74, 58], [60, 82], [58, 110], [66, 138], [82, 158], [104, 168], [130, 168], [150, 159]];
 // The burial ground: open snow on the west side with mounds, a ring of standing stones, and pines round the edge.
 export const GRAVES = [[-60, -6], [-100, -9], [-113, -58], [-100, -114], [-74, -98], [-54, -52], [-38, -18]], RINGSTONES = { x: -85, z: -46, r: 17 };
+
+// The frame of ice round a cave's mouth, from outside in. o: the middle of the mouth on the wall's face, n: the way out of it.
+export const mouth = (o, n) => [[1.52, -0.6, 1], [1.4, 1.1, 1], [1, 1.5, 0.4], [0.97, -1.2, 0.5], [0.93, -4, 0.4], [0.84, -7.2, 0.3]].map((q) => arch(o, n, ...q));
+export const arch = (o, n, r, d, rough = 0) => [[-1, 0], [-0.98, 0.34], [-0.86, 0.68], [-0.5, 0.92], [0, 1.02], [0.52, 0.93], [0.88, 0.66], [0.99, 0.32], [1, 0]].map(([u, y], k) => o.clone().addScaledVector(V(n.z, 0, -n.x), u * 8.4 * r * (1 + rough * (k % 2 ? 0.09 : -0.03))).addScaledVector(n, d).setY(y * 18.6 * r * (1 + rough * (k % 2 ? 0.08 : -0.04))));
+// The rock itself: rows of points, each going up the town's side of the wall, over the top and down the far side. Both what you see and what you bump into come from these.
+export function crags() {
+  const rand = rng(31), pick = (a, b) => a + (b - a) * rand(), M = 11, H = WALL_HEIGHT, T = WALL_THICK / 2;
+  return CRAGS.filter(([side]) => side !== SEAGATE).map(([side, u, w]) => {
+    const n = INWARD[side], a = joint(side, 0), ax = dir(joint(side + 1, 0).sub(a));
+    return { side, u, w, n, ax, a, rows: Array.from({ length: M + 1 }, (_, i) => { const t = i / M * 2 - 1, env = Math.max(0, 1 - Math.abs(t) ** 2.4), x = u + t * w / 2, crest = 16 + env * (H + pick(-2, 20) - 16) + (Math.abs(t) < 0.75 ? 9 : 0); return [[T + 2.2 * env + 0.4, -0.5], [T + 1.9 * env + pick(0, 1) * env, crest * pick(0.22, 0.3)], [T + 1.2 * env + 0.2, crest * pick(0.52, 0.62)], [T - 1 + env * 0.8, crest * pick(0.8, 0.88)], [pick(-3, 0), crest], [-T - 10 * env - 1, crest * 0.55], [-T - 26 * env - 2, -1]].map(([d, y], j) => a.clone().addScaledVector(ax, x + (j && j < 5 && i && i < M ? pick(-1.4, 1.4) : 0)).addScaledVector(n, d).setY(y)); }) };
+  });
+}
 
 const toLine = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
 // How far a spot is from the nearest street or the square. Below zero is on it.
