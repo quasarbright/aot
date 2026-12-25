@@ -22,7 +22,7 @@ function refuse(code) {
   if (code === 'Escape') return 'Esc always pauses.';
   if (/^(Meta|OS)/.test(code)) return `The ${MAC ? 'Command' : 'Windows'} key belongs to your computer.`;
   if (code === 'Control' && !MAC) return 'Ctrl can’t be used here, because Ctrl+W closes the tab.';
-  if (/^(F\d+|PrintScreen|ContextMenu|CapsLock|NumLock|ScrollLock|Fn.*)$/.test(code)) return 'Your browser or computer uses that key.';
+  if (/^(F\d+|Tab|PrintScreen|ContextMenu|CapsLock|NumLock|ScrollLock|Fn.*)$/.test(code)) return 'Your browser or computer uses that key.';
   return null;
 }
 function reset() { for (const a of ACTIONS) now.set(a.id, a.code); }

@@ -10,9 +10,9 @@ const clock = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(Ma
 const K = (id) => `<kbd>${keyName(id).replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</kbd>`;
 const HINTS = [
   { id: 'run', text: () => `Hold ${K('forward')} to run off the wall` },
-  { id: 'hook', text: () => `Aim at a nearby building and hold ${K('hookL')} or ${K('hookR')}. The hook reels you in` },
+  { id: 'hook', text: () => `When a green mark shows, hold ${K('hookL')} or ${K('hookR')} to throw a hook there` },
   { id: 'stop', text: () => `While hooked, hold ${K('stop')} to stop reeling and swing` },
-  { id: 'slash', text: () => `Come at a giant from behind. Hold ${K('slash')}, then let go when the ring on its neck turns red` },
+  { id: 'slash', text: () => `Come in from behind. Hold ${K('slash')}, then let go when the ring on its neck turns red` },
 ];
 export { clock };
 // Whether letting go right now would cut, if you keep going the way you are.
