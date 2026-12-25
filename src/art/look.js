@@ -38,6 +38,7 @@ export const SPOTS = ['nape', 'eyes', 'calfL', 'calfR', 'handL', 'handR'];
 export const spotColor = (name, strength = 1) => new THREE.Color(0, strength, 8 + SPOTS.indexOf(name));
 export const BEAT = { every: 1.15, low: [0.05, 0.6, 0.86], high: [0.6, 0.97, 1] }; // seconds a beat, and the two colors it goes between
 const beat = { value: 0.5 };
+export const beatNow = () => beat.value;
 export function setBeat(time, calm) { const s = 0.5 - 0.5 * Math.cos(time / BEAT.every * 2 * Math.PI); beat.value = calm ? 0.6 : s * s * (3 - 2 * s); }
 
 // The soft light round each weak spot, so you can find them from across the street. It only shows from the side the spot is on.

@@ -4,6 +4,7 @@ import { Hook } from './art/hook.js';
 import { buildTown } from './art/town.js';
 import { TitanArt } from './art/titan.js';
 import { PlayerArt } from './art/player.js';
+import { YmirArt } from './art/ymir.js';
 import { Wounds, Snowfall } from './art/effects.js';
 import { TICK } from './config.js';
 import { EAT } from './titan.js';
@@ -119,6 +120,26 @@ export class View {
     this.puffs.add(at, d.clone().multiplyScalar(-(4 + Math.random() * 9) * force).addScaledVector(x, k * (1 + Math.random() * 2)).add(V(r() * 3, r() * 3, r() * 3)), { size: 0.03 + Math.random() * 0.05, grow: 0.08 + Math.random() * 0.2, life: 0.16 + Math.random() * 0.16, color: Math.random() < 0.7 ? 0xffffff : 0xd3e2f4, alpha: 0.9, puff: true, drag: 4 });
   }
 
+  // Ymir, so far only in the gym. `y` is a YmirShow (art/ymirpose.js) or anything with the same fields.
+  king(y, alpha, dt) {
+    if (this.ymir && this.ymir.of !== y) { this.ymir.art.dispose(); this.ymir = null; } if (!y) return; const k = this.ymir || (this.ymir = { of: y, art: new YmirArt(this.scene), fresh: y.fresh, seen: 0, down: {} });
+    if (k.fresh !== y.fresh) { k.fresh = y.fresh; k.seen = 0; k.art.restore(); }
+    while (k.seen < y.broken.length) k.art.crackOpen(y.broken[k.seen++], (parts, at) => { this.wounds.shatter(parts, at, { out: 7, lift: 6 }); this.wounds.snow(at, 24, 2.4); this.wounds.ring(at, 9, 0.5); });
+    k.art.update(y, alpha, dt); const out = (v) => v.clone().applyAxisAngle(UP, y.yaw).add(y.pos);
+    for (const s of ['L', 'R']) { const heel = out(y.local['heel' + s]), toe = out(y.local['toe' + s]), on = Math.min(y.local['heel' + s].y, y.local['toe' + s].y) < 1; if (on) this.snow.stamp(heel, toe, 2.1); if (on && k.down[s] === false) { this.wounds.snow(toe, 14, 2.4); } k.down[s] = on; }
+  }
+
+  // The dark round shadow of a foot about to come down on you, closing in and getting darker until it lands.
+  shades(game) {
+    const list = this.shade ||= []; let n = 0;
+    for (const t of game.titans) {
+      const a = t.attack; if (t.state !== 'attack' || !a || a.kind !== 'stomp' || t.dead || t.swingTime > 0.44) continue; const u = clamp01((t.t + 0.05) / Math.max(0.1, t.t + 0.62 - t.swingTime)), at = a.spot || t.out(a.aim);
+      const m = list[n] ||= this.scene.add(new THREE.Mesh(new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0c1a3c, transparent: true, depthWrite: false }))).children.at(-1); n++;
+      m.visible = true; m.position.set(at.x, DEEP + 0.06, at.z); m.scale.set(4.6 - 2.3 * u, 1, 4.6 - 2.3 * u); m.material.opacity = 0.08 + 0.5 * u * u;
+    }
+    for (; n < list.length; n++) list[n].visible = false;
+  }
+
   // Will the camera be at this body within the next few frames?
   reaches(t, eye, vel) { const soon = eye.clone().addScaledVector(vel, 0.07); return t.capsules().some((c) => { const d = c.b.clone().sub(c.a), k = clamp01(eye.clone().lerp(soon, 0.5).sub(c.a).dot(d) / Math.max(d.lengthSq(), 1e-6)), at = c.a.clone().addScaledVector(d, k); return Math.min(at.distanceTo(eye), at.distanceTo(soon)) < c.r + 2.4; }); }
 
@@ -136,6 +157,8 @@ export class View {
       if (a.roaring > 0.4 && !(t.blind > 0) && Math.random() < dt * 40) this.wounds.breath(t.point('mouth'), a.face.clone()); if (a.kneeling === false && (t.state === 'kneel' || (t.state === 'fall' && t.t > 0.55))) { a.kneeling = true; this.wounds.snow(t.point('knee' + t.kneeSide), 16, 1.6); } else if (t.state !== 'kneel' && t.state !== 'fall') a.kneeling = false; if (t.dead && !a.broken && a.rank !== 'melted' && t.deadFor > 0.8 && Math.random() < dt * 10) { const c = t.capsules()[Math.floor(Math.random() * t.capsules().length)]; this.puffs.add(c.a.clone().lerp(c.b, Math.random()), V(0, 3 + Math.random() * 2, 0), { size: 0.2, grow: 1, life: 1.4, color: 0xf4faff, alpha: 0.6, drag: 0.3, puff: true }); }
       if (!t.dead) this.weep(t, a, dt); }
     for (const [t, a] of this.titans) if (!game.titans.includes(t)) { a.dispose(); this.titans.delete(t); }
+    this.king(game.boss, alpha, dt);
+    this.shades(game);
     if (!dead && p.burst) { this.gasLeft += dt * (this.still ? 70 : 150); while (this.gasLeft > 1) { this.gasLeft--; this.jet(p, p.burst.d, 1, p.vel.clone().multiplyScalar(-dt * Math.random())); } }
     if (!dead) this.scuff(p, dt);
     this.tread(game, p, dead);
@@ -151,7 +174,8 @@ export class View {
   // Knocked down, the picture looks down at you from behind, from wherever the giant isn't in the way. Your aim stays where it was.
   floor(game, chase, dt) {
     const p = game.player, st = !p.grabbed && !p.dead && p.stun, on = st && (st.down || st.kind === 'stomp') && st.t < st.time - 0.25; let s = this.fallen; if (!s) { if (!on) return; s = this.fallen = { k: 0, turn: null }; }
-    s.k = clamp01(s.k + (on ? dt / 0.22 : -dt / 0.3)); if (!s.k && !on) { this.fallen = null; return; }
+    s.k = clamp01(s.k + (on ? dt / (st.kind === 'stomp' ? 0.05 : 0.22) : -dt / 0.3)); // a stomp cuts to it, so the foot never comes through the lens
+    if (!s.k && !on) { this.fallen = null; return; }
     const look = this.player.group.position.clone().setY(this.player.group.position.y * 0.5 + 0.7), far = Math.max(1, 1.25 / this.camera.aspect) ** 0.8, spot = (turn, up) => look.clone().add(V(0, 0, 4.3 * far).applyAxisAngle(UP, chase.yaw + turn)).add(V(0, up, 0));
     if (s.turn === null) { let best = -9; for (const up of [2, 3.4]) for (const turn of [0, 0.5, -0.5, 1, -1, 1.5, -1.5]) { // how far round to stand
       const at = spot(turn, up), w = at.clone().sub(look), l = w.length(), hit = game.world.raycast(look, w.divideScalar(l), l + 0.4); let room = 1.2; for (const t of game.titans) if (!t.dead) for (const c of t.capsules()) for (const u of [0.35, 0.55, 0.75, 1]) { const q = look.clone().lerp(at, u); room = Math.min(room, q.distanceTo(closestOnSegment(q, c.a, c.b)) - c.r); }

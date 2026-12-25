@@ -5,7 +5,7 @@ import { Game } from './game.js';
 import { TICK } from './config.js';
 
 export const SHOT = {
-  giant: [-1.9, 47.2, -1.95], hero: [-5.73, 13.98, 51.47], turn: -1.28, dive: -0.2, side: 1, vel: [16, -8, -14], hook: [0.6, -0.05, -0.5], // where each stands and faces, and where in the neck the hook bites
+  giant: [-1.9, 47.2, -1.95], hero: [-5.73, 13.98, 51.47], turn: -1.28, dive: -0.2, side: 1, tilt: -0.5, pitch: 0, vel: [16, -8, -14], hook: [0.6, -0.05, -0.5], // where each stands and faces, and where in the neck the hook bites
   eye: [-6.2, 13, 55.2], to: [-5.45, 15.35, 46], fov: 55, bob: 0.06,
 };
 const at = (a) => V(...a);
@@ -23,7 +23,7 @@ export class MenuScene {
   }
   hold(dt) {
     const p = this.game.player, t = this.giant, s = this.shot, k = this.time;
-    p.slashSide = s.side; p.slashTarget = null; p.time += dt; p.pos.copy(at(s.hero)).add(V(Math.sin(k * 0.7), Math.sin(k * 1.1), Math.sin(k * 0.5)).multiplyScalar(s.bob)); p.prevPos.copy(p.pos); p.prevRot.copy(p.rot); p.vel.copy(at(s.vel));
+    p.slashSide = p.slice.side = s.side; p.slice.tilt = s.tilt; p.slice.pitch = s.pitch; p.slice.was = { tilt: s.tilt, pitch: s.pitch }; p.slashTarget = null; p.time += dt; p.pos.copy(at(s.hero)).add(V(Math.sin(k * 0.7), Math.sin(k * 1.1), Math.sin(k * 0.5)).multiplyScalar(s.bob)); p.prevPos.copy(p.pos); p.prevRot.copy(p.rot); p.vel.copy(at(s.vel));
     const bite = t.out(t.local.nape.clone().add(at(s.hook)));
     Object.assign(p.hooks[0], { state: 'attached', target: bite, normal: p.pos.clone().sub(bite).normalize(), length: p.pos.distanceTo(bite), max: 20, current: 10, titan: null }); p.hooks[1].state = 'idle';
   }

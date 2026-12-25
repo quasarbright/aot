@@ -5,11 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Ymirfall</title>
+<meta name="apple-mobile-web-app-title" content="Jotunheim">
+<title>Jotunheim Offensive</title>
 <meta name="theme-color" content="#14263d">
 <meta name="description" content="Swing through a snowy town on two grapple hooks and cut down ice giants.">
-<meta property="og:type" content="website"><meta property="og:title" content="Ymirfall"><meta property="og:description" content="Swing through a snowy town on two grapple hooks and cut down ice giants."><meta property="og:url" content="https://quasarbright.github.io/aot/">
-<meta property="og:image" content="https://quasarbright.github.io/aot/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A hero with two hatchets swings at a horned ice giant in a snowy timber town.">
+<meta property="og:type" content="website"><meta property="og:title" content="Jotunheim Offensive"><meta property="og:description" content="Swing through a snowy town on two grapple hooks and cut down ice giants."><meta property="og:url" content="https://quasarbright.github.io/aot/">
+<meta property="og:image" content="https://quasarbright.github.io/aot/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A hero with two axes swings down at the neck of an ice giant in a snowy timber town.">
 <link rel="icon" type="image/png" sizes="512x512" href="favicon.png"><link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://quasarbright.github.io/sketches/shared/cohesion.css">
 <link rel="preload" href="ui/cut.woff2" as="font" type="font/woff2" crossorigin>
@@ -42,10 +43,10 @@
 </div>
 
 <main id="menus">
-  <section class="screen for-loading"><img class="logo" src="logo.svg" alt="Ymirfall"><p>Loading<i class="going"></i></p></section>
-  <section class="screen for-fail"><h1><img class="logo" src="logo.svg" alt="Ymirfall"></h1><p id="failText"></p><button class="item go" id="reload" hidden>Reload</button></section>
+  <section class="screen for-loading"><picture><source media="(max-width: 760px), (max-height: 420px)" srcset="logo-small.svg"><img class="logo" src="logo.svg" alt="Jotunheim Offensive"></picture><p>Loading<i class="going"></i></p></section>
+  <section class="screen for-fail"><h1><picture><source media="(max-width: 760px), (max-height: 420px)" srcset="logo-small.svg"><img class="logo" src="logo.svg" alt="Jotunheim Offensive"></picture></h1><p id="failText"></p><button class="item go" id="reload" hidden>Reload</button></section>
   <section class="screen for-menu">
-    <h1><img class="logo" src="logo.svg" alt="Ymirfall"></h1>
+    <h1><picture><source media="(max-width: 760px), (max-height: 420px)" srcset="logo-small.svg"><img class="logo" src="logo.svg" alt="Jotunheim Offensive"></picture></h1>
     <p class="goal">Cut the back of a giant’s neck to kill it.<br>Giants never stop coming.<br>Score all you can before one gets you.<span id="menuBest" hidden></span></p>
     <div class="items"><button class="item go" id="play">Play</button><button class="item" id="tutorial">Tutorial</button><button class="item" data-open="controls">Controls</button><button class="item" data-open="settings">Settings</button></div>
   </section>

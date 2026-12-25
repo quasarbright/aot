@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { THREE, V } from '../src/math.js';
 import { RUNWALL } from '../src/config.js';
-import { PlayerArt, armFaults } from '../src/art/player.js';
+import { PlayerArt, armFaults, shoulderTurn, LEG } from '../src/art/player.js';
 
 // Every way the player can be posed. Each starts from standing, so the moves in between are checked too.
 const base = () => ({ prevPos: V(), pos: V(), prevRot: new THREE.Quaternion(), rot: new THREE.Quaternion(), time: 0, runSpeed: 0, grounded: true, speed: 0, vel: V(), wall: 0, hooks: [] });
@@ -18,6 +18,16 @@ export const POSES = {
 const tick = (p) => { p.time += 1 / 60; if (p.wallRun) p.wallRun.steps += pace(p.wallRun, p.speed) / 60; };
 const inner = (art, v) => { const o = art.pose, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-o.pitch, o.twist, o.roll, 'YXZ')); return v.clone().sub(art.joints.pelvis).applyQuaternion(q.invert()); };
 const check = (art, name, deep = 0.02) => { for (const s of ['L', 'R']) { const [a, b, c] = ['shoulder', 'elbow', 'wrist'].map((n) => inner(art, art.joints[n + s])), f = armFaults(a, b, c, art.joints.skull); assert.ok(f.head < deep && f.chest < 0.03 && f.limit < 0.1, `${name}, ${s} arm: ${JSON.stringify(f)} ${[a, b, c].map((v) => v.toArray().map((n) => n.toFixed(2)))}`); } };
+// What people can do, checked from the outside, whatever the solver thinks. Mike: "her arms should bend forwards in front of her and then up ... human arms don't go around the back like that."
+const human = (art, name) => { const j = art.joints, skull = j.neck.clone().lerp(j.headTop, 0.53), S = inner(art, skull); for (const [s, k] of [['L', -1], ['R', 1]]) {
+  const [a, b, c] = ['shoulder', 'elbow', 'wrist'].map((n) => inner(art, j[n + s])), up = b.clone().sub(a).normalize(), fore = c.clone().sub(b).normalize(), fist = c.clone().addScaledVector(fore, 0.05), say = `${name}, ${s} arm: ` + [a, b, c].map((v) => v.toArray().map((n) => n.toFixed(2)).join(' ')).join(' | ');
+  assert.ok(fist.distanceTo(S) > 0.22, `${say}: the hand is ${fist.distanceTo(S).toFixed(2)} from the middle of the head`);
+  if (b.y > a.y + 0.03) assert.ok(b.z < a.z + 0.17 - 0.5 * (b.y - a.y), `${say}: a raised elbow is behind the shoulder`);
+  if (c.y > a.y + 0.22 && Math.abs(c.x) < 0.34 && c.z > -0.1) assert.ok(b.z < a.z + 0.02 && up.x * k < 0.62, `${say}: the hand is over the head with the elbow out to the side`);
+  const { turn, bend } = shoulderTurn(k, up, fore); if (bend > 0.35) assert.ok(turn < 1.75 && turn > -1.95, `${say}: the upper arm is turned ${(turn * 57.3).toFixed(0)} degrees`);
+  const haft = V(0, 0, -1).applyQuaternion(art.blades[k < 0 ? 0 : 1].quaternion), wrist = j['wrist' + s].clone().sub(j['elbow' + s]).angleTo(haft); assert.ok(wrist < 1.76, `${say}: the wrist is bent ${(wrist * 57.3).toFixed(0)} degrees`);
+  const un = (v) => v.applyAxisAngle(V(0, 1, 0), -art.pose.twist * art.pose.hips), t = un(j['knee' + s].clone().sub(j['hip' + s])).normalize(), shin = un(j['ankle' + s].clone().sub(j['knee' + s])).normalize();
+  assert.ok(t.clone().cross(shin).x < 0.02, `${name}, ${s} knee bends the wrong way`); assert.ok(t.angleTo(shin) < LEG.fold + 0.02, `${name}, ${s} knee folded ${(t.angleTo(shin) * 57.3).toFixed(0)} degrees`); if (t.y < 0) assert.ok(Math.atan2(t.z, -t.y) < LEG.back + 0.02, `${name}, ${s} thigh too far back`); } };
 
 test('Arms never pass through the head or chest, or bend where a person’s can’t', () => {
   for (const [name, set] of Object.entries(POSES)) { const art = new PlayerArt(new THREE.Scene()), p = { ...base(), slashSide: 1 }; for (let i = 0; i < 20; i++) art.update(p, 1, 1 / 60); Object.assign(p, set); for (let i = 0; i < 150; i++) { tick(p); if (i === 60) p.slashSide = -1; if (i === 108) p.slashSide = 1; art.update(p, 1, 1 / 60); check(art, `${name} frame ${i}`); } }
@@ -87,4 +97,20 @@ test('The blades travel the way the slice tilts, with the sharp side first', () 
 });
 test('Held through a loop from diving to climbing and back, the wind-up moves without a jump', () => {
   for (const slashSide of [1, -1]) { const art = new PlayerArt(new THREE.Scene()), p = slicing({ tilt: -90, pitch: 0 }, slashSide); let last = null; for (let i = 0; i < 260; i++) { p.slice.tilt = -Math.cos(Math.max(0, i - 40) / 35) * Math.PI / 2; art.update(p, 1, 1 / 60); check(art, `side ${slashSide}, frame ${i}`, 0.045); if (i < 40) continue; if (last) art.tips.forEach((t, k) => assert.ok(t.distanceTo(last[k]) < 0.4, `side ${slashSide}, frame ${i}: axe ${k} jumped ${t.distanceTo(last[k]).toFixed(2)}`)); last = art.tips.map((t) => t.clone()); for (const k of [0, 1]) assert.ok(nearHead(art, k) > 0.12, `side ${slashSide}, frame ${i}: axe ${k} in the head`); } }
+});
+
+test('Every pose is one a person could hold, and so is every moment between poses', () => {
+  for (const [name, set] of Object.entries(POSES)) for (const from of ['standing', 'falling', 'wound up']) { const art = new PlayerArt(new THREE.Scene()), p = { ...base(), ...POSES[from], slashSide: 1 }; for (let i = 0; i < 30; i++) { tick(p); art.update(p, 1, 1 / 60); } for (const k in POSES[from]) if (!(k in base())) delete p[k]; Object.assign(p, base(), set, { time: p.time }); for (let i = 0; i < 70; i++) { tick(p); art.update(p, 1, 1 / 60); human(art, `${from} to ${name}, frame ${i}`); } }
+});
+test('Every slant of a slice is wound up and swung the way a person would', () => {
+  for (const slashSide of [1, -1]) for (let tilt = -90; tilt <= 90; tilt += 6) for (const pitch of [-50, -25, 0, 25, 50]) { const art = new PlayerArt(new THREE.Scene()), p = slicing({ tilt, pitch }, slashSide), name = `side ${slashSide}, tilt ${tilt}, pitch ${pitch}`; p.primed = false; for (let i = 0; i < 20; i++) art.update(p, 1, 1 / 60); p.primed = true;
+    for (let i = 0; i < 40; i++) { art.update(p, 1, 1 / 60); human(art, `${name}, winding up ${i}`); } p.primed = false; p.attacking = true; p.slash = 0; for (let i = 0; i < 50; i++) { art.update(p, 1, 1 / 60); human(art, `${name}, frame ${i}`); if (p.attacking && (p.slash += 1 / 60) > 0.32) p.attacking = false; } }
+});
+test('Straight down, the elbows come up in front and the axes hang behind the head. Straight up, the arms reel right back', () => {
+  for (const pitch of [-50, 0, 50]) { const held = (tilt, primed = true) => { const art = new PlayerArt(new THREE.Scene()), p = { ...slicing({ tilt, pitch }), primed }; for (let i = 0; i < 60; i++) art.update(p, 1, 1 / 60); return art; }, down = held(-90), up = held(90), idle = held(90, false), at = (a, n) => inner(a, a.joints[n]), tip = (a, k) => a.blades[k].position.clone().add(V(0, 0, -0.9).applyQuaternion(a.blades[k].quaternion)).sub(a.joints.pelvis);
+    for (const [k, s] of [[0, 'L'], [1, 'R']]) { const e = at(down, 'elbow' + s), w = at(down, 'wrist' + s); assert.ok(e.z < -0.09 && e.y > 0.62, `down, ${s} elbow ${e.toArray()}`); assert.ok(w.y > 0.78 && w.z > e.z, `down, ${s} hand ${w.toArray()}`); assert.ok(tip(down, k).z > 0.45 && tip(down, k).y < w.y, `down, axe ${k} ${tip(down, k).toArray()}`);
+      assert.ok(at(up, 'wrist' + s).y < 0.4, `up, ${s} fist too high ${at(up, 'wrist' + s).y.toFixed(2)}`); assert.ok(at(up, 'wrist' + s).z > at(idle, 'wrist' + s).z + 0.15, `up, ${s} hand ${at(up, 'wrist' + s).z.toFixed(2)}, idle ${at(idle, 'wrist' + s).z.toFixed(2)}`); assert.ok(tip(up, k).z > 0.72 && tip(up, k).y < 0.4 && tip(idle, k).z < -0.4, `up, axe ${k} ${tip(up, k).z.toFixed(2)}, idle ${tip(idle, k).z.toFixed(2)}`); } }
+});
+test('Every wind-up is far from the way the axes hang when you just fly', () => { // Mike, of the rising X: "it looks a little bit too similar to the idle animation"
+  for (const hooked of [false, true]) for (let tilt = -90; tilt <= 90; tilt += 10) { const make = (primed) => { const art = new PlayerArt(new THREE.Scene()), p = { ...slicing({ tilt, pitch: 0 }), hooked, primed }; for (let i = 0; i < 60; i++) art.update(p, 1, 1 / 60); return art; }, a = make(true), b = make(false), moved = [0, 1].map((k) => a.tips[k].distanceTo(b.tips[k])); assert.ok(Math.min(...moved) > 0.8 && Math.max(...moved) > 1.2, `tilt ${tilt}: the axes moved ${moved.map((n) => n.toFixed(2))}`); }
 });
