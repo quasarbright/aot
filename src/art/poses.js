@@ -23,7 +23,7 @@ export function injuryPose(titan, q, rate) {
     const ache = 0.5 + 0.5 * Math.sin(t * 2.6), shake = wobble(t, 31, 43, 37) * 0.035;
     q.pitch = Math.max(q.pitch, 0.34 + ache * 0.08); q.headPitch = 0.42 + ache * 0.1; q.headYaw = shake * 1.5; q.headRoll = 0.1 * Math.sin(t * 1.7) + shake; q.roll = 0.04 * Math.sin(t * 1.3); q.twist = shake;
     q.pelvisY -= 0.35 + ache * 0.15; q.jaw = 0.18 + ache * 0.16; q.curl = 0.25; rate.body = 0.16;
-    for (const [s, x] of SIDES) { q['hand' + s] = local.face.clone().add(V(x * (0.66 + shake), -0.72 + shake, -0.2)); rate.hand[s] = 0.3; }
+    for (const [s, x] of SIDES) { q['hand' + s] = local.face.clone().add(V(x * (0.62 + shake), -0.38 + shake, -0.2)); rate.hand[s] = 0.3; }
   }
 
   if (state === 'flail') { // each arm goes its own way: slow, searching reaches broken up by sudden swipes
