@@ -126,11 +126,23 @@ export class View {
     const spot = this.player.group.position, carry = spot.clone().sub(this.spot || spot); this.spot = spot.clone(); if (carry.length() > 5) carry.set(0, 0, 0);
     this.trails.forEach((t, i) => { const on = !dead && (this.player.cutting || p.evade); t.update(dt, on ? this.player.hands[i].clone().lerp(this.player.tips[i], 0.25) : null, this.player.tips[i], carry); });
     this.cables.forEach((c, i) => this.cable(c, p.hooks[i], this.player.reelPoint[i], p, dead, dt, p.hooks[1 - i], i ? 1 : -1)); this.player.stowed.forEach((s, i) => { s.visible = p.hooks[i].state === 'idle'; });
-    chase.apply(this.camera); this.camera.position.y = Math.max(this.camera.position.y, DEEP + 0.3); // never under the snow
+    chase.apply(this.camera); this.stage(game, chase, dt); this.camera.position.y = Math.max(this.camera.position.y, DEEP + 0.3); // never under the snow
     for (const [t, a] of this.titans) { a.halos.points.visible = a.group.visible = !a.broken && !(a.melt > 0.995); a.halos.tall(this.renderer.domElement.height / 2); a.material.userData.near.value = t.holding ? 0.3 : a.rank === 'shattered' ? 1.7 : 1.7 + (t.dead ? 7 * clamp01(t.deadFor / 0.3) : 0); } // near the lens a giant dissolves, so it never blocks the view
     this.wounds.update(dt, this.camera.position); this.puffs.update(dt, this.camera.position); this.snowfall.update(this.camera.position, dt);
     const f = this.camera.position, snap = 150 / 2048 * 8, x = Math.round((f.x + chase.look.x * 32) / snap) * snap, z = Math.round((f.z + chase.look.z * 32) / snap) * snap;
     this.sun.target.position.set(x, 0, z); this.sun.position.set(x, 0, z).addScaledVector(SUN, 170);
+  }
+  // In a giant's fist the camera comes round to its face, close enough to see you in there and to see you go in. The mouse still swings it round.
+  stage(game, chase, dt) {
+    const p = game.player, g = p.grabbed, eaten = game.over && game.over.by === 'eaten' && this.eater, t = g ? g.titan : eaten && this.scene3 ? this.scene3.t : null;
+    if (t && (!this.scene3 || this.scene3.t !== t)) this.scene3 = { t, side: g.side === 'L' ? 1 : -1, yaw: chase.yaw, at: null };
+    const s = this.scene3; if (!s) return; if (eaten) s.over = true; else if (s.over) { this.scene3 = null; return; } s.k = clamp01((s.k || 0) + (t ? dt / 0.45 : -dt / 0.3)); if (!s.k && !t) { this.scene3 = null; return; }
+    if (t) {
+      const left = g ? t.eatAt - t.t : 0, up = clamp01((EAT.raise - left) / 0.45), face = t.point('mouth'), f = t.forward, hand = g ? t.hand(g.side) : face, apart = clamp01((face.distanceTo(hand) - 2.5) / 5), look = face.clone().lerp(hand, g ? 0.5 + 0.4 * apart : 0).add(V(0, g ? -0.25 * up : -0.9, 0));
+      const way = f.clone().multiplyScalar(3.8).addScaledVector(V(-f.z, 0, f.x), s.side * 1.9).add(V(0, 0.4 + 1.7 * up * (g ? 1 : 0.3), 0)); let turn = chase.yaw - s.yaw; way.applyAxisAngle(UP, Math.atan2(Math.sin(turn), Math.cos(turn)));
+      const hit = game.world.raycast(look, dir(way), way.length() + 0.4), at = look.clone().add(way.setLength(Math.max(2.5, hit ? hit.dist - 0.4 : way.length()))), ease = s.at ? 1 - Math.exp(-7 * dt) : 1; (s.at || (s.at = at.clone())).lerp(at, ease); (s.look || (s.look = look.clone())).lerp(look, ease);
+    }
+    const k = s.k * s.k * (3 - 2 * s.k), c = this.camera, from = c.quaternion.clone(); c.position.lerp(s.at, k); const to = c.quaternion.clone().setFromRotationMatrix(new THREE.Matrix4().lookAt(s.at, s.look, UP)); c.quaternion.copy(from).slerp(to, k);
   }
   // Cut ice bleeds water: eyes cry hard until they heal, and a cut leg or wrist gushes, then drips. The snow gets wet where it lands.
   weep(t, a, dt) {

@@ -11,7 +11,7 @@ export const BODY = {
   hip: 0.95, thigh: 3.95, shin: 3.95, ankle: 0.55, spine: 3.9, shoulder: 1.6, shoulderDrop: 0.1,
   neck: 1.25, head: 1.15, upperArm: 2.9, foreArm: 2.7, hand: 1.25, pelvis: 8.62,
 };
-export const EAT = { raise: 1.25, drop: 0.42 }; // seconds before it swallows you: the hand goes up over its mouth, then lets go
+export const EAT = { close: 0.38, raise: 1.25, drop: 0.42 }; // the hand shuts round you before it lifts; then, in seconds before it swallows you, goes up over its mouth and lets go
 export const PARTS = [ // [name, from joint, to joint, radius]
   ['pelvis', 'pelvis', 'waist', 1.0], ['chest', 'waist', 'chest', 1.2], ['neck', 'chest', 'neck', 0.55], ['head', 'neck', 'headTop', 0.72],
   ...['L', 'R'].flatMap((s) => [
@@ -355,7 +355,7 @@ export class Titan {
     if (this.state === 'eat' && this.holding) {
       const s = this.holding.side, m = clamp01((EAT.raise - (this.eatAt - this.t)) / 0.4); // m: lifts you over its face, head back and mouth wide, to drop you in
       const mouth = this.local.mouth, x = s === 'L' ? -1 : 1;
-      q['hand' + s] = V(x * lerp(0.9, 1.25, m), lerp(12.6, 15, m), lerp(-3.4, -3.3, m)); q.headPitch = lerp(0.15, -1, m); q.headYaw = 0; q.jaw = Math.max(0.25, m); handRate[s] = m ? 0.14 : 0.06; q.curl = 1.1;
+      q['hand' + s] = V(x * lerp(0.9, 1.25, m), lerp(12.6, 15, m), lerp(-3.4, -3.3, m)); q.headPitch = lerp(0.15, -1, m); q.headYaw = 0; q.jaw = Math.max(0.25, m); handRate[s] = m ? 0.14 : this.t < EAT.close ? 0.008 : 0.06; q.curl = 1.1;
     }
     if (!this.dead) { const r = { body: rate, foot: footRate, hand: handRate }; injuryPose(this, q, r); rate = r.body; footRate = r.foot; }
     if (this.swipe && this.state === 'flail') this.sweepHand(q, handRate);

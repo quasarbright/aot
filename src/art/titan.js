@@ -11,6 +11,9 @@ const C = Object.fromEntries(Object.entries({ deep: 0x24609c, mid: 0x4c9bcd, pal
 const GLOW = C.glow.clone().multiplyScalar(4); // anything this bright shines by itself (see look.js)
 const DARK = C.dark;
 
+const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); };
+// A soft round light, brightest in the middle.
+let soft = null; const glow = () => { if (soft) return soft; const n = 64, d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { const r = Math.hypot(i % n - 31.5, Math.floor(i / n) - 31.5) / 31.5, a = Math.max(0, 1 - r); d.set([255, 170 + 85 * a, 90 + 150 * a * a, 255 * a ** 1.6], i * 4); } soft = new THREE.DataTexture(d, n, n); soft.magFilter = soft.minFilter = THREE.LinearFilter; soft.needsUpdate = true; return soft; };
 // Fingers are only for looking at, so their bones live here: three fingers and a thumb, two joints each.
 const DIGITS = ['L', 'R'].flatMap((s) => [0, 1, 2, 3].flatMap((i) => [`digit${s}${i}a`, `digit${s}${i}b`]));
 const BONES = [...PARTS, ...DIGITS.map((n) => [n, n, n + 'End'])];
@@ -163,8 +166,8 @@ export class TitanArt {
   // Turns a hand and folds its fingers: open and spread as it reaches, shut round you when it has you.
   hand(t, s, j) {
     const m = this.bind['palm' + s], f = this.fingers[s], has = t.holding && t.holding.side === s, dropped = has && t.state === 'eat' && t.eatAt - t.t < EAT.drop, held = has && !dropped, reach = !held && t.reaching === s, hurt = t.injured[s] > 0 || t.dead, near = (n, to, k) => { f[n] += (to - f[n]) * k; }, let_ = this.sprung && this.sprung.s === s && this.sprung.left > 0, free = let_ || dropped; if (let_) { this.sprung.left -= 1 / 60; f.grip = 0; }
-    near('grip', held ? 1 : 0, held ? 0.35 : 0.15); near('open', free ? 1.5 : reach ? 1 : 0, free ? 0.6 : 0.2); near('curl', hurt ? 0.95 : t.state === 'clutch' ? 0.25 : 0.45, 0.12);
-    const H = this.body.bones['hand' + s].matrix, wrist = j['wrist' + s], q = new THREE.Quaternion().setFromRotationMatrix(H), one = V(1, 1, 1), size = V(1, 1, 1).multiplyScalar(1 - 0.16 * f.grip), row0 = dir(V(0, 0, -1).addScaledVector(m.d, m.d.z)), palm0 = m.out.clone().negate(), at = wrist.clone();
+    near('grip', held ? 1 : 0, held ? 0.22 : 0.15); f.shut = held ? t.t : dropped ? 9 : 0; near('open', free ? 1.5 : reach ? 1 : 0, free ? 0.6 : 0.2); near('curl', hurt ? 0.95 : t.state === 'clutch' ? 0.25 : 0.45, 0.12);
+    const H = this.body.bones['hand' + s].matrix, wrist = j['wrist' + s], q = new THREE.Quaternion().setFromRotationMatrix(H), one = V(1, 1, 1), size = V(1, 1, 1).multiplyScalar(1 - 0.16 * f.grip - 0.08 * Math.sin(Math.PI * clamp01((f.shut - 0.28) / 0.2))), row0 = dir(V(0, 0, -1).addScaledVector(m.d, m.d.z)), palm0 = m.out.clone().negate(), at = wrist.clone();
     if (f.grip > 0.01) { // the knuckles stand up in line with your body, so the fingers go round you
       const d = dir(j['fingers' + s].clone().sub(wrist).multiply(V(1, 0.25, 1))), row = dir(V(0, 1, 0).addScaledVector(d, -d.y)), side = row.clone().cross(d), palm = side.dot(palm0.clone().applyQuaternion(q)) < 0 && Math.abs(d.x) > 0.7 ? side : side, basis = (a, b, c) => new THREE.Matrix4().makeBasis(a, b, c);
       const flip = row0.clone().cross(m.d).dot(palm0) < 0 ? -1 : 1, to = new THREE.Quaternion().setFromRotationMatrix(basis(d, row, palm).multiply(basis(m.d, row0, palm0.clone().multiplyScalar(flip)).transpose())), p = palm0.clone().applyQuaternion(to);
@@ -173,7 +176,7 @@ export class TitanArt {
     H.compose(at, q, size); // a little tighter as it squeezes, so your head and your boots both stick out
     const w0 = this.bind['wrist' + s], step = new THREE.Matrix4(), turn = new THREE.Quaternion(), aim = (a, spread) => m.d.clone().multiplyScalar(Math.cos(a)).addScaledVector(palm0, Math.sin(a)).addScaledVector(row0, spread).normalize();
     for (let i = 0; i < 4; i++) {
-      const A = `digit${s}${i}a`, B = `digit${s}${i}b`, thumb = i === 3, shut = clamp01(f.grip * 1.75 - (thumb ? 0.75 : i * 0.25)), a0 = dir(this.bind[B].clone().sub(this.bind[A])), b0 = dir(this.bind[B + 'End'].clone().sub(this.bind[B])), sp = (1 - i) * (0.06 + 0.3 * f.open);
+      const A = `digit${s}${i}a`, B = `digit${s}${i}b`, thumb = i === 3, shut = held ? smooth((f.shut - 0.03 - (thumb ? 3 : i) * 0.055) / 0.11) : clamp01(f.grip * 1.75 - (thumb ? 0.75 : i * 0.25)), a0 = dir(this.bind[B].clone().sub(this.bind[A])), b0 = dir(this.bind[B + 'End'].clone().sub(this.bind[B])), sp = (1 - i) * (0.06 + 0.3 * f.open);
       const c = lerp(lerp(f.curl, -0.22, f.open), 1.25, shut), e = lerp(lerp(f.curl * 1.9, 0.25, f.open), 2.75, shut);
       const a1 = thumb ? dir(aim(lerp(0.5, 1.45, shut), lerp(lerp(0.9, 1.7, f.open), 0.12, shut))) : aim(c, sp), b1 = thumb ? dir(aim(lerp(0.6, 0.55, shut), lerp(lerp(0.5, 1.3, f.open), 0.05, shut))) : aim(e, sp * 0.7);
       const M = this.body.bones[A].matrix.copy(H).multiply(step.compose(this.bind[A].clone().sub(w0), turn.setFromUnitVectors(a0, a1), one)), mid = this.bind[A].clone().sub(w0).add(this.bind[B].clone().sub(this.bind[A]).applyQuaternion(turn));
@@ -244,9 +247,10 @@ export class TitanArt {
   // The lump going down: a ring of ice that swells past the neck, and you glowing inside it.
   lumpAt(g) {
     const u = clamp01((g - 0.2) / 0.75); if (!this.lump) { if (u <= 0 || u >= 1) return; const n = this.model.look.neck, k = new THREE.Color(C.mid), s = new Skin(['a']); maker(s, rng(3)).slab([[V(0, -0.42, 0), n * 0.9, n * 0.9, { a: 1 }], [V(0, 0, 0), n * 1.5, n * 1.5, { a: 1 }], [V(0, 0.42, 0), n * 0.9, n * 0.9, { a: 1 }]], { n: 7, rough: 0.08, color: k });
-      this.lump = new THREE.Mesh(s.geometry(), this.material); this.warm = new THREE.Mesh(new THREE.IcosahedronGeometry(n * 0.62, 0), new THREE.MeshBasicMaterial({ color: 0xff9a3c, transparent: true, opacity: 0.72, depthTest: false })); this.scene.add(this.lump, this.warm); }
+      this.lump = new THREE.Mesh(s.geometry(), this.material); this.warm = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(), color: 0xffb060, transparent: true, depthTest: false, depthWrite: false })); this.scene.add(this.lump, this.warm); }
     this.lump.visible = this.warm.visible = u > 0 && u < 1; if (!this.lump.visible) return; this.group.updateWorldMatrix(false, false);
-    const top = this.on('neck', this.bind.neck.clone().add(V(0, 0.1, 0.05))), low = this.on('chest', this.bind.neck.clone().add(V(0, -2.1, 0))), size = Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 0.5 || 0; for (const m of [this.lump, this.warm]) { m.position.lerpVectors(top, low, u * u * (3 - 2 * u)); m.scale.setScalar(Math.max(0.01, size)); m.rotation.y = this.group.rotation.y; }
+    const top = this.on('neck', this.bind.neck.clone().add(V(0, 0.1, 0.05))), low = this.on('chest', this.bind.neck.clone().add(V(0, -1.5, 0))), size = Math.sin(Math.PI * Math.min(1, u * 1.15)) ** 0.5 || 0; for (const m of [this.lump, this.warm]) m.position.lerpVectors(top, low, u * u * (3 - 2 * u)); this.lump.scale.setScalar(Math.max(0.01, size)); this.lump.rotation.y = this.group.rotation.y;
+    this.warm.scale.setScalar(this.model.look.neck * 3.4 * Math.max(0.01, size)); this.warm.material.opacity = 0.95 * clamp01(u / 0.15) * clamp01((0.72 - u) / 0.25); // gone by the collar
   }
-  dispose() { if (this.lump) { this.scene.remove(this.lump, this.warm); this.lump.geometry.dispose(); this.warm.geometry.dispose(); this.warm.material.dispose(); } this.scene.remove(this.group, this.halos.points); this.halos.dispose(); this.material.dispose(); this.body.mesh.skeleton.dispose(); }
+  dispose() { if (this.lump) { this.scene.remove(this.lump, this.warm); this.lump.geometry.dispose(); this.warm.material.dispose(); } this.scene.remove(this.group, this.halos.points); this.halos.dispose(); this.material.dispose(); this.body.mesh.skeleton.dispose(); }
 }
