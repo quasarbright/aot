@@ -62,7 +62,7 @@ export class Slabs {
 const ICE = [0x2f74b0, 0x4c9bcd, 0x8fd0ea, 0xdff2fb, 0x24609c], MELT = [0x19c8f2, 0x0aa4e0, 0x7ff3ff, 0x12b5ee], any = (a) => a[Math.floor(Math.random() * a.length)], jit = () => V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5);
 // A lopsided blot, flat on the ground.
 function blot(seed) { const g = new THREE.CircleGeometry(1, 17).rotateX(-Math.PI / 2), a = g.attributes.position; for (let i = 1; i < a.count - 1; i++) { const t = i / 16 * 6.2832, k = 0.84 + 0.13 * Math.sin(t * 2 + seed) + 0.1 * Math.sin(t * 3 + seed * 2); a.setX(i, a.getX(i) * k); a.setZ(i, a.getZ(i) * k); } a.setX(a.count - 1, a.getX(1)); a.setZ(a.count - 1, a.getZ(1)); return g; }
-const BLOT = blot(1), ring = (n, r) => { const s = new Skin(['a']), at = (i, q, y) => V(Math.cos(i / n * 6.2832) * q, y, Math.sin(i / n * 6.2832) * q), w = { a: 1 }; for (let i = 0; i < n; i++) { const c = new THREE.Color().setScalar(i % 2 ? 1 : 0.9), jag = (k) => (k % 2 ? 0.1 : 0); s.patch([at(i, 1 + jag(i), 0), at(i + 1, 1 + jag(i + 1), 0), at(i + 1, r, 0.03), at(i, r, 0.03)], w, c, V(0, -1, 0)); } return s.geometry(); }, RING = ring(18, 0.8);
+const BLOT = blot(1), ring = (n) => { const s = new Skin(['a']), at = (i, q, y) => V(Math.cos(i / n * 6.2832) * q, y, Math.sin(i / n * 6.2832) * q), w = { a: 1 }; for (let i = 0; i < n; i++) { const c = new THREE.Color().setScalar(i % 2 ? 1 : 0.9), q = 0.72 + 0.12 * Math.sin(i * 2.3); if (i % 5 === 3) continue; s.patch([at(i + 0.08, q, 0), at(i + 0.92, q + 0.03, 0), at(i + 0.5 + 0.3 * Math.sin(i), 1 + 0.12 * Math.sin(i * 1.7), 0.05)], w, c, V(0, -1, 0)); } return s.geometry(); }, RING = ring(26);
 
 export class Wounds {
   constructor(scene, puffs) {

@@ -1,6 +1,7 @@
 // Draws a game: town, titans, player, cables, gas, blade trails and dust.
 import { THREE, V, UP, clamp01, dir, flat, lerp, rng } from './math.js';
-import { closestOnSegment } from './world.js';
+import { inValley } from './layout.js';
+import { Hook } from './art/hook.js';
 import { buildTown } from './art/town.js';
 import { TitanArt } from './art/titan.js';
 import { PlayerArt } from './art/player.js';
@@ -63,7 +64,7 @@ export class View {
     this.sun = addLights(this.scene).sun; this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0008; this.sun.shadow.normalBias = 0.12;
     const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 1; c.far = 330; 
     this.scene.add(sky(), buildTown(city)); this.player = new PlayerArt(this.scene); this.titans = new Map(); this.puffs = new Puffs(this.scene); this.wounds = new Wounds(this.scene, this.puffs); this.trails = [0xff7a1f, 0xffb52e].map((c) => new Ribbon(this.scene, 26, c, 0.15));
-    this.cables = [0, 1].map(() => { const g = new THREE.CylinderGeometry(1, 1, 1, 5, 14, true).translate(0, 0.5, 0); g.userData = { base: g.attributes.position.array.slice() }; const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xc8321e })); m.frustumCulled = false; const tip = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.32, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x55595c })); this.scene.add(m, tip); return { m, tip, slack: 0 }; });
+    this.cables = [0, 1].map(() => { const g = new THREE.CylinderGeometry(1, 1, 1, 5, 14, true).translate(0, 0.5, 0); g.userData = { base: g.attributes.position.array.slice() }; const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xc8321e })); m.frustumCulled = false; this.scene.add(m); return { m, hook: new Hook(this.scene) }; });
     this.gasLeft = 0;
   }
   resize(w, h, ratio) { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
@@ -80,7 +81,7 @@ export class View {
       const t = e.titan, rank = e.rank || 'iced', spurt = (time) => w.jet(() => (t.gone || (art && art.broken) ? null : { at: t.point('nape'), way: dir(t.point('nape').sub(t.point('chest')).normalize().add(V(0, 0.5, 0))) }), time); if (art) art.die(rank, t);
       w.slice(e.point, sweep, { melted: 2.5, iced: 6, shattered: 11 }[rank]);
       if (rank === 'melted') { w.cut(e.point, way, { k: 0.9, chips: 4, drops: 40, up: 4, speed: 8 }); w.rush(e.point, p.vel, 34, { size: 0.2, spread: 5, wet: true, steam: 26 }); w.puddle(t.pos.clone().addScaledVector(t.forward, 1.5), 5.4); }
-      else if (rank === 'iced') { w.cut(e.point, way, { k: 1.35, chips: 30, drops: 26, up: 7, speed: 17 }); w.rush(e.point, p.vel, 34, { size: 0.34, steam: 34 }); w.bloom(e.point, 22, 2.6); spurt(0.5); }
+      else if (rank === 'iced') { w.cut(e.point, way, { k: 1.35, chips: 30, drops: 26, up: 7, speed: 17 }); w.rush(e.point, p.vel, 34, { size: 0.36, steam: 30 }); w.rush(e.point, p.vel, 9, { size: 1.1, spread: 6 }); w.bloom(e.point, 22, 2.8); spurt(0.5); }
       else { w.cut(e.point, way, { k: 1.6, chips: 40, drops: 80, up: 8, speed: 18 }); w.rush(e.point, p.vel, 60, { size: 0.5, spread: 9, steam: 30 }); w.bloom(e.point, 14, 3.4); }
     } else if (e.type === 'eyes') { w.cut(e.point, dir(way.clone().add(e.titan.forward)), { k: 0.7, chips: 12, drops: 56, up: 4, speed: 17 }); w.slice(e.point, sweep, 3); if (art) { art.crack(1, 'eyes', 1.9, 0.25); art.roar(); }
     } else if (e.type === 'knee') { w.cut(e.point, way, { k: 1.25, chips: 30, drops: 26, up: 6, speed: 9 }); w.slice(e.point, sweep, 3); if (art) { art.crack(2, 'calf' + e.titan.kneeSide, 3.2, 0.3); art.roar(); }
@@ -88,7 +89,11 @@ export class View {
     } else if (e.type === 'escape') { w.cut(e.point, e.dir, { k: 0.8, chips: 18, drops: 20 }); if (art) art.letGo(e.side || (e.titan.hand('L').distanceTo(e.point) < e.titan.hand('R').distanceTo(e.point) ? 'L' : 'R')); }
     else if (e.type === 'dead') this.wounds.snow(e.point, 10, 1);
     else if (e.type === 'step') { const t = e.titan; if (t.dead && art && (art.broken || art.rank === 'melted')) {} else if (e.heavy && t.dead && art) this.smash(art, t); else if (e.heavy) dust(t.pos.clone().add(t.forward.multiplyScalar(3)), 18, 2.4); else dust(t.pos, 4, 1); } else if (e.type === 'land' && e.fall > 6) dust(p.pos.clone().add(V(0, -1, 0)), 9, 0.9);
-    else if (e.type === 'attach' && !e.titan) for (let i = 0; i < 6; i++) this.puffs.add(e.point, e.normal.clone().multiplyScalar(2 + Math.random() * 3).addScaledVector(rand(), 3), { size: 0.05 + Math.random() * 0.06, grow: 0.12, life: 0.35, color: 0xd8d2c4, alpha: 0.9, drop: 8 });
+    else if (e.type === 'attach') { // the picks bite: ice out of a giant, splinters out of timber, stone out of the cliff, and snow off anything flat
+      const n = e.normal || UP, cliff = !e.titan && inValley(e.point.x, e.point.z) < 7, tones = e.titan || (n.y > 0.9 && e.point.y < 0.5) ? [0x8fd0ea, 0xdff2fb, 0x4c9bcd] : cliff ? [0x7f93b5, 0xa9b8d2] : [0xd9a56b, 0xb67c4a, 0x8a5a36];
+      for (let i = 0; i < 11 * w.few; i++) w.chip(e.point.clone().addScaledVector(n, 0.1), n.clone().multiplyScalar(3 + Math.random() * 5).addScaledVector(rand(), 7).add(V(0, 2, 0)), 0.07 + Math.random() * 0.13, { color: tones[i % tones.length], life: 0.7 + Math.random() * 0.6 });
+      for (let i = 0; i < (n.y > 0.4 ? 9 : 4); i++) this.puffs.add(e.point, n.clone().multiplyScalar(2 + Math.random() * 2).addScaledVector(rand(), 4), { size: 0.08, grow: 0.3, life: 0.45, color: n.y > 0.4 || e.titan ? 0xffffff : 0xe2d3c0, alpha: 0.8, puff: true });
+    }
     else if (e.type === 'burst') for (let i = 0; i < 12; i++) this.puffs.add(this.player.gasPoint || p.pos, p.vel.clone().multiplyScalar(0.2).addScaledVector(rand(), 6), { size: 0.08, grow: 0.32, life: 0.45, color: 0xffffff, alpha: 0.92, puff: true });
   }
 
@@ -108,22 +113,21 @@ export class View {
     if (!dead && (p.gas || p.burst)) { this.gasLeft += dt * (p.burst ? 80 : 32); while (this.gasLeft > 1) { this.gasLeft--; const k = Math.random(); this.puffs.add(this.player.gasPoint.clone().addScaledVector(p.vel, -dt * k), p.vel.clone().multiplyScalar(0.25).addScaledVector(V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), 1.4), { size: 0.04, grow: p.burst ? 0.28 : 0.16, life: p.burst ? 0.75 : 0.5, color: 0xffffff, alpha: 0.92, puff: true }); } }
     const spot = this.player.group.position, carry = spot.clone().sub(this.spot || spot); this.spot = spot.clone(); if (carry.length() > 5) carry.set(0, 0, 0);
     this.trails.forEach((t, i) => { const on = !dead && (this.player.cutting || p.evade); t.update(dt, on ? this.player.hands[i].clone().lerp(this.player.tips[i], 0.25) : null, this.player.tips[i], carry); });
-    this.cables.forEach((c, i) => this.cable(c, p.hooks[i], this.player.reelPoint[i], p, dead));
+    this.cables.forEach((c, i) => this.cable(c, p.hooks[i], this.player.reelPoint[i], p, dead, dt)); this.player.stowed.forEach((s, i) => { s.visible = p.hooks[i].state === 'idle'; });
     chase.apply(this.camera);
-    // Don't draw a titan while the camera is passing through it.
-    for (const [t, a] of this.titans) a.group.visible = !a.broken && !(a.melt > 0.985) && (!!t.holding || !t.capsules().some((c) => closestOnSegment(this.camera.position, c.a, c.b).distanceTo(this.camera.position) < c.r + 0.55));
+    for (const [t, a] of this.titans) { a.group.visible = !a.broken && !(a.melt > 0.995); a.material.userData.near.value = t.holding ? 0.3 : 1.7; } // near the lens a giant dissolves, so it never blocks the view
     this.wounds.update(dt, this.camera.position); this.puffs.update(dt, this.camera.position);
     const f = this.camera.position, snap = 150 / 2048 * 8, x = Math.round((f.x + chase.look.x * 32) / snap) * snap, z = Math.round((f.z + chase.look.z * 32) / snap) * snap;
     this.sun.target.position.set(x, 0, z); this.sun.position.set(x, 0, z).addScaledVector(SUN, 170);
   }
   render() { this.renderer.render(this.scene, this.camera); }
-  // A dark cord with a slight sag that goes straight under load.
-  cable({ m, tip }, h, from, p, dead) {
-    const on = !dead && h.state !== 'idle'; m.visible = tip.visible = on; if (!on) return;
-    const to = h.target.clone().sub(from), L = to.length() || 1, k = h.state === 'attached' ? 1 : clamp01(h.length / L), end = from.clone().addScaledVector(to, k), sag = (h.state === 'returning' ? 0.09 : p.input && p.input.reel ? 0 : 0.012) * L * k, a = m.geometry.attributes.position, b = m.geometry.userData.base;
-    const d = to.clone().normalize(), x = d.clone().cross(V(0, 1, 0.001)).normalize(), y = x.clone().cross(d);
+  // A red rope with a slight sag that goes straight under load, and the picks at its end.
+  cable({ m, hook }, h, from, p, dead, dt) {
+    const on = !dead && h.state !== 'idle'; m.visible = on; if (!on) return hook.hide();
+    const to = h.target.clone().sub(from), L = to.length() || 1, k = h.state === 'attached' ? 1 : clamp01(h.length / L), d = dir(to), end = hook.place(from.clone().addScaledVector(to, k), d, h.normal, h.state === 'attached', this.camera.position, dt), sag = (h.state === 'returning' ? 0.09 : p.input && p.input.reel ? 0 : 0.012) * L * k, a = m.geometry.attributes.position, b = m.geometry.userData.base;
+    const x = d.clone().cross(V(0, 1, 0.001)).normalize(), y = x.clone().cross(d);
     for (let i = 0; i < a.count; i++) { const t = b[i * 3 + 1], r = 0.02 + 0.0011 * L * k * t, q = from.clone().lerp(end, t).addScaledVector(x, b[i * 3] * r).addScaledVector(y, b[i * 3 + 2] * r); q.y -= Math.sin(t * Math.PI) * sag; a.setXYZ(i, q.x, q.y, q.z); }
-    a.needsUpdate = true; tip.position.copy(end); tip.lookAt(end.clone().sub(d)); 
+    a.needsUpdate = true;
   }
 }
 

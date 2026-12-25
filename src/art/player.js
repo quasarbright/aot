@@ -4,6 +4,7 @@ import { reach } from '../titan.js';
 import { SLASH } from '../config.js';
 import { Skin, Body, mirror, around } from './body.js';
 import { poly } from './look.js';
+import { stowed } from './hook.js';
 
 // About six heads tall, slim, in a short plum coat with white fur, a knit hat and an orange scarf, with a
 // hatchet in each hand and a rope winch at the small of the back.
@@ -182,6 +183,7 @@ export class PlayerArt {
     this.body = new Body(shared.geometry, poly({ rim: 0.5 }), PLAYER_PARTS, shared.bind); this.group = this.body.group; scene.add(this.group);
     const c = shared.bind; this.blades = [hatchet(), hatchet()]; this.group.add(...this.blades);
     this.winch = this.body.attach('pelvis', winch(), c.pelvis.clone().add(V(0, 0.08, 0.17)));
+    this.stowed = [-1, 1].map((k) => { const h = stowed(); h.rotation.set(-1.15, k * 0.5, 0, 'YXZ'); return this.body.attach('pelvis', h, c.pelvis.clone().add(V(k * 0.117, 0.2, 0.2))); }); // the picks, waiting on their drums
     this.tails = [-1, 1].map((k) => { // the loose ends of the scarf
       const g = new THREE.Group(), n = 3; let on = g; const links = Array.from({ length: n }, (_, i) => { const m = solid((s, w) => { const a = 0.036 + i * 0.004, end = [[-a, -0.008], [a, -0.008], [a, 0.008], [-a, 0.008]]; s.loft([ringAt(0, end, w), ringAt(0.115, end.map(([x, y]) => [x * 1.1, y]), w)], () => C.scarf.clone().multiplyScalar(i === n - 1 ? 1.25 : i % 2 ? 0.92 : 1)); }); m.position.z = i ? 0.112 : 0; on.add(m); on = m; return m; });
       this.body.attach('chest', g, c.pelvis.clone().add(V(k * 0.045, 0.47, 0.105))); return { g, links, k };

@@ -31,14 +31,15 @@ float cracked(vec3 p) { float on = 0.0; for (int i = 0; i < 5; i++) { float r = 
 
 // Ice: light comes through from behind, and any face colored brighter than white shines on its own.
 export function ice() {
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }), glow = { value: 1 }, frost = { value: 0 }, cracks = { value: Array.from({ length: 5 }, () => new THREE.Vector4(0, 0, 0, 0)) }, rime = { value: new THREE.Vector4(0, 0, 0, 0) }; m.userData = { glow, frost, cracks, rime };
-  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uGlow: glow, uFrost: frost, uCracks: cracks, uRime: rime, uSun: { value: SUN } }); s.vertexShader = 'varying vec3 vRest;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position;'); s.fragmentShader = CRACKS + 'uniform float uGlow; uniform float uFrost; uniform vec3 uSun;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }), glow = { value: 1 }, frost = { value: 0 }, near = { value: 1.6 }, cracks = { value: Array.from({ length: 5 }, () => new THREE.Vector4(0, 0, 0, 0)) }, rime = { value: new THREE.Vector4(0, 0, 0, 0) }; m.userData = { glow, frost, cracks, rime, near };
+  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uGlow: glow, uFrost: frost, uNear: near, uCracks: cracks, uRime: rime, uSun: { value: SUN } }); s.vertexShader = 'varying vec3 vRest;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position;'); s.fragmentShader = CRACKS + 'uniform float uGlow; uniform float uFrost; uniform float uNear; uniform vec3 uSun;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `
+    if (length(vViewPosition) < uNear * (0.8 + 0.4 * fract(sin(dot(floor(gl_FragCoord.xy / 3.0), vec2(12.9, 78.2))) * 43758.5))) discard; // melts away right at the lens
     vec3 toEye = normalize(vViewPosition), sunV = normalize((viewMatrix * vec4(uSun, 0.0)).xyz);
     float edge = pow(1.0 - clamp(dot(toEye, normal), 0.0, 1.0), 2.0), through = pow(clamp(dot(-toEye, sunV), 0.0, 1.0), 2.0);
     float glint = pow(clamp(dot(reflect(-sunV, normal), toEye), 0.0, 1.0), 24.0);
     if (max(vColor.r, max(vColor.g, vColor.b)) > 1.5) outgoingLight = mix(vec3(0.16, 0.28, 0.42), min(vColor.rgb * 0.3, vec3(1.0)), min(uGlow, 1.0));
     else { outgoingLight += diffuseColor.rgb * (edge * 0.55 + through * 0.9) * vec3(0.7, 1.0, 1.1) + glint * 0.35; outgoingLight = mix(outgoingLight, vec3(0.80, 0.86, 0.93) * (0.55 + 0.45 * dot(outgoingLight, vec3(0.33))), uFrost); }
-    if (uRime.w > 0.0) { float q = distance(vRest, uRime.xyz) + 0.9 * zig(dot(vRest, vec3(0.7, 0.4, 0.5))) + 0.5 * zig(dot(vRest, vec3(-0.9, 1.3, 0.6))); outgoingLight = mix(outgoingLight, outgoingLight * 0.45 + vec3(0.42, 0.5, 0.6), 0.8 * (1.0 - smoothstep(uRime.w - 0.5, uRime.w, q))); }
+    if (uRime.w > 0.0) { float q = distance(vRest, uRime.xyz) + 0.9 * zig(dot(vRest, vec3(0.7, 0.4, 0.5))) + 0.5 * zig(dot(vRest, vec3(-0.9, 1.3, 0.6))); outgoingLight = mix(outgoingLight, outgoingLight * 0.6 + vec3(0.24, 0.35, 0.48), 0.8 * (1.0 - smoothstep(uRime.w - 0.5, uRime.w, q))); }
     float split = cracked(vRest), lit = min(uGlow, 1.0), flare = max(uGlow - 1.0, 0.0); outgoingLight *= mix(vec3(0.5, 0.56, 0.68), vec3(1.0), lit); outgoingLight = mix(outgoingLight, mix(vec3(0.24, 0.4, 0.6), vec3(0.62, 0.98, 1.0), lit) + flare * vec3(0.16, 0.02, 0.02), split);
     #include <opaque_fragment>`); };
   m.customProgramCacheKey = () => 'ice'; return m;
