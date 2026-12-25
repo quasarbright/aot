@@ -41,7 +41,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Wall runs | speed only, no key needed, gas jumps off | a key held toward the wall, run along or up it, wall jump and backflip | I wanted a parkour wall run (2026-12-25) |
 | Reeling into a wall | stops you dead at the hook | W held carries your speed along or up it, and a hook you ran past lets go | Hitting a wall killed the flow. No key held still stops you |
 | Hooks near a giant | go exactly where you aim | snap to a neck within 4 degrees, or a body within 3, unless you turn it off | I asked for a little snap (2026-12-25). Lines in `SNAP` |
-| Knee slide | from 45 m/s down to 25 | from 19 m/s down to 11.5, and you can steer it hard, brake it or stretch it | I wanted it on any fast landing, with more freedom in it |
+| Knee slide | from 45 m/s down to 25 | from 19 m/s down to 11.5, whichever way you face, and you can steer it hard, brake it or stretch it | I wanted it on any fast landing, with more freedom in it |
 | Camera lag in the air | a tenth of the way to where you were 0.6 seconds ago | same, but never through a wall | Same note. Ours only lagged 0.2 seconds |
 
 ## Slash
@@ -76,6 +76,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Noticing you | builds up over a few seconds, slower from behind | same | |
 | Big turn on the spot | at most every 2 seconds | same | |
 | Hand follows you for | the whole swing | the first 0.55 | Flying straight gets you caught, a burst in the windup saves you |
+| Bite at someone going for the front of its neck | none | once it has noticed you, unless you come faster than about 40 | My ask: going for the front should be a gamble |
 | Bite | when you're within 3.9 of the mouth, once it has noticed you | within 3.4 even if it hasn't noticed you, with half a second of warning | My ask: going near its mouth should get you bitten |
 | Coming straight at its face | often grabs first | keeps its hands down and times the bite | Same. The grab always won, so nobody got bitten in flight |
 | Heel cut | falls to a knee for 30, still grabs in front | up again after 5, from the back of the knee down to the heel | Shorter keeps it exciting |
@@ -83,7 +84,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Eye cut | none | holds its face for 0.8, then swings wild for 5 | My ask |
 | Getting out of its hand | often impossible | tap F fast: 8 taps the first time, 22 the second, 40 the third, easing off over a minute each | My ask |
 | Rest between grabs | 1.5 | 1.5 | |
-| Cutting the nape from the front | the head blocks it | not allowed | |
+| Cutting the neck from the front or side | the head blocks it | kills, unless you aim at the eyes | My ask |
 | Time held before being eaten | 4.6 | 4.6 | |
 | Kick and stomp | none | both stun you, and it can pick you up while you are. It grabs instead about a third of the time | My ask |
 | Hanging around its body | nothing | after 3.5 it reaches back for you | My ask |

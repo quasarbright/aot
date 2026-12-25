@@ -9,7 +9,7 @@ import { injuryPose, eased } from './art/poses.js';
 
 export const BODY = {
   hip: 0.95, thigh: 3.95, shin: 3.95, ankle: 0.55, spine: 3.9, shoulder: 1.6, shoulderDrop: 0.1,
-  neck: 1.25, head: 1.15, upperArm: 2.9, foreArm: 2.7, hand: 1.25, pelvis: 8.62,
+  neck: 1.25, head: 1.6, upperArm: 2.9, foreArm: 2.7, hand: 1.25, pelvis: 8.62,
 };
 export const EAT = { close: 0.38, raise: 1.25, drop: 0.42 }; // the hand shuts round you before it lifts; then, in seconds before it swallows you, goes up over its mouth and lets go
 export const PARTS = [ // [name, from joint, to joint, radius]
@@ -45,9 +45,9 @@ export function solvePose(p) {
   j.waist = rotY(rotX(V(0, 1.4, 0), -p.pitch * 0.5), p.twist * 0.4).add(j.pelvis);
   j.chest = torso(V(0, B.spine, 0));
   const head = (v) => rotY(rotZ(rotX(v, -p.pitch * 0.55 - p.headPitch), p.roll * 0.5 + p.headRoll), p.twist + p.headYaw).add(j.chest);
-  j.neck = head(V(0, B.neck, -0.15)); j.headTop = head(V(0, B.neck + B.head, -0.3));
-  j.mouth = head(V(0, B.neck + 0.35, -1.15)); j.face = head(V(0, B.neck + 0.8, -1.4));
-  j.eyes = head(V(0, B.neck + 0.72, -1.0));
+  j.neck = head(V(0, B.neck, -0.15)); j.headTop = head(V(0, B.neck + B.head, -0.45));
+  j.mouth = head(V(0, B.neck + 0.42, -1.45)); j.face = head(V(0, B.neck + 1.45, -1.75));
+  j.eyes = head(V(0, B.neck + 1.47, -1.4));
   j.nape = torso(V(0, B.spine + 0.85, 0.75));
   for (const [s, k] of [['L', -1], ['R', 1]]) {
     const sh = j['shoulder' + s] = torso(V(k * B.shoulder, B.spine - B.shoulderDrop, 0));
@@ -94,7 +94,11 @@ export class Titan {
   out(v) { return V(v.x * this.cos + v.z * this.sin + this.pos.x, v.y + this.pos.y, -v.x * this.sin + v.z * this.cos + this.pos.z); }
   in(p) { const x = p.x - this.pos.x, z = p.z - this.pos.z; return V(x * this.cos - z * this.sin, p.y - this.pos.y, x * this.sin + z * this.cos); }
   capsules() { return this.shape; }
-  point(part) { return this.joints[part] && this.joints[part].clone(); } // a copy, so nobody can move the titan's own joint
+  // A copy, so nobody can move the titan's own joint. The neck can be cut all the way round, so with `from` you get the spot on it that faces there.
+  point(part, from) {
+    if (part !== 'nape' || !from) return this.joints[part] && this.joints[part].clone();
+    const { nape, neck } = this.joints, mid = nape.clone().lerp(neck, 0.6).setY(nape.y), out = V(from.x - mid.x, 0, from.z - mid.z), r = Math.max(0.5, Math.hypot(nape.x - mid.x, nape.z - mid.z)); return mid.addScaledVector(dir(out), r);
+  }
   get forward() { return V(-this.sin, 0, -this.cos); }
   hand(s) { return this.joints['wrist' + s].clone().lerp(this.joints['fingers' + s], 0.6); }
   // A hook remembers where along a bone it bit, so it rides the bone as it moves.
@@ -187,9 +191,20 @@ export class Titan {
     const to = this.out(m).sub(player.pos), when = clamp(to.dot(player.vel) / player.vel.lengthSq(), 0, 1.6);
     return to.addScaledVector(player.vel, -when).length() < TITAN.bitePath ? when : null;
   }
+  // How soon your path brings you close enough to cut the front of its neck. It only counts from in front, and when you come from further out than it can judge, it starts late.
+  throatPass(player) {
+    const v = player.vel, s2 = v.lengthSq(), spot = this.point('nape', player.pos), to = spot.clone().sub(player.pos); if (player.grounded || s2 < 36 || this.in(player.pos).z > this.local.mouth.z || to.length() > TITAN.biteSees) return null;
+    const when = to.dot(v) / s2, off = (p) => { const d = p.clone().sub(player.pos); return d.addScaledVector(v, -clamp(d.dot(v) / s2, 0, 1.6)).length(); }, gap = off(spot); if (when < 0 || gap > TITAN.throat || gap > off(this.point('eyes'))) return null;
+    return Math.max(0, when - TITAN.biteLunge / Math.sqrt(s2));
+  }
   // Too close to the mouth, whether it had noticed you or not. Only from the front.
   tryBite(player) {
     this.saving = false; if (this.clock.bite > 0 || player.grabbed || player.evade || player.stun) return false;
+    const low = this.aggro ? this.throatPass(player) : null;
+    if (low !== null) { // going for the front of its neck: it snaps down at you just before you get there
+      if (low > TITAN.biteWindup) { this.saving = true; return false; }
+      this.attack = { kind: 'bite', low: true, side: 'L', aim: this.in(player.pos), hit: false }; this.go('attack'); this.emit('attack', { kind: 'bite', low: true }); return true;
+    }
     const when = this.aggro ? this.mouthPass(player) : null;
     if (when !== null) { // coming right at its mouth: it keeps its hands down and times the bite
       if (when > TITAN.biteWindup + 0.14) { this.saving = true; return false; }
@@ -332,7 +347,9 @@ export class Titan {
   // The hand coming for you, from the moment it starts forward.
   get reaching() { const a = this.attack; return this.activeHand || (this.handOut && (a.kind === 'back' ? this.backAt > 0.48 && this.backAt <= TITAN.backGrab[1] : this.t > TITAN.windup && this.swingTime <= 0.67) ? a.side : null); }
   get kicking() { return this.state === 'attack' && this.attack.kind === 'kick' && this.t >= TITAN.kickWindup && this.t <= TITAN.kickEnd ? this.attack.side : null; }
-  get biting() { return this.state === 'attack' && this.attack.kind === 'bite' && this.t > TITAN.biteWindup + 0.04 && this.t <= TITAN.biteWindup + 0.3; }
+  get biting() { return this.state === 'attack' && this.attack.kind === 'bite' && this.t > TITAN.biteWindup + (this.attack.low ? 0 : 0.04) && this.t <= TITAN.biteWindup + 0.3; }
+  // Snapping down at someone in front, its chin covers the front of its neck.
+  covers(pos) { const a = this.attack; return this.state === 'attack' && !!a.low && this.t > TITAN.biteWindup - 0.1 && this.t <= TITAN.biteWindup + 0.3 && this.in(pos).z < this.local.nape.z; }
   get stomping() { return this.state === 'attack' && this.attack.kind === 'stomp' && this.swingTime >= 0.45 && this.swingTime < 0.75 ? this.attack.side : null; }
   tickAttack(player, dt) {
     const a = this.attack, end = a.kind === 'stomp' ? 1.5 : 1.208;

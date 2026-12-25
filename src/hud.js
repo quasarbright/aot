@@ -1,7 +1,7 @@
 // Everything drawn flat over the game: crosshair and hook marks, readouts, messages and hints.
 import { V, clamp } from './math.js';
 import { BURST } from './config.js';
-import { cutsNow, Game } from './game.js';
+import { cutsNow } from './game.js';
 import { Effects } from './effects.js';
 import { overCross } from './marks.js';
 import { SLIPS, BUTTONS } from './tutorial.js';
@@ -14,7 +14,7 @@ const HINTS = [
   { id: 'run', text: () => `Hold ${K('forward')} to run off the wall` },
   { id: 'hook', text: () => `When a green mark shows, hold ${K('hookL')} or ${K('hookR')} to shoot a hook there` },
   { id: 'stop', text: () => `While hooked, hold ${K('stop')} to stop reeling and swing` },
-  { id: 'slash', text: () => `Reel in from behind, holding ${K('slash')} as you go. Let go of your hooks close to the neck, then let go of ${K('slash')} when the ring turns red` },
+  { id: 'slash', text: () => `Reel in, holding ${K('slash')} as you go. Let go of your hooks close to the neck, then let go of ${K('slash')} when the ring turns red` },
 ];
 // The same, by thumb.
 const thumbs = () => document.body.classList.contains('touch');
@@ -24,7 +24,7 @@ const BY_THUMB = {
   stop: 'Tap somewhere new to swing on, or tap Slice to let go',
   both: 'Tap twice to shoot both hooks',
   burst: 'Tap Jump in the air to burst up',
-  slash: 'Come in from behind. Hold Slice, then let go when the ring on its neck turns red',
+  slash: 'Fly at its neck. Hold Slice, then let go when the ring turns red',
 };
 export { clock };
 
@@ -86,9 +86,9 @@ export class Hud {
       m.classList.toggle('on', !!on); m.classList.toggle('far', !a.inRange); m.classList.toggle('flesh', !!a.titan); m.classList.toggle('wide', wide);
     });
     this.cls('cross', 'under', under);
-    // The ring on the neck is dashed at first, solid once you're behind it, and red while letting go would cut. Heels and eyes only show while your axes are ready.
-    let near = game.over || p.grabbed || p.attacking ? null : p.nearestTitan(); if (near && near.part !== 'nape' && !p.primed) near = { ...near, part: 'nape' }; const knee = near && near.part !== 'nape';
-    const front = near && !knee && (near.titan.in(p.pos).z < near.titan.local.nape.z - 0.6 || Game.faceOn(near.titan, p.vel)), spot = near && near.titan.point(near.part), show = near && !game.city.world.blocked(cam.position, spot) && this.place($('nape'), spot, cam, w, h); this.cls('nape', 'on', !!show); if (show) { this.cls('nape', 'front', !!front); this.cls('nape', 'knee', !!knee); ['no-l', 'no-r'].forEach((c, i) => this.cls('nape', c, !knee && p.primed && !p.free(i) && !(p.input && p.input.cutDrops))); } if (show) { const fast = !front; this.cls('nape', 'fast', fast); this.cls('nape', 'now', fast && !p.attacking && cutsNow(near, p)); }
+    // The ring on the neck is red while letting go would cut. Heels and eyes only show while your axes are ready.
+    let near = game.over || p.grabbed || p.attacking ? null : p.nearestTitan(); if (near && near.part !== 'nape' && !p.primed) near = { ...near, part: 'nape', point: near.titan.point('nape', p.pos) }; const knee = near && near.part !== 'nape';
+    const spot = near && near.point, show = near && !game.city.world.blocked(cam.position, spot) && this.place($('nape'), spot, cam, w, h); this.cls('nape', 'on', !!show); if (show) { this.cls('nape', 'knee', !!knee); ['no-l', 'no-r'].forEach((c, i) => this.cls('nape', c, !knee && p.primed && !p.free(i) && !(p.input && p.input.cutDrops))); } if (show) { this.cls('nape', 'fast', true); this.cls('nape', 'now', !p.attacking && cutsNow(near, p)); }
     this.finder(alive, p, cam, w, h, game); this.cls('grip', 'on', !!p.grabbed && !p.grabbed.chop); if (p.grabbed) $('grip').style.setProperty('--struggle', game.struggle.toFixed(3));
     if (this.lesson) { this.lessonLine(); this.lessonKeys(); return; }
     if (p.hooked && !p.grounded && p.input && p.input.stop) { this.reeled += dt; if (this.hint === 2 && this.reeled > 0.6) this.nextHint(); }

@@ -4,7 +4,7 @@
 import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards, curve } from './math.js';
 import { STRUGGLE, HANDS, TICK, GRAVITY, SPEED, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, STUN, CAMERA, FEEL, EASE, AIR, KNEE, SNAP, CHOP } from './config.js';
 import { SOLID, OBSTACLE, HOOKABLE, nearestToRay } from './world.js';
-import { pushOff, tickWallRun } from './wallrun.js';
+import { hanging, pushOff, tickWallRun } from './wallrun.js';
 
 const wallStopCurve = curve([[0, 0, 3.203, 3.203], [1, 1, 0, 0]]);
 
@@ -47,7 +47,7 @@ export class Player {
     this.axisX = 0; this.lowPass = 0; this.gasTime = 0;
     this.tank = BURST.tank; this.tankWait = 0; this.heldVertical = 0;
     this.burst = this.dash = this.chop = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
-    this.wallRun = this.flip = this.kick = this.wallUsed = this.leftWall = null; this.slipped = [false, false]; this.snappedTo = null; this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
+    this.hang = this.wallRun = this.flip = this.kick = this.wallUsed = this.leftWall = null; this.slipped = [false, false]; this.snappedTo = null; this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
     this.primed = this.charged = this.heavy = false; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.jumpAgain = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false, false]; this.heldSlash = false; this.cutHands = [false, false]; this.wantCut = -9;
     this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
@@ -209,20 +209,21 @@ export class Player {
     const target = moving || this.sliding ? SPEED.run : 0;
     this.sliding = this.sliding ? this.runSpeed > this.slideEnd() : this.runSpeed >= this.slideStart();
     if (wasSliding && !this.sliding) this.slideRise = 0.45;
-    if (!wasSliding && this.sliding) this.emit('slide', { speed: this.runSpeed });
+    if (!wasSliding && this.sliding) { // any way she faces: she keeps facing it, and a forward key that was already down doesn't brake
+      const f = flat(this.forward), l = this.landDir; this.slideTurn = Math.atan2(l.z * f.x - l.x * f.z, l.dot(f)); this.slideHeld = moving && input.y >= 0; this.emit('slide', { speed: this.runSpeed });
+    }
+    if (!moving) this.slideHeld = false;
     let grip = 1; // how hard the knees dig in
     if (this.sliding && moving) {
       const l = dir(flat(input.look)), d = dir(l.clone().multiplyScalar(input.y).addScaledVector(rightOf(l), input.x)), along = d.dot(this.landDir);
-      if (along < -0.5) grip = KNEE.brake; else { this.landDir = rotateTowards(this.landDir, d, THREE.MathUtils.degToRad(KNEE.steer) * dt); if (along > 0.9) grip = KNEE.coast; }
+      if (along < -0.5) grip = this.slideHeld ? 1 : KNEE.brake; else { this.slideHeld = false;  this.landDir = rotateTowards(this.landDir, d, THREE.MathUtils.degToRad(KNEE.steer) * dt); if (along > 0.9) grip = KNEE.coast; }
     }
     if (this.slideRise > 0) this.slideRise -= dt;
     const slideAnim = this.sliding || this.slideRise > 0;
     let rate = target === 0 ? 0.2 : this.runSpeed >= SPEED.run ? 0.04 : 0.1;
     if (slideAnim) {
-      const face = this.slide === 'front' ? this.landDir : this.slide === 'back' ? this.landDir.clone().negate()
-        : this.slide === 'right' ? rightOf(this.landDir) : rightOf(this.landDir).negate();
-      rate = this.slide === 'front' ? 0.0275 : this.slide === 'back' ? 0.06 : 0.0375;
-      rate *= grip;
+      const face = this.landDir.clone().applyAxisAngle(UP, this.slideTurn || 0);
+      rate = 0.0275 * grip;
       this.rot.copy(lookRotation(rotateTowards(dir(flat(this.forward)), face, THREE.MathUtils.degToRad(120) * dt)));
     }
     if (slideAnim && !this.sliding) rate /= 4;
@@ -269,6 +270,7 @@ export class Player {
     } else { this.perchTicks = 0; this.perched = false; }
     if (this.perched && input.jumpPressed) { this.perched = false; this.jumpUsed = true; pushOff(this); }
     if (input.reel && this.moving) this.perched = false; // a key held carries on along the wall
+    this.hang = hanging(this);
   }
   wallState() {
     const { input, dt } = this;
@@ -359,7 +361,7 @@ export class Player {
 
   // Gas only comes back with something to hold on to, or up bursts alone would keep you flying forever.
   fillTank() {
-    if (!this.grounded && !this.hooked && !this.wall && !this.wallRun && !this.grabbed) { this.tankWait = Math.min(this.tankWait + this.dt, BURST.refillDelay - this.dt); return; }
+    if (!this.grounded && !this.hooked && !this.grabbed && (!this.wall && !this.wallRun || this.wallRun && this.wallRun.again)) { this.tankWait = Math.min(this.tankWait + this.dt, BURST.refillDelay - this.dt); return; }
     if (this.tank < BURST.tank && (this.tankWait += this.dt) >= BURST.refillDelay) this.tank = Math.min(BURST.tank, this.tank + BURST.refill * this.dt);
   }
 
@@ -451,15 +453,18 @@ export class Player {
     this.rot.copy(this.prevRot).slerp(on ? new THREE.Quaternion().setFromAxisAngle(UP, this.sliding ? this.slideYaw(this.slice.yaw) : this.slice.yaw) : this.base, this.attacking ? SLASH.swingIn : SLASH.turnIn);
     if (!on && this.rot.angleTo(this.base) < 0.04) { this.rot.copy(this.base); this.turned = null; } else this.turned = this.rot.clone();
   }
-  // What you're obviously going for: near, and close to where you look. From behind it's the neck, unless something else is much closer.
+  // What you're obviously going for: near, and close to where you look. It's the neck, unless something else is much closer. In front of its face, it's whichever of the eyes and the neck you look and fly closest to.
   nearestTitan() {
     let best = null, kept = null; const held = this.primed ? this.slashTarget : null; // while you hold, it stays on one spot unless another is clearly nearer
     for (const titan of this.world.titans) {
       if (titan.dead) continue;
-      const front = titan.in(this.pos).z < titan.local.eyes.z;
-      for (const part of front ? (titan.blind > 0 ? ['nape'] : ['nape', 'eyes']) : titan.down || titan.injured.knee > 0 ? ['nape'] : ['nape', 'calfL', 'calfR']) {
-        const p = titan.point(part), d = p.distanceTo(this.pos);
-        if (d >= SLASH.range) continue; const off = 1 - dir(p.clone().sub(this.pos)).dot(this.input ? this.input.look : this.forward), c = { titan, part, dist: d, rank: d * (1 + off) * (part !== 'nape' ? 1 : front ? 1.5 : 0.7) * (this.favor && this.favor.includes(part) ? 0.2 : 1) * (part !== 'nape' && d < 7 && this.freeHands === 1 ? 0.35 : 1), point: p, side: this.side.dot(p.clone().sub(this.pos)) < 0 ? -1 : 1 };
+      const mine = held && held.titan === titan ? held.part : null, front = titan.in(this.pos).z < titan.local.eyes.z || mine === 'eyes' && titan.point('eyes').distanceTo(this.pos) < 5; // still the eyes as you brush past them
+      const off = (from, d, at) => { const to = at.clone().sub(from); return to.addScaledVector(d, -to.dot(d)).length(); }, look = this.input ? this.input.look : this.forward, path = dir(this.vel);
+      const beside = (part) => { const at = titan.point(part, this.pos); return off(this.input ? this.input.eye : this.pos, look, at) + (this.speed > 5 && path.dot(titan.forward) < 0 ? 0.5 * off(this.pos, path, at) : 0); }; // where you look, and half as much where you're flying
+      const face = front && titan.blind <= 0 && look.dot(titan.forward) < 0 && (this.favor?.includes('eyes') || beside('eyes') < beside('nape') * (mine === 'eyes' ? 1.4 : mine === 'nape' ? 0.7 : 1) * (this.freeHands === 1 ? 1.5 : 1)); // while you hold, it only changes when that's clear
+      for (const part of front ? [face ? 'eyes' : 'nape'] : titan.down || titan.injured.knee > 0 ? ['nape'] : ['nape', 'calfL', 'calfR']) {
+        const p = titan.point(part, this.pos), d = p.distanceTo(this.pos);
+        if (d >= SLASH.range) continue; const off = 1 - dir(p.clone().sub(this.pos)).dot(this.input ? this.input.look : this.forward), c = { titan, part, dist: d, rank: d * (1 + off) * (part !== 'nape' ? 1 : 0.7) * (this.favor && this.favor.includes(part) ? 0.2 : 1) * (part !== 'nape' && d < 7 && this.freeHands === 1 ? 0.35 : 1), point: p, side: this.side.dot(p.clone().sub(this.pos)) < 0 ? -1 : 1 };
         if (!best || c.rank < best.rank) best = c; if (held && held.titan === titan && held.part === part) kept = c;
       }
     }
@@ -670,6 +675,7 @@ export class Player {
     }
     if (this.dash && this.dash.t < BURST.hold) return this.face(this.dash.face, 20); // squared up to where you look, and the pose does the rest
     const toHook = () => { const h = flat(this.hookDirection()); return h.lengthSq() > 1e-4 ? h : flat(this.forward); };
+    if (this.hang && this.hang.n) return this.face(this.hang.n.clone().negate(), 5);
     if (this.perched) return this.face(toHook(), 5);
     if (!this.grounded && this.hooked) {
       if (this.stationary) return this.face(toHook(), 5);

@@ -34,6 +34,8 @@ export const RUNWALL = {
   start: 8, stop: 5, reach: 1, gap: 0.5, minHeight: 1.6, away: 0.35, // how fast to catch a wall, and `away` is how far off it you may steer
   steep: 1.2, // you run up when you hit it more head-on than this, along it otherwise
   keep: 0.97, drag: 0.996, cruise: 12, pop: 2.5, light: 0.1, heavy: 0.9, time: 1.8, // along: most of your speed kept, gravity light at first
+  rise: 5, // moving up this fast into a wall, you run up it with that speed
+  hang: { reach: 2.2, speed: 3, leg: 1.3, feet: [-0.6, -0.85] }, // hanging at a hook: how near it, how slow, and how far a foot reaches
   lift: 0.45, hop: 7, climb: 18, climbGravity: 1.25, vault: 5, // up: your speed turned into height, then it runs out
   topJump: 30, // a wall jump only adds speed up to here, so bouncing between two walls never beats the hooks
   touch: 0.4, towLift: 0.62, towClimb: 28, tow: 16, towTop: 34, // reeling into a wall: how close counts as touching it, how much speed turns upward, and how much the cable adds
@@ -102,7 +104,7 @@ export const TITAN = {
   alertLimit: 50, forgetHidden: 3.3, forgetBlocked: 4.2, // how it notices and forgets you
   handHeals: 15, kneeHeals: 5,
   eatTime: 5.417 * 0.85,
-  biteWindup: 0.5, biteCooldown: 1.5, bitePath: 2, // head back and mouth open, then it snaps
+  biteWindup: 0.5, biteCooldown: 1.5, bitePath: 2, biteSees: 24, throat: 2.5, biteLunge: 4.5, biteLow: 3.2, // head back and mouth open, then it snaps
   swipeBack: 0.32, swipeEnd: 0.72, swipeGap: 0.1, bothArms: 0.45, // a blind swing draws back this long, then hits until here
   clutch: 0.8, flail: 5, // after an eye cut: holding its face, then going wild
   kickWindup: 0.6, kickEnd: 0.84, grabInstead: 0.35, // the foot drawn back, the kick, and how often it reaches down for you instead of kicking or stomping

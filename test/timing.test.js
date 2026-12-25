@@ -23,7 +23,6 @@ test('A decent player’s aim and timing kills most of the time, a sloppy one’
 test('A miss gives the true reason', () => {
   const why = (off, dx, dy) => past(35, off, dx, dy, 0.3).find((e) => e.type === 'miss')?.why;
   assert.equal(why(-0.1, 3.4, 0), 'Too far to the side'); assert.equal(why(-0.1, -3.4, 0), 'Too far to the side'); assert.equal(why(0, 4.2, 0.2), 'Too far to the side'); assert.equal(why(-0.55, 0.5, 0.2), 'Too far away'); assert.equal(why(-0.1, 0, 3.4), 'Too high');
-  for (const off of [-0.5, -0.2, 0, 0.1]) for (const dx of [-4, -2.6, 0.9, 2.6, 4]) assert.notEqual(why(off, dx, 0.3), 'Come from behind', `${off} ${dx}`);
 });
 test('Speed and spacing make a kill worth more, and set its rank', () => {
   const pay = (speed, off = 0.5, o = {}) => gradeKill({ speed, off, ...o }); assert.equal(pay(48).rank, 'shattered'); assert.equal(pay(32, 0.8).rank, 'iced'); assert.equal(pay(20, 1.9).rank, 'melted'); assert.ok(pay(48).great && !pay(30).great);
