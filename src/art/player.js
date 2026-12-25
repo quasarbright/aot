@@ -301,18 +301,18 @@ function flip(q) {
 }
 
 // A burst: the shove throws your limbs back for a moment, then you take hold of it and ride it, braced.
-// `tip` is how the whole body turns for it [forward or back, sideways]. Down is a dive.
-const TIP = { w: [-0.8, 0], up: [0.3, 0], down: [-2.75, 0], s: [0.1, 0], d: [-0.1, -0.4], a: [-0.1, 0.4] };
+// `tip` is how the whole body turns for it [forward or back, sideways]. Down is a dive, but only until you still see her back.
+const TIP = { w: [-0.8, 0], up: [-0.28, 0], down: [-1.6, 0], s: [0.24, 0], d: [-0.1, -0.4], a: [-0.1, 0.4] };
 // For each way: [thrown by the shove, in hold of it]. Sideways is drawn as a burst to the right.
 const BRACE = {
   w: [{ pitch: -0.12, head: -0.3, handL: [-0.48, 0.04, 0.36], bladeL: [-0.42, -0.55, 0.8], footL: [-0.17, -0.74, 0.58], footR: [0.17, -0.9, 0.4] },
     { pitch: 0.08, head: -0.42, handL: [-0.4, -0.04, 0.2], bladeL: [-0.3, -0.62, 0.78], footL: [-0.13, -0.6, 0.16], footR: [0.13, -0.95, 0.24] }],
-  s: [{ pitch: 0.55, head: 0.12, handL: [-0.36, 0.2, -0.7], bladeL: [-0.3, 0.2, -1], footL: [-0.17, -0.5, -0.72], footR: [0.16, -0.68, -0.56] },
-    { pitch: 0.36, head: -0.1, handL: [-0.4, 0.14, -0.46], bladeL: [-0.42, 0.3, -0.9], footL: [-0.17, -0.76, -0.46], footR: [0.17, -0.95, -0.14] }],
-  up: [{ pitch: -0.06, head: -0.1, handL: [-0.46, -0.02, 0.24], bladeL: [-0.42, -0.72, 0.55], footL: [-0.15, -0.94, 0.24], footR: [0.15, -0.98, 0.1] },
-    { pitch: 0.04, head: -0.22, handL: [-0.4, -0.08, 0.1], bladeL: [-0.34, -0.86, 0.4], footL: [-0.12, -0.99, 0.14], footR: [0.14, -0.66, -0.16] }],
-  down: [{ pitch: -0.1, head: -0.5, handL: [-0.46, 0.02, 0.28], bladeL: [-0.42, -0.62, 0.7], footL: [-0.16, -0.88, 0.32], footR: [0.16, -0.97, 0.14] },
-    { pitch: 0, head: -0.4, handL: [-0.38, -0.04, 0.16], bladeL: [-0.24, -0.85, 0.46], footL: [-0.09, -0.95, 0.2], footR: [0.09, -0.98, 0.1] }],
+  s: [{ pitch: 0.62, head: 0.1, handL: [-0.36, 0.2, -0.7], bladeL: [-0.3, 0.2, -1], footL: [-0.15, -0.3, -0.92], footR: [0.15, -0.46, -0.86] },
+    { pitch: 0.42, head: -0.12, handL: [-0.4, 0.14, -0.46], bladeL: [-0.42, 0.3, -0.9], footL: [-0.14, -0.5, -0.84], footR: [0.16, -0.86, -0.46] }],
+  up: [{ pitch: -0.3, head: -0.5, handL: [-0.46, -0.16, 0.34], bladeL: [-0.42, -0.72, 0.55], footL: [-0.08, -0.96, 0.32], footR: [0.08, -0.99, 0.24] },
+    { pitch: -0.16, head: -0.44, handL: [-0.44, -0.14, 0.24], bladeL: [-0.4, -0.8, 0.45], footL: [-0.07, -0.97, 0.24], footR: [0.07, -1, 0.16] }],
+  down: [{ pitch: -0.06, head: -0.5, handL: [-0.4, -0.06, 0.32], bladeL: [-0.36, -0.7, 0.62], footL: [-0.08, -0.93, 0.26], footR: [0.08, -0.97, 0.16] },
+    { pitch: 0.02, head: -0.42, handL: [-0.36, -0.1, 0.24], bladeL: [-0.24, -0.85, 0.46], footL: [-0.07, -0.97, 0.16], footR: [0.07, -0.99, 0.1] }],
   d: [{ pitch: 0.2, roll: -0.24, twist: 0.3, look: -0.3, head: 0, handL: [-0.62, 0.14, 0.1], bladeL: [-0.95, -0.1, 0.3], handR: [0.0, 0.16, -0.5], bladeR: [-0.9, 0.2, -0.5], footL: [-0.5, -0.76, 0.16], footR: [-0.3, -0.9, -0.04] },
     { pitch: 0.26, roll: -0.14, twist: 0.24, look: -0.24, head: -0.06, handL: [-0.54, 0.08, 0.08], bladeL: [-0.8, -0.45, 0.4], handR: [0.22, 0.12, -0.46], bladeR: [-0.35, 0.45, -0.85], footL: [-0.34, -0.72, 0.1], footR: [-0.16, -0.94, 0.02] }],
 };
@@ -543,8 +543,8 @@ export class PlayerArt {
     this.glow.update(dt, !!p.primed && !!p.charged, p.free ? [p.free(0), p.free(1)] : [true, true], rot.clone().invert().multiply(this.eye || rot)); // the halo faces the camera
     { // The scarf's ends stream out behind you, and hang when you stand still.
       const back = this.body.bones.chest.matrix, turn = new THREE.Quaternion().setFromRotationMatrix(back), air = p.vel.clone().multiplyScalar(-1).add(V(0, -5, 0)).applyQuaternion(rot.clone().multiply(turn).invert()), speed = clamp01(p.vel.length() / 30);
-      this.wind = (this.wind || V(0, -1, 0.3)).lerp(dir(air), k(9)); const d = this.wind.clone(); d.z = Math.max(d.z, 0.3); d.normalize();
-      for (const t of this.tails) { t.g.rotation.set(-Math.asin(d.y), Math.atan2(d.x, d.z) + t.k * 0.12, 0, 'YXZ'); t.links.forEach((m, i) => { const a = p.time * (5 + 13 * speed) - i * 1.1 + t.k; m.rotation.set(Math.sin(a) * (0.05 + 0.24 * speed), Math.sin(a * 0.7) * 0.16 * speed, 0); }); }
+      this.wind = (this.wind || V(0, -1, 0.3)).lerp(dir(air), k(9)); const d = this.wind.clone(); d.z = Math.max(d.z, 0.3, d.y * 1.1); d.normalize(); const part = 0.12 + 0.45 * Math.max(0, d.y); // blown upward they part, and stay off the helmet
+      for (const t of this.tails) { t.g.rotation.set(-Math.asin(d.y), Math.atan2(d.x, d.z) + t.k * part, 0, 'YXZ'); t.links.forEach((m, i) => { const a = p.time * (5 + 13 * speed) - i * 1.1 + t.k; m.rotation.set(Math.sin(a) * (0.05 + 0.24 * speed), Math.sin(a * 0.7) * 0.16 * speed, 0); }); }
     }
     this.world = (v) => v.clone().applyQuaternion(rot).add(pos);
     this.gasPoint = this.world(j.pelvis.clone().add(V(0, 0.0, 0.42)));
