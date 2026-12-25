@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<!-- The only place the page takes its name from. The start screen reads it from the title. -->
 <title>Ymirfall</title>
-<meta name="theme-color" content="#14171a">
+<meta name="theme-color" content="#14263d">
 <meta name="description" content="Swing through a snowy town on two grapple hooks and cut down ice giants.">
 <meta property="og:type" content="website"><meta property="og:title" content="Ymirfall"><meta property="og:description" content="Swing through a snowy town on two grapple hooks and cut down ice giants."><meta property="og:url" content="https://quasarbright.github.io/aot/">
 <meta property="og:image" content="https://quasarbright.github.io/aot/share.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A hero with two hatchets swings at a horned ice giant in a snowy timber town.">
 <link rel="icon" type="image/png" sizes="512x512" href="favicon.png"><link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://quasarbright.github.io/sketches/shared/cohesion.css">
+<link rel="preload" href="ui/cut.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="effects.css">
 <script type="module" src="https://quasarbright.github.io/sketches/shared/cohesion.js"></script>
@@ -21,43 +21,45 @@
 <div id="hud" aria-hidden="true">
   <canvas id="streaks"></canvas><div id="pop"></div><div id="frost"></div>
   <div id="grip"></div>
-  <div class="tally top-left"><div><span>Time</span><b id="time">00:00</b></div><div><span>Giants</span><b id="titans">0</b></div><div><span>Nearest</span><b id="nearest">-</b></div></div>
-  <div class="tally top-right"><div><span>Score</span><b id="score">0</b></div><div><span>Kills</span><b id="kills">0</b></div><div><span>Streak</span><b id="streak">0</b></div><i class="thin" id="streakLine"><i id="streakBar"></i></i></div>
-  <div id="burst"><span>Burst</span><i><i id="burstFill"></i></i></div>
-  <svg id="cross" viewBox="-20 -20 40 40"><circle r="2.6"/></svg>
-  <svg id="markL" class="mark" viewBox="-20 -20 40 40"><path class="reach" d="M-9-10h-7v20h7"/><path class="miss" d="M-17-4l7 8M-10-4l-7 8"/></svg>
-  <svg id="markR" class="mark" viewBox="-20 -20 40 40"><path class="reach" d="M9-10h7v20h-7"/><path class="miss" d="M17-4l-7 8M10-4l7 8"/></svg>
-  <svg id="nape" viewBox="-24 -24 48 48"><path d="M0-18A18 18 0 1 1-.1-18"/></svg>
+  <div class="tally top-left"><span>Time</span><b id="time">00:00</b><span>Giants</span><b id="titans">0</b><span>Nearest</span><b id="nearest">-</b></div>
+  <div class="tally top-right"><span>Score</span><b id="score">0</b><span>Kills</span><b id="kills">0</b><span>Streak</span><b id="streak">0</b><i class="thin" id="streakLine"><i id="streakBar"></i></i></div>
+  <div id="burst"><span>Stamina</span><svg viewBox="-6 -6 352 36"><path class="rim" d="M0 12L17 0H302L340 9L314 24H11Z"/><path class="well" d="M0 12L17 0H302L340 9L314 24H11Z"/></svg><i><i id="burstFill"></i></i><em><kbd>E</kbd> up <kbd>Q</kbd> down</em></div>
+  <svg id="cross" viewBox="-20 -20 40 40"><path d="M0-5L5 0L0 5L-5 0Z"/></svg>
+  <svg id="markL" class="mark" viewBox="-20 -20 40 40"><path class="reach" d="M6-20C-14-18-24-4-14 18L-6 14C-11 2-6-9 9-11Z"/><path class="miss" d="M-17-4l7 8M-10-4l-7 8"/></svg>
+  <svg id="markR" class="mark" viewBox="-20 -20 40 40"><path class="reach" d="M-6-20C14-18 24-4 14 18L6 14C11 2 6-9-9-11Z"/><path class="miss" d="M17-4l-7 8M10-4l7 8"/></svg>
+  <svg id="nape" viewBox="-24 -24 48 48"><path d="M17.6 7.3L7.3 17.6L-7.3 17.6L-17.6 7.3L-17.6-7.3L-7.3-17.6L7.3-17.6L17.6-7.3Z"/></svg>
   <svg id="finder" viewBox="-12 -12 24 24"><path d="M-8-6L8-6L0 8Z"/><path class="far" d="M0 13L10-11L0-5L-10-11Z"/></svg>
   <div id="cutword" role="status"></div>
   <div id="shout" role="status"></div>
   <div id="note"></div>
   <div id="hint"></div>
   <div id="tip"></div>
+  <div id="taps" data-state="waiting" hidden><kbd></kbd><kbd></kbd><span></span></div>
 </div>
 
 <main id="menus">
-  <section class="sheet for-loading"><p>Loading</p></section>
-  <section class="sheet for-fail"><h1 class="gamename">Couldn’t Start</h1><p id="failText"></p><button class="go" id="reload" hidden>Reload</button></section>
-  <section class="sheet for-menu">
-    <h1 class="gamename"></h1>
-    <p>Cut the back of a giant’s neck to kill it.</p>
-    <button class="go" id="play">Play</button>
-    <div class="settings"></div>
-    <dl class="keys"></dl>
+  <section class="screen for-loading"><img class="logo" src="logo.svg" alt="Ymirfall"><p>Loading</p></section>
+  <section class="screen for-fail"><h1><img class="logo" src="logo.svg" alt="Ymirfall"></h1><p id="failText"></p><button class="item go" id="reload" hidden>Reload</button></section>
+  <section class="screen for-menu">
+    <h1><img class="logo" src="logo.svg" alt="Ymirfall"></h1>
+    <p class="goal">Cut the back of a giant’s neck to kill it.<br>Giants never stop coming. Score all you can before one gets you.</p>
+    <div class="items"><button class="item go" id="play">Play</button><button class="item" id="tutorial" hidden>Tutorial</button><button class="item" data-open="controls">Controls</button><button class="item" data-open="settings">Settings</button></div>
   </section>
-  <section class="sheet for-pause">
-    <h2>Paused</h2>
-    <p id="stuck" hidden>Click Resume to keep playing.</p><div class="row"><button class="go" id="resume">Resume</button><button id="restart">Restart</button><button id="menu1">Main Menu</button></div>
-    <div class="row" id="devRow" hidden><button id="copyRun">Copy State and Moves</button></div>
-    <div class="settings"></div>
-    <dl class="keys"></dl>
+  <section class="screen for-pause">
+    <h2 data-carve="84">Paused</h2>
+    <p id="stuck" hidden>Click Resume to keep playing.</p>
+    <div class="items"><button class="item go" id="resume">Resume</button><button class="item" id="restart">Restart</button><button class="item" data-open="controls">Controls</button><button class="item" data-open="settings">Settings</button><button class="item" id="menu1">Main Menu</button></div>
+    <div id="devRow" hidden><button class="plain" id="copyRun">Copy State and Moves</button></div>
   </section>
-  <section class="sheet for-over">
-    <h2 id="overTitle"></h2><p id="overTip"></p>
-    <dl class="sums"><div><dt>Score</dt><dd id="endScore"></dd></div><div><dt>Giants killed</dt><dd id="endKills"></dd></div><div><dt>Longest streak</dt><dd id="endStreak"></dd></div><div><dt>Time survived</dt><dd id="endTime"></dd></div><div><dt>Best score <em id="newBest" hidden>New</em></dt><dd id="endBest"></dd></div></dl>
-    <div class="row"><button class="go" id="again">Play Again</button><button id="menu2">Main Menu</button></div>
+  <section class="screen for-over">
+    <h2 id="overTitle" data-carve="70"></h2><p id="overTip"></p>
+    <div class="score"><span>Score</span><b id="endScore"></b><em id="newBest" hidden>New best</em><span id="bestRow">Best <b id="endBest"></b></span></div>
+    <dl class="sums"><div><dt>Giants killed</dt><dd id="endKills"></dd></div><div><dt>Time survived</dt><dd id="endTime"></dd></div><div><dt>Longest streak</dt><dd id="endStreak"></dd></div></dl>
+    <div class="items"><button class="item go" id="again">Play Again</button><button class="item" id="menu2">Main Menu</button></div>
   </section>
+  <section class="screen for-taught"><h2 data-carve="84">You’re Ready</h2><p id="taughtText"></p><div class="items"><button class="item go" id="taughtPlay">Play</button><button class="item" id="taughtMenu">Main Menu</button></div></section>
+  <section class="screen in-controls"><div class="panel wide"><h2 data-carve="38">Controls</h2><div class="keys"></div><div class="bursts"></div><p class="said" role="status"></p><button class="plain" id="resetKeys">Reset to Defaults</button></div><button class="item back">Back</button></section>
+  <section class="screen in-settings"><div class="panel"><h2 data-carve="38">Settings</h2><div class="settings"></div></div><button class="item back">Back</button></section>
   <mike-footer overlay></mike-footer>
 </main>
 <script type="module" src="src/main.js"></script>
