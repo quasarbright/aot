@@ -340,6 +340,7 @@ export class Player {
     this.emit('burst', { key, dir: d.clone() });
   }
   // What's left of the surge, which is less if something stopped you.
+  get ownSpeed() { const s = this.surge; return s ? this.vel.clone().addScaledVector(this.burst.d, -s).length() : this.speed; } // without the kick's extra shove, for the score
   get surge() { const b = this.burst; return b ? Math.min(b.surge, Math.max(0, this.vel.dot(b.d))) : 0; }
   tickBurst() {
     const b = this.burst; if (this.dash && (this.dash.t += this.dt) >= BURST.show) this.dash = null;
@@ -352,7 +353,9 @@ export class Player {
   push(d, a) { this.accel.addScaledVector(d, a); }
   setXZ(v) { this.vel.x = v.x; this.vel.z = v.z; }
 
+  // Gas only comes back with something to hold on to, or up bursts alone would keep you flying forever.
   fillTank() {
+    if (!this.grounded && !this.hooked && !this.wall && !this.wallRun && !this.grabbed) { this.tankWait = Math.min(this.tankWait + this.dt, BURST.refillDelay - this.dt); return; }
     if (this.tank < BURST.tank && (this.tankWait += this.dt) >= BURST.refillDelay) this.tank = Math.min(BURST.tank, this.tank + BURST.refill * this.dt);
   }
 
@@ -448,7 +451,7 @@ export class Player {
         if (!best || c.rank < best.rank) best = c; if (held && held.titan === titan && held.part === part) kept = c;
       }
     }
-    return kept && kept.rank < best.rank * 1.3 + 1.5 ? kept : best;
+    return kept && kept.rank < best.rank * 2 + 3 ? kept : best;
   }
 
   // --- hooks ----------------------------------------------------------------------------------

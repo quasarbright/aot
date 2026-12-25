@@ -5,7 +5,7 @@ import { Player } from './player.js';
 import { Titan, EAT, sweepDistance } from './titan.js';
 import { closestOnSegment } from './world.js';
 
-export const REACH = { nape: 2.5, calf: 1.6, eyes: 1.9, hand: 1.35, back: 2, swipe: 2.4, mouth: 1.2, foot: 1.9, kick: 2, step: 2.4 };
+export const REACH = { nape: 2.5, calf: 1.6, eyes: 1.9, sure: 4.2, hand: 1.35, back: 2, swipe: 2.4, mouth: 1.2, foot: 1.9, kick: 2, step: 2.4 };
 // `off` is how far your line runs from the center of the neck.
 export function gradeKill({ speed, off, knee = false, blind = false, hands = 0 }) {
   const P = SCORE.pace, H = SCORE.help, pace = P.least + (1 - P.least) * ratio(speed, P.from, P.to) ** P.bend + P.extra * ratio(speed, P.to, P.top);
@@ -18,6 +18,12 @@ export function arrivals(time) {
   const along = (list) => { const i = list.findIndex(([t]) => t > time); if (i < 1) return list[i < 0 ? list.length - 1 : 0][1]; const [a, x] = list[i - 1], [b, y] = list[i]; return x + (y - x) * (time - a) / (b - a); };
   const few = SPAWN.few.filter(([t]) => t <= time).pop()[1], { from, every, time: long } = SPAWN.rest;
   return { wait: along(SPAWN.wait), alive: Math.floor(along(SPAWN.alive)), few, breather: time >= from && (time - from) % every < long };
+}
+
+// Whether letting go right now would cut, if you keep going the way you are.
+export function cutsNow({ part, point }, p) {
+  const to = point.clone().sub(p.pos), v = p.vel, s2 = v.lengthSq(), when = clamp(to.dot(v) / Math.max(1, s2), 0, SLASH.releaseTime);
+  return to.addScaledVector(v, -when).length() <= (part === 'nape' ? REACH.nape : part === 'eyes' ? REACH.eyes : REACH.calf);
 }
 
 export class Game {
@@ -95,8 +101,8 @@ export class Game {
   // Several parts at once: the one you're going for, the same one the ring shows, then the neck from behind, then the closest.
   closer(t, going = true) { const p = this.player, aim = going && p.slashTarget, behind = p.vel.dot(t.forward) > 0.4 * p.speed, meant = (c) => !!aim && aim.titan === (c.t || t) && aim.part === c.part; return (a, b) => meant(b) - meant(a) || (behind ? (b.part === 'nape') - (a.part === 'nape') : 0) || a.d - b.d; }
   checkSlash() {
-    const p = this.player, speed = Math.max(p.speed, this.lastSpeed || 0); this.lastSpeed = p.speed;
-    if (p.grabbed) { this.swing = null; this.passes = []; return; }
+    const p = this.player, speed = Math.max(p.ownSpeed, this.lastSpeed || 0); this.lastSpeed = p.ownSpeed;
+    if (p.grabbed) { this.finishSwing(); this.swing = null; this.passes = []; return; }
     // Remember the closest point of each pass, with the speed you had, so letting go a moment late still cuts.
     this.passes = this.passes.filter((w) => this.time - w.at < 0.5 && !w.t.dead && !w.used);
     const reached = [];
@@ -105,13 +111,14 @@ export class Game {
       if (!w) this.passes.push({ t, ...c, at: this.time, speed }); else { w.speed = Math.max(w.speed, speed); if (c.d < w.d - 0.01) { w.d = c.d; w.at = this.time; } }
     }
     if (!p.attacking) { // a swing that ended close to a neck without touching it says why
-      const w = this.swing; this.swing = null;
-      if (w && !w.hit) { const why = this.missReason(w); if (why) this.miss(why); }
+      const w = this.swing; this.finishSwing(); this.swing = null;
+      if (w && !w.hit && !p.stun) { const why = this.missReason(w); if (why) this.miss(why); }
       return;
     }
     const frames = p.slashFrames;
     if (!this.swing || frames < this.swing.frames) { // just let go
-      this.swing = { near: Infinity, front: false, hit: false };
+      this.swing = { near: Infinity, front: false, hit: false }; const aim = p.slashTarget;
+      if (aim && !aim.titan.dead && aim.titan.contact <= 0 && this.cuttable(aim.titan, aim.part) && cutsNow(aim, p)) this.swing.sure = { ...aim, near: Infinity, speed }; // the ring was red
       const good = this.passes.filter((w) => !reached.some((c) => c.t === w.t && c.part === w.part) && w.t.contact <= 0).sort((a, b) => this.closer(a.t, false)(a, b))[0]; // just past it, what you were going for is behind you now
       if (good) {
         const late = this.time - good.at;
@@ -119,6 +126,7 @@ export class Game {
       }
     }
     this.swing.frames = frames; if (this.swing.landing) return this.land();
+    const sure = this.swing.sure; if (sure) sure.near = Math.min(sure.near, sweepDistance(p.prevPos, p.pos, sure.titan.point(sure.part)));
     for (const t of this.titans) { if (t.dead) continue; const d = t.point('nape').distanceTo(p.pos); if (d < this.swing.near) {
       const s = this.swing, came = p.pos.clone().addScaledVector(p.vel, -0.35), to = t.point('nape').sub(p.pos), k = to.dot(p.vel) / Math.max(1, p.vel.lengthSq()); // the side you came from, not the side you end up on
       if (s.t !== t) s.gap = to.clone().addScaledVector(p.vel, -k).length();
@@ -126,6 +134,14 @@ export class Game {
       s.near = d; s.t = t; s.front = Math.max(t.in(came).z, t.in(p.pos).z) < t.local.nape.z - 0.6 && p.vel.dot(t.forward) <= 0.4 * p.speed || Game.faceOn(t, p.vel);
     } }
     const c = reached.filter((x) => x.t.contact <= 0).sort((a, b) => this.closer(a.t)(a, b))[0]; if (c) { const w = this.passes.find((x) => x.t === c.t && x.part === c.part); this.land(c.t, c.part, w && this.time - w.at <= SLASH.late + 0.011 + frames / 60 ? Math.max(speed, w.speed) : speed); }
+  }
+  // Could this part be cut from where you are now?
+  cuttable(t, part) { return part !== 'nape' || t.in(this.player.pos).z > t.local.nape.z - 0.55 && !Game.faceOn(t, this.player.vel); }
+  // The swing is over, or something knocked you out of it. A hit that was on its way still counts, and so does letting go on a red ring when the giant then moved a little out of the way.
+  finishSwing() {
+    const s = this.swing; if (!s) return;
+    if (s.landing) { if (!s.landed) { s.landed = true; if (!s.landing[0].dead) this.cut(...s.landing); } return; }
+    const a = s.sure; if (a && !s.hit && !a.titan.dead && a.titan.contact <= 0 && a.near <= REACH.sure) this.cut(a.titan, a.part, a.speed, REACH.nape);
   }
   // A hit is settled at once, then breaks when the blades reach it, so the axes come first and the ice after.
   land(t, part, speed, off = null) {
