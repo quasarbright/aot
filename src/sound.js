@@ -1,9 +1,9 @@
 import { V } from './math.js';
 // Sounds are made here from noise and simple tones, except the hooks, the ice and the growls, which layer short real recordings
 // (audio/CREDITS.md). If those don't load, the made parts still play.
-const CLIPS = ['air', 'blast', 'snap', 'thump', 'line', 'drag', 'clank', 'clonk', 'latch', 'icebite', 'icecrack', 'icesnap', 'icesmash', 'icesmash2', 'icefall', 'icecrunch', 'icedeep', 'bear', 'beast', 'camel', 'bull'];
+const CLIPS = ['air', 'blast', 'snap', 'thump', 'line', 'drag', 'clank', 'clonk', 'latch', 'icebite', 'icecrack', 'icesnap', 'icesmash', 'icesmash2', 'icefall', 'icecrunch', 'icedeep', 'bear', 'beast', 'camel'];
 // Which ice cut and which giant's voice play. The sound board has all of them.
-const ICE = 'mix', VOICE = 'bear';
+const ICE = 'mix', VOICE = 'beast';
 // Only a giant that was sliced in two lands with a crash. A melted one sinks and a shattered one is already in pieces.
 export const quietFall = (e) => !!(e.heavy && e.titan.dead && e.titan.rank && e.titan.rank !== 'iced');
 const clampv = (x) => Math.max(0, Math.min(1, x));
@@ -57,26 +57,27 @@ export class Sound {
     const c = (name, o) => this.clip(name, { ...o, into }), big = size !== 'cut', k = 0.8 + 0.35 * fast, axe = kind !== 'crush', crush = kind !== 'axe', both = kind === 'mix' ? 0.75 : 1;
     this.puff({ from: 6800 * r, to: 2400, time: 0.085, gain: 1.5 * k, q: 0.9, attack: 0.012 });
     if (size === 'melted') { // wet and soft: a bite, a hiss and a drip away
-      if (axe) c('icebite', { gain: 0.95 * k, rate: 0.95 * r, at: 0.02 }); if (crush) c('icecrunch', { gain: 0.8 * k, rate: 0.8 * r, at: 0.02, time: 0.5 });
-      c('icecrack', { gain: 0.5, rate: 0.8 * r, at: 0.05 }); this.puff({ from: 5200, to: 1400, time: 1.1, gain: 0.55, q: 0.5, at: 0.04, attack: 0.05 }); this.puff({ from: 500, to: 180, time: 0.9, gain: 0.7, q: 0.8, at: 0.3, attack: 0.25 }); return;
+      if (axe) c('icebite', { gain: 0.8 * k * both, rate: 0.8 * r, at: 0.02, low: 4500 }); if (crush) c('icecrunch', { gain: 0.8 * k * both, rate: 0.7 * r, at: 0.02, time: 0.5, low: 4500 });
+      c('icecrack', { gain: 1.2, rate: 0.75 * r, at: 0.02 }); this.puff({ from: 3000, to: 700, time: 1, gain: 0.32, q: 0.5, at: 0.1, attack: 0.12 }); this.puff({ from: 500, to: 180, time: 0.9, gain: 0.7, q: 0.8, at: 0.3, attack: 0.25 }); return;
     }
     if (axe) { c('icebite', { gain: 1.5 * k * both, rate: (big ? 0.92 : 1.12) * r, at: 0.015 }); c('icesnap', { gain: 1.1 * both, rate: 0.9 * r, at: 0.03 }); if (big) c('icecrack', { gain: 1.1, rate: 0.72 * r, at: 0.09 }); }
     if (crush) { c('icesmash2', { gain: 1.15 * k * both * (big ? 1 : 0.62), rate: (big ? 0.85 : 1.25) * r, at: 0.02, time: big ? 9 : 0.5 }); c('icecrunch', { gain: 0.8 * both, rate: 0.9 * r, at: 0.06, time: big ? 0.9 : 0.35 }); }
-    if (size === 'iced') { c('icedeep', { gain: 0.5, rate: 1.1 * r, at: 0.1 }); c('icefall', { gain: 0.55, rate: r, at: 0.35, time: 1.2 }); }
+    if (size === 'iced') { c('icecrack', { gain: 1.5, rate: 0.95 * r, at: 0.03, low: 5000 }); c('icesmash2', { gain: 0.9, rate: 1.1 * r, at: 0.04, time: 0.8, high: 300 }); c('icedeep', { gain: 0.4, rate: 1.1 * r, at: 0.1 }); c('icefall', { gain: 0.55, rate: r, at: 0.35, time: 1.2 }); }
     if (size === 'shattered') { // the cracks race for a fifth of a second, then the whole body goes
       const at = 0.22; c('icesnap', { gain: 0.9, rate: 1.2, at: 0.1 }); c('icesnap', { gain: 0.9, rate: 1.35, at: 0.15 }); c('icesnap', { gain: 1, rate: 1.5, at: 0.19 });
-      c('icesmash', { gain: 1.9, rate: 0.72 * r, at }); c('icesmash2', { gain: 1.2, rate: 0.55 * r, at: at + 0.03 }); c('icedeep', { gain: 1.5, rate: 0.85, at }); this.tone({ from: 95, to: 32, time: 0.8, gain: 1.6, at }); c('icefall', { gain: 1, rate: 0.9 * r, at: at + 0.3 }); c('icefall', { gain: 0.6, rate: 1.3 * r, at: at + 0.75 }); c('icecrunch', { gain: 0.6, rate: 0.7, at: at + 1.1 });
+      c('icesmash', { gain: 1.9, rate: 0.72 * r, at }); c('icesmash', { gain: 1.6, rate: 1.25 * r, at, high: 400 }); c('icecrack', { gain: 1.8, rate: 0.7 * r, at, high: 300 }); c('icesmash2', { gain: 1.2, rate: 0.55 * r, at: at + 0.03 }); c('icedeep', { gain: 1, rate: 0.95, at }); this.tone({ from: 110, to: 38, time: 0.7, gain: 0.7, at }); c('icefall', { gain: 1, rate: 0.9 * r, at: at + 0.3 }); c('icefall', { gain: 0.6, rate: 1.3 * r, at: at + 0.75 }); c('icecrunch', { gain: 0.6, rate: 0.7, at: at + 1.1 });
     }
   }
   // A hurt giant: 'eyes' is long and pained, 'evade' a short bark, 'knee' a groan that sinks as it drops.
   growl(kind, hurt, r, titan, point, player) {
     const c = this.ctx, now = c.currentTime; this.voices = this.voices.filter((v) => v.until > now); for (const v of this.voices) if (v.titan === titan) this.hushVoice(v); if (this.voices.filter((v) => v.titan !== titan).length > 1) return;
-    const quiet = this.voices.some((v) => v.titan !== titan) ? 0.5 : 1, g = this.place(point, player, 0.72 * quiet, 120), at = 0.07, [time, pitch, sink] = { eyes: [1.5, 1, 0.9], evade: [0.62, 1.16, 0.85], knee: [1.25, 0.9, 0.72] }[hurt];
-    const say = (name, o) => this.clip(name, { attack: 0.05, low: 3200, ...o, rate: o.rate * pitch * r, bend: sink, time, at: at + (o.at || 0), into: g });
-    if (kind === 'bear') { say('bear', { gain: 1.9, rate: 0.86, from: hurt === 'evade' ? 0.75 : 0.3 }); say('camel', { gain: 0.75, rate: 0.8, from: 0.2 }); }
-    else if (kind === 'beast') { say('beast', { gain: 1.4, rate: 1.25, from: 0.12 }); say('bear', { gain: 1.4, rate: 0.82, from: 0.75 }); }
-    else { say('bull', { gain: 1, rate: 0.5, from: hurt === 'evade' ? 0.6 : 0.35, low: 2200 }); say('camel', { gain: 1, rate: 0.88, from: 0.4 }); }
-    this.clip('icecrack', { gain: 0.3, rate: 0.5, at: at + 0.15, into: g }); this.voices.push({ titan, g, until: now + at + time });
+    const quiet = this.voices.some((v) => v.titan !== titan) ? 0.5 : 1, g = this.place(point, player, 0.62 * quiet, 120), at = 0.07, [time, pitch, sink] = { eyes: [1.5, 1, 0.9], evade: [0.62, 1.16, 0.85], knee: [1.25, 0.9, 0.72] }[hurt];
+    // A fast uneven flutter in the loudness, which is what makes a voice growl.
+    const out = c.createGain(), flutter = c.createGain(); out.gain.value = 0.7; flutter.gain.value = 0.3; out.connect(g); for (const f of [27 * r, 43 * r]) { const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.connect(flutter); o.start(now); o.stop(now + 2); } flutter.connect(out.gain);
+    const say = (name, o) => this.clip(name, { attack: 0.05, low: 3200, ...o, rate: o.rate * pitch * r, bend: sink, time, at: at + (o.at || 0), into: out });
+    if (kind === 'bear') { say('bear', { gain: 3, rate: 0.57, from: hurt === 'evade' ? 0.75 : 0.3 }); say('camel', { gain: 1, rate: 0.55, from: 0.2 }); say('beast', { gain: 0.9, rate: 0.8, from: 0.12 }); }
+    else { say('beast', { gain: 1.8, rate: 0.86, from: 0.12 }); say('bear', { gain: 1.5, rate: 0.6, from: 0.75 }); }
+    this.clip('icecrack', { gain: 0.3, rate: 0.5, at: at + 0.15, into: out }); this.voices.push({ titan, g, until: now + at + time });
   }
   hushVoice(v) { v.g.gain.cancelScheduledValues(this.ctx.currentTime); v.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.015); v.until = 0; }
   // Struck metal: a few tones that don't agree with each other, dying fast.
@@ -122,7 +123,7 @@ export class Sound {
 
 // One entry per sound, for the sound board: what it is and the event that plays it.
 const at = (x = 0, z = -8) => ({ pos: V(x, 0, z), forward: V(0, 0, -1) }), here = () => V(0, 0, -6);
-const hurt = { titan: at(), point: here() }, ice = [['Axe', 'axe'], ['Crush', 'crush'], ['Mix', 'mix']], voices = [['Bear', 'bear'], ['Beast', 'beast'], ['Bull', 'bull']], kill = (rank, k) => ({ type: 'kill', rank, speed: { melted: 22, iced: 36, shattered: 48 }[rank], ice: k, ...hurt });
+const hurt = { titan: at(), point: here() }, ice = [['Axe', 'axe'], ['Crush', 'crush'], ['Mix', 'mix']], voices = [['Bear', 'bear'], ['Beast', 'beast']], kill = (rank, k) => ({ type: 'kill', rank, speed: { melted: 22, iced: 36, shattered: 48 }[rank], ice: k, ...hurt });
 // The ones waiting on a pick.
 export const PICK = [
   ...ice.map(([n, k], i) => [`Ice ${i + 1}: ${n}`, [['Melted', kill('melted', k)], ['Sliced and Iced', kill('iced', k)], ['Shattered', kill('shattered', k)], ['Small Cut', { type: 'eyes', ice: k, voice: null, ...hurt }]]]),

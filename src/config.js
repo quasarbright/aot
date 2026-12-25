@@ -49,7 +49,7 @@ export const SLASH = {
 };
 
 // How good a kill was: speed, a clean line, clean timing, and whether the titan knew about you.
-export const RANK = { speed: [17, 50], share: { speed: 0.4, line: 0.25, timing: 0.2, danger: 0.15 }, iced: 0.45, shattered: 0.8, hold: { melted: 0.04, iced: 0.07, shattered: 0.12, cut: 0.025 } };
+export const RANK = { speed: [17, 50], share: { speed: 0.4, line: 0.25, timing: 0.2, danger: 0.15 }, iced: 0.5, shattered: 0.8, hold: { melted: 0.04, iced: 0.07, shattered: 0.12, cut: 0.025 } };
 
 export const CAMERA = {
   fov: 60, fovExtra: 10, near: 3, far: 8, trail: 0.58, offsetX: 0.55, offsetY: 0.4, pitchMax: 80,
@@ -69,4 +69,11 @@ export const TITAN = {
   clutch: 1.2, flail: 7, // after an eye cut: holding its face, then swinging blind
 };
 
-export const SPAWN = { max: 6, maxWait: 80, minWait: 10, killsToMin: 15 };
+// Giants come faster the longer you last. Each list is [seconds into the run, value], straight lines between.
+export const SPAWN = {
+  start: 3, apart: 60, // how many are in town when you begin, and the room between them
+  wait: [[0, 18], [360, 7], [720, 4]], alive: [[0, 4], [360, 8], [600, 10]],
+  few: [[0, 1], [120, 2], [300, 3]], soon: 4, // with fewer than this many left to fight, the next is never further off than `soon`
+  rest: { from: 90, every: 90, time: 20 }, // breathers, when nobody arrives
+  clear: 60, inView: 0.5, far: 100, // never closer than `clear` or in plain view; if every way in is in view, one past `far`
+};

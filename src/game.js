@@ -13,6 +13,13 @@ export function gradeKill({ speed, off, early = 0, late = 0, danger = 0 }) {
   return { score, rank: score >= RANK.shattered && !late ? 'shattered' : score >= RANK.iced ? 'iced' : 'melted' };
 }
 
+// How fast giants arrive this far into a run.
+export function arrivals(time) {
+  const along = (list) => { const i = list.findIndex(([t]) => t > time); if (i < 1) return list[i < 0 ? list.length - 1 : 0][1]; const [a, x] = list[i - 1], [b, y] = list[i]; return x + (y - x) * (time - a) / (b - a); };
+  const few = SPAWN.few.filter(([t]) => t <= time).pop()[1], { from, every, time: long } = SPAWN.rest;
+  return { wait: along(SPAWN.wait), alive: Math.floor(along(SPAWN.alive)), few, breather: time >= from && (time - from) % every < long };
+}
+
 export class Game {
   constructor(city, { seed = Date.now(), titans = true } = {}) {
     this.city = city; this.world = city.world; this.seed = seed; this.spawning = titans;
@@ -24,13 +31,13 @@ export class Game {
     this.player.reset(this.city.playerSpawn, 0); this.player.events.length = 0;
     this.titans = []; this.world.titans = this.titans; this.events = [];
     this.time = 0; this.kills = 0; this.score = 0; this.streak = 0; this.streakLeft = 0; this.bestStreak = 0; this.over = null;
-    this.spawned = 0; this.spawnIn = 0; this.lastSpawn = -1; this.lastEscape = -Infinity; this.escapes = 0; this.grabTime = 0; this.eatAt = TITAN.eatTime; this.playerContact = 0; this.swing = null; this.passes = []; this.lastSpeed = 0;
+    this.spawned = 0; this.look = null; this.spawnIn = 0; this.lastSpawn = -1; this.lastEscape = -Infinity; this.escapes = 0; this.grabTime = 0; this.eatAt = TITAN.eatTime; this.playerContact = 0; this.swing = null; this.passes = []; this.lastSpeed = 0;
   }
   emit(type, data = {}) { this.events.push({ type, ...data }); }
 
   tick(input) {
     const p = this.player;
-    this.time += TICK;
+    this.time += TICK; if (input.look) this.look = input.look;
     if (!this.over) p.tick(input);
     for (const t of this.titans) t.tick(this.over ? null : p, this.titans);
     this.titans = this.world.titans = this.titans.filter((t) => !t.gone);
@@ -44,20 +51,28 @@ export class Game {
 
   // --- arrivals --------------------------------------------------------------------------------
   spawn() {
-    const alive = this.titans.filter((t) => !t.dead).length;
-    for (const t of this.titans) t.lure = this.player.pos;
-    if (alive >= SPAWN.max || (this.spawnIn -= TICK) > 0) return;
-    if (!this.spawned) { // the first one is already in town with its back to you, so a run starts quickly
-      const p = this.player.pos, near = this.city.nodes.filter((n) => { const d = Math.hypot(n.x - p.x, n.z - p.z); return d > 120 && d < 190; }), n = near[Math.floor(this.rand() * near.length)];
-      if (n) { this.addTitan(V(n.x, 0, n.z), Math.atan2(p.x - n.x, p.z - n.z)); this.spawned++; this.spawnIn = 25; return; }
+    const p = this.player.pos, alive = this.titans.filter((t) => !t.dead).length, now = arrivals(this.time), d = (n) => Math.hypot(n.x - p.x, n.z - p.z);
+    const add = (n) => { this.addTitan(V(n.x, 0, n.z), Math.atan2(p.x - n.x, p.z - n.z)); this.lastSpawn = this.city.titanSpawns.indexOf(n); this.spawned++; this.spawnIn = now.wait; };
+    for (const t of this.titans) t.lure = p;
+    if (!this.spawned) { // the first few are already in town with their backs to you, so a run starts quickly
+      for (let i = 0; i < SPAWN.start; i++) { const near = this.city.nodes.filter((n) => d(n) > 120 + 40 * i && d(n) < 190 + 40 * i && !this.crowded(n, SPAWN.apart)); if (near.length) add(near[Math.floor(this.rand() * near.length)]); }
+      if (this.spawned) return;
     }
-    const spots = this.city.titanSpawns.map((pos, i) => ({ pos, i, d: pos.distanceTo(this.player.pos) })).filter((s) => s.i !== this.lastSpawn && !this.titans.some((t) => t.pos.distanceTo(s.pos) < 9));
-    if (!spots.length) { this.spawnIn = 1; return; }
-    const spot = spots.reduce((a, s) => (s.d > a.d ? s : a));
-    this.addTitan(spot.pos, Math.PI); this.lastSpawn = spot.i;
-    const decay = Math.min(SPAWN.maxWait - SPAWN.minWait, this.spawned * 70 / SPAWN.killsToMin);
-    this.spawned++;
-    this.spawnIn = SPAWN.minWait + (SPAWN.maxWait - decay - SPAWN.minWait) * ratio(alive + 1, 0, SPAWN.max);
+    if (alive < now.few) this.spawnIn = Math.min(this.spawnIn, SPAWN.soon);
+    if (alive >= now.alive || (this.spawnIn -= TICK) > 0 || now.breather) return;
+    // The furthest gate you aren't watching. With every gate in sight, a street corner you can't see, then any gate far enough off.
+    const open = (list) => list.filter((n) => !this.crowded(n, 9)), hidden = (list) => open(list).filter((n) => !this.sees(n)), furthest = (list) => list.reduce((a, n) => (!a || d(n) > d(a) ? n : a), null);
+    const gates = this.city.titanSpawns, corners = () => { const list = hidden(this.city.nodes); return list[Math.floor(this.rand() * list.length)]; };
+    const spot = furthest(hidden(gates.filter((_, i) => i !== this.lastSpawn))) || corners() || furthest(open(gates).filter((n) => d(n) > SPAWN.far));
+    if (spot) add(spot); else this.spawnIn = 0.5;
+  }
+  crowded(n, room) { return this.titans.some((t) => Math.hypot(t.pos.x - n.x, t.pos.z - n.z) < room); }
+  // Too close, or in front of you with nothing in the way of its head or chest.
+  sees(n) {
+    const eye = this.player.pos, to = V(n.x, 7, n.z).sub(eye), d = to.length();
+    if (d < SPAWN.clear) return true;
+    if (!this.look || to.normalize().dot(this.look) < SPAWN.inView) return false;
+    return [7, 14].some((y) => { const ray = V(n.x, y, n.z).sub(eye), l = ray.length(), hit = this.world.raycast(eye, ray.normalize(), l); return !hit || hit.titan; });
   }
   addTitan(pos, yaw = 0) { const t = new Titan(this.city, pos, yaw, this.rand); this.titans.push(t); this.emit('spawn', { titan: t }); return t; }
 
