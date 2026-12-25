@@ -23,7 +23,7 @@ export const human = (art, name) => { const j = art.joints, skull = j.neck.clone
   const [a, b, c] = ['shoulder', 'elbow', 'wrist'].map((n) => inner(art, j[n + s])), up = b.clone().sub(a).normalize(), fore = c.clone().sub(b).normalize(), fist = c.clone().addScaledVector(fore, 0.05), say = `${name}, ${s} arm: ` + [a, b, c].map((v) => v.toArray().map((n) => n.toFixed(2)).join(' ')).join(' | ');
   assert.ok(fist.distanceTo(S) > 0.22, `${say}: the hand is ${fist.distanceTo(S).toFixed(2)} from the middle of the head`);
   if (b.y > a.y + 0.03) assert.ok(b.z < a.z + 0.17 - 0.5 * (b.y - a.y), `${say}: a raised elbow is behind the shoulder`);
-  if (c.y > a.y + 0.22 && Math.abs(c.x) < 0.34 && c.z > -0.1) assert.ok(b.z < a.z + 0.02 && up.x * k < 0.62, `${say}: the hand is over the head with the elbow out to the side`);
+  if (c.y > a.y + 0.22 && Math.abs(c.x) < 0.34 && c.z > -0.1) assert.ok(b.z < a.z + 0.02 && up.x * k < 0.86, `${say}: the hand is over the head with the elbow straight out to the side`);
   const { turn, bend } = shoulderTurn(k, up, fore); if (bend > 0.35) assert.ok(turn < 1.75 && turn > -1.95, `${say}: the upper arm is turned ${(turn * 57.3).toFixed(0)} degrees`);
   const haft = V(0, 0, -1).applyQuaternion(art.blades[k < 0 ? 0 : 1].quaternion), wrist = art.ropes[k < 0 ? 0 : 1].stow ? 0 : j['wrist' + s].clone().sub(j['elbow' + s]).angleTo(haft); assert.ok(wrist < 1.76, `${say}: the wrist is bent ${(wrist * 57.3).toFixed(0)} degrees`);
   const un = (v) => v.applyAxisAngle(V(0, 1, 0), -art.pose.twist * art.pose.hips), t = un(j['knee' + s].clone().sub(j['hip' + s])).normalize(), shin = un(j['ankle' + s].clone().sub(j['knee' + s])).normalize();
