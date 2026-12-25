@@ -12,7 +12,11 @@ export const SHOT = {
   eye: [-0.2, 3.1, 11.2], to: [0, 3.35, 0], fov: 46,
   axes: [[-2.45, 1.85, 2.6, -0.6, 0.5, 0.25], [2.6, 1.85, 2.2, -0.55, -0.7, -0.2]], grow: 2.5, // where they stick in the snow, how they lean, and how much bigger than life
   hook: [1.75, 0.72, 4.1, 0.3, 1.15, 0], hookSize: 1.8,
-  drift: [[-1.5, 0.75, 1.5, 0.85, 0.3], [0.1, 0.8, 1.7, 0.6, 0.9], [1.6, 0.7, 1.4, 1.05, 0.1]], // snow against its foot: right, toward you, how wide, how high, turned
+  drift: [0.5, 1.7], // the snow against the stone's foot: how high, and how far it runs toward you
+  tall: { // a tall window sees less snow, so there it banks up higher and the hook lies on it, close in, with its rope in a loose coil
+    drift: [0.95, 3.6], hook: [1.05, 0.42, 2.0, 0.42, 1.0, 0], hookSize: 1.25, // this hook's height is above the snow
+    rope: [[0.35, 1.95], [-0.1, 2.35], [-0.75, 2.45], [-1.3, 2.1], [-1.15, 1.6], [-0.5, 1.45], [0.0, 1.75], [-0.25, 2.2], [-0.85, 2.25], [-1.1, 1.9], [-0.8, 1.6], [-0.35, 1.7]],
+  },
   rope: [[0.75, 3.55], [0.2, 3.7], [-0.35, 4.1], [0.1, 4.5], [0.75, 4.25], [0.5, 3.75], [-0.3, 3.5], [-1.2, 3.8], [-1.9, 4.4], [-2.8, 4.35], [-2.7, 3.7], [-1.8, 3.6], [-1.5, 4.1], [-2.2, 4.65], [-3.3, 4.6], [-4.2, 4.1], [-4.6, 3.4], [-3.9, 2.8], [-3.2, 2.6], [-2.6, 2.1]], // from the hook to the foot of an axe
 };
 const NIGHT = { sun: 0xa9c4ff, power: 1.6, fill: 0.75, sky: 0x5b6f9c, fog: [25, 260] }, SIZE = [3.4, 7.6], DOT = 260, PAINT = '#ffa06a', SNOW = 0.5, TALL = 1.05, WORDS = [1.85, 5.6]; // WORDS: how high on the stone the tally starts and ends
@@ -37,6 +41,9 @@ function paint(rows, lit) {
 }
 const texture = (cv) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 
+// How high the drift is at a place: lumpy, highest against the stone, running out under the snow all round.
+const bank = (x, z, [high, far]) => { const near = Math.max(0, 1 - Math.max(0, z - 0.5) / far), side = Math.max(0, 1 - (x / 4.2) ** 2); return SNOW - 0.08 + high * near * side * (0.82 + 0.18 * Math.sin(x * 2.1 + 0.6) + 0.1 * Math.sin(x * 3.7 + z * 2.3)); };
+
 export class EndScene {
   constructor(city) { this.stones = city.extras.filter((c) => c.kind === 'stone'); this.city = city; }
   at([u, y, v]) { const c = this.stones[SHOT.stone], s = SHOT.side; return V(c.x, y, c.z).addScaledVector(c.ax, u * s).addScaledVector(c.az, v * s); }
@@ -50,13 +57,16 @@ export class EndScene {
     const things = new THREE.Group(), lit = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x3a2114 }); things.position.copy(this.at([0, 0, 0])); things.rotation.y = turn; scene.add(things);
     const put = (m, [x, y, z, a, b, c], size) => { m.castShadow = true; m.position.set(x, y, z); m.quaternion.setFromEuler(new THREE.Euler(a, b, c, 'YXZ')); m.scale.setScalar(size); things.add(m); return m; };
     s.axes.forEach((a, i) => put(new THREE.Mesh(view.player.blades[i].geometry, lit), a, s.grow));
-    const gear = this.gear = new THREE.Group(); things.add(gear); const hook = put(new THREE.Mesh(stowed().geometry, lit), s.hook, s.hookSize); hook.updateMatrix(); gear.add(hook);
-    const ring = V(0, 0, -0.41).applyMatrix4(hook.matrix), line = new THREE.CatmullRomCurve3([ring, ...s.rope.map(([x, z], i) => V(x, SNOW + (i % 3 === 1 ? 0.05 : 0), z))]), cord = new THREE.MeshLambertMaterial({ color: 0xc8322b, emissive: 0x4a0f0c, flatShading: true });
-    const rope = new THREE.Mesh(new THREE.TubeGeometry(line, 260, 0.034, 5), cord); rope.castShadow = true; gear.add(rope);
-    const snow = new THREE.MeshLambertMaterial({ color: 0xf1f5ff, flatShading: true }), heaps = s.drift.map(([x, z, r, h, a]) => { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 6), snow); m.position.set(x, SNOW - 0.12 + h / 2, z); m.rotation.y = a; m.scale.z = 0.6; m.receiveShadow = true; things.add(m); return m; });
+    const cord = new THREE.MeshLambertMaterial({ color: 0xc8322b, emissive: 0x4a0f0c, flatShading: true }), snow = new THREE.MeshLambertMaterial({ color: 0xf1f5ff, flatShading: true }), shapes = [];
+    this.sets = [s, s.tall].map((t, tall) => {
+      const set = new THREE.Group(), top = (x, z) => bank(x, z, t.drift), hook = put(new THREE.Mesh(stowed().geometry, lit), t.hook, t.hookSize); if (tall) hook.position.y += top(t.hook[0], t.hook[2]); hook.updateMatrix();
+      const ring = V(0, 0, -0.41).applyMatrix4(hook.matrix), line = new THREE.CatmullRomCurve3([ring, ...t.rope.map(([x, z], i) => V(x, Math.max(SNOW, top(x, z)) + (tall ? 0.03 + i * 0.006 : i % 3 === 1 ? 0.05 : 0), z))]);
+      const rope = new THREE.Mesh(new THREE.TubeGeometry(line, 260, 0.034, 5), cord), g = new THREE.PlaneGeometry(9, 5, 14, 9).rotateX(-Math.PI / 2).translate(0, 0, 2.5), p = g.attributes.position; rope.castShadow = true;
+      for (let i = 0; i < p.count; i++) p.setY(i, top(p.getX(i), p.getZ(i))); const heap = new THREE.Mesh(g, snow); heap.receiveShadow = true; set.add(hook, rope, heap); shapes.push(rope.geometry, g); things.add(set); return set;
+    });
     const tally = texture(paint(rows)), glow = texture(paint(rows, true)), face = new THREE.MeshLambertMaterial({ map: tally, emissive: 0xffffff, emissiveMap: glow, emissiveIntensity: 0.85, transparent: true }), slab = new THREE.Mesh(new THREE.PlaneGeometry(...SIZE), face);
     slab.position.set(0, SIZE[1] / 2, c.d / 2 * (1 - SIZE[1] / 2 * 0.03) + 0.06); slab.rotation.x = -0.0195; slab.receiveShadow = true; things.add(slab);
-    this.undo = () => { sun.color.copy(was.sun); sun.intensity = was.power; fill.intensity = was.fill; for (const m of sky) m.color.set(0xffffff); fog.color.copy(was.fog); fog.near = was.near; fog.far = was.far; scene.remove(things); for (const m of [lit, cord, face, tally, glow, rope.geometry, slab.geometry, snow, ...heaps.map((m) => m.geometry)]) m.dispose(); view.camera.clearViewOffset(); view.reset(); };
+    this.undo = () => { sun.color.copy(was.sun); sun.intensity = was.power; fill.intensity = was.fill; for (const m of sky) m.color.set(0xffffff); fog.color.copy(was.fog); fog.near = was.near; fog.far = was.far; scene.remove(things); for (const m of [lit, cord, face, tally, glow, slab.geometry, snow, ...shapes]) m.dispose(); view.camera.clearViewOffset(); view.reset(); };
   }
   leave() { if (this.undo) this.undo(); this.undo = null; }
   frame(view, dt, calm = false) { if (!calm) this.time += Math.min(dt, 0.1); view.update(this.game, this, 1, dt); }
@@ -66,10 +76,10 @@ export class EndScene {
   apply(c) {
     const a = c.aspect, k = 1 - Math.exp(-this.time * 0.12), to = this.at(SHOT.to); let x = 0.5 + Math.min(0.2, a * 0.13), y = 0.47;
     c.position.copy(this.position).addScaledVector(this.look, k * 0.35); c.fov = SHOT.fov;
-    if (this.gear) this.gear.position.set(a < TALL ? -0.45 : 0, 0, a < TALL ? -2.1 : 0); // a tall window sees less snow, so the hook lies closer
+    if (this.sets) this.sets.forEach((set, i) => { set.visible = !!i === a < TALL; });
     if (a < TALL || innerHeight < 420) { // a tall window: step in until the tally fills the gap between the words and the buttons. A phone on its side: until it fills the height
-      const flat = a >= TALL, top = flat ? 0.02 : document.getElementById('overTip').getBoundingClientRect().bottom / innerHeight, foot = flat ? 1 : document.getElementById('again').getBoundingClientRect().top / innerHeight, room = Math.max(0.2, foot - top - 0.03), eye = 9;
-      to.copy(this.at([0, (WORDS[0] + WORDS[1]) / 2, 0.65])); c.position.copy(this.at([0, 2.9, 0.65 + eye - k * 0.2])); c.fov = 2 * Math.atan(Math.min((WORDS[1] - WORDS[0]) / room, 14) / 2 / eye) * 180 / Math.PI; x = flat ? 0.72 : 0.5; y = (top + foot) / 2;
+      const flat = a >= TALL, low = flat ? WORDS[0] : 0.55, top = flat ? 0.02 : document.getElementById('overTip').getBoundingClientRect().bottom / innerHeight, foot = flat ? 1 : document.getElementById('again').getBoundingClientRect().top / innerHeight, room = Math.max(0.2, foot - top - 0.03), eye = 9;
+      to.copy(this.at([0, (low + WORDS[1]) / 2, 0.65])); c.position.copy(this.at([0, 2.9, 0.65 + eye - k * 0.2])); c.fov = 2 * Math.atan(Math.min((WORDS[1] - low) / room, 14) / 2 / eye) * 180 / Math.PI; x = flat ? 0.72 : 0.5; y = (top + foot) / 2;
     }
     c.lookAt(to); c.setViewOffset(a, 1, (0.5 - x) * a, 0.5 - y, a, 1); c.updateMatrixWorld(); // the middle of the stone goes to x, y in the window
   }
