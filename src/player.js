@@ -421,7 +421,10 @@ export class Player {
     const at = this.pointAt(spot), climb = this.grounded ? 0 : ratio(this.speed, ...SLASH.tiltSpeed);
     // How steeply you fly decides the tilt. The slower you go, the more the target's height does.
     const steep = lerp(spot ? at.rise : 0, Math.atan2(this.vel.y, this.speedXZ), climb), tilt = Math.sign(steep) * Math.PI / 2 * ratio(Math.abs(steep), ...SLASH.tilt.map(THREE.MathUtils.degToRad));
-    if (this.sliding) { const beside = spot ? angle(this.landDir, dir(flat(spot.clone().sub(this.pos)))) : 0, turn = this.crossing ? 6 : -6; this.crossing = !(beside > SLASH.slideSide + turn && beside < 180); return { side: this.slashSide, tilt: this.crossing ? 0 : tilt * (tilt > 0 ? 0.1 : 0.3), /* an upward slant would start in the snow */ pitch: at.pitch, yaw: at.yaw, cross: +this.crossing }; }
+    if (this.sliding) { // decided by where it will be as you pass it, so the wind-up settles early. An upward slant would start in the snow
+      const aim = hand || (t && t.point), off = aim ? Math.abs(aim.clone().sub(this.pos).dot(rightOf(this.landDir))) : 0; this.crossing = off < SLASH.slideSide + (this.crossing ? 0.2 : 0);
+      return { side: this.slashSide, tilt: this.crossing ? 0 : clamp(tilt * 0.3 - 0.15, -0.47, 0), pitch: at.pitch, yaw: at.yaw, cross: +this.crossing };
+    }
     return { side: this.slashSide, tilt: this.grounded ? tilt * 0.4 : tilt, pitch: at.pitch, yaw: at.yaw, cross: 0 };
   }
   // Turned toward a spot, or left as you are with none. Always out ahead of the camera, never back toward it.
@@ -432,7 +435,7 @@ export class Player {
     const most = SLASH.yaw, turn = away <= most ? away : most * (180 - away) / (180 - most), rise = to.length() < 0.3 ? 0 : Math.atan2(to.y, Math.max(out, 0.8)); // something behind you doesn't swing you round and back
     return { yaw: yawOf(turn < 0.1 ? l : rotateTowards(l.clone(), f, deg(turn))), pitch: clamp(rise, -deg(SLASH.pitch), deg(SLASH.pitch)), rise };
   }
-  easeSlice(want, k) { const s = this.slice; s.side = want.side; for (const n of ['tilt', 'pitch', 'cross']) s[n] += (want[n] - s[n]) * k; s.yaw += Math.atan2(Math.sin(want.yaw - s.yaw), Math.cos(want.yaw - s.yaw)) * k; }
+  easeSlice(want, k) { const s = this.slice; s.side = want.side; for (const n of ['tilt', 'pitch']) s[n] += (want[n] - s[n]) * k; s.cross += ((want.cross || 0) - s.cross) * (k < 1 ? k * 0.5 : 1); s.yaw += Math.atan2(Math.sin(want.yaw - s.yaw), Math.cos(want.yaw - s.yaw)) * k; }
   // Bends a swing that's already going toward what it really hit.
   aimSlice(point) { if (this.attacking && point) this.sliceGoal = { ...this.slice, ...this.pointAt(point) }; }
   // On your knees only the upper body can swing far round, so the legs keep sliding the way you go.

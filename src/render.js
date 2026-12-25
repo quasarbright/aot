@@ -162,7 +162,7 @@ export class View {
     if (!dead) this.scuff(p, dt);
     this.tread(game, p, dead);
     const spot = this.player.group.position, carry = spot.clone().sub(this.spot || spot); this.spot = spot.clone(); if (carry.length() > 5) carry.set(0, 0, 0);
-    this.trails.forEach((t, i) => { const on = !dead && (this.player.cutting || p.evade || p.spin); const hand = this.player.hands[i], tip = this.player.tips[i], big = p.heavy && this.player.cutting ? 1.75 : 1; t.life = big > 1 ? 0.21 : 0.15; t.mesh.material.color.setHex(big > 1 ? [0xffa040, 0xffe08a][i] : [0xff7a1f, 0xffb52e][i]); // a charged cut sweeps a bigger, brighter crescent
+    this.trails.forEach((t, i) => { const on = !dead && (this.player.cutting && !(p.attacking && p.slash > 0.2) || p.evade || p.spin); const hand = this.player.hands[i], tip = this.player.tips[i], big = p.heavy && this.player.cutting ? 1.75 : 1; t.life = big > 1 ? 0.21 : 0.15; t.mesh.material.color.setHex(big > 1 ? [0xff8a2a, 0xffc233][i] : [0xff7a1f, 0xffb52e][i]); // a charged cut sweeps a bigger, brighter crescent
       t.update(dt, on ? hand.clone().lerp(tip, 0.25) : null, hand.clone().lerp(tip, big), carry); });
     this.cables.forEach((c, i) => this.cable(c, p.hooks[i], this.player.reelPoint[i], p, dead, dt, p.hooks[1 - i], i ? 1 : -1)); this.player.stowed.forEach((s, i) => { s.visible = p.hooks[i].state === 'idle'; });
     chase.apply(this.camera); if (!chase.free) this.stage(game, chase, dt); this.floor(game, chase, dt); /* the gym's own camera stays where you put it */ this.camera.position.y = Math.max(this.camera.position.y, DEEP + 0.3); // never under the snow

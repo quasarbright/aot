@@ -240,7 +240,7 @@ const DOWN = both([[0.3, 0.7, 0.17], [0.4, 0.76, -0.26], [0.2, 0.42, -0.62], [-0
 // Up: both low behind the hips with the axes pointing back, then ripped up through the middle and out over the opposite shoulder.
 const RISE = both([[0.42, -0.1, 0.3], [0.46, -0.1, -0.2], [0.17, 0.2, -0.6], [-0.1, 0.52, -0.58], [-0.24, 0.74, -0.42]], [[0.3, -0.3, 0.9], [0.4, -0.9, -0.15], [0.08, -0.12, -1], [-0.5, 0.62, -0.6], [-0.66, 0.72, -0.28]], -0.15);
 // The cross slice of a knee slide: both arms wound wide open, then the right cuts left and the left cuts right, over each other in front.
-const CROSS = both([[0.58, 0.4, 0.3], [0.66, 0.36, -0.2], [0.24, 0.32, -0.62], [-0.14, 0.3, -0.6], [-0.36, 0.32, -0.4]], [[0.62, 0.3, 0.72], [0.96, 0.1, 0.1], [0.2, 0.02, -0.98], [-0.72, 0, -0.66], [-0.92, 0.06, -0.3]], 0.12);
+const CROSS = both([[0.56, 0.46, 0.38], [0.66, 0.38, -0.2], [0.24, 0.32, -0.62], [-0.14, 0.3, -0.6], [-0.36, 0.32, -0.4]], [[0.5, 0.12, 0.9], [0.96, 0.1, 0.1], [0.2, 0.02, -0.98], [-0.72, 0, -0.66], [-0.92, 0.06, -0.3]], 0.12);
 // How the steep cuts are held before you let go, measured from the chest, since the back arches and twists under them.
 // Down: elbows up in front of the face and hands over the top of the head, so the axes hang crossed behind it.
 // Swoop: both axes over one shoulder, like splitting a log at an angle. Up: arms reeled right back, axes crossed behind the hips.
@@ -260,7 +260,7 @@ function arc(e, tilt, aim, torso, level = 0) {
   const g = 1 - smooth(e / 0.35), w = swooping(tilt), x = crossed(tilt), slant = clamp(tilt, -STEEP, STEEP), T = tilt < 0 ? DOWN : RISE, out = {}, point = aim * (1 - (tilt * aim < 0 ? 0.7 * clamp01(1 - Math.abs(tilt) / 1.1) : 0.76 + 0.08 * clamp01(Math.abs(tilt) / 1.1)) * smooth((e - 0.45) / 0.5)) * lerp(1, lerp(0.35, 1, smooth(e / 0.4)), x), about = (v, axis, a, y) => { v.y -= y; v.applyAxisAngle(axis, a); v.y += y; return v; };
   for (const s of ['L', 'R']) {
     const hand = about(CUT['hand' + s](e), Z, -slant, CHEST).lerp(T['hand' + s](e), x * (1 - g)), blade = dir(CUT['blade' + s](e)).applyAxisAngle(Z, -slant).lerp(dir(T['blade' + s](e)), x * (1 - g));
-    if (level > 0) { hand.lerp(CROSS['hand' + s](e), level); blade.lerp(dir(CROSS['blade' + s](e)), level); }
+    if (level > 0) { hand.lerp(CROSS['hand' + s](e), level); blade.lerp(dir(CROSS['blade' + s](e)), level); const mid = 4 * level * (1 - level) * (1 - smooth(e / 0.4)); hand.z -= 0.5 * mid; blade.z -= 1.2 * mid; } // from one to the other the hands go round in front
     if (s === 'L' && tilt > 0) hand.z -= 1.05 * x * (1 - x) * (1 - smooth(e / 0.4)); // from one wind-up to the other the hand goes round the chest
     out['hand' + s] = about(hand, X, point, SHOULDER); out['blade' + s] = dir(blade).applyAxisAngle(X, point);
     const into = (pose, k) => { if (k <= 0) return; out['hand' + s].lerp(torso(pose['hand' + s], pose.low), k); out['blade' + s] = dir(out['blade' + s].lerp(torso(pose['blade' + s], pose.low), k)); };
