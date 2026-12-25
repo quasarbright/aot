@@ -6,7 +6,7 @@ import { TICK, TITAN, SLASH } from './config.js';
 import { closestOnSegment } from './world.js';
 import { clear } from './city.js';
 import { injuryPose, eased } from './art/poses.js';
-import { rig, arm, place, move, eager } from './arms.js';
+import { rig, arm, place, move, eager, solve } from './arms.js';
 
 export const BODY = {
   hip: 0.95, thigh: 3.95, shin: 3.95, ankle: 0.55, spine: 3.9, shoulder: 1.6, shoulderDrop: 0.1,
@@ -37,7 +37,7 @@ export function reach(a, target, l1, l2, pole, slack = 0.02) {
 
 export const restPose = () => ({
   pelvisY: BODY.pelvis, pelvisX: 0, pelvisZ: 0, pitch: 0.06, roll: 0, twist: 0, headPitch: 0, headYaw: 0, headRoll: 0, fall: 0, jaw: 0,
-  handL: V(-2.9, 7.3, -0.7), handR: V(2.9, 7.3, -0.7), footL: V(-1.15, 0, 0), footR: V(1.15, 0, 0), curl: 0.2,
+  handL: V(-2.5, 7.2, -0.8), handR: V(2.5, 7.2, -0.8), footL: V(-1.15, 0, 0), footR: V(1.15, 0, 0), curl: 0.2,
 });
 
 // From the space of the upper body, where arms live, to the giant's own, and back.
@@ -447,6 +447,9 @@ export class Titan {
     const fixed = [round('chest', 'neck', 0.5), round('neck', 'headTop', 1.12), ...(this.dead ? [] : ['L', 'R'].flatMap((s) => [round('hip' + s, 'knee' + s, 0.62, true), round('knee' + s, 'ankle' + s, 0.45, true)]))], arms = p.arms;
     for (const [s, k] of [['L', -1], ['R', 1]]) {
       const o = s === 'L' ? 'R' : 'L', a = place(ARM, arms[o].c, p.curl), far = (n) => V(-a[n].x, a[n].y, a[n].z), rods = fixed.map((f) => f(k)); rods.push([far('elbow'), far('wrist'), 0.36], [far('wrist'), far('fingers'), 0.36, true]);
+      if (this.state === 'flail' && !(this.swipe && (this.swipe.both || this.swipe.side === s))) { // the body whips round, and the arm that isn't swinging gives at the shoulder instead of being flung with it
+        const A = arms[s], c = solve(ARM, flip(body.in(p['hand' + s]), k), A.c, rods, p.curl).c, near = c.every((v, i) => Math.abs(v - A.c[i]) < 0.35); if (near) A.c = c;
+      }
       move(ARM, arms[s], flip(body.in(q['hand' + s]), k), eager(handRate[s], TITAN.pace), dt, rods, p.curl, lerp(2.2, 9, clamp01((handRate[s] - 0.06) / 0.3)), this.zone && this.zone.side === s ? this.zone.up : 0);
       p['hand' + s].copy(body.out(flip(place(ARM, arms[s].c, p.curl).wrist, k)));
     }
@@ -455,9 +458,9 @@ export class Titan {
   // A blind swing: a quick draw back, then all the way round, from behind its own shoulder across the front, or back the other way.
   sweepHand(q, handRate, s) {
     if (this.injured[s] > 0) return; const { t, aim: at, back, side } = this.swipe, k = s === 'L' ? -1 : 1, aim = s === side ? at : V(-at.x, Math.min(14, at.y + 1.5), at.z), W = TITAN.swipeBack;
-    const out = -aim.z + 0.8, on = (u) => { const a = lerp(2.95, -1.15, back ? 1 - u : u) * k; return V(aim.x * 0.5 + Math.sin(a) * out * 1.15, aim.y, -Math.cos(a) * out); };
+    const out = -aim.z + 0.8, on = (u) => { const a = lerp(2.4, -1.15, back ? 1 - u : u) * k; return V(aim.x * 0.5 + Math.sin(a) * out * 1.15, aim.y, -Math.cos(a) * out); };
     if (t < W) { q['hand' + s] = eased(this.pose['hand' + s], on(0).add(V(k * 0.4, 0.4, 0)), 3.6); handRate[s] = 0.24; q.curl = -0.25; q.twist = k * (back ? 0.85 : -0.85); }
-    else if (t < TITAN.swipeEnd) { const u = (t - W) / (TITAN.swipeEnd - W); q['hand' + s] = on(u); handRate[s] = 0.5; q.curl = 0.6; q.twist = k * (back ? 0.85 - u * 1.9 : u * 1.9 - 0.85); q.roll += k * (back ? 0.2 : -0.2) * Math.sin(u * Math.PI); }
+    else if (t < TITAN.swipeEnd) { const u = (t - W) / (TITAN.swipeEnd - W); q['hand' + s] = on(Math.min(1, u + 0.2)); handRate[s] = 0.5; q.curl = 0.6; q.twist = k * (back ? 0.85 - u * 1.9 : u * 1.9 - 0.85); q.roll += k * (back ? 0.2 : -0.2) * Math.sin(u * Math.PI); }
     const low = clamp01((9.5 - aim.y) / 8.5); q.pitch = Math.max(q.pitch, 0.1 + low); q.pelvisY -= low * (this.down ? 0.8 : 3); q.pelvisZ = low * -0.4;
   }
   animateAttack(q, handRate, setRate) {
@@ -505,7 +508,7 @@ export class Titan {
     }
     const to = aim.clone().sub(shoulder), back = V(x * 2.4, 1.6, 1.6).add(shoulder);
     const through = aim.clone().add(dir(V(-x * 0.8, 0, -0.5)).multiplyScalar(t > 0.5 ? 1.2 : -0.2));
-    if (t < 0.26) { q['hand' + s] = back; handRate[s] = 0.2; } else if (t < 0.7) { q['hand' + s] = through.addScaledVector(dir(to), -0.7); handRate[s] = 0.3; } else handRate[s] = 0.1;
+    if (t < 0.15) { q['hand' + s] = back; handRate[s] = 0.2; } else if (t < 0.7) { q['hand' + s] = through.addScaledVector(dir(to), -0.7); handRate[s] = 0.3; } else handRate[s] = 0.1;
   }
 }
 

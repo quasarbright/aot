@@ -90,7 +90,7 @@ export function free(R, c, rods, curl = 0, tries = 4) {
 const WAYS = [[-38, 12, -10, 35], [0, -5, 25, 45], [42, -8, 85, 75], [-55, -48, 0, 55], [8, -65, 30, 50]].map((w) => w.map((v) => v * D));
 const blocked = (R, a, b, rods, slack) => { let worst = 0; for (let i = 1; i < 8; i++) { const u = i / 8, d = depth(R, a.map((v, k) => lerp(v, b[k], u)), rods).worst; if (d > slack) worst = Math.max(worst, d - slack); } return worst; };
 
-export const arm = (c = [-75 * D, -5 * D, 5 * D, 22 * D]) => ({ c: [...c], v: [0, 0, 0, 0], via: null, goal: [...c] });
+export const arm = (c = [-81.7 * D, 8.5 * D, 0.5 * D, 32.3 * D]) => ({ c: [...c], v: [0, 0, 0, 0], via: null, goal: [...c] });
 // One step toward putting the wrist at `to`. `quick`: how eager the arm is, in 1/seconds.
 export function move(R, A, to, quick, dt, rods = [], curl = 0, top = 8, zone = 0) {
   const want = solve(R, to, A.goal, rods, curl, zone); A.goal = want.c; let aim = want.c;
