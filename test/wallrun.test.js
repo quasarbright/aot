@@ -87,3 +87,6 @@ test('Reeling into something small on a roof takes you over it with speed left',
   }
   kept.sort((a, b) => a - b); assert.ok(tried > 5, `${tried} tries`); assert.ok(kept[kept.length >> 1] > 9, kept.map((k) => k.toFixed(0)).join(' '));
 });
+test('Steps on a wall are long bounds: never more than four a second, at any speed', () => {
+  for (const speed of [12, 20, 30]) { const log = run(beside(speed, 4), 90, () => alongKeys), steps = log.filter((e) => e.type === 'wallstep').map((e) => e.i); assert.ok(steps.length > 1, `${speed} m/s: ${steps.length} steps`); steps.slice(1).forEach((i, k) => assert.ok(i - steps[k] >= 14, `${speed} m/s: ${i - steps[k]} ticks between steps`)); }
+});
