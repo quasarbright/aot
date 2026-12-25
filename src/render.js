@@ -229,8 +229,8 @@ export class View {
       for (let n = 75 * few * dt + Math.random(); n > 1; n--) w.chip(hand, r.n.clone().multiplyScalar(1 + Math.random() * 3).addScaledVector(p.vel, 0.25 + Math.random() * 0.3).add(rand(3)).add(V(0, 1.5, 0)), 0.035 + Math.random() * 0.05, { color: WOOD[Math.floor(Math.random() * 3)], life: 0.4 + Math.random() * 0.4 });
     }
     if (p.grounded && p.sliding) {
-      // Two wings of snow, one off each side, that start at the front boot, rise and fall behind.
-      const d = dir(flat(p.vel)), s = V(-d.z, 0, d.x), at = p.pos.clone().add(V(0, -0.95, 0)), k = clamp01(p.runSpeed / 22), wing = (u, e, v) => [at.clone().addScaledVector(d, 0.75 - 0.9 * u).addScaledVector(s, e * (0.12 + 0.2 * u)), s.clone().multiplyScalar(e * (2.2 + 3.6 * v) * k).addScaledVector(d, p.runSpeed * (0.72 - 0.3 * v)).add(V(0, (1.6 + 3.4 * v) * k, 0))];
+      // Two wings of snow, one off each side, that start at her knees, rise and fall behind.
+      const d = dir(flat(p.vel)), s = V(-d.z, 0, d.x), at = p.pos.clone().add(V(0, -0.95, 0)), k = clamp01(p.runSpeed / 22), wing = (u, e, v) => [at.clone().addScaledVector(d, 0.4 - 0.75 * u).addScaledVector(s, e * (0.12 + 0.2 * u)), s.clone().multiplyScalar(e * (2.2 + 3.6 * v) * k).addScaledVector(d, p.runSpeed * (0.72 - 0.3 * v)).add(V(0, (1.6 + 3.4 * v) * k, 0))];
       for (let n = 230 * few * k * dt + Math.random(); n > 1; n--) { const v = Math.random(), [a, b] = wing(Math.random(), Math.random() < 0.5 ? 1 : -1, v), l = (0.25 + 0.5 * Math.random()) * (0.3 + 0.7 * k); w.shards.add(a, b, { size: V(l * 0.85, l * 1.1, 0.04), life: 0.7 + Math.random() * 0.4, color: Math.random() < 0.6 ? BRIGHT[0] : BRIGHT[1], drop: 15, spin: 5, bounce: 0 }); }
       if (often(40 * k)) { const [a, b] = wing(Math.random(), Math.random() < 0.5 ? 1 : -1, Math.random() * 0.5); this.puffs.add(a, b, { size: 0.04, grow: 0.14, life: 0.3, color: 0xffffff, alpha: 0.7, puff: true }); }
     }
