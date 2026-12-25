@@ -65,3 +65,8 @@ test('The hatchets stay out of the rope winch', () => {
   const art = new PlayerArt(new THREE.Scene()), p = { ...base(), ...air }, v = V(), run = (n, label) => { for (let i = 0; i < n; i++) { if (p.attacking) p.slash += 1 / 60; art.update(p, 1, 1 / 60); art.group.updateMatrixWorld(true); let worst = 0; for (const b of art.blades) for (let u = 0.1; u <= 0.98; u += 0.04) { b.localToWorld(v.set(0, 0, -u)); art.winch.worldToLocal(v); worst = Math.max(worst, Math.min(0.2 - Math.abs(v.x), 0.09 - Math.hypot(v.y, v.z))); } if (label === 'wind-up' && i < 8) continue; assert.ok(worst < 0.03, `${label} frame ${i}: ${worst.toFixed(3)} deep`); } };
   run(60, 'flying'); p.primed = true; run(60, 'wind-up'); p.primed = false; p.attacking = true; p.slash = 0; run(17, 'cut'); p.attacking = false; run(60, 'return');
 });
+// Mike: "the slice should always go forward, never backward towards the camera."
+test('Once it starts, a cut stays in front of the chest until the arms are back at rest', () => {
+  for (const slashSide of [1, -1]) for (const [where, set] of [['air', air], ['standing', {}], ['running', { runSpeed: 10 }]]) { const art = new PlayerArt(new THREE.Scene()), p = { ...base(), ...set, slashSide, primed: true }; for (let i = 0; i < 60; i++) art.update(p, 1, 1 / 60); p.primed = false; p.attacking = true; p.slash = 0;
+    for (let i = 0; i < 60; i++) { art.update(p, 1, 1 / 60); if (p.attacking && (p.slash += 1 / 60) > 0.32) p.attacking = false; if (i < 2) continue; art.tips.forEach((tip, k) => assert.ok(tip.z < art.joints.chest.z + 0.02, `${where}, side ${slashSide}, frame ${i}: axe ${k} is ${(tip.z - art.joints.chest.z).toFixed(2)} behind the chest`)); } }
+});
