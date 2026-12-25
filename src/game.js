@@ -42,6 +42,10 @@ export class Game {
     const alive = this.titans.filter((t) => !t.dead).length;
     for (const t of this.titans) t.lure = this.player.pos;
     if (alive >= SPAWN.max || (this.spawnIn -= TICK) > 0) return;
+    if (!this.spawned) { // the first one is already in town with its back to you, so a run starts quickly
+      const p = this.player.pos, near = this.city.nodes.filter((n) => { const d = Math.hypot(n.x - p.x, n.z - p.z); return d > 120 && d < 190; }), n = near[Math.floor(this.rand() * near.length)];
+      if (n) { this.addTitan(V(n.x, 0, n.z), Math.atan2(p.x - n.x, p.z - n.z)); this.spawned++; this.spawnIn = 25; return; }
+    }
     const spots = this.city.titanSpawns.map((pos, i) => ({ pos, i, d: pos.distanceTo(this.player.pos) })).filter((s) => s.i !== this.lastSpawn && !this.titans.some((t) => t.pos.distanceTo(s.pos) < 9));
     if (!spots.length) { this.spawnIn = 1; return; }
     const spot = spots.reduce((a, s) => (s.d > a.d ? s : a));
