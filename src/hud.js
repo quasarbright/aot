@@ -8,12 +8,17 @@ const HINTS = [
   { id: 'run', text: 'Hold <kbd>W</kbd> to run off the wall' },
   { id: 'hook', text: 'Aim at a nearby building and hold <kbd>Left Mouse</kbd> or <kbd>Right Mouse</kbd> to hook it' },
   { id: 'reel', text: 'Hold <kbd>Space</kbd> to reel in' },
-  { id: 'slash', text: 'Fly in fast from behind. Hold <kbd>F</kbd>, then let go as you reach its neck' },
+  { id: 'slash', text: 'Fly in fast from behind. Hold <kbd>F</kbd>, then let go when the ring on its neck turns red' },
 ];
 export { clock };
+// Whether letting go right now would cut, if you keep going the way you are.
+export function cutsNow({ part, point }, p) {
+  const to = point.clone().sub(p.pos), v = p.vel, s2 = v.lengthSq(), when = clamp(to.dot(v) / Math.max(1, s2), 0, (part === 'nape' ? SLASH.napeFrames : SLASH.kneeFrames) / 60);
+  return !p.grounded && to.addScaledVector(v, -when).length() <= (part === 'nape' ? 1.9 : part === 'eyes' ? 1.5 : 1.6);
+}
 
 export class Hud {
-  constructor(remember = true) { this.remember = remember; this.last = {}; this.hint = 0; this.reeled = 0; try { this.hint = +localStorage.getItem('aot.hint') || 0; } catch { /* private mode */ } this.marks = [$('markL'), $('markR')]; this.v = V(); }
+  constructor(remember = true) { this.remember = remember; this.quiet = !remember; this.last = {}; this.hint = 0; this.reeled = 0; try { this.hint = +localStorage.getItem('aot.hint') || 0; } catch { /* private mode */ } if (this.quiet) this.hint = HINTS.length; this.marks = [$('markL'), $('markR')]; this.v = V(); }
   text(id, v) { if (this.last[id] !== v) { this.last[id] = v; $(id).textContent = v; } }
   cls(id, name, on) { const k = id + name; if (this.last[k] !== on) { this.last[k] = on; $(id).classList.toggle(name, on); } }
   reset() { $('shout').className = ''; $('note').className = ''; $('tip').className = ''; this.reeled = 0; }
@@ -24,7 +29,7 @@ export class Hud {
   react(e, game) {
     if (e.type === 'kill') this.shout(e.label, `+${e.points.toLocaleString('en-US')}`, 'good'); else if (e.type === 'miss') this.shout('Missed', e.why, 'bad'); else if (e.type === 'knee') this.shout('Heel Cut', 'It can’t walk', 'fine'); else if (e.type === 'eyes') this.shout('Eyes Cut', 'It can’t see you', 'fine'); else if (e.type === 'evade') this.shout('Hand Cut', 'You slipped the grab', 'fine'); else if (e.type === 'escape') this.shout('You Broke Free', '', 'fine'); else if (e.type === 'grabbed') this.shout('Grabbed', Number.isFinite(game.escapeAt) ? 'You’ll break free this time' : 'You can’t break free', 'bad'); else if (e.type === 'dead') this.shout(e.how === 'eaten' ? 'Eaten' : 'Crushed', '', 'bad');
     else if (e.type === 'nohook') this.flash(e.side ? 'markR' : 'markL'); else if (e.type === 'noburst') this.flash('burst'); else if (e.type === 'noslash' && !game.player.grabbed) this.tip('You can only slash in the air');
-    if (e.type === 'attach' && this.hint === 1 && e.point.distanceTo(game.player.pos) > 8) this.nextHint(); if (e.type === 'slash' && this.hint === 3 && this.last.hint === 'slash') this.nextHint();
+    if (e.type === 'attach' && this.hint === 1 && e.point.distanceTo(game.player.pos) > 3) this.nextHint(); if (e.type === 'slash' && this.hint === 3 && this.last.hint === 'slash') this.nextHint();
   }
   nextHint() { this.hint++; if (this.remember) try { localStorage.setItem('aot.hint', this.hint); } catch { /* private mode */ } }
   place(el, p, cam, w, h) { const v = this.v.copy(p).project(cam); const on = v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1; el.style.transform = `translate(${((v.x + 1) * w / 2).toFixed(1)}px,${((1 - v.y) * h / 2).toFixed(1)}px)`; return on; }
@@ -36,9 +41,9 @@ export class Hud {
     cam.updateMatrixWorld();
     // One mark per hook, where it would land. Brackets when it will reach, a small cross when it won't.
     this.marks.forEach((m, i) => { const a = p.aim[i], idle = p.hooks[i].state === 'idle' && !p.grabbed && !game.over; let on = idle && a.ok; if (on && p.input && !p.input.split) m.style.transform = `translate(${w / 2}px,${h / 2}px)`; else on = on && this.place(m, a.point, cam, w, h); m.classList.toggle('on', !!on); m.classList.toggle('far', !a.inRange); m.classList.toggle('flesh', !!a.titan); });
-    // The nape frame is solid red when you're behind it and fast enough. Heels and eyes only show while your blades are ready.
+    // The ring on the neck is dashed at first, solid once you're behind it and fast enough, and red while letting go would cut. Heels and eyes only show while your blades are ready.
     let near = game.over || p.grabbed ? null : p.nearestTitan(); if (near && near.part !== 'nape' && !p.primed) near = { ...near, part: 'nape' }; const knee = near && near.part !== 'nape';
-    const front = near && !knee && near.titan.in(p.pos).z < near.titan.local.nape.z - 0.6, show = near && this.place($('nape'), near.titan.point(near.part), cam, w, h); this.cls('nape', 'on', !!show); if (show) { this.cls('nape', 'front', !!front); this.cls('nape', 'knee', !!knee); } if (show) this.cls('nape', 'fast', !front && p.speed >= (near.part === 'nape' ? SLASH.napeSpeed : SLASH.kneeSpeed));
+    const front = near && !knee && near.titan.in(p.pos).z < near.titan.local.nape.z - 0.6, show = near && this.place($('nape'), near.titan.point(near.part), cam, w, h); this.cls('nape', 'on', !!show); if (show) { this.cls('nape', 'front', !!front); this.cls('nape', 'knee', !!knee); } if (show) { const fast = !front && p.speed >= (near.part === 'nape' ? SLASH.napeSpeed : SLASH.kneeSpeed); this.cls('nape', 'fast', fast); this.cls('nape', 'now', fast && cutsNow(near, p)); }
     this.finder(alive, p, cam, w, h, game); this.cls('grip', 'on', !!p.grabbed);
     if (p.gas && p.hooked) { this.reeled += dt; if (this.hint === 2 && this.reeled > 0.6) this.nextHint(); }
     if (this.hint === 0 && p.pos.y < 49) this.nextHint();
@@ -48,7 +53,7 @@ export class Hud {
   // Points to the closest titan: above its head from a distance, at the edge of the screen when it's out of view.
   finder(alive, p, cam, w, h, game) {
     const e = $('finder'); let best = null, bd = 1e9; for (const t of alive) { const d = t.pos.distanceTo(p.pos); if (d < bd) { bd = d; best = t; } }
-    this.text('nearest', best ? `${Math.round(bd)} m` : 'None'); if (!best || p.grabbed || game.over) { e.classList.remove('on'); return; }
+    this.text('nearest', best ? `${Math.round(best.point('nape').distanceTo(p.pos))} m` : 'None'); if (!best || p.grabbed || game.over) { e.classList.remove('on'); return; }
     const v = this.v.copy(best.pos).setY(17.5).applyMatrix4(cam.matrixWorldInverse), behind = v.z > 0; v.applyMatrix4(cam.projectionMatrix); let x = v.x, y = v.y; if (behind) { x = -x; y = -Math.abs(y) - 0.2; }
     const m = Math.max(Math.abs(x) / 0.93, Math.abs(y) / 0.86), off = behind || m > 1; if (off) { x /= m || 1; y /= m || 1; }
     const seen = bd < 32 && ['headTop', 'chest', 'pelvis', 'kneeL', 'kneeR', 'ankleL', 'ankleR'].some((k) => { const q = V().copy(best.joints[k]).applyMatrix4(cam.matrixWorldInverse); if (q.z > 0) return false; q.applyMatrix4(cam.projectionMatrix); return Math.abs(q.x) < 1 && Math.abs(q.y) < 1; });

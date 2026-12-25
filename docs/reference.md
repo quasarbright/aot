@@ -47,7 +47,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Releasing during a burst | the burst cancels the slash | it cuts | A release should always cut |
 | Side the slash comes from | the side the target is on | the side it will be on as you pass, and it only flips when that's clear | My ask, without flicker |
 | Letting go early on the nape | up to 14 frames | up to 18 frames (0.3) | My ask: neck timing was too tight |
-| Letting go late | misses | cuts up to 0.1 after the closest point | Same. Most misses were a moment late |
+| Letting go late | misses | cuts up to 0.15 after the closest point | Same. Most misses were a moment late |
 | Letting go early on a heel or the eyes | 8 / none | up to 14 frames | Same |
 | Slowest speed that cuts, nape / knee | 20 / 15 | 20 / 15 | |
 | Nape test | when you enter a trigger zone | swept path within 1.9 m, every step | The zone could be skipped at high speed |

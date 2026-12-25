@@ -7,3 +7,4 @@ body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--
 .bench button:hover, .bench .card:hover { background: #434c53; } .bench .wide { margin-top: 10px; width: 100%; background: #b9452f; justify-content: center; } .bench .wide:hover { background: #cf563f; }
 .bench label { display: grid; grid-template-columns: 170px 1fr 70px; gap: 14px; align-items: center; } .bench input { accent-color: #d9624a; }
 .bench .pairs { grid-template-columns: 1fr 1fr; }
+.bench .pairs { grid-auto-rows: 1fr; } .bench .playing { outline: 2px solid var(--accent); outline-offset: -2px; }

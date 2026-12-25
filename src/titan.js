@@ -308,6 +308,7 @@ export class Titan {
     const a = this.attack, end = a.kind === 'stomp' ? 1.5 : 1.208;
     if (player && !player.dead && !player.grabbed && this.t < TITAN.commit) { // follows you until it commits
       const want = this.in(player.pos.clone().addScaledVector(player.vel, player.grounded ? 0.1 : Math.max(0.08, TITAN.lead - this.t)));
+      if (a.kind === 'bite') { want.copy(this.in(player.pos.clone().addScaledVector(player.vel, player.grounded ? 0 : Math.max(0, TITAN.biteWindup + 0.08 - this.t)))); want.z = Math.min(want.z, this.local.mouth.z - 0.4); } // never a spot behind its face
       a.aim.lerp(want, 1 - Math.pow(0.9, dt * 60)); a.spot = this.out(a.aim);
     } else if (a.spot) a.aim.copy(this.in(a.spot)); // then goes for that place, even while the body still slides
     if (a.kind === 'bite') { if (this.t > 1.4) { this.clock.bite = TITAN.biteCooldown; this.clock.attack = Math.max(this.clock.attack, 0.5); this.settle(); } return; }
@@ -352,7 +353,7 @@ export class Titan {
     if (this.state === 'eat' && this.holding) {
       const s = this.holding.side, m = this.t > this.eatAt - 0.7 ? 1 : 0;
       const mouth = this.local.mouth, x = s === 'L' ? -1 : 1;
-      q['hand' + s] = V(x * (m ? 0.35 : 0.9), mouth.y - (m ? 0.5 : 1.0), mouth.z - (m ? 0.9 : 2.6)); q.headPitch = 0.15; q.headYaw = 0; q.jaw = m || 0.25; handRate[s] = 0.06; q.curl = 1.1;
+      q['hand' + s] = V(x * (m ? 0.35 : 0.9), mouth.y - (m ? 0.5 : 1.0), mouth.z - (m ? 0.9 : 2.6)); q.headPitch = 0.15; q.headYaw = 0; q.jaw = m || 0.25; handRate[s] = m ? 0.14 : 0.06; q.curl = 1.1;
     }
     if (!this.dead) { const r = { body: rate, foot: footRate, hand: handRate }; injuryPose(this, q, r); rate = r.body; footRate = r.foot; }
     if (this.swipe && this.state === 'flail') this.sweepHand(q, handRate);

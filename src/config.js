@@ -25,13 +25,13 @@ export const BURST = { tank: 100, drain: 110, refill: 75, refillDelay: 1.5, doub
 
 export const JUMP = { idleDelay: 0.327, runDelay: 0.308, idleTime: 0.42, runTime: 0.82 };
 
-export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, rise: 3.5 };
+export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2 };
 
 export const SLASH = {
   minHeight: 1.25,
   releaseTime: 0.32,       // how long the cut itself lasts
   napeFrames: 18, kneeFrames: 14, evadeFrames: 6, // how early you can let go, in 60ths of a second
-  late: 0.1, lateReach: 7, // and how late: this long after the closest point of a good pass, and this far from it
+  late: 0.15, lateReach: 7, // and how late: this long after the closest point of a good pass, and this far from it
   eyeFrames: 14, evadeGap: 0.5, // no hand cut if you slashed just before, so mashing doesn't work
   napeSpeed: 20, kneeSpeed: 15,
   range: 30,

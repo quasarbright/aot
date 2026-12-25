@@ -76,10 +76,10 @@ export class Sound {
       case 'slash': this.puff({ from: 1300 * r, to: 520, time: 0.19, gain: 2.7, q: 1.1, attack: 0.07 }); this.puff({ from: 5200, to: 3200, time: 0.15, gain: 0.288, q: 0.8, attack: 0.06 }); break;
       case 'kill': this.puff({ from: 2600, to: 420, time: 0.2, gain: 2.4, q: 0.7 }); this.tone({ from: 150, to: 46, time: 0.42, gain: 1.52 }); this.puff({ from: 900, to: 260, time: 0.55, gain: 0.88, q: 0.8, at: 0.09, attack: 0.03 }); this.clink({ pitch: 2050 * r, time: 0.7, gain: 0.112, at: 0.02 }); break;
       case 'knee': case 'eyes': case 'evade': case 'escape': this.puff({ from: 2300 * r, to: 480, time: 0.18, gain: 1.995, q: 0.8 }); this.tone({ from: 180, to: 70, time: 0.2, gain: 0.95 }); this.clink({ pitch: 1900 * r, time: 0.32, gain: 0.114, at: 0.01 }); break;
-      case 'miss': this.puff({ from: 800, to: 500, time: 0.09, gain: 0.625, q: 3 }); break;
-      case 'nohook': this.tone({ from: 240, to: 170, time: 0.05, gain: 0.256, type: 'square' }); break;
-      case 'noburst': case 'noslash': this.puff({ from: 900, to: 500, time: 0.08, gain: 0.6, q: 2 }); break;
-      case 'jump': this.puff({ from: 500, to: 900, time: 0.09, gain: 0.42 }); break;
+      case 'miss': this.puff({ from: 800, to: 500, time: 0.12, gain: 2.6, q: 2 }); break;
+      case 'nohook': this.tone({ from: 240, to: 170, time: 0.07, gain: 0.5, type: 'triangle' }); this.puff({ from: 700, to: 400, time: 0.05, gain: 1.6, q: 1.5 }); break;
+      case 'noburst': case 'noslash': this.puff({ from: 900, to: 500, time: 0.1, gain: 2.6, q: 1.5 }); break;
+      case 'jump': this.puff({ from: 500, to: 900, time: 0.12, gain: 1.8 }); break;
       case 'land': this.puff({ from: 420, to: 140, time: 0.13, gain: Math.min(3, 0.4 + e.fall * 0.08), q: 0.7 }); break;
       case 'bump': this.puff({ from: 300, to: 120, time: 0.16, gain: 2, q: 0.8 }); break;
       case 'walljump': this.puff({ from: 600, to: 300, time: 0.1, gain: 0.875 }); break;
@@ -103,7 +103,7 @@ export class Sound {
 // One entry per sound, for the sound board: what it is and the event that plays it.
 const at = (x = 0, z = -8) => ({ pos: V(x, 0, z), forward: V(0, 0, -1) }), here = () => V(0, 0, -6);
 export const BOARD = [
-  ['Hook Shot 1: Airy', { type: 'fire', side: 0, shot: 'airy' }], ['Hook Shot 2: Heavy and Mechanical', { type: 'fire', side: 0, shot: 'heavy' }], ['Hook Shot 3: In Between', { type: 'fire', side: 0, shot: 'both' }], ['Hook Shot Before', { type: 'fire', side: 0, shot: 'old' }],
+  ['Hook Shot 1: Airy', { type: 'fire', side: 0, shot: 'airy' }], ['Hook Shot 2: Heavy', { type: 'fire', side: 0, shot: 'heavy' }], ['Hook Shot 3: In Between, in the Game Now', { type: 'fire', side: 0, shot: 'both' }], ['Old Hook Shot', { type: 'fire', side: 0, shot: 'old' }],
   ['Left Hook Fires', { type: 'fire', side: 0 }], ['Right Hook Fires', { type: 'fire', side: 1 }], ['Hook Bites a Wall', { type: 'attach', side: 0, point: here() }], ['Hook Bites a Titan', { type: 'attach', point: here(), titan: at() }], ['Hook Lets Go', { type: 'release' }], ['Hook Out of Reach', { type: 'nohook' }],
   ['Burst', { type: 'burst' }], ['Burst Is Empty', { type: 'noburst' }], ['Blades Ready', { type: 'ready' }], ['Slash', { type: 'slash' }], ['Slash on the Ground', { type: 'noslash' }], ['Kill', { type: 'kill' }], ['Heel Cut', { type: 'knee' }], ['Eyes Cut', { type: 'eyes' }], ['Hand Cut', { type: 'evade' }], ['Break Free', { type: 'escape' }], ['Miss', { type: 'miss' }],
   ['Jump', { type: 'jump' }], ['Soft Landing', { type: 'land', fall: 4 }], ['Hard Landing', { type: 'land', fall: 30 }], ['Hit a Titan', { type: 'bump' }], ['Wall Jump', { type: 'walljump' }],

@@ -36,6 +36,8 @@ function boot() {
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && screen === 'play' && !input.drag) pause(); });
   addEventListener('blur', () => { if (screen === 'play') pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') pause(); });
   $('reload').onclick = () => location.reload();
+  // Space is also the gas key, so for a moment after dying it doesn't press the buttons.
+  addEventListener('keydown', (e) => { if (screen === 'over' && performance.now() - overAt < 1500 && !['Tab', 'F5'].includes(e.code) && !e.metaKey && !e.ctrlKey) { e.preventDefault(); stale.add(e.code); } }, true);
   for (const type of ['keydown', 'keyup']) addEventListener(type, (e) => { if (screen === 'play' || !stale.has(e.code)) return; e.preventDefault(); e.stopPropagation(); if (type === 'keyup') stale.delete(e.code); }, true);
   // Chrome may refuse to take the mouse back without a click. Then it just stays paused.
   addEventListener('keydown', (e) => { if (e.code !== 'Escape' || e.repeat) return; if (screen === 'play') { if (!document.pointerLockElement) pause(); } else if (screen === 'pause' && performance.now() - pausedAt > 250) capture(() => show('play'), true); });
@@ -56,15 +58,16 @@ function toMenu() {
 function capture(then, orStay = false) {
   sound.start(); input.clear(); if (input.drag) return then();
   let tries = 0; const ask = () => { let r; try { r = canvas.requestPointerLock({ unadjustedMovement: true }); } catch { r = null; } Promise.resolve(r).then(() => new Promise((ok, no) => setTimeout(() => (document.pointerLockElement ? ok() : no()), 60))).then(then).catch(() => { if (document.pointerLockElement) return then(); if (++tries < 7) setTimeout(() => { let q; try { q = canvas.requestPointerLock(); } catch { q = null; } Promise.resolve(q).then(() => setTimeout(() => (document.pointerLockElement ? then() : tries < 7 ? ask() : give()), 60)).catch(() => (tries < 7 ? setTimeout(ask, 200) : give())); }, 120); else give(); }); };
-  const give = () => { if (orStay) return; input.drag = true; then(); hud.note('Your browser won’t hold the mouse, so turning stops at the window’s edge'); }; ask();
+  const give = () => { if (orStay) { $('stuck').hidden = false; return; } input.drag = true; then(); hud.note('Your browser won’t hold the mouse, so turning stops at the window’s edge'); }; ask();
 }
 function begin() { capture(() => { bestBefore = store.get('best', 0); game = new Game(city); view.reset(); hud.reset(); chase.reset(game.player.pos, 0, -0.16); left = 0; tape = dev ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
-let pausedAt = 0, bestBefore = 0;
-function pause() { if (screen !== 'play') return; pausedAt = performance.now(); keepBest(); input.clear(); game.player.primed = false; sound.pause(); if (document.pointerLockElement) document.exitPointerLock(); show(game.over ? 'over' : 'pause'); if (game.over) finish(); }
+let pausedAt = 0, bestBefore = 0, overAt = 0;
+function pause() { if (screen !== 'play') return; pausedAt = performance.now(); keepBest(); input.clear(); game.player.primed = false; sound.pause(); if (document.pointerLockElement) document.exitPointerLock(); $('stuck').hidden = true; show(game.over ? 'over' : 'pause'); if (game.over) finish(); }
 // Runs only end when you die, so a best score counts however you stop.
 function keepBest() { const best = store.get('best', 0); if (game.score > best) store.set('best', game.score); return best; }
 function finish() {
-  input.clear(); sound.hush(); $('overTitle').textContent = { eaten: 'A Titan Ate You', stomped: 'A Titan Stepped on You' }[game.over.how];
+  input.clear(); sound.hush(); $('overTitle').textContent = { eaten: 'A Titan Ate You', stomped: 'A Titan Stepped on You' }[game.over.how]; overAt = performance.now();
+  $('overTip').textContent = { bitten: 'It bites when you fly close to its mouth.', eaten: 'You can only count on breaking free the first time. Cut the hand as it reaches you.', stomped: 'Stay away from its feet.' }[game.over.by || game.over.how];
   for (const [id, v] of [['endScore', game.score.toLocaleString('en-US')], ['endKills', game.kills], ['endStreak', game.bestStreak], ['endTime', clock(game.over.time)]]) $(id).textContent = v;
   const best = bestBefore; keepBest(); $('endBest').textContent = Math.max(best, game.score).toLocaleString('en-US'); $('newBest').hidden = !(game.score > best && game.score > 0); show('over'); if (document.pointerLockElement) document.exitPointerLock();
 }
@@ -75,8 +78,8 @@ function frame(dt) {
   if (screen === 'play') { const s = settings.sens, k = s * 0.005 * Math.PI / 180, [x, y] = input.turn(); chase.turn(x * k, y * k); }
   if (screen === 'play' || screen === 'over') {
     left += dt;
-    while (left >= TICK) { left -= TICK; let i = screen === 'play' ? input.read(chase.look, chase.eye || p.pos.clone()) : quiet; if (tape && screen === 'play') i = tape.keep(i); game.tick(i); for (const e of game.events) { view.react(e, game); sound.play(e, p); hud.react(e, game); if (e.type === 'step') { const d = e.titan.pos.distanceTo(p.pos); if (p.grounded && d < 70) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed') chase.jolt(1.2); else if (e.type === 'kill') chase.jolt(0.35); } game.events.length = 0; }
-    const a = left / TICK; chase.update(p, p.prevPos.clone().lerp(p.pos, a), dt); view.update(game, chase, a, dt); hud.update(game, view, dt); sound.update(p, !!game.over);
+    while (left >= TICK) { left -= TICK; let i = screen === 'play' ? input.read(chase.look, chase.eye || p.pos.clone()) : quiet; if (scene && scene.act && screen === 'play') Object.assign(i, scene.act(game, i)); if (tape && screen === 'play') i = tape.keep(i); game.tick(i); const news = game.events.splice(0); for (const e of news) { view.react(e, game); sound.play(e, p); hud.react(e, game); if (e.type === 'step') { const d = e.titan.pos.distanceTo(p.pos); if (p.grounded && d < 70) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed') chase.jolt(1.2); else if (e.type === 'kill') chase.jolt(0.35); } }
+    const a = left / TICK; chase.update(p, p.prevPos.clone().lerp(p.pos, a), dt); view.update(game, chase, a, dt); if (chase.dist < 1.1 && !p.grabbed) view.player.setVisible(false); hud.update(game, view, dt); sound.update(p, !!game.over);
     if (game.over && screen === 'play' && game.time - game.over.time > 1) finish();
   } else if (screen === 'menu') { // the town from the top of the wall
     left += dt; while (left >= TICK) { left -= TICK; for (const t of game.titans) { t.tick(null, game.titans); t.events.length = 0; } }

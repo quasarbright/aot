@@ -176,7 +176,7 @@ export class Player {
     }
     if (this.landing) {
       const l = this.landing; l.t += dt;
-      if (l.kind === 'fall' && moving) { l.kind = 'rise'; l.t = 0; l.end = LAND.rise; }
+      if (l.kind === 'fall' && (moving || input.reelPressed || l.t > LAND.down)) { l.kind = 'rise'; l.t = 0; l.end = LAND.rise; }
       if (l.t >= l.end || !this.grounded || this.hooked) this.landing = null;
     }
   }
@@ -529,7 +529,7 @@ export class Player {
     const { input } = this;
     this.hooks.forEach((h, i) => {
       if (this.attacking && this.slashDrops) { if (h.state === 'attached') this.releaseHook(i); return; }
-      if (this.locked && !this.sliding) return;
+      if (this.locked && !this.sliding && this.landing?.kind !== 'rise' && this.landing?.kind !== 'fall') return; // a hook pulls you up off the ground
       const aim = this.aim[i];
       if (input.hooks[i] && h.state === 'idle' && aim.ok && aim.inRange && !this.burst) {
         Object.assign(h, { state: 'flying', target: aim.point.clone(), length: 0, titan: aim.titan, bone: aim.bone, normal: aim.normal, kind: aim.kind });
@@ -688,7 +688,6 @@ export class Player {
     const v = (this.slashVel || this.vel).clone();
     this.evade = { t: 0, v }; this.dropHooks(); this.burst = this.burstTurn = null; this.primed = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1;
     if (v.lengthSq() > 1) this.rot.copy(lookRotation(v));
-    this.emit('evade');
   }
   tickEvade() {
     const e = this.evade; e.t += this.dt * 1.4925;
