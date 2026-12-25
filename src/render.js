@@ -124,7 +124,7 @@ export class View {
   shades(game) {
     const list = this.shade ||= []; let n = 0;
     for (const t of game.titans) {
-      const a = t.attack; if (t.state !== 'attack' || !a || a.kind !== 'stomp' || t.dead || t.swingTime > 0.62) continue; const u = clamp01((t.t + 0.05) / Math.max(0.1, t.t + 0.62 - t.swingTime)), at = a.spot || t.out(a.aim);
+      const a = t.attack; if (t.state !== 'attack' || !a || a.kind !== 'stomp' || t.dead || t.swingTime > 0.44) continue; const u = clamp01((t.t + 0.05) / Math.max(0.1, t.t + 0.62 - t.swingTime)), at = a.spot || t.out(a.aim);
       const m = list[n] ||= this.scene.add(new THREE.Mesh(new THREE.CircleGeometry(1, 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x0c1a3c, transparent: true, depthWrite: false }))).children.at(-1); n++;
       m.visible = true; m.position.set(at.x, DEEP + 0.06, at.z); m.scale.set(4.6 - 2.3 * u, 1, 4.6 - 2.3 * u); m.material.opacity = 0.08 + 0.5 * u * u;
     }
