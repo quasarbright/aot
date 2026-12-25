@@ -15,7 +15,7 @@ for (const list of document.querySelectorAll('.keys')) for (const c of CONTROLS)
 
 let screen = 'loading', left = 0, last = 0, ratio = Math.min(devicePixelRatio || 1, 2), slow = 0;
 let city, game, view, chase, input, sound, hud;
-const show = (name) => { screen = name; document.body.dataset.screen = name; if (input) input.active = name === 'play'; };
+const show = (name) => { screen = name; document.body.dataset.screen = name; if (input) input.active = name === 'play'; const go = document.querySelector(`.for-${name} .go`); if (go) go.focus({ preventScroll: true }); };
 const fail = (msg) => { $('failText').textContent = msg; show('fail'); };
 
 function boot() {
@@ -29,11 +29,12 @@ function boot() {
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && screen === 'play' && !input.drag) pause(); });
   addEventListener('blur', () => { if (screen === 'play') pause(); }); document.addEventListener('visibilitychange', () => { if (document.hidden && screen === 'play') pause(); });
   addEventListener('keydown', (e) => { if (e.code === 'Escape' && screen === 'play' && !document.pointerLockElement) pause(); });
+  addEventListener('keydown', (e) => { if (e.code === 'Tab') document.body.classList.add('keyboard'); }); addEventListener('mousedown', () => document.body.classList.remove('keyboard'));
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('The 3D view stopped working. Reload the page to go on.'); });
   if (dev) window.aot = { get game() { return game; }, view, chase, input, hud, step: frame, city };
   requestAnimationFrame(loop);
 }
-function resize() { view.resize(innerWidth, innerHeight, ratio); }
+function resize() { view.resize(innerWidth, innerHeight, ratio); if (screen === 'pause') view.render(); }
 
 function toMenu() {
   if (document.pointerLockElement) document.exitPointerLock(); game.reset(); view.reset(); hud.reset(); sound.hush();
@@ -60,7 +61,7 @@ function frame(dt) {
   if (screen === 'play') { const s = +$('sens').value, k = s * 0.005 * Math.PI / 180, [x, y] = input.turn(); chase.turn(x * k, y * k); }
   if (screen === 'play' || screen === 'over') {
     left += dt;
-    while (left >= TICK) { left -= TICK; game.tick(screen === 'play' ? input.read(chase.look, chase.eye || p.pos.clone()) : quiet); for (const e of game.events) { view.react(e, game); sound.play(e, p); hud.react(e); if (e.type === 'step') { const d = e.titan.pos.distanceTo(p.pos); if (p.grounded && d < 70) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed') chase.jolt(1.2); else if (e.type === 'kill') chase.jolt(0.35); } game.events.length = 0; }
+    while (left >= TICK) { left -= TICK; game.tick(screen === 'play' ? input.read(chase.look, chase.eye || p.pos.clone()) : quiet); for (const e of game.events) { view.react(e, game); sound.play(e, p); hud.react(e, game); if (e.type === 'step') { const d = e.titan.pos.distanceTo(p.pos); if (p.grounded && d < 70) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed') chase.jolt(1.2); else if (e.type === 'kill') chase.jolt(0.35); } game.events.length = 0; }
     const a = left / TICK; chase.update(p, p.prevPos.clone().lerp(p.pos, a), dt); view.update(game, chase, a, dt); hud.update(game, view, dt); sound.update(p, !!game.over);
     if (game.over && screen === 'play' && game.time - game.over.time > 1.5) finish();
   } else if (screen === 'menu') { // the town from the top of the wall

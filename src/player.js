@@ -51,6 +51,7 @@ export class Player {
     this.burst = null; this.burstTurn = null; this.burstAnim = 0; this.burstAt = -9; this.tap = { key: null, at: -9 }; this.burstKind = 0;
     this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.wallEntered = false; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
     this.primed = false; this.slash = -1; this.slashSide = -1; this.slashSpeed = 0; this.slashTarget = null;
+    this.heldHooks = [false, false]; this.heldSlash = false; this.slashDrops = false;
     this.gas = false; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
   }
@@ -309,6 +310,8 @@ export class Player {
 
   checkBurstKeys() {
     const { input, time } = this;
+    if (!this.grounded && this.tank <= 1 && !this.burst && input.vertical && !this.heldVertical) this.emit('noburst');
+    this.heldVertical = input.vertical;
     if (this.grounded || this.tank <= 0) { this.burst = null; this.burstTurn = null; this.tankDrain = 0; return; }
     if (time <= this.burstAt + LIMIT.burstCooldown || this.wall === WALL.stop) return;
     for (const key of input.taps || []) {
@@ -436,6 +439,8 @@ export class Player {
   checkSlash() {
     const { input, dt } = this;
     const can = this.height > SLASH.minHeight && !this.grounded && this.wall !== WALL.stop;
+    if (input.slash && !this.heldSlash && !can) this.emit('noslash');
+    this.heldSlash = input.slash;
     if (this.slash >= 0) { this.slash += dt; if (this.slash > SLASH.releaseTime) { this.slash = -1; } else return; }
     if (input.slash && can) {
       if (!this.primed) { this.primed = true; this.emit('ready'); }
@@ -443,15 +448,24 @@ export class Player {
       if (t) this.slashSide = t.side;
     } else if (this.primed) {
       this.primed = false;
-      if (can && !this.burst) this.releaseSlash();
+      if (can) this.releaseSlash();
     }
     // A press and release that both land between two ticks still cuts.
     if (input.slashTap && can && !this.primed && this.slash < 0) this.releaseSlash();
   }
   releaseSlash() {
     this.slashTarget = this.nearestTitan();
+    this.slashDrops = !!this.slashTarget && this.facingTitan(this.slashTarget.titan); // lets go of hooks
     this.slash = 0; this.slashSpeed = this.lastVel.length(); this.slashVel = this.lastVel.clone();
     this.emit('slash');
+  }
+  // The reference lets go of the hooks when a titan is in view along the aim, or right next to you.
+  facingTitan(titan) {
+    const { pos } = this, look = this.input.look;
+    return titan.capsules().some((c) => [c.a, c.b].some((q) => {
+      const to = q.clone().sub(pos), along = clamp(to.dot(look), 0, SLASH.range), d = to.length() - c.r;
+      return d < 2.5 || (along > 0 && to.addScaledVector(look, -along).length() < 5 + c.r);
+    }));
   }
   nearestTitan() {
     let best = null;
@@ -466,6 +480,7 @@ export class Player {
   }
 
   // --- hooks ----------------------------------------------------------------------------------
+  // Looks well past the hooks' reach, so you can be told when something is too far.
   aimHooks() {
     const { input } = this;
     const range = this.hookRange(input.look);
@@ -477,14 +492,15 @@ export class Player {
       let hit = null;
       if (input.split) {
         for (let k = 0, s = 0.05; k < 15 && !hit; k++, s += 0.025) hit = this.world.raycast(this.pos, dir(input.look.clone().addScaledVector(camRight, s * sign)), range, mask);
-      } else hit = this.world.raycast(input.eye.clone().addScaledVector(camRight, 0.05 * sign), input.look, range, mask);
+        if (!hit) hit = this.world.raycast(this.pos, dir(input.look.clone().addScaledVector(camRight, 0.2 * sign)), 500, mask);
+      } else hit = this.world.raycast(input.eye.clone().addScaledVector(camRight, 0.05 * sign), input.look, 500, mask);
       aim.ok = !!hit;
       if (hit) { aim.point = hit.point; aim.titan = hit.titan || null; aim.bone = hit.bone; aim.normal = hit.normal; aim.kind = hit.kind; }
       aim.inRange = false;
       if (hit) {
         const to = hit.point.clone().sub(this.pos), h = dir(flat(to));
         const side = rightOf(f).dot(h) * sign; // hooks refuse targets hard on the other side
-        aim.inRange = to.length() <= range && angle(h, f) <= 110 && side >= -0.9;
+        aim.inRange = to.length() <= range && hit.dist <= range && angle(h, f) <= 110 && side >= -0.9;
       }
       aim.dist = hit ? hit.point.distanceTo(this.pos) : 0;
     }
@@ -493,7 +509,7 @@ export class Player {
   controlHooks() {
     const { input } = this;
     this.hooks.forEach((h, i) => {
-      if (this.attacking && this.slashTarget) { if (h.state === 'attached') this.releaseHook(i); return; }
+      if (this.attacking && this.slashDrops) { if (h.state === 'attached') this.releaseHook(i); return; }
       if (this.locked && !this.sliding) return;
       const aim = this.aim[i];
       if (input.hooks[i] && h.state === 'idle' && aim.ok && aim.inRange && !this.burst) {
@@ -501,7 +517,9 @@ export class Player {
         h.local = aim.titan ? aim.titan.toLocal(aim.bone, aim.point) : null;
         this.emit('fire', { side: i });
       } else if (!input.hooks[i] && h.state === 'attached') this.releaseHook(i);
+      else if (input.hooks[i] && !this.heldHooks[i] && h.state === 'idle' && !this.burst) this.emit('nohook', { side: i });
     });
+    this.heldHooks = [...input.hooks];
   }
   releaseHook(i) {
     const h = this.hooks[i];

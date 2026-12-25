@@ -2,12 +2,12 @@
 export const CONTROLS = [
   { keys: ['W', 'A', 'S', 'D'], does: 'Move' },
   { keys: ['Left Mouse', 'Right Mouse'], does: 'Left and right hooks (hold)' },
-  { keys: ['Space'], does: 'Jump, or reel and gas in the air' },
-  { keys: ['F'], does: 'Hold to ready, release to slash' },
-  { keys: ['Shift'], does: 'Aim the hooks wide apart (hold)' },
+  { keys: ['Space'], does: 'Jump. In the air, hold to reel in or use gas' },
+  { keys: ['F'], does: 'In the air, hold to ready, release to slash' },
+  { keys: ['Shift'], does: 'Spread the hooks (hold)' },
   { keys: ['E', 'Q'], does: 'Burst up or down' },
-  { keys: ['W', 'W'], does: 'Tap twice to burst that way' },
-  { keys: ['C'], does: 'Hook only titans (hold)' },
+  { keys: ['W', 'A', 'S', 'D'], does: 'Double-tap to burst that way' },
+  { keys: ['C'], does: 'Aim hooks at titans only (hold)' },
   { keys: ['Esc'], does: 'Pause' },
 ];
 const USED = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyF', 'KeyC', 'Space', 'ShiftLeft', 'ShiftRight', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];

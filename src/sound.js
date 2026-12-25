@@ -32,6 +32,8 @@ export class Sound {
       case 'kill': this.puff({ from: 1900, to: 260, time: 0.3, gain: 0.95, q: 0.8 }); this.tone({ from: 190, to: 62, time: 0.3, gain: 0.55, type: 'triangle' }); this.puff({ from: 5200, to: 2400, time: 0.5, gain: 0.22, q: 3, at: 0.02 }); break;
       case 'knee': case 'evade': case 'escape': this.puff({ from: 1700, to: 400, time: 0.18, gain: 0.6, q: 1 }); break;
       case 'miss': this.puff({ from: 800, to: 500, time: 0.09, gain: 0.25, q: 3 }); break;
+      case 'nohook': this.tone({ from: 240, to: 170, time: 0.05, gain: 0.16, type: 'square' }); break;
+      case 'noburst': case 'noslash': this.puff({ from: 900, to: 500, time: 0.08, gain: 0.2, q: 2 }); break;
       case 'jump': this.puff({ from: 500, to: 900, time: 0.09, gain: 0.14 }); break;
       case 'land': this.puff({ from: 420, to: 140, time: 0.13, gain: Math.min(0.6, 0.1 + e.fall * 0.018), q: 0.7 }); break;
       case 'bump': this.puff({ from: 300, to: 120, time: 0.16, gain: 0.5, q: 0.8 }); break;

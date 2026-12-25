@@ -45,3 +45,5 @@ test('Letting go of slash during a wall run still swings', () => {
   const g = fresh(V(-3, 9, 120)), p = g.player; p.vel.set(-22, 6, -34); let on = 0;
   const log = run(g, 120, () => { if (p.wall === 1) on++; return { slash: on === 0 }; }); assert.ok(on > 0, 'never reached the wall'); assert.ok(has(log, 'slash'));
 });
+test('Letting go of slash in the middle of a burst still cuts', () => { for (const r of [31, 36, 45, 52]) { const g = fresh(V(0, 45, 180)); g.player.vel.set(0, 0, -30); assert.ok(has(run(g, 90, (i) => ({ taps: i === 26 || i === 30 ? ['w'] : [], slash: i > 5 && i < r })), 'slash'), `released at ${r}`); } });
+test('A target too far away is seen but marked out of reach, and a press on it says so', () => { const g = fresh(city.playerSpawn), log = run(g, 60, (i) => ({ look: V(0, -0.1, -1).normalize(), hooks: [i > 40, false] })); assert.ok(g.player.aim[0].ok && !g.player.aim[0].inRange); assert.equal(log.filter((e) => e.type === 'nohook').length, 1); assert.ok(!has(log, 'fire')); });

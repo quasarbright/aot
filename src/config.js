@@ -42,8 +42,8 @@ export const CAMERA = {
 
 export const TITAN = {
   reach: 7.1, chaseSpeed: 8, wanderSpeed: 6.7,
-  commit: 0.36, // a hand stops following you once it starts its swing, so a late change of direction beats it
-  attackCooldown: 1.5, turnCooldown: 2, walkCooldown: 2, predictFrames: 18,
+  windup: 0.2, commit: 0.4, // an extra moment to see it coming; then the hand goes for one place, so a late dodge beats it
+  attackCooldown: 1.5, turnCooldown: 2, walkCooldown: 2, lead: 0.56, // aims at where you'll be this long after the reach begins
   alertLimit: 50, forgetHidden: 3.3, forgetBlocked: 4.2, // how it notices and forgets you
   handHeals: 15, kneeHeals: 30,
   eatTime: 5.417 * 0.85,

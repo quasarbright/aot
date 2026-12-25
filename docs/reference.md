@@ -41,7 +41,9 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Control | press to slash | hold to ready, release to slash | My choice, from the reference's mod |
 | Hooks or bursts while readied | cancel it | keep it ready | Readying should never cost you movement |
 | Tapping | slashes | slashes | |
-| Hooks on release | let go | let go only if a titan is near | A stray slash shouldn't drop you |
+| Hooks on release | let go if a titan is within 30 along the aim, or right beside you | same | |
+| Hook button still held after a slash | fires again | same | |
+| Releasing during a burst | the burst cancels the slash | it cuts | A release should always cut |
 | Cut window on the nape | 14 frames | 14 frames | |
 | Slowest speed that cuts, nape / knee | 20 / 15 | 20 / 15 | |
 | Nape test | when you enter a trigger zone | swept path within 1.9 m, every step | The zone could be skipped at high speed |
@@ -53,10 +55,10 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Height | about 15 | about 15 | |
 | Chase speed / wander speed | 8 / 6.7 | 8 / 6.7 | |
 | Reach | 7.1 | 7.1 | |
-| Grab can catch you for | 0 to 0.67 | 0.3 to 0.67 | It no longer grabs before the hand moves |
+| Grab can catch you from / to | 0 / 0.67 after it starts | 0.5 / 0.87 | Time to see it coming and burst away |
 | Noticing you | builds up over a few seconds, slower from behind | same | |
 | Big turn on the spot | at most every 2 seconds | same | |
-| Hand follows you for | the whole swing | the first 0.36 | A late change of direction at speed should beat it |
+| Hand follows you for | the whole swing | the first 0.4 | Flying straight gets you caught, a burst in the windup saves you |
 | Rest between grabs | 1.5 | 1.5 | |
 | Cutting the nape from the front | the head blocks it | not allowed | |
 | Time held before being eaten | 4.6 | 4.6 | |
