@@ -3,7 +3,7 @@ import { V, clamp } from './math.js';
 import { SLASH, BURST } from './config.js';
 import { REACH, Game } from './game.js';
 import { Effects } from './effects.js';
-import { SLIPS } from './tutorial.js';
+import { SLIPS, BUTTONS } from './tutorial.js';
 import { keyName, onKeys } from './keys.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,6 +15,14 @@ const HINTS = [
   { id: 'stop', text: () => `While hooked, hold ${K('stop')} to stop reeling and swing` },
   { id: 'slash', text: () => `Come in from behind. Hold ${K('slash')}, then let go when the ring on its neck turns red` },
 ];
+// The same, by thumb.
+const thumbs = () => document.body.classList.contains('touch');
+const BY_THUMB = {
+  run: 'Hold the up arrow to run off the wall',
+  hook: 'Drag to look around. When a green mark shows, tap to throw a hook there',
+  stop: 'Tap somewhere new to swing on, or tap Slice to let go',
+  slash: 'Come in from behind. Hold Slice, then let go when the ring on its neck turns red',
+};
 export { clock };
 // Whether letting go right now would cut, if you keep going the way you are.
 export function cutsNow({ part, point }, p) {
@@ -23,7 +31,7 @@ export function cutsNow({ part, point }, p) {
 }
 
 export class Hud {
-  constructor(remember = true) { this.effects = new Effects(); $('shout').onanimationend = () => { if (!$('shout').classList.contains('held')) $('shout').className = ''; }; this.remember = remember; this.quiet = !remember; this.last = {}; this.hint = 0; this.reeled = 0; try { this.hint = +localStorage.getItem('aot.hint') || 0; } catch { /* private mode */ } if (this.quiet) this.hint = HINTS.length; try { $('burst').classList.toggle('known', !!localStorage.getItem('aot.burst')); } catch { /* private mode */ } this.marks = [$('markL'), $('markR')]; this.v = V(); onKeys(() => { this.last.hint = this.shown = null; }); }
+  constructor(remember = true) { this.effects = new Effects(); $('shout').onanimationend = () => { if (!$('shout').classList.contains('held')) $('shout').className = ''; }; this.remember = remember; this.quiet = !remember; this.last = {}; this.hint = 0; this.reeled = 0; try { this.hint = +localStorage.getItem('aot.hint') || 0; } catch { /* private mode */ } if (this.quiet) this.hint = HINTS.length; try { $('burst').classList.toggle('known', !!localStorage.getItem('aot.burst')); } catch { /* private mode */ } this.marks = [$('markL'), $('markR')]; this.v = V(); onKeys(() => { this.last.hint = this.shown = null; }); new MutationObserver(() => { if (this.byThumb !== thumbs()) { this.byThumb = thumbs(); this.last.hint = this.shown = null; } }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
   text(id, v) { if (this.last[id] !== v) { this.last[id] = v; $(id).textContent = v; } }
   cls(id, name, on) { const k = id + name; if (this.last[k] !== on) { this.last[k] = on; $(id).classList.toggle(name, on); } }
   reset() { this.effects.reset(); $('shout').className = ''; $('note').className = ''; $('tip').className = ''; this.reeled = 0; }
@@ -32,26 +40,32 @@ export class Hud {
   note(t) { const e = $('note'); e.textContent = t; e.className = ''; void e.offsetWidth; e.className = 'on'; }
   flash(id) { const e = $(id); e.classList.remove('flash'); void e.getBoundingClientRect(); e.classList.add('flash'); }
   react(e, game) {
-    const cut = { knee: 'It can’t walk', eyes: 'It can’t see you', evade: 'It can’t use that hand' }[e.type]; if (cut || e.type === 'kill') { $('shout').className = ''; if (cut) this.effects.hit(e.type, 'cut', cut); else this.effects.hit(e.rank, e.rank, `+${e.points.toLocaleString('en-US')}`, e.streak, e.great); } else if (e.type === 'miss') this.shout('Missed', e.why, 'bad quiet'); else if (e.type === 'escape') this.shout('You Broke Free', '', 'fine'); else if (e.type === 'grabbed') this.shout('Grabbed', '', 'bad'); else if (e.type === 'stun') this.shout('Stunned', '', 'bad held'); else if (e.type === 'up') { if ($('shout').classList.contains('held')) $('shout').className = ''; } else if (e.type === 'dead') this.shout('Eaten', '', 'bad');
+    const cut = { knee: 'It can’t walk', eyes: 'It can’t see you', evade: 'It can’t use that hand' }[e.type]; if (cut || e.type === 'kill') { $('shout').className = ''; if (cut) this.effects.hit(e.type, 'cut', cut); else this.effects.hit(e.rank, e.rank, `+${e.points.toLocaleString('en-US')}`, e.streak, e.great); } else if (e.type === 'miss') this.shout('Missed', e.why, 'bad quiet'); else if (e.type === 'escape' && !e.dropped) this.shout('You Broke Free', '', 'fine'); else if (e.type === 'grabbed') this.shout('Grabbed', '', 'bad'); else if (e.type === 'stun') this.shout('Stunned', '', 'bad held'); else if (e.type === 'up') { if ($('shout').classList.contains('held')) $('shout').className = ''; } else if (e.type === 'dead') this.shout('Eaten', '', 'bad');
     else if (e.type === 'nohook') this.flash(e.side ? 'markR' : 'markL'); else if (e.type === 'noburst') { if (e.ground) this.tip('You can only burst in the air'); else this.flash('burst'); }
-    if (e.type === 'burst' && !this.quiet) { $('burst').classList.add('known'); try { localStorage.setItem('aot.burst', 1); } catch { /* private mode */ } } // its keys show until you've used it
+    if (e.type === 'burst' && ['up', 'down'].includes(e.key) && !this.quiet) { $('burst').classList.add('known'); try { localStorage.setItem('aot.burst', 1); } catch { /* private mode */ } } // its keys show until you've used it
     if (this.lesson) return;
+    if (e.type === 'release' && this.hint === 2 && thumbs()) this.nextHint();
     if (e.type === 'attach' && this.hint === 1 && e.point.distanceTo(game.player.pos) > 3) this.nextHint(); if (e.type === 'slash' && this.hint === 3 && this.last.hint === 'slash') this.nextHint();
   }
   nextHint() { this.hint++; if (this.remember) try { localStorage.setItem('aot.hint', this.hint); } catch { /* private mode */ } }
   learned() { this.hint = HINTS.length; if (this.remember) try { localStorage.setItem('aot.hint', this.hint); } catch { /* private mode */ } } // the tutorial covers these
   // The tutorial's line, and its two keys for a double tap. They play the rhythm by themselves until the player tries.
-  teach(lesson) { this.lesson = lesson; this.shown = this.last.hint = this.slip = null; $('hint').classList.remove('on'); $('taps').hidden = true; }
+  teach(lesson) { this.lesson = lesson; this.shown = this.last.hint = this.slip = null; $('hint').classList.remove('on', 'passed'); $('taps').hidden = true; }
   lessonLine() {
-    const l = this.lesson, s = l.step, more = s.of ? `${l.count} of ${s.of}` : '', id = [s.id, more, l.stuck].join(); if (id === this.shown) return; this.shown = id;
-    const e = $('hint'); e.textContent = ''; s.line.forEach((part) => { if (part.key) { const b = document.createElement('kbd'); b.textContent = keyName(part.key); e.append(b); } else e.append(part); }); if (more) e.append(` ${more}`);
-    if (l.stuck) { const b = document.createElement('kbd'); b.textContent = 'Enter'; e.append(document.createElement('br'), 'Press', b, 'to skip this'); } e.classList.add('on');
+    const l = this.lesson, s = l.step, more = l.note || (l.touch && l.slip && SLIPS[l.slip]) || (s.of ? `${l.count} of ${s.of} ${s.count}` : ''), id = [s.id, more, l.passed].join(); if (id === this.shown) return; this.shown = id;
+    const e = $('hint'), words = document.createElement('div'), foot = document.createElement('small'), key = (name) => { const b = document.createElement('kbd'); b.textContent = name; return b; }; e.textContent = ''; e.classList.toggle('passed', l.passed); e.classList.toggle('on', !(l.passed && s.id === 'neck')); // the last kill has its own show
+    if (l.passed) { words.textContent = '✓ Done'; e.append(words); return; }
+    let keys = null; for (const part of s.line) { if (!part.key) { keys = null; words.append(part); continue; } if (!keys) { keys = document.createElement('span'); keys.className = 'together'; words.append(keys); } keys.append(key(l.touch ? BUTTONS[part.key] : keyName(part.key))); } // keys side by side stay on one line
+    e.append(words); if (more) { const c = document.createElement('b'); c.textContent = more; e.append(c); }
+    if (l.touch) foot.append(`Lesson ${l.number} of ${l.total}`); else foot.append(`Lesson ${l.number} of ${l.total}. Press`, key('Enter'), 'to skip.'); e.append(foot);
   }
+  // On a touch screen the arrow itself shows the rhythm, until you try.
+  lessonArrow(key) { const l = this.lesson, beat = (l.now - l.since) % 1.4; for (const a of document.querySelectorAll('#touch [data-arrow]')) a.classList.toggle('show', a.dataset.arrow === key && !l.tried && !l.passed && (beat < 0.12 || beat > 0.24 && beat < 0.36)); }
   lessonKeys() {
-    const l = this.lesson, e = $('taps'), key = l.step.tap; e.hidden = !key; if (!key) return; const [a, b, say] = e.children, name = keyName(key); a.textContent = b.textContent = name;
+    const l = this.lesson, e = $('taps'), key = l.step.tap; e.hidden = !key || l.touch; if (l.touch) return this.lessonArrow(key); if (!key) return; const [a, b, say] = e.children, name = keyName(key); a.textContent = b.textContent = name;
     const beat = (l.now - l.since) % 1.4, demo = beat < 0.12 ? 'one' : beat > 0.17 && beat < 0.45 ? 'done' : 'waiting';
     const state = l.taps === 2 ? 'done' : !l.tried ? demo : l.slip && l.now - l.slipAt < 0.5 ? 'late' : l.taps === 1 ? 'one' : 'waiting';
-    if (e.dataset.state !== state) e.dataset.state = state; const text = l.slip ? SLIPS[l.slip] : `Burst ${key}`; if (say.textContent !== text) say.textContent = text;
+    if (e.dataset.state !== state) e.dataset.state = state; e.classList.toggle('demo', !l.tried && l.taps !== 2); const text = l.slip ? SLIPS[l.slip] : `Burst ${key}`; if (say.textContent !== text) say.textContent = text;
   }
   place(el, p, cam, w, h) { const v = this.v.copy(p).project(cam); const on = v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1; el.style.transform = `translate(${((v.x + 1) * w / 2).toFixed(1)}px,${((1 - v.y) * h / 2).toFixed(1)}px)`; return on; }
   update(game, view, dt) {
@@ -71,17 +85,18 @@ export class Hud {
     if (p.hooked && !p.grounded && p.input && p.input.stop) { this.reeled += dt; if (this.hint === 2 && this.reeled > 0.6) this.nextHint(); }
     if (this.hint === 0 && p.pos.y < 49) this.nextHint();
     const reach = p.aim.some((a) => a.ok && a.inRange), ok = [true, !p.hooked && !p.grounded || reach && !p.hooked, p.hooked, !p.grounded && alive.length > 0][this.hint];
-    const hint = HINTS[this.hint], want = hint && ok && !game.over && !p.grabbed ? hint.id : ''; if (this.last.hint !== want) { this.last.hint = want; if (want) $('hint').innerHTML = hint.text(); $('hint').classList.toggle('on', !!want); }
+    const hint = HINTS[this.hint], want = hint && ok && !game.over && !p.grabbed ? hint.id : ''; if (this.last.hint !== want) { this.last.hint = want; if (want) $('hint').innerHTML = thumbs() ? BY_THUMB[want] : hint.text(); $('hint').classList.toggle('on', !!want); }
   }
   // Points to the closest titan: above its head from a distance, at the edge of the screen when it's out of view.
   finder(alive, p, cam, w, h, game) {
     const e = $('finder'); let best = null, bd = 1e9; for (const t of alive) { const d = t.pos.distanceTo(p.pos); if (d < bd) { bd = d; best = t; } }
-    this.text('nearest', best ? `${Math.round(best.point('nape').distanceTo(p.pos))} m` : 'None'); if (!best || p.grabbed || game.over) { e.classList.remove('on'); return; }
+    this.text('nearest', best ? `${Math.round(best.point('nape').distanceTo(p.pos))} m` : 'None'); if (!best || p.grabbed || game.over || this.lesson && !this.lesson.step.giant) { e.classList.remove('on'); return; }
     const v = this.v.copy(best.pos).setY(17.5).applyMatrix4(cam.matrixWorldInverse), behind = v.z > 0; v.applyMatrix4(cam.projectionMatrix); let x = v.x, y = v.y; if (behind) { x = -x; y = -Math.abs(y) - 0.2; }
     const m = Math.max(Math.abs(x) / 0.93, Math.abs(y) / 0.86), off = behind || m > 1; e.classList.toggle('edge', off); if (off) { x /= m || 1; y /= m || 1; }
     const seen = bd < 32 && ['headTop', 'chest', 'pelvis', 'kneeL', 'kneeR', 'ankleL', 'ankleR'].some((k) => { const q = V().copy(best.joints[k]).applyMatrix4(cam.matrixWorldInverse); if (q.z > 0) return false; q.applyMatrix4(cam.projectionMatrix); return Math.abs(q.x) < 1 && Math.abs(q.y) < 1; });
     if (seen) { e.classList.remove('on'); return; }
-    const low = 1 - 2 * (h - 120) / h, high = 1 - 2 * 170 / h; if (y < low && Math.abs(x) * w < 330) y = low; if (y > high && Math.abs(x) * w > w - 480) y = high; // clear of the panels
+    if (thumbs() && ((x + 1) * w / 2 < 280 || (1 - x) * w / 2 < 140)) y = Math.max(y, 1 - 2 * (h - 225) / h); // above the on-screen buttons
+    const low = 1 - 2 * (h - 120) / h, high = 1 - 2 * 170 / h; if (y < low && Math.abs(x) * w < 330) y = low; if (y > high && (this.lesson || Math.abs(x) * w > w - 480)) y = high; // clear of the panels
     e.style.transform = `translate(${((x + 1) * w / 2).toFixed(1)}px,${((1 - y) * h / 2).toFixed(1)}px) rotate(${off ? Math.atan2(x * w, y * h) + Math.PI : 0}rad)`; e.classList.add('on');
   }
 }

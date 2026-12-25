@@ -64,3 +64,7 @@ test('Space in the air bursts up once, and a press that jumps or leaves the grou
   assert.ok(!has(run(street(), 60, (i) => ({ jumpPressed: i === 0 })), 'burst'));
   for (const second of [6, 25, 40]) { const l = run(street(), 90, (i) => ({ jumpPressed: i === 0 || i === second })), jump = l.find((e) => e.type === 'jump'), burst = l.filter((e) => e.type === 'burst'); assert.ok(jump && burst.length === 1 && burst[0].i >= jump.i, `second press at ${second}`); }
 });
+test('Holding forward and jumping on every landing never outruns the hooks', () => {
+  const g = street(); let top = 0, jumped = -99; run(g, 1500, (i, p) => { top = Math.max(top, p.speedXZ); const j = p.grounded && i - jumped > 12; if (j) jumped = i; return { y: 1, jumpPressed: j }; }); assert.ok(top < 18, `${top}`);
+  const a = fresh(V(0, 45, 180)), p = a.player; p.vel.set(0, 0, -30); run(a, 25, () => ({ y: 1 })); assert.ok(p.speedXZ > 29, `speed you already have stays: ${p.speedXZ}`);
+});

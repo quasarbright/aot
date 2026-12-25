@@ -27,7 +27,7 @@ export const FEELS = [
 ];
 export const FEEL = { ...FEELS[2] };
 export const EASE = { time: 0.3, from: 0.45 };  // a softer reel also starts gently: this share of the pull at first, all of it after `time`
-export const AIR = { push: 11, brake: 0.3, steer: 1, free: 0.5, bend: 45 }; // keys while gassing on a hook: extra push, how much of the pull S takes off, how much wider A and D bend the path, the share of the push without a hook or while you hold the reel, and how many degrees a second the keys turn your path in free air
+export const AIR = { push: 11, brake: 0.3, steer: 1, free: 0.5, bend: 45, top: 16, after: 1 }; // keys while gassing on a hook: extra push, how much of the pull S takes off, how much wider A and D bend the path, the share of the push without a hook or while you hold the reel, and how many degrees a second the keys turn your path in free air. Keys alone only take you up to `top`, except for `after` seconds off a hook
 
 // Wall running, wall jumps and the knee slide. These are ours: the reference has only a plain wall slide.
 export const RUNWALL = {
@@ -81,6 +81,7 @@ export const STRUGGLE = { after: 0.5, taps: (level) => 8 + 12 * level + 2 * leve
 
 export const CAMERA = {
   fov: 60, fovExtra: 10, near: 3, far: 8, trail: 0.58, offsetX: 0.55, offsetY: 0.4, pitchMax: 80,
+  sideways: 52, tallest: 92, // on a narrow screen, see at least this many degrees from side to side, and never more than `tallest` up and down
   degreesPerPixel: 0.1, burst: { fov: 11, back: 1.1, roll: 0.09 }, // the kick of a burst: how much wider, how far it's left behind, and how it tips on a sideways one
 };
 
