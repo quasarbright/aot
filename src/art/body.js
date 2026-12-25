@@ -55,6 +55,8 @@ export class Body {
   constructor(geometry, material, parts, bindJoints) {
     this.parts = parts; this.bind = bindJoints; this.group = new THREE.Group();
     this.bones = {}; const bones = parts.map(([name]) => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; this.group.add(b); this.bones[name] = b; return b; });
+    // Arms carry the direction of their elbow's hinge, so sleeves bend at the elbow without wringing.
+    this.hinge = parts.map(([name]) => (/Arm/.test(name) && bindJoints['hinge' + name.slice(-1)]) || null);
     this.rest = parts.map(([, a, b]) => bindJoints[b].clone().sub(bindJoints[a]).normalize());
     const inverses = parts.map(([, a]) => new THREE.Matrix4().makeTranslation(bindJoints[a]).invert());
     this.mesh = new THREE.SkinnedMesh(geometry, material); this.mesh.frustumCulled = false; this.mesh.castShadow = true; this.mesh.receiveShadow = true;
@@ -66,7 +68,8 @@ export class Body {
     this.parts.forEach(([name, a, b], i) => {
       const d = joints[b].clone().sub(joints[a]).normalize(), t = turns[name] || 0;
       y.setFromAxisAngle(up, t); d.applyQuaternion(y.clone().invert());
-      q.setFromUnitVectors(this.rest[i], d); q.premultiply(y);
+      if (this.hinge[i]) { const f = (along, h) => { const x = h.clone().addScaledVector(along, -h.dot(along)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, along, x.clone().cross(along))); }; q.copy(f(d, joints['hinge' + name.slice(-1)])).multiply(f(this.rest[i], this.hinge[i]).invert()); }
+      else { q.setFromUnitVectors(this.rest[i], d); q.premultiply(y); }
       this.bones[name].matrix.compose(joints[a], q, one);
     });
   }

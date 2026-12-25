@@ -45,8 +45,6 @@ function build(look) {
   for (const k of [-1, 1]) {
     const at = (x, y, z) => P(x * k, y, z), s = back(3.1)[3][1];
     skin.spike([at(0.28, 3.62, s - 0.02), at(1.12, 3.5, s - 0.16), at(0.92, 2.45, s - 0.12), at(0.4, 2.6, s - 0.04)], at(0.74, 3.05, s + 0.13), chest, tone(1.03)); // shoulder blades
-    if (look.limb < 1) skin.spike([at(0.1, 4.12, -0.58), at(0.14, 3.94, -0.72), at(1.35, 3.92, -0.36), at(1.3, 4.1, -0.22)], at(0.6, 4.02, -0.86), chest, tone(1.06)); // collarbones
-    { const f = back(3); skin.spike([at(0.08, 3.55, f[0][1] + 0.16), at(1.3, 3.5, f[1][1] + 0.5), at(1.2, 2.6, f[1][1] + 0.5), at(0.12, 2.5, f[0][1] + 0.16)], at(0.74, look.heavyBrow ? 2.86 : 2.7, f[1][1] - 0.16), chest, tone(1.03)); }
   }
 
   // Head. The eye row is set back under the brow, so the face is mostly shadow and stare.
@@ -91,7 +89,7 @@ function build(look) {
     skin.loft([[0.62, 0.24, 0.4, 0], [0.36, 0.36, 0.72, 0], [-0.2, 0.38, 0.84, 0], [-0.95, 0.5, 0.48, 0.05], [-1.35, 0.54, 0.3, 0.08]].map((r) => ({ pts: foot(...r), w: wf })), () => ruddy(0.6));
     for (let i = 0; i < 4; i++) { const x = [-0.34, -0.04, 0.22, 0.45][i] + 0.06, w = [0.2, 0.13, 0.12, 0.1][i], len = [0.55, 0.5, 0.42, 0.32][i], toe = (z, q, y) => [[-q, -0.53], [-q, y - 0.53], [q, y - 0.53], [q, -0.53]].map(([a, b]) => an.clone().add(V((a + x) * k * 1.1, b, z))); skin.loft([{ pts: toe(-1.28, w, 0.26), w: wf }, { pts: toe(-1.35 - len, w * 0.8, 0.16), w: wf }], () => ruddy(0.85)); }
   }
-  return { geometry: skin.geometry(), bind: j, white, dark, raw, BIG };
+  return { geometry: skin.geometry(), bind: j, white, dark, raw, BIG, eye: { x: 0.29, y: eyeY - 0.01, r: look.eye }, lid: ruddy(0.7, 0.86), scar: ruddy(1, 0.42) };
 }
 
 // Hair in thick wedges, always cut high enough to leave the nape bare.
@@ -131,10 +129,20 @@ export class TitanArt {
     this.hole = strip(1, 0, dark); this.mouth.add(this.hole);
     this.rows = [1, -1].map((s) => {
       const g = new THREE.Group(), c = 10, r = rng(i * 7 + s + 2);
-      for (let t = 0; t < c; t++) { const d = ((t + 0.5) / c * 2 - 1) * W * 0.93, p = spot(d), small = 1 - (Math.abs(d) / W) ** 3 * 0.55, tooth = new THREE.Mesh(new THREE.BoxGeometry(W * 2 / c * 0.86, 0.15 * small * (0.9 + r() * 0.25), 0.07), white); tooth.position.set(p.x, rise(d), p.z - 0.01); tooth.rotation.y = -p.turn; tooth.rotation.z = (r() - 0.5) * 0.1; g.add(tooth); }
+      for (let t = 0; t < c; t++) { const d = ((t + 0.5) / c * 2 - 1) * W * 0.88, p = spot(d), small = 1 - (Math.abs(d) / W) ** 3 * 0.75, tooth = new THREE.Mesh(new THREE.BoxGeometry(W * 2 / c * 0.9, 0.155 * small * (0.96 + r() * 0.08), 0.07), white); tooth.position.set(p.x, rise(d), p.z - 0.01); tooth.rotation.y = -p.turn; tooth.rotation.z = (r() - 0.5) * 0.03; g.add(tooth); }
       this.mouth.add(g); return { g, s };
     });
-    this.lips = [1, -1].map((s) => { const q = strip(0.05, 0.05, lip); this.mouth.add(q); return { q, s }; }); this.W = W;
+    this.lips = [1, -1].map((s) => { const q = strip(0.05, 0.05, lip); this.mouth.add(q); return { q, s }; }); this.W = W; this.lids = this.addLids(m); this.shut = 0;
+  }
+  // Lids that come down over hurt eyes, with a dark cut across each.
+  addLids(m) {
+    const { x, y, r } = m.eye, B = m.BIG, mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    return [-1, 1].map((k) => {
+      const s = new Skin(['a']), w = { a: 1 }, at = (u, v, z) => V(k * u * r * 1.35 * B, (v - 1.1) * r * B, (z + Math.max(0, u) * 0.11) * B), row = (v, wd, out) => ({ w, pts: [at(-wd, v, -0.82), at(-wd * 0.6, v, out), at(wd * 0.6, v, out), at(wd, v, -0.82)] });
+      const rows = [row(1.1, 1.05, -0.9), row(0.5, 1.28, -0.945), row(-0.45, 1.28, -0.955), row(-1.1, 0.95, -0.9)]; s.loft(rows, (i) => m.lid.clone().multiplyScalar([1.08, 1, 0.86][i]));
+      s.patch([at(-1.25, 0.32, -0.965), at(0.05, 0.12, -0.985), at(1.3, -0.1, -0.945), at(0.05, -0.16, -0.985)], w, m.scar, V(0, 0, 0));
+      const lid = new THREE.Mesh(s.geometry(), mat); lid.position.set(0, 0, 0); this.body.attach('head', lid, m.bind.neck.clone().add(V(k * x, y + r * 1.1, 0).multiplyScalar(B))); lid.visible = false; return lid;
+    });
   }
   update(t, alpha) {
     const j = {}; for (const k in t.local) j[k] = t.prevLocal[k].clone().lerp(t.local[k], alpha);
@@ -144,6 +152,8 @@ export class TitanArt {
     // The upper teeth barely lift. The jaw does the opening.
     const up = lerp(0.085, 0.13, p.jaw), low = lerp(0.085, 0.46, p.jaw), off = (s) => (s > 0 ? up : -low); this.hole.scale.y = (up + low) / 2 + 0.09; this.hole.position.y = (up - low) / 2;
     for (const { g, s } of this.rows) g.position.y = off(s); for (const { q, s } of this.lips) q.position.y = off(s) + s * 0.1;
+    const shut = t.blind > 0 ? clamp01(t.blind / 0.5) : 0; this.shut += (shut - this.shut) * 0.3; // falls fast, lifts as sight comes back
+    for (const l of this.lids) { l.visible = this.shut > 0.03; l.scale.y = Math.max(0.03, this.shut); }
     if (t.dead) { // turns to ash, then sinks away
       const k = Math.min(1, t.deadFor / 5); this.material.color.setRGB(lerp(1, 0.4, k), lerp(1, 0.4, k), lerp(1, 0.5, k));
       const s = Math.max(0, (t.deadFor - 5.5) / 3.5); this.group.position.y -= s * s * 3.2;
