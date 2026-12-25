@@ -51,7 +51,7 @@ function build(look) {
   // Torso and neck.
   const spine = (y) => (y < 0.4 ? { pelvis: 1 } : y < 1.6 ? { pelvis: 0.5, chest: 0.5 } : y < 4.5 ? { chest: 1 } : y < 5 ? { chest: 0.4, neck: 0.6 } : { neck: 0.6, head: 0.4 });
   skin.loft(TORSO.map(([y, half]) => {
-    const fat = y > -0.6 && y < 2.4 ? look.belly : 1, wide = y > 2 && y < 4.3 ? look.chest : fat > 1 ? 1 + (fat - 1) * 0.6 : fat;
+    const fat = y > -0.6 && y < 2.4 ? look.belly : 1, wide = y > 2 && y < 4.3 ? look.chest : fat > 1 ? 1 + (fat - 1) * (y < 0 ? 0.2 : 0.55) : fat;
     return mirror(half.map(([x, z]) => [x * wide, z < 0 ? z * fat : z]), y, spine(y), 1, by(j.pelvis, 0, 0, 0));
   }), sided(() => tone()));
   // Shoulder blades give the big planes something to catch the light.
@@ -97,8 +97,7 @@ function build(look) {
       limb(hip, kn, 0.98, oval(0.42, 0.56, 0, 0.04, 0.36), { [T]: 0.5, [S]: 0.5 }), limb(kn, an, 0.09, oval(0.4, 0.42, 0, 0.02, 0.4), { [T]: 0.1, [S]: 0.9 }), limb(kn, an, 0.28, oval(0.46, 0.38, 0, 0, 0.66), { [S]: 1 }), limb(kn, an, 0.55, oval(0.38, 0.34, 0, 0, 0.5), { [S]: 1 }), limb(kn, an, 0.84, oval(0.25, 0.27, 0, 0, 0.3), { [S]: 1 }), limb(kn, an, 1, oval(0.29, 0.32, 0, 0, 0.32), { [S]: 0.5, [X]: 0.5 }),
     ], shade());
     const foot = (z, w, top, lean) => [[-w, -0.53], [-w * 0.86, top * 0.55 - 0.53], [0.02, top - 0.53], [w * 0.9, top * 0.4 - 0.53], [w, -0.53]].map(([x, y]) => an.clone().add(V((x + lean) * k * f, y, z))), wf = { [X]: 1 };
-    skin.loft([[0.5, 0.2, 0.34, 0], [0.36, 0.3, 0.6, 0], [-0.1, 0.33, 0.74, 0], [-0.75, 0.4, 0.46, 0.05], [-1.25, 0.44, 0.27, 0.08], [-1.55, 0.36, 0.16, 0.06]].map((r) => ({ pts: foot(...r), w: wf })), () => tone());
-    for (let i = 0; i < 4; i++) { const x = -0.3 + i * 0.2 + 0.08; skin.spike([[-0.09, -0.53], [0.09, -0.53], [0.08, -0.35], [-0.08, -0.35]].map(([a, b]) => an.clone().add(V((x + a) * k * f, b, -1.48))), an.clone().add(V((x + 0.01) * k * f, -0.5, -1.86 + i * 0.07)), wf, warm); }
+    skin.loft([[0.5, 0.2, 0.34, 0], [0.36, 0.3, 0.6, 0], [-0.1, 0.33, 0.74, 0], [-0.75, 0.4, 0.46, 0.05], [-1.25, 0.44, 0.27, 0.08], [-1.62, 0.38, 0.17, 0.08]].map((r) => ({ pts: foot(...r), w: wf })), () => tone());
   }
   return { geometry: skin.geometry(), bind: j, white, dark, gum };
 }

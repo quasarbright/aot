@@ -99,7 +99,7 @@ function sky() {
   const g = new THREE.Group(), geo = new THREE.SphereGeometry(900, 24, 12), col = new Float32Array(geo.attributes.position.count * 3), hi = new THREE.Color(0x5f9fc4), lo = new THREE.Color(0xc4dde4), c = new THREE.Color();
   for (let i = 0; i < geo.attributes.position.count; i++) { c.copy(lo).lerp(hi, clamp01(geo.attributes.position.getY(i) / 650)); col.set([c.r, c.g, c.b], i * 3); } geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })));
-  const r = rng(5), puff = new THREE.IcosahedronGeometry(1, 1), mat = new THREE.MeshBasicMaterial({ color: 0xf1f7f8, fog: false, transparent: true, opacity: 0.85 });
+  const r = rng(5), puff = new THREE.IcosahedronGeometry(1, 1), mat = new THREE.MeshBasicMaterial({ color: 0xeaf4f7, fog: false });
   for (let i = 0; i < 22; i++) { const a = r() * 6.28, d = 520 + r() * 220, y = 130 + r() * 190, s = 0.7 + r(); for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(puff, mat); m.position.set(Math.cos(a + k * 0.055 * s) * d, y + (r() - 0.5) * 10, Math.sin(a + k * 0.055 * s) * d); m.scale.set(lerp(34, 16, Math.abs(k - 1.5) / 1.5) * s, 8 * s, 22 * s); m.rotation.y = -a; g.add(m); } }
   g.renderOrder = -1; return g;
 }
