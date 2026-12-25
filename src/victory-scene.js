@@ -10,10 +10,10 @@ import { YmirShow } from './art/ymirpose.js';
 export const BEAT = 0.484, REVEAL = BEAT * 8;
 export const SHOT = {
   at: [0, 0, 6], turn: Math.PI * 0.45, // where his head stands and which way it looks, in the middle of the square
-  sunk: 24.9, tilt: 0.05, roll: 0.045, stand: 1.75, // how much of him is under the snow, how the head leans, and how far forward on it you stand
+  sunk: 24.9, tilt: 0.05, roll: 0.045, stand: 2.55, // how much of him is under the snow, how the head leans, and how far forward on it you stand
   body: { at: [15, 0, -34], turn: 0.5 },
   near: { eye: [0.55, 0.0, 1.9], to: [0, -0.35, 0], fov: 40 }, // from the middle of your body: right, up, toward the camera
-  far: { eye: [-0.8, -2.35, 7.8], to: [0, -0.75, 0], fov: 42 }, tall: { eye: [-1.0, -2.9, 11.5], to: [0, -1.0, 0], fov: 44 }, // tall: a window taller than it's wide
+  far: { eye: [-0.9, -2.2, 9.7], to: [0, -1.62, 0], fov: 41 }, tall: { eye: [-1.0, -2.6, 11.5], to: [0, -1.1, 0], fov: 44 }, // tall: a window taller than it's wide
 };
 const DAWN = { sun: 0xffc98a, power: 3.2, fill: 1.55, sky: [1.12, 0.98, 0.9], fog: [60, 700] }, WIND = V(-7, 0.5, 2.5), TALL = 1.05;
 const smooth = (x) => { const c = clamp01(x); return c * c * c * (c * (c * 6 - 15) + 10); };
@@ -32,7 +32,8 @@ export class VictoryScene {
     this.pose(0); const skull = new THREE.Mesh(this.head.art.model.body, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); skull.matrixAutoUpdate = false; skull.matrixWorld.multiplyMatrices(this.head.art.group.matrixWorld, this.place);
     const foot = V(...s.at).add(this.out([0, 40, s.stand])), hit = new THREE.Raycaster(foot, V(0, -1, 0)).intersectObject(skull)[0]; skull.material.dispose();
     p.reset(hit.point.clone().add(V(0, 1, 0)), s.turn); p.rot.setFromEuler(new THREE.Euler(0, s.turn, 0)); p.prevRot.copy(p.rot); p.prevPos.copy(p.pos); Object.assign(p, { grounded: true, victor: true }); p.vel.copy(this.out(WIND.toArray())); this.at = p.pos.clone();
-    this.undo = () => { sun.color.copy(was.sun); sun.intensity = was.power; fill.intensity = was.fill; for (const m of sky) m.color.set(0xffffff); fog.color.copy(was.fog); fog.near = was.near; fog.far = was.far; this.head.art.dispose(); this.body.art.dispose(); view.camera.clearViewOffset(); view.reset(); };
+    const axe = view.player.blades[1], steel = axe.material; axe.material = steel.clone(); axe.material.color.setScalar(1.3); // bright steel, so the planted axe reads from afar
+    this.undo = () => { axe.material.dispose(); axe.material = steel; sun.color.copy(was.sun); sun.intensity = was.power; fill.intensity = was.fill; for (const m of sky) m.color.set(0xffffff); fog.color.copy(was.fog); fog.near = was.near; fog.far = was.far; this.head.art.dispose(); this.body.art.dispose(); view.camera.clearViewOffset(); view.reset(); };
     for (let i = 0; i < 60; i++) view.player.update(p, 1, 1 / 30); // already standing there, not getting into it
   }
   leave() { if (this.undo) this.undo(); this.undo = null; }
@@ -49,7 +50,7 @@ export class VictoryScene {
   // Stands in for the chase camera.
   apply(c) {
     const a = this.aspect = c.aspect, k = this.back, to = this.spot(SHOT.near.to).lerp(this.spot(this.end.to), k); c.position.copy(this.position); c.fov = lerp(SHOT.near.fov, this.end.fov, k);
-    const x = 0.5 + (a < TALL ? 0 : Math.min(0.2, a * 0.13)) * k, y = 0.5;
+    const x = 0.5 + (a < TALL ? 0 : Math.min(0.2, a * 0.13)) * k, y = 0.5 + (a < TALL ? 0.05 : 0) * k;
     c.lookAt(to); c.setViewOffset(a, 1, (0.5 - x) * a, 0.5 - y, a, 1); c.updateMatrixWorld();
   }
 }

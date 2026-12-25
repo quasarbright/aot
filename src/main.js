@@ -121,7 +121,7 @@ function finish() {
 
 // Ymir is down (`game.win()`): the song plays, and the words and buttons come in once the camera has pulled back.
 function won() {
-  input.clear(); game.player.primed = false; game.player.dropHooks(); const best = bestBefore; keepBest(); settle(); $('wonName').textContent = game.score > best ? 'New best score' : 'Score';
+  input.clear(); game.player.primed = false; game.player.dropHooks(); const best = bestBefore; keepBest(); settle(); const fresh = game.score > best; $('wonName').textContent = fresh ? 'New best score' : 'Score'; $('wonBestRow').hidden = fresh || !best; $('wonBest').textContent = best.toLocaleString('en-US');
   for (const [id, v] of [['wonScore', game.score.toLocaleString('en-US')], ['wonKills', game.kills], ['wonTime', clock(game.won.time)]]) $(id).textContent = v;
   document.body.classList.remove('told'); victory.enter(view); show('won'); if (document.pointerLockElement) document.exitPointerLock();
 }

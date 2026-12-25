@@ -370,7 +370,7 @@ export class PlayerArt {
     } else if (p.perched || p.wall > 1) {
       q.twist = 0; q.footL.set(-0.16, -0.66, -0.32); q.footR.set(0.14, -0.86, -0.34); q.pitch = 0.12; arms([0.38, -0.04, -0.1], [0.55, -0.4, -0.7]);
     } else if (p.victor) { // the fight is won: feet apart, chin up, both hands on the end of one axe, which stands on its head in front of her
-      const breath = Math.sin(t * 1.7); feet = 40; q.twist = 0; q.hips = 0; q.y = -0.03; q.pitch = -0.05 - 0.012 * breath; q.head = -0.2; q.look = 0.05 * Math.sin(t * 0.5); q.footL.set(-0.25, -1, 0.02); q.footR.set(0.25, -1, -0.02);
+      const breath = Math.sin(t * 1.7); feet = 40; q.twist = 0; q.hips = 0; q.y = -0.03; q.pitch = -0.05 - 0.012 * breath; q.head = -0.2; q.look = 0.05 * Math.sin(t * 0.5); q.footL.set(-0.31, -1, 0.05); q.footR.set(0.31, -1, 0.01);
       const { x, y, z } = PLANTED.at; q.handR.set((x + 0.035) / 0.88, y + 0.2, (z + 0.03) / 0.9); q.handL.set((x - 0.03) / 0.88, y + 0.25, (z + 0.01) / 0.9); q.elbowL.set(-0.8, -0.3, 0.35); q.elbowR.set(0.8, -0.3, 0.35);
       for (const s of ['L', 'R']) { q['blade' + s].copy(PLANTED.way); q['edge' + s].copy(PLANTED.edge); }
     } else if (p.grounded) {
