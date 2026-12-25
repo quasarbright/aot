@@ -95,8 +95,8 @@ export class Sound {
       case 'burst': this.puff({ from: 2500, to: 4300, time: 0.44, gain: 1.1, q: 0.5, attack: 0.07 }); this.puff({ from: 500, to: 260, time: 0.22, gain: 0.625, q: 0.8 }); break;
       case 'ready': this.puff({ from: 3200, to: 4600, time: 0.2, gain: 0.48, q: 3, attack: 0.09 }); this.clink({ pitch: 2300 * r, time: 0.2, gain: 0.105, at: 0.1 }); break;
       case 'slash': this.puff({ from: 1300 * r, to: 520, time: 0.19, gain: 2.7, q: 1.1, attack: 0.07 }); this.puff({ from: 5200, to: 3200, time: 0.15, gain: 0.288, q: 0.8, attack: 0.06 }); break;
-      case 'kill': for (const v of this.voices) if (v.titan === e.titan) this.hushVoice(v); this.slice(e.ice || ICE, e.rank || 'iced', r, this.place(e.point, player, 1.05), clampv(((e.speed || 35) - 17) / 33)); break; // a dying giant makes no sound of its own
-      case 'knee': case 'eyes': case 'evade': if (e.ice !== null) this.slice(e.ice || ICE, 'cut', r, this.place(e.point, player, 1.08), clampv((player.speed - 15) / 35)); if (e.voice !== null) this.growl(e.voice || VOICE, e.type, r, e.titan, e.point, player); break;
+      case 'kill': for (const v of this.voices) if (v.titan === e.titan) this.hushVoice(v); this.slice(e.ice || ICE, e.rank || 'iced', r, this.place(e.point, player, e.rank === 'melted' ? 1.25 : 1.05), clampv(((e.speed || 35) - 17) / 33)); break; // a dying giant makes no sound of its own
+      case 'knee': case 'eyes': case 'evade': if (e.ice !== null) this.slice(e.ice || ICE, 'cut', r, this.place(e.point, player, 0.8), clampv((player.speed - 15) / 35)); if (e.voice !== null) this.growl(e.voice || VOICE, e.type, r, e.titan, e.point, player); break;
       case 'escape': this.puff({ from: 2300 * r, to: 480, time: 0.18, gain: 1.995, q: 0.8 }); this.clip('icecrack', { gain: 0.9, rate: 0.9 * r }); this.clip('icecrunch', { gain: 0.6, rate: r, time: 0.4 }); break;
       case 'miss': this.puff({ from: 800, to: 500, time: 0.12, gain: 2.6, q: 2 }); break;
       case 'nohook': this.tone({ from: 240, to: 170, time: 0.07, gain: 0.5, type: 'triangle' }); this.puff({ from: 700, to: 400, time: 0.05, gain: 1.6, q: 1.5 }); break;
