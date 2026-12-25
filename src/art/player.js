@@ -293,6 +293,10 @@ function burstPose(q, key, t) {
   q.footL.set(-0.2 - 0.05 * k2, -0.72 + 0.05 * k1, 0.62 + 0.1 * k1); q.footR.set(0.19 + 0.05 * k1, -0.92 + 0.04 * k2, 0.36 + 0.11 * k2);
 }
 
+// After the last fight one axe stands on its head on whatever she stands on, and the other hangs at her hip: where the
+// grip is (feet at -1), which way the head points and which way the edge faces.
+export const PLANTED = { at: V(0, -0.1, -0.27), way: V(0, -1, 0), edge: V(1, 0, 0) }, HUNG = { at: V(-0.24, -0.62, 0.36), way: V(0.02, 0.8, -0.55), edge: V(0, -0.55, -0.8) };
+
 export class PlayerArt {
   constructor(scene) {
     shared = shared || build(); this.scene = scene; this.elbows = { at: {}, pull: {}, most: 0 }; this.pose = rest(); this.phase = 0; this.windup = 0; this.ready = false; this.swing = -1; this.turn = 1;
@@ -365,6 +369,10 @@ export class PlayerArt {
       feet = 40; this.phase += dt * 16; q.twist = 0; q.footL = cycle(-1, 0.42, 0.42); q.footR = cycle(1, 0.42, 0.42); q.pitch = 0.35; arms([0.36, 0.0, -0.06], [0.4, 0.2, -0.9]); q.handL.z += 0.15 * Math.sin(this.phase); q.handR.z -= 0.15 * Math.sin(this.phase);
     } else if (p.perched || p.wall > 1) {
       q.twist = 0; q.footL.set(-0.16, -0.66, -0.32); q.footR.set(0.14, -0.86, -0.34); q.pitch = 0.12; arms([0.38, -0.04, -0.1], [0.55, -0.4, -0.7]);
+    } else if (p.victor) { // the fight is won: feet apart, chin up, both hands on the end of one axe, which stands on its head in front of her
+      const breath = Math.sin(t * 1.7); feet = 40; q.twist = 0; q.hips = 0; q.y = -0.03; q.pitch = -0.05 - 0.012 * breath; q.head = -0.2; q.look = 0.05 * Math.sin(t * 0.5); q.footL.set(-0.25, -1, 0.02); q.footR.set(0.25, -1, -0.02);
+      const { x, y, z } = PLANTED.at; q.handR.set((x + 0.035) / 0.88, y + 0.27, (z + 0.03) / 0.9); q.handL.set((x - 0.03) / 0.88, y + 0.315, (z + 0.0) / 0.9); q.elbowL.set(-0.8, -0.3, 0.35); q.elbowR.set(0.8, -0.3, 0.35);
+      for (const s of ['L', 'R']) { q['blade' + s].copy(PLANTED.way); q['edge' + s].copy(PLANTED.edge); }
     } else if (p.grounded) {
       feet = 40;
       if (p.sliding) { // on one knee, the other foot out in front, leaning back with both arms swept out behind and the axes up in front
@@ -431,7 +439,7 @@ export class PlayerArt {
     this.elbows.most = 32 * dt; const j = this.joints = joints(o, this.elbows); this.body.pose(j, { pelvis: o.twist * o.hips, chest: o.twist, head: o.look });
     this.blades.forEach((g, i) => {
       const s = i ? 'R' : 'L', d = j['haft' + s]; g.position.copy(j['grip' + s]);
-      g.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(V(), d, o['edge' + s].clone().negate().addScaledVector(d, o['edge' + s].dot(d)).add(V(0.001, 0.002, 0.003)))); this.tips[i].copy(g.position).addScaledVector(d, 0.98).applyQuaternion(rot).add(pos); this.hands[i].copy(g.position).addScaledVector(d, 0.35).applyQuaternion(rot).add(pos);
+      g.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(V(), d, o['edge' + s].clone().negate().addScaledVector(d, o['edge' + s].dot(d)).add(V(0.001, 0.002, 0.003)))); if (p.victor) { const a = i ? PLANTED : HUNG; g.position.copy(a.at); g.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(V(), a.way, a.edge.clone().negate())); } this.tips[i].copy(g.position).addScaledVector(d, 0.98).applyQuaternion(rot).add(pos); this.hands[i].copy(g.position).addScaledVector(d, 0.35).applyQuaternion(rot).add(pos);
     });
     { // The scarf's ends stream out behind you, and hang when you stand still.
       const back = this.body.bones.chest.matrix, turn = new THREE.Quaternion().setFromRotationMatrix(back), air = p.vel.clone().multiplyScalar(-1).add(V(0, -5, 0)).applyQuaternion(rot.clone().multiply(turn).invert()), speed = clamp01(p.vel.length() / 30);
