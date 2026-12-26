@@ -119,10 +119,11 @@ export const STUN = { out: 14, up: 6, kick: 2.6, stomp: 2.6, arm: 0.7, safe: 1.5
 
 // What a neck kill is worth: (base + speed + accuracy + no hook) × leg × streak. The first three alone set the rank.
 export const SCORE = {
-  base: 100, streak: 5, // a streak ends this long after the last kill, and only a kill keeps it going
-  speed: { from: 8, to: 45, top: 60, points: 600, bend: 1.2, extra: 150 }, // the speed you had: all the points at `to`, and `extra` on top at `top`
+  base: 100, streak: 5, // kills this close together (seconds) make a Double Kill, a Triple Kill and so on, and that count multiplies the points
+  speed: { from: 30, to: 45, top: 60, points: 600, bend: 0.4, extra: 150 }, // the speed you had: nothing up to `from`, which is what a sprint, a jump and a burst give, all the points at `to`, and `extra` on top at `top`
   accuracy: { points: 300, spacing: [0.4, 2.5], from: 8, to: 25 }, // for passing this close to the center of the neck, in meters. It grows with speed too, so hanging there slowly can't earn it
-  hook: { giant: 400, none: 1000, time: 5 }, // `giant` for no hook on the one you kill for `time` seconds, `none` on top of that for no hook on anything. Both need you in the air for all of it, and walls count as air
+  hook: { giant: 400, none: 1000, time: 5 }, // `giant` for no hook on the one you kill for `time` seconds, `none` on top of that for no hook on anything
+  air: { from: 2, points: 100, most: 500 }, // Pure Airtime: this many points a second for flying with no hook and no burst, once it's lasted `from` seconds
   shove: { speed: 5, top: 55 }, // a kill throws you on this much faster (m/s) the way you're going, up to `top`
   frenzy: 300, // for killing it while it's blinded and thrashing about
   leg: 0.5, // a kneeling giant is easier, so it pays less. A cut hand changes nothing

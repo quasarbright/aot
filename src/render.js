@@ -16,6 +16,7 @@ import { Snow, LooseSnow, DEEP, ROOF_DEEP } from './art/snow.js';
 import { setBeat, SUN, LIGHT, addLights, NEW } from './art/look.js';
 import { Storybook } from './art/storybook.js';
 import { Kicks } from './art/runes.js';
+import { Fire, BURN } from './art/fire.js';
 
 const SKY = LIGHT.haze;
 
@@ -95,12 +96,12 @@ export class View {
     const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 1; c.far = 330; 
     const town = this.town = buildTown(city); this.scene.add(sky(), town); this.snow = new Snow(this.renderer, this.scene, town.userData.snow); this.loose = new LooseSnow(town.userData.loose); this.player = new PlayerArt(this.scene); this.dizzy = new Dizzy(this.scene); this.giants = new Map(); this.puffs = new Puffs(this.scene); this.wisps = new Wisps(this.scene); this.wounds = new Wounds(this.scene, this.puffs, this.wisps); this.timber = new Timber(this.scene, town.getObjectByName('pines'), city.pines, this.wounds, this.puffs, this.snow); this.trails = [0xff7a1f, 0xffb52e].map((c) => new Ribbon(this.scene, 26, c, 0.15)); this.air = [0xffd21f, 0xffe95c].map((c) => new Ribbon(this.scene, 30, c, 0.24, true)); for (const a of this.air) a.mesh.material.opacity = 0.85;
     this.sparks = new Sparks(this.scene); this.cables = [0].map(() => { const g = new THREE.CylinderGeometry(1, 1, 1, 5, 14, true).translate(0, 0.5, 0); g.userData = { base: g.attributes.position.array.slice() }; const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xc8321e })); m.frustumCulled = false; this.scene.add(m); return { m, hook: new Hook(this.scene) }; });
-    this.kicks = new Kicks(this.scene, this.puffs, this.wounds); this.scratch = [null, null]; this.snowfall = new Snowfall(this.scene); if (NEW !== null) this.look = new Storybook(this);
+    this.kicks = new Kicks(this.scene, this.puffs, this.wounds); this.fire = new Fire(this.scene); this.scratch = [null, null]; this.snowfall = new Snowfall(this.scene); if (NEW !== null) this.look = new Storybook(this);
   }
   resize(w, h, ratio) { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   // Fewer pieces and no flash, for people who want it calmer.
-  set calm(on) { this.still = on; this.wounds.few = on ? 0.3 : 1; }
-  reset() { this.sparks.clear(); this.timber.clear(); this.kicks.clear(); this.snow.clear(); this.loose.clear(); this.puffs.clear(); this.wisps.clear(); this.wounds.clear(); [...this.trails, ...this.air].forEach((t) => { t.points = []; }); for (const a of this.giants.values()) a.dispose(); this.giants.clear(); }
+  set calm(on) { this.still = this.player.still = on; this.wounds.few = on ? 0.3 : 1; }
+  reset() { this.sparks.clear(); this.timber.clear(); this.kicks.clear(); this.fire.clear(); this.snow.clear(); this.loose.clear(); this.puffs.clear(); this.wisps.clear(); this.wounds.clear(); [...this.trails, ...this.air].forEach((t) => { t.points = []; }); for (const a of this.giants.values()) a.dispose(); this.giants.clear(); }
 
   // What just happened, as things to see.
   react(e, game) {
@@ -138,7 +139,6 @@ export class View {
       for (let i = 0; i < 3 * hard * w.few; i++) w.chip(at, n.clone().multiplyScalar(1.5 + Math.random() * 3).addScaledVector(rand(), 4), 0.04 + Math.random() * 0.06, { color: WOOD[i % 3], life: 0.6 }); for (let i = 0; i < hard; i++) this.puffs.add(at, n.clone().multiplyScalar(1.2).addScaledVector(rand(), 2), { size: 0.03, grow: 0.09, life: 0.4, color: 0xffffff, alpha: 0.8, puff: true });
     }
     else if (e.type === 'drop') for (const at of e.points) { w.snow(at, 26 * e.k, 2.4 * e.k); w.ring(at, 7 * e.k, 0.5); w.spray(at, 2.2 * e.k); this.snow.stamp(at, at, 2.1 * e.k); }
-    else if (e.type === 'perfect') this.kicks.perfect(this.still, e.size);
     else if (e.type === 'vault') { // snow knocked off the edge by her hand, some of it going with her
       const n = e.n || V(0, 0, 1); for (let i = 0; i < 16 * w.few; i++) this.puffs.add(e.point.clone().addScaledVector(rand(), 0.3), n.clone().multiplyScalar(2 + Math.random() * 2.5).addScaledVector(rand(), 3).addScaledVector(p.vel, i % 2 ? 0.45 : 0).add(V(0, 1.2 + Math.random() * 1.5, 0)), { size: 0.09, grow: 0.3, life: 0.45 + Math.random() * 0.3, color: i % 2 ? 0xffffff : 0xdbe8f4, alpha: 0.85, puff: true, drag: 3 });
       for (let i = 0; i < 6 * w.few; i++) w.chip(e.point.clone().addScaledVector(rand(), 0.25), n.clone().multiplyScalar(2 + Math.random() * 3).addScaledVector(rand(), 3).add(V(0, 2, 0)), 0.06 + Math.random() * 0.07, { color: 0xf2f7fc, life: 0.8 });
@@ -150,7 +150,8 @@ export class View {
       for (let i = 0; i < 24 * few; i++) { const a = Math.random() * 6.28, out = side.clone().multiplyScalar(Math.cos(a)).setY(Math.sin(a)); w.chip(at.clone().addScaledVector(out, 0.35), out.multiplyScalar(3 + Math.random() * 6).addScaledVector(n, 3 + Math.random() * 6).add(V(0, 1.5, 0)), 0.06 + Math.random() * 0.13, { color: tones[i % tones.length], life: 0.8 + Math.random() * 0.6 }); }
     }
     else if (e.type === 'treehit') this.timber.hit(e); else if (e.type === 'treeshakes') this.timber.shakes(e); else if (e.type === 'treegoes') this.timber.goes(e); else if (e.type === 'treelands') this.timber.lands(e); else if (e.type === 'treebreaks') this.timber.breaks(e);
-    else if (e.type === 'burst') this.kicks.burst(p, e.dir, this.still);
+    if (e.type === 'kill' && e.streak >= BURN.orange) this.fire.flash(this.still, e.streak);
+    if (e.type === 'burst') this.kicks.burst(p, e.dir, this.still);
   }
 
   // Ymir, so far only in the gym. `y` is a YmirShow (art/ymirpose.js) or anything with the same fields.
@@ -202,6 +203,7 @@ export class View {
     this.king(game.boss, alpha, dt);
     this.shades(game); this.timber.update(game, alpha, dt);
     this.kicks.update(p, dead, dt, this.camera.position, this.player.hands[HANDS.hook]);
+    this.fire.update(game, this.player, dt, this.wounds.few ?? 1, this.camera.position); if (this.fire.out) { this.fire.out = false; if (!dead) for (let i = 0; i < 7 * (this.wounds.few ?? 1); i++) this.puffs.add(this.player.hands[i % 2].clone().lerp(p.pos, Math.random()), p.vel.clone().multiplyScalar(0.7).add(V(Math.random() - 0.5, 1.5, Math.random() - 0.5)), { size: 0.07, grow: 0.2, life: 0.6, color: 0x8d93a3, alpha: 0.4, puff: true, drag: 1 }); } // a last bit of smoke
     if (!dead) this.scuff(p, dt); if (!dead && p.wallSlide) this.carve(p, dt);
     this.tread(game, p, dead);
     const spot = this.player.group.position, carry = spot.clone().sub(this.spot || spot); this.spot = spot.clone(); if (carry.length() > 5) carry.set(0, 0, 0);
@@ -309,7 +311,7 @@ export class View {
     const { m, hook } = c, to = h.target.clone().sub(from), L = to.length() || 1, out = h.state === 'flying' || h.state === 'attached', step = HOOK.speed * dt;
     if (p.recall && !dead) { // called back into the cut: it tears loose and is on her arm in a tenth of a second from any distance, faster and faster, so you see it come
       if (!c.back) c.back = { from: Math.max(c.long || 0, 0.5), t: 0 }; c.back.t += dt; const u = clamp01(c.back.t / p.recall.time); c.long = Math.max(0.02, c.back.from * (1 - u ** 1.7)); this.kicks.comet(from.clone().addScaledVector(to, c.long / L), u);
-    } else if (c.back) { c.back = null; c.long = 0; if (!dead) { this.kicks.perfect(this.still, 0.6); hook.spark = 14; } }
+    } else if (c.back) { c.back = null; c.long = 0; if (!dead) { this.kicks.sparkle(this.still, 0.6); hook.spark = 14; } }
     else if (dead || !out && this.player.cutting && p.cutHands && p.cutHands[HANDS.hook]) c.long = 0; else if (out) { c.t = c.was === 'out' ? c.t + (this.player.ropes[HANDS.hook].on > 0.6 ? dt : 0) : 0; c.long = !c.was && h.state === 'attached' ? L : Math.min(L, (c.was === 'out' ? c.long : 0) + (c.t ? step * (c.t < 0.045 ? 0.3 : 2) : 0)); } else if (c.long > 0) c.long = Math.max(0, Math.min(c.long, L) - step);
     c.was = out ? 'out' : 'in'; const on = c.long > 0, stuck = h.state === 'attached' && c.long >= L - 1e-6; hook.u ??= p.form === 'hook' ? 1 : 0; const to1 = p.recall || p.form === 'hook' || h.size ? 1 : 0, busy = to1 !== hook.u; // it stays in the form she last used (`p.form`)
     hook.lead = busy && !to1 && !this.player.cutting ? (hook.lead || 0) + dt : 0; // winding up, her arm goes first and the blades snap shut near the top, where you see it

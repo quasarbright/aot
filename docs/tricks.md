@@ -20,7 +20,7 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Carry a readied slash.** Holding it costs nothing, so ready it early.
 - **Hang and pick your moment.** Holding C stops the reel, so you swing instead of being pulled in. Let go of it to be pulled again.
 - **Skip the lazy kill.** Reeling straight to a neck works, but a fast pass close to it scores far more.
-- **Let go early.** No hook on a giant for 5 seconds before you kill it is worth 400 more, and no hook on anything another 1,000. You have to stay in the air for all of it, and running on walls counts as air.
+- **Let go early.** No hook on a giant for 5 seconds before you kill it is worth 400 more, and no hook on anything another 1,000. Flying with no hook and no burst for 2 seconds or more pays Pure Airtime on top, and wall runs count as air.
 - **Hook reach grows with speed.** Half of your forward speed is added to the 70 meters.
 - **Run the wall.** Hold a key toward a wall as you skim it and you run along it, quick even if you came in slow. Look a little away and press Space for a kick nearly as strong as a burst, for no rune.
 - **Climb, then backflip.** Run or jump at a wall head-on with W held and you run up it. Pull back and press Space to flip away over whatever was behind you. A second climb of the same wall before you land or hook on only gets the speed you bring to it.

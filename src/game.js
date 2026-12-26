@@ -7,11 +7,11 @@ import { closestOnSegment } from './world.js';
 import { Trees } from './trees.js';
 
 export const REACH = { neckSpot: 2.5, calf: 1.6, eyes: 1.9, sure: 4.2, hand: 1.35, back: 2, swipe: 2.4, mouth: 1.2, foot: 1.9, kick: 2, step: 2.4 };
-// `off` is how far your line runs from the center of the neck. `free` says which no-hook bonuses you earned, see hookless.
-export function gradeKill({ speed, off, knee = false, free = {}, frenzy = false }) {
-  const S = SCORE.speed, A = SCORE.accuracy, fast = S.points * ratio(speed, S.from, S.to) ** S.bend + S.extra * ratio(speed, S.to, S.top), near = A.points * (1 - ratio(off, ...A.spacing)) * ratio(speed, A.from, A.to), leg = knee ? SCORE.leg : 1, giant = free.giant ? SCORE.hook.giant : 0, none = free.none ? SCORE.hook.none : 0, wild = frenzy ? SCORE.frenzy : 0;
-  const worth = SCORE.base + fast + near, points = (worth + giant + none + wild) * leg, bonuses = { none: none * leg, giant: giant * leg, frenzy: wild * leg, speed: fast * leg, accuracy: near * leg };
-  return { points, bonuses, great: points - (giant + wild) * leg >= SCORE.great, rank: worth >= RANK.shattered ? 'shattered' : worth >= RANK.iced ? 'iced' : 'melted' };
+// `off` is how far your line runs from the center of the neck. `free` says which no-hook bonuses you earned, see hookless. `air` is seconds of pure airtime, see noteHooks.
+export function gradeKill({ speed, off, knee = false, free = {}, frenzy = false, air = 0 }) {
+  const S = SCORE.speed, A = SCORE.accuracy, fast = S.points * ratio(speed, S.from, S.to) ** S.bend + S.extra * ratio(speed, S.to, S.top), near = A.points * (1 - ratio(off, ...A.spacing)) * ratio(speed, A.from, A.to), leg = knee ? SCORE.leg : 1, giant = free.giant ? SCORE.hook.giant : 0, none = free.none ? SCORE.hook.none : 0, wild = frenzy ? SCORE.frenzy : 0, pure = air >= SCORE.air.from ? Math.min(SCORE.air.most, SCORE.air.points * air) : 0;
+  const worth = SCORE.base + fast + near, points = (worth + giant + none + wild + pure) * leg, bonuses = { none: none * leg, giant: giant * leg, air: pure * leg, frenzy: wild * leg, speed: fast * leg, accuracy: near * leg };
+  return { points, bonuses, great: points - (giant + wild + pure) * leg >= SCORE.great, rank: worth >= RANK.shattered ? 'shattered' : worth >= RANK.iced ? 'iced' : 'melted' };
 }
 
 // How fast giants arrive this far into a run.
@@ -43,7 +43,7 @@ export class Game {
     this.player.reset(this.city.playerSpawn, 0); this.player.events.length = 0;
     this.giants = []; this.world.giants = this.giants; this.events = [];
     this.time = 0; this.kills = 0; this.score = 0; this.streak = 0; this.streakLeft = 0; this.bestStreak = 0; this.over = null;
-    this.spawned = 0; this.look = null; this.spawnIn = 0; this.killsSeen = 0; this.hookAt = this.footAt = 0; this.lastSpawn = -1; this.grip = 0; this.struggle = 0; this.grabTime = 0; this.heldF = false; this.dropAt = Infinity; this.playerContact = 0; this.swing = null; this.passes = []; this.lastSpeed = 0;
+    this.spawned = 0; this.look = null; this.spawnIn = 0; this.killsSeen = 0; this.hookAt = this.air = 0; this.lastSpawn = -1; this.grip = 0; this.struggle = 0; this.grabTime = 0; this.heldF = false; this.dropAt = Infinity; this.playerContact = 0; this.swing = null; this.passes = []; this.lastSpeed = 0;
   }
   emit(type, data = {}) { this.events.push({ type, ...data }); }
 
@@ -62,13 +62,14 @@ export class Game {
     for (const t of this.giants) { this.events.push(...t.events); t.events.length = 0; }
   }
 
-  // When you last had a hook out, on anything and on each giant, and when you last stood on something. Running on a wall or hanging from one is still in the air.
+  // When you last had a hook out, on anything and on each giant. And `air`, how long you've flown on nothing but jumps: a hook, a burst, the ground, a roof or a giant's hand starts it over.
+  // Running along a wall and jumping off it counts, and holding still on one only stops the clock.
   noteHooks() {
     const p = this.player; for (const h of p.hooks) if (h.state !== 'idle') { this.hookAt = this.time; if (h.giant && h.state === 'attached') h.giant.hookAt = this.time; }
-    if (p.grounded || p.grabbed) this.footAt = this.time;
+    if (p.grounded || p.grabbed || p.hooks.some((h) => h.state !== 'idle') || p.events.some((e) => e.type === 'burst')) this.air = 0; else if (!p.slammed && !p.wallSlide && !p.perched && !p.rest && !p.hang) this.air += TICK;
   }
-  // Whether this giant, and anything at all, has gone without a hook for a while. It only counts if you were in the air all that time.
-  hookless(t) { const H = SCORE.hook, long = (at) => this.time - (at ?? -99) >= H.time - 1e-6, up = long(this.footAt); return { giant: up && long(t.hookAt), none: up && long(this.hookAt) }; }
+  // Whether this giant, and anything at all, has gone without a hook for a while. Where you were in the meantime doesn't matter.
+  hookless(t) { const long = (at) => this.time - (at ?? -99) >= SCORE.hook.time - 1e-6; return { giant: long(t.hookAt), none: long(this.hookAt) }; }
 
   // --- arrivals --------------------------------------------------------------------------------
   spawn() {
@@ -193,12 +194,12 @@ export class Game {
   miss(why) { this.emit('miss', { why }); }
   killGiant(t, speed, off) {
     if (off === null) { const p = this.player, to = t.point('neckSpot', p.pos).sub(p.pos), v = p.vel, ahead = to.dot(v) / Math.max(1, v.lengthSq()); off = to.addScaledVector(v, -Math.max(0, ahead)).length(); } // where your line will pass it
-    const frenzy = t.blind > 0, { rank, great, bonuses, points: worth } = gradeKill({ speed, off, knee: t.down, free: this.hookless(t), frenzy });
+    const frenzy = t.blind > 0, { rank, great, bonuses, points: worth } = gradeKill({ speed, off, knee: t.down, free: this.hookless(t), frenzy, air: this.air });
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
-    const points = Math.max(10, Math.round(worth * clamp(1 + 0.1 * Math.sqrt(this.streak ** 3), 1, 1.5) / 10) * 10);
+    const times = this.streak, points = Math.max(10, Math.round(worth / 10) * 10) * times; // two kills within `SCORE.streak` seconds pay double, three triple, and so on
     this.score += points; this.streakLeft = SCORE.streak; this.player.earnRunes(3);
     t.kill(); t.rank = rank; { const p = this.player, v = p.speed; if (v > 1) p.vel.setLength(Math.max(v, Math.min(v + SCORE.shove.speed, SCORE.shove.top))); } // on to the next one
-    this.emit('kill', { giant: t, points, rank, great, bonuses, frenzy, streak: this.streak, point: t.point('neckSpot', this.player.pos), dir: dir(this.player.vel), speed });
+    this.emit('kill', { giant: t, points, rank, great, bonuses, frenzy, streak: this.streak, times, point: t.point('neckSpot', this.player.pos), dir: dir(this.player.vel), speed });
   }
 
   // --- being hit -------------------------------------------------------------------------------------

@@ -74,7 +74,7 @@ export class Kicks {
     this.spark = { flash: light(glow()), ring: light(hoop()), t: 9 }; this.spark.flash.material.color.set(0xfff0b8); this.spark.ring.material.color.set(0xffd977); // letting go at the best moment: a small gold flash at her hook hand
   }
   // `size`, 0 to 1, is how much speed letting go gave her.
-  perfect(calm, size = 1) { this.spark.t = 0; this.spark.k = (calm ? 0.5 : 1) * (0.45 + 0.55 * size); this.spark.r = 0.5 + 0.5 * size; }
+  sparkle(calm, size = 1) { this.spark.t = 0; this.spark.k = (calm ? 0.5 : 1) * (0.45 + 0.55 * size); this.spark.r = 0.5 + 0.5 * size; }
   // The hook on its way back into a cut: a hot streak that runs down the rope to her hand.
   comet(at, u) { const s = this.streak; s.t = 0; s.at.unshift(at.clone()); s.at.length = Math.min(s.at.length, 5); }
   // Off a wall: a white blast where her boots were, flat on the wall. It stays behind while she shoots away.

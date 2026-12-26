@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { city, run, input, V } from './help.js';
 import { Game } from '../src/game.js';
 import { SCENES } from '../src/scenes.js';
-import { WORDS } from '../src/effects.js';
+import { WORDS, MULTI, multi } from '../src/effects.js';
+import { burning } from '../src/art/fire.js';
 import { LETTERS } from '../src/letters.js';
 import { BOARD } from '../src/sound.js';
 import { Recorder } from '../src/record.js';
@@ -23,5 +24,10 @@ test('A copied run replays to the same end', () => {
   const text = JSON.parse(tape.text(g)), h = replay(text); assert.ok(h.player.pos.distanceTo(g.player.pos) < 1e-6); assert.equal(h.giants.length, g.giants.length);
 });
 test('A double tap on an empty burst tank says so', () => { const g = new Game(city, { giants: false }); g.player.reset(V(0, 45, 170)); g.player.tank = 0; const log = run(g, 12, (i) => ({ taps: i === 4 || i === 8 ? ['a'] : i === 6 ? ['A'] : [] })); assert.equal(log.filter((e) => e.type === 'noburst').length, 1); assert.ok(!log.some((e) => e.type === 'burst')); });
-test('Every cut has its settled line, and every letter it needs is drawn', () => { assert.deepEqual(WORDS, { melted: 'Melted', iced: 'Sliced and Iced', shattered: 'Shattered', chilled: 'Chilled Out', eyes: 'Blinded', knee: 'Cold Feet', evade: 'Frostbite', sever: 'Frostbite', killed: 'Killed', chip: 'Chipped' }); for (const w of Object.values(WORDS)) for (const c of w.toUpperCase().replace(/ /g, '')) assert.ok(LETTERS.includes(c), c); });
+test('Every cut has its settled line, and every letter it needs is drawn', () => { assert.deepEqual(WORDS, { melted: 'Melted', iced: 'Sliced and Iced', shattered: 'Shattered', chilled: 'Chilled Out', eyes: 'Blinded', knee: 'Cold Feet', evade: 'Frostbite', sever: 'Frostbite', killed: 'Killed', chip: 'Chipped' }); for (const w of [...Object.values(WORDS), ...MULTI.filter(Boolean)]) for (const c of w.toUpperCase().replace(/ /g, '')) assert.ok(LETTERS.includes(c), c); });
+test('A run of kills is named from the second on, burns orange from the third and blue from the fifth, and dies down with its time', () => {
+  assert.deepEqual([1, 2, 3, 5, 7, 30].map(multi), [null, 'Double Kill', 'Triple Kill', 'Penta Kill', 'Mega Kill', 'Mega Kill']);
+  const at = (streak, streakLeft, over = null) => burning({ streak, streakLeft, over }); assert.deepEqual([1, 2, 3, 4, 5, 9].map((n) => at(n, 5).level), [0, 0, 1, 1, 2, 2]);
+  assert.equal(at(3, 5).k, 1); assert.ok(at(3, 1).k < at(3, 2).k && at(3, 1).k > 0); assert.equal(at(5, 0).k, 0); assert.equal(at(5, 5, { time: 9 }).k, 0);
+});
 test('Every script can be read by the browser', () => { for (const dir of ['../src/', '../src/art/', '../ui/']) for (const f of readdirSync(new URL(dir, import.meta.url)).filter((n) => n.endsWith('.js'))) execFileSync(process.execPath, ['--check', fileURLToPath(new URL(dir + f, import.meta.url))], { stdio: 'pipe' }); });
