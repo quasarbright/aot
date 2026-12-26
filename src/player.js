@@ -3,7 +3,7 @@
 // the feel. No drawing here.
 import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards, curve } from './math.js';
 import { STRUGGLE, HANDS, TICK, GRAVITY, SPEED, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, STUN, CAMERA, REST, FEEL, EASE, AIR, KNEE, SNAP, CHOP } from './config.js';
-import { SOLID, OBSTACLE, HOOKABLE, nearestToRay } from './world.js';
+import { SOLID, OBSTACLE, GIANT, HOOKABLE, nearestToRay } from './world.js';
 import { hanging, pushOff, tickWallRun } from './wallrun.js';
 
 const wallStopCurve = curve([[0, 0, 3.203, 3.203], [1, 1, 0, 0]]);
@@ -275,7 +275,7 @@ export class Player {
     this.checkRest();
     if (!this.rest) {
       const still = this.hooked && this.stationary && !this.grounded && !input.reel && !this.takeOff;
-      this.perched = still && (this.perched || !!this.world.raycast(V(this.pos.x, this.pos.y - 0.7, this.pos.z), dir(flat(this.forward)), 1, OBSTACLE));
+      this.perched = still && (this.perched || !!this.world.raycast(V(this.pos.x, this.pos.y - 0.7, this.pos.z), dir(flat(this.forward)), 1, OBSTACLE | GIANT));
     }
     if (this.perched && input.jumpPressed) { this.perched = false; this.rest = null; this.jumpUsed = true; pushOff(this); }
     this.hang = hanging(this);

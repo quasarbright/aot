@@ -229,12 +229,13 @@ export class Game {
   knock(kind, t, out) { this.player.knock(kind, out); this.emit('stun', { kind, giant: t, point: this.player.pos.clone() }); }
   // Bodies are solid. The first touch costs half your speed.
   bumpInto(t) {
-    const p = this.player;
+    const p = this.player, riding = p.wallRun && p.wallRun.on && p.wallRun.on.giant === t;
     if (Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) > 11 || p.stun && p.stun.down) return; // flat on the ground, a foot lifting off you doesn't push you up
     for (const c of t.capsules()) {
       const q = closestOnSegment(p.pos, c.a, c.b), n = p.pos.clone().sub(q), d = n.length(), gap = c.r + 0.38;
       if (d >= gap || d < 1e-4) continue;
-      n.divideScalar(d); p.pos.addScaledVector(n, gap - d);
+      n.divideScalar(d); if (riding) { const out = Math.hypot(n.x, n.z); if (out > 0.3) p.pos.add(V(n.x, 0, n.z).multiplyScalar(Math.min(gap - d, 0.15) / out)); continue; } // running on it, a knee or a hip only moves her out, and never stops her
+      p.pos.addScaledVector(n, gap - d);
       const into = p.vel.dot(n);
       if (into < 0) {
         p.vel.addScaledVector(n, -into);
