@@ -86,7 +86,7 @@ function mantle(p, w) {
 function tickMantle(p) {
   const m = p.vault, u0 = m.t / m.time; m.t += TICK; const u = clamp(m.t / m.time, 0, 1), into = m.n.clone().negate(); p.launched = p.time; p.face(into, 20);
   if (p.hooked || p.input.jumpPressed && u > R.mantle.off || u0 >= 1) { p.vault = null; p.launched = -9; const go = dir(into.clone().addScaledVector(m.roof, -into.dot(m.roof))); p.vel.copy(go).multiplyScalar(R.mantle.out); return false; }
-  const a = m.from, b = m.at.clone().addScaledVector(m.n, 0.55).addScaledVector(UP, 0.75), c = m.at.clone().addScaledVector(m.n, -0.35).addScaledVector(UP, 1.75), d = m.to, k = u ** 1.25, i = 1 - k; // out from the wall, round the top, and down onto the roof with speed
+  const a = m.from, b = m.at.clone().addScaledVector(m.n, 0.55).addScaledVector(UP, 0.75), c = m.at.clone().lerp(m.to, 0.42).addScaledVector(m.roof, 1.45), d = m.to, k = u ** 1.25, i = 1 - k; // out from the wall, round the top, and down onto the roof with speed
   p.vel.copy(a.clone().multiplyScalar(i ** 3).addScaledVector(b, 3 * i * i * k).addScaledVector(c, 3 * i * k * k).addScaledVector(d, k ** 3).sub(p.pos).divideScalar(TICK));
   if (u0 < R.mantle.off && u >= R.mantle.off) p.emit('vaultoff', { point: m.at.clone(), n: m.n.clone(), dir: into }); return true;
 }
