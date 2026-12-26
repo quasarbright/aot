@@ -1,4 +1,5 @@
 // The player's figure: joints for each thing you can be doing, and the look on top of them.
+import { Ghost } from './ghost.js';
 import { THREE, V, clamp, clamp01, lerp, dir, flat, rng } from '../math.js';
 import { reach } from '../giant.js';
 import { footing, FEET, onFoot } from '../player.js';
@@ -308,7 +309,6 @@ function flip(q) {
 
 // A burst: the shove throws your head and legs for a moment, then you ride it, braced. The chest and arms go straight to where they stay, and hold still.
 // `tip` is how the whole body turns for it [forward or back, sideways]. Down is a dive, but only until you still see her back.
-const tipFor = ({ key, rise = 0 }) => (key === 'w' && rise ? [lerp(TIP.w[0], TIP[rise > 0 ? 'up' : 'down'][0], Math.abs(rise)), 0] : TIP[key]); // forward goes where she looks, so she tips on into a dive or back into a climb
 const TIP = { w: [-0.8, 0], up: [-0.28, 0], down: [-1.85, 0], s: [0.34, 0], d: [-0.1, -0.4], a: [-0.1, 0.4] };
 // For each way: [thrown by the shove, in hold of it]. Sideways is drawn as a burst to the right.
 const BRACE = {
@@ -323,7 +323,14 @@ const BRACE = {
   d: [{ look: -0.3, head: 0, footL: [-0.5, -0.76, 0.16], footR: [-0.3, -0.9, -0.04] },
     { pitch: 0.26, roll: -0.14, twist: 0.24, look: -0.24, head: -0.06, handL: [-0.54, 0.08, 0.08], bladeL: [-0.8, -0.45, 0.4], handR: [0.22, 0.12, -0.46], bladeR: [-0.35, 0.45, -0.85], footL: [-0.34, -0.72, 0.1], footR: [-0.16, -0.94, 0.02] }],
 };
-function burstPose(q, key, t) {
+// A forward burst goes wherever you look. `steep` is how far off level, from -1 straight down to 1 straight up: the more it climbs or dives, the more it's drawn as the burst that way.
+const steepness = (dash) => (dash.key === 'w' && dash.d ? Math.asin(clamp(dash.d.y, -1, 1)) / (Math.PI / 2) : 0), blendTo = (steep) => smooth(Math.abs(steep));
+const tipFor = (dash) => { const s = steepness(dash), to = TIP[s > 0 ? 'up' : 'down'], k = blendTo(s); return TIP[dash.key].map((a, i) => lerp(a, to[i], k)); };
+function burstPose(q, dash, t) {
+  const s = steepness(dash); wayPose(q, dash.key, t); if (Math.abs(s) < 0.02) return; const b = copy(q), k = blendTo(s); wayPose(b, s > 0 ? 'up' : 'down', t);
+  for (const n of ['pitch', 'roll', 'twist', 'look', 'head']) q[n] = lerp(q[n], b[n], k); for (const n of ['handL', 'bladeL', 'footL', 'footR', 'handR', 'bladeR']) q[n].lerp(b[n], k);
+}
+function wayPose(q, key, t) {
   const [a, b] = BRACE[key === 'a' ? 'd' : key], hold = smooth((t - 0.07) / 0.2), mix = (n) => lerp(a[n] || 0, b[n] || 0, hold);
   q.toe = 1; q.hips = 0.3; q.y = 0; for (const n of ['pitch', 'roll', 'twist']) q[n] = b[n] || 0; for (const n of ['look', 'head']) q[n] = mix(n);
   for (const n of ['handL', 'bladeL', 'footL', 'footR', 'handR', 'bladeR']) { const of = (p) => (p[n] ? V(...p[n]) : V(...p[n.replace('R', 'L')]).multiply(V(-1, 1, 1))); q[n].copy(of(b)); if (/foot/.test(n)) q[n].copy(of(a)).lerp(of(b), hold); }
@@ -365,7 +372,7 @@ export class PlayerArt {
     shared = shared || build(); this.scene = scene; this.elbows = { at: {}, pull: {}, most: 0 }; this.pose = rest(); this.phase = 0; this.windup = 0; this.ready = false; this.swing = -1; this.turn = 1;
     this.body = new Body(shared.geometry, poly({ rim: 0.5 }), PLAYER_PARTS, shared.bind); this.group = this.body.group; scene.add(this.group);
     const c = shared.bind; this.blades = [hatchet(), closedAxe()]; this.whole = this.blades[1].geometry; this.fan = foldingAxe(); this.fan.visible = false; this.blades[1].add(this.fan); this.open = 0; this.group.add(...this.blades); this.glow = new Glow(this.blades);
-    this.belt = new RuneBelt(this, c.pelvis.clone());
+    this.belt = new RuneBelt(this, c.pelvis.clone()); this.ghost = new Ghost(this.body);
     { const s = 'LR'[HANDS.hook], a = c['elbow' + s], out = c['wrist' + s].clone().sub(a), long = out.length() + 0.05, m = forearm(long); out.normalize(); m.quaternion.setFromUnitVectors(V(0, 0, -1), out); this.body.attach('foreArm' + s, m, a.clone().addScaledVector(out, long)); }
     this.ropes = [0, 1].map(() => ({ on: 0, way: null, out: false })); this.brace = { k: 0, t: 0, on: 0, sway: 0, phase: 0, foot: [0, 0], hit: [null, null], far: [0.78, 0.78], n: V(0, 0, 1), was: 0.72 }; this.hang = new THREE.Quaternion(); this.hung = null; this.shove = [V(), V()]; this.sides = [0, 0];
     this.strands = new Strands(this.body); // the ends of her scarf, and her braid
@@ -521,7 +528,7 @@ export class PlayerArt {
         const k = roped[0] === roped[1] ? 0 : roped[1] ? 1 : -1, sway = Math.sin(t * 3.1) * 0.05; q.pitch = lerp(0.1, 0.3, s); q.twist = 0.32 * k; q.roll = 0.14 * k; q.head = -0.1 * s; arms([0.42, 0.02, -0.05], [0.55, -0.1, -0.8]);
         q.footL.set(-0.12, -0.94, 0.16 + 0.3 * s + sway); q.footR.set(0.13, -0.7, -0.1 + 0.28 * s - sway); if (k < 0) { const l = q.footL.clone(), r = q.footR; q.footL.set(-r.x, r.y, r.z); q.footR.set(-l.x, l.y, l.z); }
       }
-      if (dash && dashing < BURST.hold) { burstPose(q, dash.key, Math.max(0, dashing)); fast = 34; feet = 26; rate = 30; } else if (dash) { fast = 10; feet = 8; rate = 9; } // snaps into it, and floats out of it
+      if (dash && dashing < BURST.hold) { burstPose(q, dash, Math.max(0, dashing)); fast = 34; feet = 26; rate = 30; } else if (dash) { fast = 10; feet = 8; rate = 9; } // snaps into it, and floats out of it
     }
     // On the ground a slash can't cut, but the swords still move.
     const held = p.heldSlash && !p.primed && !p.attacking && !p.grabbed; if (this.ready && !held && !p.primed && !p.attacking && !p.grabbed) this.swing = 0; this.ready = held; if (this.swing > -1 && ((this.swing += dt) > SLASH.releaseTime || p.primed || p.attacking || held)) this.swing = -1;
@@ -540,7 +547,7 @@ export class PlayerArt {
         const down = Math.max(0, -up), rise = Math.max(0, up), after = cutting ? smooth((since - 0.02) / 0.2) : 0, mix = (n, a, b, k) => q[n].lerp(V(...a).lerp(V(...b), after), k); // they come through last, behind the arms
         mix('footL', [-0.14, -0.72, 0.42], [-0.15, -0.6, -0.3], down); mix('footR', [0.14, -0.86, 0.26], [0.15, -0.74, -0.06], down); mix('footL', [-0.15, -0.5, -0.26], [-0.13, -0.9, 0.22], rise); mix('footR', [0.15, -0.62, 0.02], [0.14, -0.8, 0.42], rise); q.head = lerp(q.head, lerp(0.2, 0.05, e), down); q.head = lerp(q.head, lerp(0.1, 0.35, e), rise);
       }
-      if (winding && dash && dashing < BURST.hold) { const b = copy(q); burstPose(b, dash.key, Math.max(0, dashing)); for (const n of ['footL', 'footR']) q[n].copy(b[n]); q.head = b.head * 0.6; q.toe = 1; } // a burst with a slash held: the axes stay wound up, the rest of you is yanked along
+      if (winding && dash && dashing < BURST.hold) { const b = copy(q); burstPose(b, dash, Math.max(0, dashing)); for (const n of ['footL', 'footR']) q[n].copy(b[n]); q.head = b.head * 0.6; q.toe = 1; } // a burst with a slash held: the axes stay wound up, the rest of you is yanked along
       if (cutting) { // the hands are done early, then the weight keeps going: hips catch up, chest sinks past them, legs swing round last
         const after = clamp01((since - 0.1) / 0.16), carry = after * after * (3 - 2 * after); q.hips = lerp(q.hips, q.hips + 0.27, slid ? 0 : carry); q.twist += 0.12 * carry; q.pitch += (0.08 + 0.14 * Math.max(0, -up) - 0.16 * Math.max(0, up)) * carry; for (const n of ['bladeL', 'bladeR']) q[n].applyAxisAngle(V(Math.sin(tilt), Math.cos(tilt), 0), 0.12 * carry * (1 - x)); if (!p.grounded) { q.footL.z += 0.25 * carry * (1 - x); q.footR.z -= 0.3 * carry * (1 - x); }
       } else {
@@ -643,7 +650,7 @@ export class PlayerArt {
     });
     this.glow.update(dt, !!p.primed && !!p.charged, p.free ? [p.free(0), p.free(1)] : [true, true], rot.clone().invert().multiply(this.eye || rot)); // the halo faces the camera
     this.strands.update(p, dt);
-    this.belt.update({ p, dt });
+    this.belt.update({ p, dt }); this.ghost.update({ slammed: p.slammed, big: !!(p.flip && p.flip.slam), dead: p.dead || !this.group.visible }, dt, this.still); p.haunted = this.ghost.k;
     this.world = (v) => v.clone().applyQuaternion(rot).add(pos);
     // The end of her wooden arm, where the rope comes out.
     this.headPoint = this.world(V(0, 0, HUB).applyQuaternion(this.blades[HANDS.hook].quaternion).add(this.blades[HANDS.hook].position));
