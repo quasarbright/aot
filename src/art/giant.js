@@ -7,7 +7,7 @@ import { PARTS, EAT, restPose, solvePose } from '../giant.js';
 import { Skin, Body } from './body.js';
 import { ice, spotColor, Halos, SPOTS } from './look.js';
 import { SIMPLE, simpleGiant } from './simple.js'; // mock
-import { NORSE, norseLook, norseGiant, norseJaw, norseEyes, norseLids } from './norse.js'; // mock
+import { NORSE, eyeGuarded, norseLook, norseGiant, norseJaw, norseEyes, norseLids } from './norse.js'; // mock
 
 const bindPose = () => ({ ...restPose(), pitch: 0, handL: V(-4.9, 8.3, 0), handR: V(4.9, 8.3, 0), footL: V(-1.3, 0, 0), footR: V(1.3, 0, 0), curl: 0 });
 const C = Object.fromEntries(Object.entries({ deep: 0x24609c, mid: 0x4c9bcd, pale: 0xa6dbec, snow: 0xf1f6fb, glow: 0x7ff3ff, dark: 0x0d2140 }).map(([k, v]) => [k, new THREE.Color(v)]));
@@ -264,10 +264,12 @@ export class GiantArt {
     this.gaze = (this.gaze || 0) + (yaw - (this.gaze || 0)) * (1 - 0.85 ** (dt * 60)); this.nod = (this.nod || 0) + (nod - (this.nod || 0)) * (1 - (t.holding ? 0.88 : 0.6) ** (dt * 60));
     const face = p.twist + p.headYaw + this.gaze, tip = (n) => { if (j[n]) j[n].sub(j.neck).applyAxisAngle(V(Math.cos(face), 0, -Math.sin(face)), this.nod).add(j.neck); }; tip('headTop'); this.face = V(-Math.sin(face), 0.1 + this.nod * 0.6, -Math.cos(face));
     if (roar) for (const n of ['chest', 'shoulderL', 'shoulderR']) j[n].y += 0.16 * roar;
-    if (NORSE && !t.dead) { const b = 0.1 * Math.sin(t.sway * 1.5); for (const n of ['chest', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR']) j[n].y += b; } // breathing
-    this.body.pose(j, { pelvis: p.twist * 0.4, chest: p.twist, neck: p.twist + p.headYaw * 0.4 + this.gaze * 0.5, head: face }); if (this.headless) this.body.bones.head.matrix.scale(NONE); const gape = g < 2 ? Math.max(0, 1 - g / 0.13) * 1.5 : Math.max(p.jaw * (t.state === 'eat' ? 1 + 0.5 * clamp01((EAT.raise - (t.eatAt - t.t)) / 0.4) : 1), roar); this.lumpAt(g); this.roaring = roar;
+    if (NORSE && !t.dead) { const b = 0.1 * Math.sin(t.sway * 0.9); for (const n of ['chest', 'shoulderL', 'shoulderR', 'elbowL', 'elbowR']) j[n].y += b; } // breathing
+    this.body.pose(j, { pelvis: p.twist * 0.4, chest: p.twist, neck: p.twist + p.headYaw * 0.4 + this.gaze * 0.5, head: face }); if (this.headless) this.body.bones.head.matrix.scale(NONE); let gape = g < 2 ? Math.max(0, 1 - g / 0.13) * 1.5 : Math.max(p.jaw * (t.state === 'eat' ? 1 + 0.5 * clamp01((EAT.raise - (t.eatAt - t.t)) / 0.4) : 1), roar); this.lumpAt(g); this.roaring = roar;
     for (const s of ['L', 'R']) this.hand(t, s, j, dt, t.t - (1 - alpha) * TICK);
-    this.low.rotation.x = -0.42 * gape; this.low.position.y = -0.4 * this.model.look.head[1] * gape; // hinged at the back
+    const stern = eyeGuarded(), H = this.model.look.head[1]; if (stern) gape *= 0.62; // a stern face only opens to a snarl
+    this.low.rotation.x = -0.42 * gape; this.low.position.y = -(stern ? 0.2 : NORSE ? 0.3 : 0.4) * H * gape; // hinged at the back
+    if (stern) { const back = 1 - clamp01((gape - 0.08) * 5); this.up.visible = this.hole.visible = gape > 0.08; this.up.position.set(0, 0.16 * back, 0.3 * H * back); } // the fangs come out from behind the lip once there's room for them
     this.hole.position.y = 0.3 - 0.5 * gape; this.hole.scale.y = 0.26 + 0.5 * gape;
     this.shut += ((t.blind > 0 ? clamp01(t.blind / 0.5) : 0) - this.shut) * (1 - 0.7 ** (dt * 60)); // frost shuts over cut eyes, and thaws as sight comes back
     this.lids.visible = this.shut > 0.5; this.eyes.visible = !this.lids.visible;

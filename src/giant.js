@@ -426,7 +426,7 @@ export class Giant {
     if (this.aggro && player && !this.dead && this.blind <= 0) { // looks at you
       const v = this.in(player.pos).sub(this.local.chest);
       q.headYaw = clamp(Math.atan2(-v.x, -v.z), -1.1, 1.1); if (v.z > 0) q.headYaw = clamp(-v.x, -1, 1) * 1.1;
-      q.headPitch = clamp(Math.atan2(-(v.y - 1.5), Math.hypot(v.x, v.z)), -0.6, 0.7);
+      q.headPitch = clamp(Math.atan2(-(v.y - 1.5), Math.hypot(v.x, v.z)), -0.6, 0.7) + (this.loose ? 0.14 : 0);
       if (this.in(player.pos).length() < 22) { q.handL.add(V(0.2, 1.1, -1.4)); q.handR.add(V(-0.2, 1.1, -1.4)); if (this.loose) this.loose.ready = 1; }
     }
     const down = this.dead ? this.wasKneeling : this.down;
@@ -451,18 +451,18 @@ export class Giant {
     } else p.fall = 0;
     if (player && player.stun && player.stun.down && !this.dead && !(this.state === 'attack' && this.attack.kind === 'stomp' && this.t < 0.9)) { // with you flat on the ground it keeps its feet off you, and steps round
       const at = this.in(player.pos); if (Math.hypot(at.x, at.z) < 6) for (const [n, x] of [['footL', -1], ['footR', 1]]) { const f = q[n], out = V(f.x - at.x, 0, f.z - 0.5 - at.z), l = out.length(); if (l >= 2.7) continue; if (l > 0.3) out.divideScalar(l); else out.set(x, 0, 0); f.x = at.x + out.x * 2.7; f.z = at.z + 0.5 + out.z * 2.7; f.y = Math.max(f.y, Math.min(1.4, Math.hypot(f.x - p[n].x, f.z - p[n].z) * 0.7)); footRate = 0.2; } }
-    for (const n of ['pelvisY', 'pelvisX', 'pelvisZ', 'pitch', 'roll', 'twist', 'headPitch', 'headYaw', 'headRoll', 'jaw', 'curl']) { p[n] = lerp(p[n], q[n], k(rate)); }
+    for (const n of ['pelvisY', 'pelvisX', 'pelvisZ', 'pitch', 'roll', 'twist', 'headPitch', 'headYaw', 'headRoll', 'jaw', 'curl']) { p[n] = lerp(p[n], q[n], k(this.loose && /^head/.test(n) && this.state !== 'eat' ? 0.035 : rate)); }
     near(p.footL, q.footL, k(footRate)); near(p.footR, q.footR, k(footRate));
     this.moveArms(p, q, handRate, dt); this.local = solvePose(p);
   }
-  // How a wide, heavy body stands and walks: weight on its right leg, the left one forward and out, knees bent, a hunch, one shoulder lower, slow breath.
+  // How a wide, heavy body stands and walks: weight on its right leg, the left one forward and out, knees bent, a hunch, one shoulder lower. It keeps very still: a slow breath, and a head that turns slowly to follow you.
   slouch(q, go, ph) {
-    const w = this.state === 'eat' ? 0.5 : 1 - go, t = this.sway, breath = Math.sin(t * 1.5), drift = Math.sin(t * 0.55), step = Math.sin(ph) * go;
-    q.pelvisX += w * (0.46 + 0.24 * drift); q.pelvisY -= w * (0.42 - 0.05 * breath) + 0.16 * go; q.pelvisZ = w * 0.12;
-    q.pitch += w * (0.23 - 0.03 * breath) + 0.05 * go; q.roll += w * (0.095 + 0.03 * drift) + 0.04 * step; q.twist += w * (0.15 + 0.06 * Math.sin(t * 0.4)) + 0.1 * step;
-    q.headPitch += 0.02 * breath * w; q.headRoll -= w * 0.07; q.headYaw += w * 0.16 * Math.sin(t * 0.31);
+    const w = this.state === 'eat' ? 0.5 : 1 - go, t = this.sway, breath = Math.sin(t * 0.9), drift = Math.sin(t * 0.25), step = Math.sin(ph) * go;
+    q.pelvisX += w * (0.46 + 0.07 * drift); q.pelvisY -= w * (0.42 - 0.06 * breath) + 0.16 * go; q.pelvisZ = w * 0.12;
+    q.pitch += w * (0.23 - 0.035 * breath) + 0.05 * go; q.roll += w * (0.095 + 0.01 * drift) + 0.04 * step; q.twist += w * (0.15 + 0.015 * Math.sin(t * 0.3)) + 0.1 * step;
+    q.headPitch += (0.2 + 0.02 * breath) * w; q.headRoll -= w * 0.07; q.headYaw += w * 0.05 * Math.sin(t * 0.2);
     q.footR.x += w * -0.1; q.footR.z += w * 0.45; q.footL.x -= w * 0.55; q.footL.z -= w * 0.95; q.curl = -0.4;
-    const idle = (k) => 0.14 * Math.sin(t * 0.8 + k) * w; this.loose = { L: 1.9 * step + 0.2 * w + idle(0), R: -1.9 * step - 0.65 * w + idle(1.9), ready: 0 };
+    const idle = (k) => 0.05 * Math.sin(t * 0.5 + k) * w; this.loose = { L: 1.9 * step + 0.2 * w + idle(0), R: -1.9 * step - 0.65 * w + idle(1.9), ready: 0 };
   }
   // Where the hand of an arm that isn't busy goes, in the space of the torso. Loose, it hangs straight down from its shoulder, whichever way the body leans,
   // and swings like a weight when it walks. A hand that reaches or holds goes exactly where it's wanted.
