@@ -8,16 +8,16 @@ const HALF = 212;
 // Every color the light can be, for each hour. sun; shade on top, on the side facing the sun and on the side away from it; what sunlit snow throws back up a wall; the darkest shade; corners;
 // fire on a wall; the figures' own light in shade; the edge of a shadow; the sun low on a wall; the cuts in the standing stones; the picture's edge; the haze round the sun; powder and puffs; how far washes drift; the giants' inner light.
 export const HOURS = {
-  late: { at: [-0.78, 0.36, 0.42], sun: [0.92, 0.86, 0.84], up: [0.110, 0.205, 0.470], side: [0.115, 0.180, 0.390], away: [0.060, 0.115, 0.310], warm: [0.10, 0.13, 0.26], lift: [0.006, 0.018, 0.052], deep: [0.40, 0.48, 0.66], fire: [1.05, 0.46, 0.16], skin: [0.19, 0.16, 0.145], blush: [0.96, 0.90, 1.06], low: [0.95, 0.93, 1.0], rune: [0.10, 0.46, 0.80], rim: [0.56, 0.64, 0.84], wash: 0.3, inner: 0.8, beam: [0.10, 0.075, 0.055], puff: [0.60, 0.70, 0.94],
+  late: { at: [-0.78, 0.36, 0.42], sun: [0.92, 0.86, 0.84], up: [0.135, 0.235, 0.490], side: [0.155, 0.220, 0.420], away: [0.105, 0.165, 0.350], warm: [0.10, 0.13, 0.26], lift: [0.012, 0.026, 0.060], deep: [0.56, 0.63, 0.78], fire: [1.05, 0.46, 0.16], skin: [0.19, 0.16, 0.145], blush: [0.96, 0.90, 1.06], low: [0.95, 0.93, 1.0], rune: [0.10, 0.46, 0.80], rim: [0.56, 0.64, 0.84], wash: 0.3, inner: 0.8, beam: [0.10, 0.075, 0.055], puff: [0.60, 0.70, 0.94],
     haze: 0x7f9dcc, cloud: [0.62, 0.72, 1.0], glow: 0xf2ead8, sky: [[-0.1, 0xb9c6de], [0.02, 0xc3cbe0], [0.1, 0x9db3dc], [0.24, 0x7196d2], [0.5, 0x4470b8], [1, 0x24488c]] },
-  dusk: { at: [-0.84, 0.25, 0.44], sun: [0.44, 0.36, 0.46], up: [0.075, 0.135, 0.360], side: [0.075, 0.115, 0.290], away: [0.042, 0.075, 0.225], warm: [0.08, 0.08, 0.19], lift: [0.005, 0.012, 0.044], deep: [0.36, 0.42, 0.64], fire: [1.35, 0.60, 0.20], skin: [0.30, 0.24, 0.27], blush: [0.98, 0.84, 1.06], low: [0.98, 0.88, 1.0], rune: [0.10, 0.46, 0.80], rim: [0.50, 0.56, 0.80], wash: 0.3, inner: 1.15, beam: [0.135, 0.055, 0.07], puff: [0.40, 0.46, 0.80],
+  dusk: { at: [-0.84, 0.25, 0.44], sun: [0.44, 0.36, 0.46], up: [0.090, 0.155, 0.380], side: [0.105, 0.145, 0.320], away: [0.075, 0.110, 0.265], warm: [0.08, 0.08, 0.19], lift: [0.010, 0.019, 0.052], deep: [0.52, 0.57, 0.76], fire: [1.35, 0.60, 0.20], skin: [0.30, 0.24, 0.27], blush: [0.98, 0.84, 1.06], low: [0.98, 0.88, 1.0], rune: [0.10, 0.46, 0.80], rim: [0.50, 0.56, 0.80], wash: 0.3, inner: 1.15, beam: [0.135, 0.055, 0.07], puff: [0.40, 0.46, 0.80],
     haze: 0x52649e, cloud: [0.42, 0.44, 0.78], glow: 0xf0b8a8, sky: [[-0.1, 0xb48aa0], [0.02, 0xc093a4], [0.08, 0x8f82b4], [0.2, 0x4f63a8], [0.45, 0x2b4088], [1, 0x162560]] },
 };
 const TINTS = ['sun', 'up', 'side', 'away', 'warm', 'lift', 'deep', 'fire', 'skin', 'blush', 'low', 'rune', 'rim', 'beam', 'puff'], named = (k) => 't' + k[0].toUpperCase() + k.slice(1);
-const U = { uLow: { value: null }, uWide: { value: null }, uFire: { value: null }, uFeet: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 1)) }, tToSun: { value: V() }, tWash: { value: 0 }, tInner: { value: 0 }, ...Object.fromEntries(TINTS.map((k) => [named(k), { value: V() }])) };
+const U = { uLow: { value: null }, uWide: { value: null }, uFire: { value: null }, uFeet: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 1)) }, tToSun: { value: V() }, tSunAt: { value: SUN }, tWash: { value: 0 }, tInner: { value: 0 }, ...Object.fromEntries(TINTS.map((k) => [named(k), { value: V() }])) };
 
 const PARS = `
-uniform vec3 tSun, tUp, tSide, tAway, tWarm, tLift, tDeep, tFire, tSkin, tBlush, tLow, tRune, tToSun; uniform float tWash, tInner; uniform sampler2D uLow, uWide, uFire; uniform vec4 uFeet[6]; varying vec3 vSpot;
+uniform vec3 tSun, tUp, tSide, tAway, tWarm, tLift, tDeep, tFire, tSkin, tBlush, tLow, tRune, tToSun, tSunAt, tBeam; uniform float tWash, tInner; uniform sampler2D uLow, uWide, uFire; uniform vec4 uFeet[6]; varying vec3 vSpot;
 float above(sampler2D t, vec3 p, float bias) { vec2 m = texture2D(t, p.xz / ${(HALF * 2).toFixed(1)} + 0.5).rg * 40.0; float v = max(texture2D(t, p.xz / ${(HALF * 2).toFixed(1)} + 0.5).b * 1600.0 - m.x * m.x, 0.25), d = m.x - p.y - bias; return 0.5 + 0.5 * d / sqrt(v + d * d); }
 vec3 storybook(vec3 albedo, vec3 direct, vec3 sunIn, vec3 n) {
   if (!(dot(n, n) > 0.5)) n = vec3(0.0, 1.0, 0.0); // a sliver with no direction of its own
@@ -39,7 +39,8 @@ vec3 storybook(vec3 albedo, vec3 direct, vec3 sunIn, vec3 n) {
   float lamp = 0.0;
   vec4 f = texture2D(uFire, p.xz / ${(HALF * 2).toFixed(1)} + 0.5); lamp = f.r * exp(-pow((p.y - f.g / max(f.r, 1e-3) * 40.0) / 5.0, 2.0)); // light pools round the fires
   float full = dot(albedo, vec3(0.3, 0.5, 0.2)); vec3 body = mix(vec3(full), albedo, 0.955);
-  return body * (shade * (1.0 - 0.92 * day) * (1.0 - vec3(0.0, 0.075, 0.48) * min(lamp, 1.0)) + key + tFire * min(lamp, 1.2) * (1.0 - 0.75 * day)) + tLift * (1.0 - day) * (1.0 - 0.7 * dark) * (1.0 - full);
+  float gaze = max(dot(normalize(p - cameraPosition), tSunAt), 0.0); vec3 air = tBeam * gaze * gaze * smoothstep(12.0, 110.0, distance(p, cameraPosition)); // the air between you and far things warms toward the sun. Close things keep their own colors
+  return air + body * (shade * (1.0 - 0.92 * day) * (1.0 - vec3(0.0, 0.075, 0.48) * min(lamp, 1.0)) + key + tFire * min(lamp, 1.2) * (1.0 - 0.75 * day)) + tLift * (1.0 - day) * (1.0 - 0.7 * dark) * (1.0 - full);
 }
 `;
 
@@ -114,7 +115,7 @@ class Glow {
     this.up = mat(`uniform sampler2D own; uniform float wide; ${tent} void main() { gl_FragColor = vec4(mix(texture2D(own, u).rgb, tent(t, px), wide), 1.0); }`, { own: null, wide: GLOW.wide });
     this.last = mat(`uniform sampler2D g; uniform vec3 rim; uniform float power; uniform vec4 sun; uniform vec3 beam; ${tent}
       void main() { vec3 c = texture2D(t, u).rgb, w = tent(g, px); c += w * power * (1.0 - 0.88 * clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0)); // less where it's bright already, so a flame keeps its own colors
-         vec2 far = (u - sun.xy) * vec2(sun.z, 1.0); c += beam * sun.w * exp(-dot(far, far) * 1.1) * (1.0 - 0.6 * clamp(c, 0.0, 1.0)); float e = length((u - 0.5) * vec2(1.0, 0.85)); c *= mix(vec3(1.0), rim, smoothstep(0.35, 0.95, e)); gl_FragColor = sRGBTransferOETF(vec4(c, 1.0)); { vec3 s = clamp(gl_FragColor.rgb, 0.0, 1.0); gl_FragColor.rgb = mix(s, s * s * (3.0 - 2.0 * s), 0.28); } // a little more depth between light and shade
+         vec2 far = (u - sun.xy) * vec2(sun.z, 1.0); c += beam * 0.12 * sun.w * exp(-dot(far, far) * 1.1) * (1.0 - 0.6 * clamp(c, 0.0, 1.0)); float e = length((u - 0.5) * vec2(1.0, 0.85)); c *= mix(vec3(1.0), rim, smoothstep(0.35, 0.95, e)); gl_FragColor = sRGBTransferOETF(vec4(c, 1.0)); { vec3 s = clamp(gl_FragColor.rgb, 0.0, 1.0); gl_FragColor.rgb = mix(s, s * s * (3.0 - 2.0 * s), 0.28); } // a little more depth between light and shade
         gl_FragColor.rgb += (fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; }`, { g: null, rim: U.tRim.value, power: GLOW.power, sun: new THREE.Vector4(), beam: U.tBeam.value }); // half a step of even noise, so slow changes of color never show bands
   }
   size(w, h) { if (this.w === w && this.h === h) return; this.free(); this.w = w; this.h = h; const make = (W, H, o = {}) => { const t = new THREE.WebGLRenderTarget(Math.max(1, Math.round(W)), Math.max(1, Math.round(H)), { type: THREE.HalfFloatType, depthBuffer: false, ...o }); return t; };
