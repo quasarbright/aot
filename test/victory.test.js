@@ -4,6 +4,9 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { THREE, V } from '../src/math.js';
 import { Game } from '../src/game.js';
 import { PlayerArt, PLANTED } from '../src/art/player.js';
+import { LAST, GENTLE } from '../src/finale.js';
+import { Stage } from '../src/stage.js';
+import { SCENES } from '../src/scenes.js';
 import { city, run } from './help.js';
 
 test('Winning is announced once, and the run can go on from where it was', () => {
@@ -21,4 +24,11 @@ test('After the win you stand with feet apart, leaning on the axe of your right 
   assert.ok(down.y < -0.99, 'the axe stands straight, its head down'); assert.ok(low.min.y < -0.95 && low.min.y > -1.2, `its head is stuck in the ground, not at ${low.min.y.toFixed(2)}`);
   const rest = j.wristL.distanceTo(j.wristR); assert.ok(rest < 0.16 && j.wristL.y > j.wristR.y, `her left hand lies on top of it, not ${rest.toFixed(2)} away`);
   assert.ok(j.ankleR.x - j.ankleL.x > 0.4, 'feet apart'); assert.ok(PLANTED.at.z < -0.15, 'the axe is in front');
+});
+test('The last cut stops, slows right down and is fully white before the victory scene opens, once the echo is gone', () => {
+  const echo = +readFileSync(new URL('../src/sound.js', import.meta.url), 'utf8').match(/ECHO = { time: ([\d.]+)/)[1];
+  assert.ok(LAST.pace < 0.2 && LAST.white[1] < LAST.open && LAST.open >= echo, 'the song waits for the echo'); assert.ok(GENTLE.open < LAST.open && !GENTLE.stop && !GENTLE.swing && GENTLE.white[1] - GENTLE.white[0] >= 1.2 && GENTLE.color !== 0xffffff, 'calm: shorter, no swinging camera, no hard white');
+});
+test('In the gym she flies past his neck and that wins, once', () => {
+  const s = new Stage(city, SCENES.find((x) => x.id === 'lastcut')), g = s.game; let won = 0; for (let i = 0; i < 100; i++) for (const e of s.tick()) if (e.type === 'won') { won++; assert.ok(e.last); assert.ok(g.player.pos.distanceTo(g.boss.local.neckSpot.clone().add(g.boss.pos)) < 5); } assert.equal(won, 1);
 });

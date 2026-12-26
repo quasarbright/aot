@@ -23,7 +23,7 @@ const touch = matchMedia('(hover: none)').matches, calm = matchMedia('(prefers-r
 // --- the page --------------------------------------------------------------------------------------
 const groups = listed(SCENES), scenes = groups.flatMap((g) => g.scenes).filter((s) => !s.play);
 const SPEEDS = [0.0625, 0.125, 0.25, 0.5, 1, 2], NAMES = { 0.0625: '1/16×', 0.125: '1/8×', 0.25: '1/4×', 0.5: '1/2×', 1: '1×', 2: '2×' };
-const MARKS = { jump: 'Jump', land: 'Lands', slide: 'Slides', fire: 'Fires', attach: 'Catches', release: 'Lets go', burst: 'Burst', noburst: 'No runes', nohook: 'No hook', wallrun: 'On the wall', walljump: 'Jumps off', wallslam: 'Slams', wallslide: 'Slides down', launch: 'Off the top', treeshakes: 'Snow falls', slash: 'Swings', kill: 'Kill', eyes: 'Eyes cut', knee: 'Leg cut', evade: 'Hand cut', sever: 'Hand chopped off', grabbed: 'Grabbed', escape: 'Breaks free', tug: 'Tugs', dead: 'Dead', stun: 'Stunned', bump: 'Hits the body', spawn: 'Arrives', attack: 'Attacks', miss: 'Misses', treehit: 'Chop', treegoes: 'Tips over', treelands: 'Crashes down', treeslides: 'Slides', treebreaks: 'Breaks on a giant' };
+const MARKS = { jump: 'Jump', land: 'Lands', slide: 'Slides', fire: 'Fires', attach: 'Catches', release: 'Lets go', burst: 'Burst', noburst: 'No runes', nohook: 'No hook', wallrun: 'On the wall', walljump: 'Jumps off', wallslam: 'Slams', vault: 'Over the edge', perfect: 'Perfect release', closecall: 'Close call', wallslide: 'Slides down', launch: 'Off the top', treeshakes: 'Snow falls', slash: 'Swings', kill: 'Kill', eyes: 'Eyes cut', knee: 'Leg cut', evade: 'Hand cut', sever: 'Hand chopped off', grabbed: 'Grabbed', escape: 'Breaks free', tug: 'Tugs', dead: 'Dead', stun: 'Stunned', bump: 'Hits the body', spawn: 'Arrives', attack: 'Attacks', miss: 'Misses', treehit: 'Chop', treegoes: 'Tips over', treelands: 'Crashes down', treeslides: 'Slides', treebreaks: 'Breaks on a giant' };
 let city, view, hud, stage, scene, sound = null, info = null, playing = true, speed = 1, clockTime = 0, angle = 'Default', chosen = null, side = 0, follow = null, dirty = true, last = 0, wantTick = null, ratio = Math.min(devicePixelRatio || 1, 2), slow = 0;
 const clock = new Clock(), orbit = new Orbit(), started = new WeakMap(), ui = {};
 
@@ -62,7 +62,7 @@ function windAnimations() { for (const a of animations()) { if (!started.has(a))
 function happened(e, quiet) {
   const g = stage.game, p = g.player, chase = stage.chase; view.react(e, g); hud.react(e, g); if (sound && !quiet) sound.play(e, p);
   const size = e.type === 'kill' ? e.rank : ['eyes', 'knee', 'evade', 'sever'].includes(e.type) ? 'cut' : null;
-  if (size && !calm) { if (!quiet) clock.hold(RANK.hold[size] * Math.min(1, speed)); /* no longer to the eye in slow motion, where it would look stuck */ chase.punch({ melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }
+  if (size && !calm) { if (!quiet) clock.hold(RANK.hold[size] * Math.min(1, speed), e.type === 'kill'); /* no longer to the eye in slow motion, where it would look stuck */ chase.punch({ melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !calm) { if (!quiet) clock.hold(LAND.hold * Math.min(1, speed)); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
   if (e.type === 'wallslam' && !calm) { if (!quiet) clock.hold(LAND.hold * Math.min(1, speed)); chase.slam(0.8 + Math.min(0.5, e.speed / 80)); }
   if (e.type === 'walljump' && !calm) { chase.punch(e.kind === 'hop' ? 3 : 5); if (e.kind === 'side') chase.jolt(0.6); }
@@ -75,7 +75,7 @@ const lastTick = () => Math.round(scene.time * 50);
 function draw(dt, real) {
   const g = stage.game, p = g.player, chase = stage.chase, a = playing ? clock.part : 1, game = inGame(), cam = view.camera; document.body.classList.toggle('ingame', game); document.body.classList.toggle('over', !!g.over); document.body.dataset.screen = game ? 'play' : 'gym';
   chase.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); if (!game) focusOn(real); else if (cam.near !== 0.2) { cam.near = 0.2; cam.updateProjectionMatrix(); }
-  view.update(g, game ? chase : orbit, a, dt); hud.update(g, view, dt); windAnimations(); if (sound) { if (playing) sound.update(p, !!g.over); else sound.hush(); } view.render(); $('seek').value = stage.ticks; $('seek').style.setProperty('--p', stage.ticks / lastTick() * 100 + '%');
+  view.update(g, game ? chase : orbit, a, playing ? clock.moved(dt) : dt); hud.update(g, view, dt); windAnimations(); if (sound) { if (playing) sound.update(p, !!g.over); else sound.hush(); } view.render(); $('seek').value = stage.ticks; $('seek').style.setProperty('--p', stage.ticks / lastTick() * 100 + '%');
 }
 // The subject sits a little above the middle, clear of the controls. The game's camera keeps to the middle, where its crosshair is.
 function centerPicture() { const cam = view.camera, w = innerWidth - side, h = innerHeight, up = orbit.lift = inGame() ? 0 : w > 700 && h > 600 ? 45 : 30; if (up) cam.setViewOffset(w, h, 0, up, w, h); else cam.clearViewOffset(); }

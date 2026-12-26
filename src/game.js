@@ -33,9 +33,10 @@ export function cutsNow({ giant, part, point }, p) {
 // Which way a giant's palm faces, level with the ground.
 const palmOf = (t, s) => (t.palm ? dir(flat(t.palm(s))) : dir(UP.clone().cross(dir(flat(t.point('fingers' + s).sub(t.point('wrist' + s)))))));
 export class Game {
-  // The end of the fight with Ymir: call it once he's down. The page then shows the victory scene (src/victory-scene.js), and this
+  // The end of the fight with Ymir: call it on the last cut, while she's at his neck. The page slows
+  // down and fades to white (src/finale.js), then shows the victory scene (src/victory-scene.js), and this
   // game waits as it is, so you can keep going.
-  win() { if (this.over || this.won) return; this.won = { time: this.time }; this.emit('won', {}); }
+  win() { if (this.over || this.won) return; this.won = { time: this.time }; this.emit('won', { last: !!this.boss }); }
   constructor(city, { seed = Date.now(), giants = true } = {}) {
     this.city = city; this.world = city.world; this.seed = seed; this.spawning = giants;
     this.player = new Player(this.world, city.playerSpawn, 0); this.trees = new Trees(city);

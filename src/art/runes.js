@@ -68,7 +68,13 @@ export class Kicks {
     this.marks = RUNES.map((r) => { const g = new THREE.Group(), m = (w, deep, c) => new THREE.Mesh(rune(r, w, deep), new THREE.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })), edge = m(0.34, 0.02, 0x149fd6), core = m(0.17, 0.05, 0xf0fdff); core.renderOrder = 1; g.add(edge, core); g.visible = false; scene.add(g); return { g, parts: [edge, core], t: 9, r }; });
     // The blast: a flash and a ring of the runes' blue at her belt, on the side she's kicked away from.
     const light = (g) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x35cfff, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })); m.visible = false; scene.add(m); return m; }; this.blast = { flash: light(glow()), ring: light(hoop()), t: 9, k: 1 };
+    this.push = { flash: light(glow()), ring: light(hoop()), t: 9, k: 1 }; for (const m of [this.push.flash, this.push.ring]) m.material.color.set(0xe6f1fb);
+    this.spark = { flash: light(glow()), ring: light(hoop()), t: 9 }; this.spark.flash.material.color.set(0xfff0b8); this.spark.ring.material.color.set(0xffd977); // letting go at the best moment: a small gold flash at her hook hand
   }
+  // `size`, 0 to 1, is how much speed letting go gave her.
+  perfect(calm, size = 1) { this.spark.t = 0; this.spark.k = (calm ? 0.5 : 1) * (0.45 + 0.55 * size); this.spark.r = 0.5 + 0.5 * size; }
+  // Off a wall: a white blast where her boots were, flat on the wall. It stays behind while she shoots away.
+  shove(at, n, k, calm) { Object.assign(this.push, { t: 0, k: k * (calm ? 0.5 : 1) }); this.push.flash.position.copy(at); this.push.ring.position.copy(at); for (const m of [this.push.flash, this.push.ring]) m.quaternion.setFromUnitVectors(V(0, 0, 1), n); }
   burst(p, d, calm) {
     { const b = this.blast; b.t = 0; b.k = calm ? 0.5 : 1; b.d = d.clone(); b.ring.quaternion.setFromUnitVectors(V(0, 0, 1), d); }
     const [x, y] = across(d), few = calm ? 0.5 : 1, ring = (n, each) => { for (let i = 0; i < n * few; i++) { const a = (i + Math.random() * 0.8) / (n * few) * Math.PI * 2, out = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)); each(out, i); } };
@@ -76,7 +82,9 @@ export class Kicks {
     ring(20, (out, i) => this.wounds.chip(p.pos.clone().addScaledVector(d, -0.7).addScaledVector(out, 0.9), out.clone().multiplyScalar(9 + Math.random() * 7).addScaledVector(d, -4 - Math.random() * 6), 0.07 + Math.random() * 0.12, { color: FROST[i % 3], life: 0.5 + Math.random() * 0.4 })); // splinters of frost, thrown wide
     ring(26, (out) => this.puffs.add(p.pos.clone().addScaledVector(d, -0.8).addScaledVector(out, 0.8), out.multiplyScalar(8 + Math.random() * 6).addScaledVector(d, -3 - Math.random() * 5), { size: 0.06, grow: 0.14 + Math.random() * 0.22, life: 0.25 + Math.random() * 0.25, color: Math.random() < 0.5 ? 0xffffff : 0xbfeaff, alpha: 0.85, puff: true, drag: 6 }));
   }
-  update(p, dead, dt, eye) {
+  update(p, dead, dt, eye, hand) {
+    { const s = this.push; s.t += dt; const u = s.t / 0.26, on = u < 1; s.flash.visible = s.ring.visible = on; if (on) { const out = 1 - (1 - u) ** 3; s.flash.scale.setScalar(lerp(0.5, 1, out) * s.k); s.flash.material.opacity = 0.8 * (1 - u) ** 1.5; s.ring.scale.setScalar(lerp(0.3, 1.5, out) * s.k); s.ring.material.opacity = 1 - u; } }
+    { const s = this.spark; s.t += dt; const u = s.t / 0.32, on = u < 1 && !!hand && !dead; s.flash.visible = s.ring.visible = on; if (on) { const out = 1 - (1 - u) ** 3; for (const m of [s.flash, s.ring]) { m.position.copy(hand).addScaledVector(eye.clone().sub(hand).normalize(), 0.12); m.lookAt(eye); } s.flash.scale.setScalar(lerp(0.75, 0.35, out) * s.r); s.flash.material.opacity = s.k * (1 - u); s.ring.scale.setScalar(lerp(0.12, 0.62, out) * s.r); s.ring.material.opacity = 0.9 * s.k * (1 - u) ** 1.4; } }
     { const b = this.blast; b.t += dt; const u = b.t / BLAST.time, on = u < 1; b.flash.visible = b.ring.visible = on; if (on) { // it goes along with her, just behind, or the camera would fly through it
       const out = 1 - (1 - u) ** 3; b.at = p.pos.clone().addScaledVector(b.d, -0.4 - 0.35 * out); const near = clamp01((b.at.distanceTo(eye) - 1) / 1.5) * b.k; b.flash.position.copy(b.at); b.flash.lookAt(eye); b.flash.scale.setScalar(lerp(0.5, 1, out) * BLAST.size); b.flash.material.opacity = 0.9 * near * (1 - u) ** 1.5;
       b.ring.position.copy(b.at).addScaledVector(V(0, 0, 1).applyQuaternion(b.ring.quaternion), -0.3 * out); b.ring.scale.setScalar(lerp(0.3, 1.25, out) * BLAST.size); b.ring.material.opacity = near * (1 - u);
@@ -92,5 +100,5 @@ export class Kicks {
       const d = p.burst.d, [x, y] = across(d), a = Math.random() * 6.28, out = x.multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)), at = p.pos.clone().addScaledVector(p.vel, -dt * Math.random()).addScaledVector(d, -1.1).addScaledVector(out, 0.35); if (Math.random() < 0.5) this.wounds.chip(at, d.clone().multiplyScalar(-5).addScaledVector(out, 3), 0.04 + Math.random() * 0.05, { color: FROST[Math.floor(Math.random() * 3)], life: 0.4 }); else this.puffs.add(at, d.clone().multiplyScalar(-6).addScaledVector(out, 2), { size: 0.04, grow: 0.1 + Math.random() * 0.12, life: 0.2, color: 0xcdf1ff, alpha: 0.8, puff: true, drag: 4 });
     }
   }
-  clear() { this.blast.t = 9; this.blast.flash.visible = this.blast.ring.visible = false; for (const m of this.marks) { m.t = 9; m.g.visible = false; } }
+  clear() { this.blast.t = this.spark.t = this.push.t = 9; this.push.flash.visible = this.push.ring.visible = false; this.spark.flash.visible = this.spark.ring.visible = false; this.blast.flash.visible = this.blast.ring.visible = false; for (const m of this.marks) { m.t = 9; m.g.visible = false; } }
 }

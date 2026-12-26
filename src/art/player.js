@@ -457,6 +457,12 @@ export class PlayerArt {
         q.footL.set(-0.3, lerp(-0.94, -1, rise), lerp(0.02, -0.2, rise)); q.footR.set(0.24, lerp(-0.68, -1, rise), lerp(-0.2, 0.24, rise)); q.toe = 0.6 * (1 - rise);
         q.handL.set(lerp(-0.62, -0.4, rise), lerp(0.34 + 0.03 * daze, -0.1, rise), lerp(0.06, -0.2, rise)); q.handR.set(lerp(0.64, 0.4, rise), lerp(0.12, -0.1, rise), lerp(0.06, -0.1, rise)); q.bladeL.set(-0.8, lerp(0.6, -0.2, rise), lerp(0.02, -0.7, rise)); q.bladeR.set(0.9, lerp(-0.4, -0.3, rise), lerp(0.02, -0.7, rise));
       }
+    } else if (p.vault) { // over an edge without breaking stride: one hand planted on it, her weight on that straight arm, and both legs swung past on the other side
+      const u = clamp01((p.vault.t + (alpha - 1) * TICK) / p.vault.time), k = p.vault.side < 0 ? -1 : 1, s = k > 0 ? 'R' : 'L', f = k > 0 ? 'L' : 'R', up = smooth(u / 0.35), off = smooth((u - 0.62) / 0.38), over = up * (1 - off); feet = 34; fast = 40; rate = 30; q.sole = 0;
+      q.pitch = lerp(0.35, 0.62, over) - 0.3 * off; q.roll = -k * 0.78 * over; q.twist = k * lerp(0.05, 0.32, over); q.head = -0.12 * over; q.hips = 0.4; q.toe = 0.5; q.y = 0;
+      q['hand' + s].set(k * 0.36, lerp(-0.1, -0.42, up), lerp(-0.62, 0.42, smooth(u / 0.75))); q['elbow' + s] && q['elbow' + s].set(k * 0.7, -0.2, 0.7); q['blade' + s].set(k * 0.55, 0.35, 0.75);
+      q['hand' + f].set(-k * lerp(0.42, 0.66, over), lerp(0.05, 0.4, over), lerp(-0.2, -0.3, over)); q['blade' + f].set(-k * 0.7, 0.5, 0.35);
+      q['foot' + s].set(-k * lerp(-0.12, 0.42, over), lerp(-0.86, -0.44, over) - 0.2 * off, lerp(0.35, -0.12, up) - 0.2 * off); q['foot' + f].set(-k * lerp(0.12, 0.7, over), lerp(-0.62, -0.26, over) - 0.4 * off, lerp(0.05, -0.38, up) + 0.6 * off);
     } else if (side) { // along a wall: feet planting on it, the near hand dragging behind you with its axe
       feet = 30; this.phase = (wr.steps + (alpha - 1) * TICK * pace(wr, p.speed) + 0.5) * Math.PI; alongWall(q, side);
     } else if (climb) { // straight up: high steps that slow as you tire, arms low and trailing
@@ -573,6 +579,9 @@ export class PlayerArt {
       const h = o['hand' + s], b = dir(o['blade' + s]), wall = lerp(-0.34, -0.64, this.brace.on) - 0.6 * (1 - this.brace.k); h.z = Math.max(h.z, (wall + 0.16) / 0.9); const most = (wall - h.z * 0.9) / 0.98; if (b.z >= most) continue; const f = Math.sqrt((1 - most * most) / Math.max(0.01, b.x * b.x + b.y * b.y)); b.x *= f; b.y *= f; b.z = most; o['blade' + s].copy(b);
     }
     // An arm on a rope points along it, whatever the rest of her is doing.
+    if (p.vault && p.vault.at) { // the planted hand stays on the edge while she goes past it, as far as her arm reaches
+      const u = p.vault.t / p.vault.time, k = p.vault.side < 0 ? -1 : 1, on = clamp01(u / 0.12) * (1 - smooth((u - 0.62) / 0.2)), turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(-o.pitch, o.twist, o.roll, 'YXZ')), to = p.vault.at.clone().add(V(0, 0.06, 0)).sub(this.group.position).applyQuaternion(this.group.quaternion.clone().invert()), root = V(k * B.shoulder, B.spine, -0.03).applyQuaternion(turn).add(V(0, B.pelvis + o.y, 0)), arm = to.sub(root).clampLength(0, ARM), at = root.add(arm); o[k > 0 ? 'handR' : 'handL'].lerp(V(at.x / 0.88, at.y + 0.08, at.z / 0.9), on);
+    }
     if (sliding && p.world) { // her boots press on the wall she slides down, and never go through it, however she's turned
       const n = V(p.wallSlide.n.x, 0, p.wallSlide.n.z).normalize(), at = this.group.position, hit = p.world.raycast(at, n.clone().negate(), 1.6); if (hit) { const own = n.clone().applyQuaternion(this.group.quaternion.clone().invert()); for (const f of ['footL', 'footR']) o[f].addScaledVector(own, Math.max(0, 0.09 - hit.dist - o[f].dot(own) - 0.08 * own.y)); }
     }

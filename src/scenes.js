@@ -36,6 +36,13 @@ function sliceRun(g, id, hold = 0.4) {
   if (!r || g.time - r.at > 3) { g.giants.length = 0; const t = giant(g, 0, 4); t.roam = () => {}; r = g.run = { at: g.time, end: t.point('neckSpot').clone().add(by) }; p.reset(r.end.clone().addScaledVector(vel, -lead)); }
   const n = g.time - r.at; if (n < lead) { p.pos.copy(r.end).addScaledVector(vel, n - lead); p.vel.copy(vel); } return { look, slash: n > lead - 0.1 - hold && n < lead - 0.1 };
 }
+// The same for Ymir, once: he's worn down, on one knee, and nothing covers his neck.
+const LAST = { by: V(-2.5, 0.3, 2.4), vel: V(2, 1, -27), lead: 1 };
+function lastRun(g, c, fresh) {
+  const p = g.player; if (fresh) { spot(g, c, V(0, 14, 29), 0, 0); const y = g.boss = new YmirShow(V(0, 0, 40), 0, [[99, { kneel: 'L', limp: { L: true, R: true }, look: 0.1 }]]); y.bare = true; for (let i = 0; i < 150; i++) y.tick(TICK); g.last = { end: y.local.neckSpot.clone().add(y.pos).add(LAST.by) }; g.score = 18450; g.kills = 26; g.time = 1121; g.last.at = g.time; p.reset(g.last.end.clone().addScaledVector(LAST.vel, -LAST.lead)); if (c) c.reset(p.pos, 0, 0); return {}; }
+  if (!g.boss) return {}; const n = g.time - g.last.at; g.boss.tick(TICK); if (g.won) return { look: V(0, 0, -1) };
+  if (n < LAST.lead) { p.pos.copy(g.last.end).addScaledVector(LAST.vel, n - LAST.lead); p.vel.copy(LAST.vel); } else g.win(); return { look: V(0, 0, -1), slash: n > 0.4 && n < LAST.lead - 0.1 };
+}
 // A knee slide past a giant's heels, over and over. `x` is how far to the side of its middle you go: between the legs, or past the outside of one.
 function slideRun(g, x) {
   const p = g.player; let r = g.run; if (!r || g.time - r.at > 3.2) { g.giants.length = 0; const t = giant(g, 0, 4); t.roam = () => {}; r = g.run = { at: g.time, t }; p.reset(V(x, 2.2, 33)); p.vel.set(0, -5, -34); }
@@ -88,6 +95,8 @@ export const SCENES = [
   // Ymir's model on its own: nothing here can hurt you, and you can't hurt him yet.
   { id: 'ymir', name: 'Ymir: stands, walks, roars, grabs, kneels, falls', states: [], set(g, c) { spot(g, c, V(0, 1.03, 60), Math.PI, 0.35); g.boss = new YmirShow(V(0, 0, 125), 0, MOMENTS); }, act(g) { g.boss.tick(TICK); } },
   { id: 'ymir-armor', name: 'Ymir: his armor comes off plate by plate', states: [], set(g, c) { spot(g, c, V(0, 1.03, 72), Math.PI, 0.35); g.boss = new YmirShow(V(0, 0, 105), 0, BREAKING); }, act(g) { g.boss.tick(TICK); } },
+  // The end of the fight as it will play: she flies past the back of his neck, and that's the last cut.
+  { id: 'lastcut', name: 'The last cut on Ymir, then the white, then the win', states: [], events: ['won'], set(g, c) { lastRun(g, c, true); }, act(g) { return lastRun(g); } },
   { id: 'victory', name: 'The win: standing on Ymir’s head', states: [], set(g) { g.score = 18450; g.kills = 26; }, act(g) { if (!g.won) { g.win(); g.won.time = 1122; } } },
   // These four play themselves, over and over.
   ...[['wallside', 'Wall run along a wall, then jump off'], ['wallup', 'Wall run straight up, then leap up it, still holding W'], ['wallflip', 'Wall run straight up, then backflip away'], ['knees', 'Knee slide from a fast landing']].map(([id, name]) => ({ id, name, states: [], set(g, c) { start(g, c, id); }, act(g) { return drill(g, id); } })),
