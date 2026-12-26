@@ -2,11 +2,11 @@
 <!-- Draws ui/hook.webp, the menu's hook, from the game's own model. Open this page after changing src/art/hook.js, then save the picture over ui/hook.webp. -->
 <script type="module">
 import { THREE, V } from '../src/math.js';
-import { stowed } from '../src/art/hook.js';
-import { addLights } from '../src/art/look.js';
+import { openShape } from '../src/art/hook.js';
+import { addLights, poly } from '../src/art/look.js';
 const FRAMES = 12, SIZE = 288, EDGE = SIZE / 101; // a third of a turn: the hook has three picks, so it repeats, and the first frame is the one it rests on. EDGE is one pixel of the menu's outline
 const r = new THREE.WebGLRenderer({ alpha: true, antialias: true }); r.setSize(SIZE, SIZE); r.setClearAlpha(0);
-const scene = new THREE.Scene(), spin = new THREE.Group(), aim = new THREE.Group(), m = stowed(); m.scale.setScalar(1); m.castShadow = false; m.position.z = 0.12; spin.add(m); aim.add(spin); scene.add(aim); aim.rotation.set(0, Math.PI / 2 - 0.3, 0); // pointing right, turned a little toward you
+const scene = new THREE.Scene(), spin = new THREE.Group(), aim = new THREE.Group(), m = new THREE.Mesh(openShape(), poly({ rim: 0.5 })); m.scale.setScalar(0.74); m.rotation.y = Math.PI; m.position.z = -0.215; spin.add(m); aim.add(spin); scene.add(aim); aim.rotation.set(0, Math.PI / 2 - 0.3, 0); // pointing right, turned a little toward you
 // The end of the rope: a loop through the hook's ring, tied off just behind it. ui/carve.js draws the rest of the rope up to the knot.
 const rope = (g, color = 0xe2492c) => { const o = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color, flatShading: true })); spin.add(o); return o; }, Z = 0.12 - 0.36;
 rope(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0.012], [0.05, -0.02], [0.056, -0.09], [0.018, -0.17], [-0.018, -0.17], [-0.056, -0.09], [-0.05, -0.02]].map(([x, z]) => V(x, 0, Z + z)), true), 28, 0.021, 6, true), 0xd23a20);

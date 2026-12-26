@@ -9,7 +9,7 @@ import { Timber } from './art/timber.js';
 import { Wounds, Snowfall } from './art/effects.js';
 import { Dizzy } from './art/dizzy.js';
 import { EAT } from './giant.js';
-import { CHOP, TICK } from './config.js';
+import { CHOP, TICK, HANDS, HOOK } from './config.js';
 import { closestOnSegment } from './world.js';
 import { Snow, LooseSnow, DEEP, ROOF_DEEP } from './art/snow.js';
 import { setBeat, SEE, SUN, LIGHT, addLights } from './art/look.js';
@@ -188,12 +188,12 @@ export class View {
     if (!dead) this.scuff(p, dt);
     this.tread(game, p, dead);
     const spot = this.player.group.position, carry = spot.clone().sub(this.spot || spot); this.spot = spot.clone(); if (carry.length() > 5) carry.set(0, 0, 0);
-    const chop = p.chop || p.grabbed && p.grabbed.chop; this.trails.forEach((t, i) => { const on = !dead && (this.player.cutting && !(p.attacking && p.slash > 0.2) || p.evade || chop && i === (chop.arm > 0 ? 1 : 0) && chop.t > CHOP.hit - 0.1 && chop.t < CHOP.hit + 0.03); const hand = this.player.hands[i], tip = this.player.tips[i], heavy = on && p.heavy && !p.evade && !chop; t.update(dt, on ? hand.clone().lerp(tip, 0.25) : null, tip, carry);
+    const chop = p.chop || p.grabbed && p.grabbed.chop; this.trails.forEach((t, i) => { const on = !dead && !this.player.ropes[i].out && (this.player.cutting && !(p.attacking && p.slash > 0.2) || p.evade || chop && i === (chop.arm > 0 ? 1 : 0) && chop.t > CHOP.hit - 0.1 && chop.t < CHOP.hit + 0.03); const hand = this.player.hands[i], tip = this.player.tips[i], heavy = on && p.heavy && !p.evade && !chop; t.update(dt, on ? hand.clone().lerp(tip, 0.25) : null, tip, carry);
       // A charged cut sweeps a blade of air past the axes along the same path. Its edge is as far out as the cut really reaches.
       const out = tip.clone().sub(spot), far = out.length(), { tilt, pitch, side } = p.slice, ahead = V(0, Math.sin(pitch), -Math.cos(pitch)).applyQuaternion(p.rot), over = V(-side * Math.cos(tilt), Math.sin(tilt), 0).applyQuaternion(p.rot);
       const off = ahead.cross(over).normalize(); out.addScaledVector(off, -out.dot(off) * 0.55 * (1 - this.player.steeped)).normalize(); // a level or slanted one stays in the plane of the slice, wherever the axe was held
       const edge = Math.max(far + 0.12, game.cutReach), from = heavy && far > 0.5 && out.dot(ahead) > 0; this.air[i].update(dt, from ? spot.clone().addScaledVector(out, Math.max(far + 0.06, edge * 0.7)) : null, spot.clone().addScaledVector(out, edge), carry); });
-    this.cables.forEach((c, i) => this.cable(c, p.hooks[i], this.player.reelPoint[i], p, dead)); this.player.stowed.forEach((s, i) => { s.visible = p.hooks[i].state === 'idle'; });
+    this.cables.forEach((c, i) => this.cable(c, p.hooks[i], this.player.reelPoint[i], p, dead, dt));
     chase.apply(this.camera); if (!chase.free) { this.stage(game, chase, dt); this.floor(game, chase, dt); } /* the gym's own camera stays where you put it */ { const a = this.player; this.dizzy.update(game.player.grabbed || game.player.dead ? null : game.player.stun, a.joints && a.group.localToWorld(a.joints.headTop.clone()), this.camera, dt); } this.camera.position.y = Math.max(this.camera.position.y, DEEP + 0.3); // never under the snow
     this.camera.updateMatrixWorld(); if (chase.free || dead || p.grabbed) SEE.value.set(0, 0, 0); else SEE.value.copy(spot).applyMatrix4(this.camera.matrixWorldInverse); // trees and posts open up where they'd hide you
     if (this.ymir) this.ymir.art.halos.tall(this.renderer.domElement.height / 2); for (const [t, a] of this.giants) { a.halos.points.visible = a.group.visible = !a.broken && !(a.melt > 0.995); a.halos.tall(this.renderer.domElement.height / 2); a.material.userData.near.value = chase.free || t.holding ? 0.3 : a.rank === 'shattered' ? 1.7 : 1.7 + (t.dead ? 7 * clamp01(t.deadFor / 0.3) : 0); } // near the lens a giant dissolves, so it never blocks the view
@@ -276,10 +276,14 @@ export class View {
     }
   }
   render() { this.renderer.render(this.scene, this.camera); }
-  // A red rope with a slight sag that goes straight under load, and the picks at its end.
-  cable({ m, hook }, h, from, p, dead) {
-    const on = !dead && h.state !== 'idle'; m.visible = on; if (!on) return hook.hide();
-    const to = h.target.clone().sub(from), L = to.length() || 1, k = h.state === 'attached' ? 1 : clamp01(h.length / L), d = dir(to), end = hook.place(from.clone().addScaledVector(to, k), d, h, this.camera.position), sag = (h.state === 'returning' ? 0.09 : p.input && p.input.reel ? 0 : 0.012) * L * k, a = m.geometry.attributes.position, b = m.geometry.userData.base;
+  // A red rope with a slight sag that goes straight under load, with her axe at its end, open as a hook. Its own smooth length `c.long`
+  // follows the hook's, which moves 5 m a step. It leaves once her arm is up, slowly at first so you see it open, then catches up. The blades open in 0.07 s on the way out, while you can still see them, and close in 0.16 s, the last bit on her arm.
+  cable(c, h, from, p, dead, dt) {
+    const { m, hook } = c, to = h.target.clone().sub(from), L = to.length() || 1, out = h.state === 'flying' || h.state === 'attached', step = HOOK.speed * dt;
+    if (dead || !out && this.player.cutting && p.cutHands && p.cutHands[HANDS.hook]) c.long = 0; else if (out) { c.t = c.was === 'out' ? c.t + (this.player.ropes[HANDS.hook].on > 0.6 ? dt : 0) : 0; c.long = !c.was && h.state === 'attached' ? L : Math.min(L, (c.was === 'out' ? c.long : 0) + (c.t ? step * (c.t < 0.045 ? 0.3 : 2) : 0)); } else if (c.long > 0) c.long = Math.max(0, Math.min(c.long, L) - step);
+    c.was = out ? 'out' : 'in'; const on = c.long > 0, stuck = h.state === 'attached' && c.long >= L - 1e-6; hook.u = clamp01((hook.u || 0) + (!out ? -dt / 0.16 : on ? dt / 0.07 : -1)); if (out && !dt || h.size) hook.u = 1; if (dead || !out && this.player.cutting) hook.u = 0;
+    this.player.fold(on, hook.u); m.visible = on; if (!on) return hook.hide();
+    const d = dir(to), end = hook.place(from, from.clone().addScaledVector(to, c.long / L), d, h, this.camera.position, stuck), k = c.long / L, sag = (!out ? 0.05 : p.input && p.input.reel ? 0 : 0.012) * L * k, a = m.geometry.attributes.position, b = m.geometry.userData.base;
     const x = d.clone().cross(V(0, 1, 0.001)).normalize(), y = x.clone().cross(d);
     for (let i = 0; i < a.count; i++) { const t = b[i * 3 + 1], r = 0.02 + 0.0011 * L * k * t, q = from.clone().lerp(end, t).addScaledVector(x, b[i * 3] * r).addScaledVector(y, b[i * 3 + 2] * r); q.y -= Math.sin(t * Math.PI) * sag; a.setXYZ(i, q.x, q.y, q.z); }
     a.needsUpdate = true;

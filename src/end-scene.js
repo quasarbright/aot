@@ -4,14 +4,14 @@
 import { V, THREE, clamp01 } from './math.js';
 import { Game } from './game.js';
 import { TICK } from './config.js';
-import { stowed } from './art/hook.js';
+import { openShape } from './art/hook.js';
 
 // Every place is [right, up, toward you] from the foot of the stone, as you face it.
 export const SHOT = {
   stone: 0, side: 1,
   eye: [-0.2, 3.1, 11.2], to: [0, 3.35, 0], fov: 46,
-  axes: [[-2.45, 1.85, 2.6, -0.6, 0.5, 0.25], [2.6, 1.85, 2.2, -0.55, -0.7, -0.2]], grow: 2.5, // where they stick in the snow, how they lean, and how much bigger than life
-  hook: [1.75, 0.72, 4.1, 0.3, 1.15, 0], hookSize: 1.8,
+  axes: [[-2.45, 1.85, 2.6, -0.6, 0.5, 0.25]], grow: 2.5, // where her left one sticks in the snow, how it leans, and how much bigger than life
+  hook: [1.75, 0.72, 4.1, 0.3, 1.15, 0], hookSize: 1.9,
   drift: [0.5, 1.7], // the snow against the stone's foot: how high, and how far it runs toward you
   tall: { // a tall window sees less snow, so there it banks up higher and the hook lies on it, close in, with its rope in a loose coil
     drift: [0.95, 3.6], hook: [1.05, 0.42, 2.0, 0.42, 1.0, 0], hookSize: 1.25, // this hook's height is above the snow
@@ -56,17 +56,18 @@ export class EndScene {
     sun.color.set(NIGHT.sun); sun.intensity = NIGHT.power; fill.intensity = NIGHT.fill; for (const m of sky) m.color.set(NIGHT.sky); fog.color.set(NIGHT.sky).multiplyScalar(0.8); [fog.near, fog.far] = NIGHT.fog;
     const things = new THREE.Group(), lit = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x3a2114 }); things.position.copy(this.at([0, 0, 0])); things.rotation.y = turn; scene.add(things);
     const put = (m, [x, y, z, a, b, c], size) => { m.castShadow = true; m.position.set(x, y, z); m.quaternion.setFromEuler(new THREE.Euler(a, b, c, 'YXZ')); m.scale.setScalar(size); things.add(m); return m; };
+    const claw = openShape().clone().rotateY(Math.PI).translate(0, 0, -0.4); // her right arm's axe, open, lying where it fell
     s.axes.forEach((a, i) => put(new THREE.Mesh(view.player.blades[i].geometry, lit), a, s.grow));
     const cord = new THREE.MeshLambertMaterial({ color: 0xc8322b, emissive: 0x4a0f0c, flatShading: true }), snow = new THREE.MeshLambertMaterial({ color: 0xf1f5ff, flatShading: true }), shapes = [];
     this.sets = [s, s.tall].map((t, tall) => {
-      const set = new THREE.Group(), top = (x, z) => bank(x, z, t.drift), hook = put(new THREE.Mesh(stowed().geometry, lit), t.hook, t.hookSize); if (tall) hook.position.y += top(t.hook[0], t.hook[2]); hook.updateMatrix();
-      const ring = V(0, 0, -0.41).applyMatrix4(hook.matrix), line = new THREE.CatmullRomCurve3([ring, ...t.rope.map(([x, z], i) => V(x, Math.max(SNOW, top(x, z)) + (tall ? 0.03 + i * 0.006 : i % 3 === 1 ? 0.05 : 0), z))]);
+      const set = new THREE.Group(), top = (x, z) => bank(x, z, t.drift), hook = put(new THREE.Mesh(claw, lit), t.hook, t.hookSize); if (tall) hook.position.y += top(t.hook[0], t.hook[2]); hook.updateMatrix();
+      const ring = V(0, 0, -0.44).applyMatrix4(hook.matrix), line = new THREE.CatmullRomCurve3([ring, ...t.rope.map(([x, z], i) => V(x, Math.max(SNOW, top(x, z)) + (tall ? 0.03 + i * 0.006 : i % 3 === 1 ? 0.05 : 0), z))]);
       const rope = new THREE.Mesh(new THREE.TubeGeometry(line, 260, 0.034, 5), cord), g = new THREE.PlaneGeometry(9, 5, 14, 9).rotateX(-Math.PI / 2).translate(0, 0, 2.5), p = g.attributes.position; rope.castShadow = true;
       for (let i = 0; i < p.count; i++) p.setY(i, top(p.getX(i), p.getZ(i))); const heap = new THREE.Mesh(g, snow); heap.receiveShadow = true; set.add(hook, rope, heap); shapes.push(rope.geometry, g); things.add(set); return set;
     });
     const tally = texture(paint(rows)), glow = texture(paint(rows, true)), face = new THREE.MeshLambertMaterial({ map: tally, emissive: 0xffffff, emissiveMap: glow, emissiveIntensity: 0.85, transparent: true }), slab = new THREE.Mesh(new THREE.PlaneGeometry(...SIZE), face);
     slab.position.set(0, SIZE[1] / 2, c.d / 2 * (1 - SIZE[1] / 2 * 0.03) + 0.06); slab.rotation.x = -0.0195; slab.receiveShadow = true; things.add(slab);
-    this.undo = () => { sun.color.copy(was.sun); sun.intensity = was.power; fill.intensity = was.fill; for (const m of sky) m.color.set(0xffffff); fog.color.copy(was.fog); fog.near = was.near; fog.far = was.far; scene.remove(things); for (const m of [lit, cord, face, tally, glow, slab.geometry, snow, ...shapes]) m.dispose(); view.camera.clearViewOffset(); view.reset(); };
+    this.undo = () => { sun.color.copy(was.sun); sun.intensity = was.power; fill.intensity = was.fill; for (const m of sky) m.color.set(0xffffff); fog.color.copy(was.fog); fog.near = was.near; fog.far = was.far; scene.remove(things); for (const m of [lit, cord, face, tally, glow, slab.geometry, snow, claw, ...shapes]) m.dispose(); view.camera.clearViewOffset(); view.reset(); };
   }
   leave() { if (this.undo) this.undo(); this.undo = null; }
   frame(view, dt, calm = false) { if (!calm) this.time += Math.min(dt, 0.1); view.update(this.game, this, 1, dt); }
