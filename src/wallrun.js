@@ -101,13 +101,13 @@ function leave(p, over = false) {
 // Hooks still out when you jump let go too. With the button still held, one only fires again at something out ahead of the jump.
 const drop = (p, w) => { p.hooks.forEach((h, i) => { if (h.state === 'attached' || h.state === 'flying') { p.releaseHook(i); p.slipped[i] = w.n.clone(); } }); };
 // Hanging still at the end of a cable, a jump goes off the wall the same way.
-export function pushOff(p) { const hit = p.world.raycast(V(p.pos.x, p.pos.y - 0.4, p.pos.z), dir(flat(p.forward)), 1.5, OBSTACLE); if (steep(hit)) jumpOff(p, { kind: 'up', n: dir(flat(hit.normal)) }); }
+export function pushOff(p) { const hit = p.world.raycast(V(p.pos.x, p.pos.y - 0.4, p.pos.z), dir(flat(p.forward)), 1.5, OBSTACLE); if (steep(hit)) jumpOff(p, { kind: 'up', n: dir(flat(hit.normal)), still: true }); }
 const awayFrom = (p, w) => { const want = wish(p); return w.kind === 'up' && (want ? want.dot(w.n) > -0.2 : flat(p.input.look).dot(w.n) > -0.2); };
-// Off a side run: up and away, keeping your speed. Off a climb: aim or steer away from the wall for a backflip, or hop higher.
+// Off a side run: up and away, keeping your speed. Off a climb it's always a backflip: far out if you aim or steer away from the wall, closer in and higher if you don't. From hanging still it's only a hop unless you steer away.
 function jumpOff(p, w) { p.jumpUsed = true;
   const away = awayFrom(p, w); if (p.wallRun) { used(p, w); letGo(p, w); } drop(p, w); p.wallRun = p.leftWall = null;
-  if (w.kind === 'side') { const s = Math.max(p.speedXZ, R.start), most = Math.min(Math.hypot(s + R.push, R.off), Math.max(s, R.topJump)); p.vel.copy(w.heading).multiplyScalar(Math.sqrt(most ** 2 - R.off ** 2)).addScaledVector(w.n, R.off).setY(Math.max(p.vel.y, 0) + R.up); p.kick = { t: 0, time: 0.45, side: w.side }; } else if (away) { p.vel.copy(w.n).multiplyScalar(R.flipOut).setY(R.flipUp); p.flip = { t: 0, time: R.flipTime, n: w.n.clone() }; } else { p.vel.copy(w.n).multiplyScalar(R.hopOut).setY(Math.max(p.vel.y, Math.max(rising(p) * 0.5, 0) + R.hopUp)); p.kick = { t: 0, time: 0.45, side: 0 }; }
-  p.emit('walljump', { kind: w.kind === 'side' ? 'side' : away ? 'flip' : 'hop' });
+  if (w.kind === 'side') { const s = Math.max(p.speedXZ, R.start), most = Math.min(Math.hypot(s + R.push, R.off), Math.max(s, R.topJump)); p.vel.copy(w.heading).multiplyScalar(Math.sqrt(most ** 2 - R.off ** 2)).addScaledVector(w.n, R.off).setY(Math.max(p.vel.y, 0) + R.up); p.kick = { t: 0, time: 0.45, side: w.side }; } else if (away || !w.still) { p.vel.copy(w.n).multiplyScalar(away ? R.flipOut : R.flipNear).setY(away ? R.flipUp : Math.max(p.vel.y, Math.max(rising(p) * 0.5, 0) + R.hopUp)); p.flip = { t: 0, time: R.flipTime, n: w.n.clone() }; } else { p.vel.copy(w.n).multiplyScalar(R.hopOut).setY(Math.max(p.vel.y, Math.max(rising(p) * 0.5, 0) + R.hopUp)); p.kick = { t: 0, time: 0.45, side: 0 }; }
+  p.emit('walljump', { kind: w.kind === 'side' ? 'side' : away || !w.still ? 'flip' : 'hop' });
 }
 // Hanging at the end of a cable: the way out from the wall (n), the hook you hang from, and where each foot can stand on the wall, or null where there's nothing in front of it. Null when you aren't hanging, and n is null under a beam or on a pole too thin for either foot.
 export function hanging(p) {

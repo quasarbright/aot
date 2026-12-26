@@ -33,8 +33,9 @@ test('Space on a side run throws you off the wall with your speed', () => {
 test('A wall jump adds speed only up to 30, and above that you keep what you had', () => {
   for (const v of [15, 25, 29, 40]) { const g = beside(v, 4), p = g.player; let was = 0; run(g, 21, (i) => { if (i === 20) was = p.speedXZ; return space(20, alongKeys)(i); }); const now = flat(p.vel); assert.ok(p.vel.dot(w.out) > R.off * 0.8); assert.ok(now >= was - 0.3 && now <= Math.max(R.topJump, was) + 0.1, `${was} became ${now}`); }
 });
-test('Space on the way up hops higher, or backflips away when you pull back', () => {
-  const hop = beside(0, 18, { off: 3 }); assert.equal(run(hop, 27, space(25, upKeys)).find((e) => e.type === 'walljump').kind, 'hop'); assert.ok(hop.player.vel.y > 7 && hop.player.vel.dot(w.out) < 4);
+// Mike: "Any jump off a vert wall climb should do a backflip".
+test('Space on the way up always backflips: higher and close to the wall, or far out when you pull back', () => {
+  const hop = beside(0, 18, { off: 3 }); assert.equal(run(hop, 27, space(25, upKeys)).find((e) => e.type === 'walljump').kind, 'flip'); assert.ok(hop.player.flip && hop.player.vel.y > 7 && hop.player.vel.dot(w.out) < 7);
   const flip = beside(0, 18, { off: 3 }); const log = run(flip, 27, (i) => ({ ...space(25, upKeys)(i), y: i < 25 ? 1 : -1 })); assert.equal(log.find((e) => e.type === 'walljump').kind, 'flip'); assert.ok(flip.player.flip && flip.player.vel.dot(w.out) > 8);
 });
 test('A jump just after the wall lets you go still counts', () => {
