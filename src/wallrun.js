@@ -146,7 +146,7 @@ export function tickWallRun(p) {
   p.face(w.heading, 12); p.wallNormal = n;
   return true;
 }
-// Pulled up under something that sticks out of the wall, like the ice round a cave's mouth: out round it and on up.
+// Pulled up under something that sticks out of the wall, like an eave: out round it and on up.
 function roundLip(p, n) {
   const L = R.lip, up = Math.max(p.vel.y, 6), far = 1 + up * L.ahead, from = V(p.pos.x, p.pos.y + 0.3, p.pos.z), hit = p.world.raycast(from, UP, far, OBSTACLE); if (!hit || p.hooks[0].target.y < from.y + hit.dist - 0.5) return false;
   for (const down of [0, 0.6, 1.2, 1.8, 2.4, 3]) for (let out = 0.4; out <= L.most; out += 0.4) { // under its edge first, when that hangs lower

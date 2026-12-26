@@ -2,7 +2,7 @@
 //   on       she's still running, on the next house along
 //   open     the way ahead is clear for a second, so she can jump, hook or round the corner
 //   crash    something faces her: she's stopped, or thrown off to the side
-//   node tools/wall-runs.mjs [out.json]
+//   [ONLY=wall] node tools/wall-runs.mjs [out.json]      ONLY=wall is the big wall alone
 // It drives the real player, holding W and looking along the wall. A wall counts if it's at least 7 m long and has 4 m of room beside it.
 import fs from 'node:fs';
 import { buildCity } from '../src/city.js';
@@ -21,11 +21,11 @@ export function faces(city) {
   return list.filter((f) => f.l >= 7);
 }
 const room = (city, p, n) => { const h = city.world.raycast(p.clone().addScaledVector(n, 0.3), n, 4, OBSTACLE); return !h; };
-// Is she beside the plain wall here, and not at a cave or a gate?
+// Is she beside the plain wall here, and not at a gate?
 export function runs(city, heights = [3, 6, 10]) {
   const flush = (p, n) => { const h = city.world.raycast(p.clone().addScaledVector(n, 1.5), n.clone().negate(), 3, OBSTACLE); return h && Math.abs(h.dist - 2.05) < 0.12 && h.normal.dot(n) > 0.98; };
   const out = [], g = new Game(city, { seed: 7, giants: false }), p = g.player;
-  for (const f of faces(city)) for (const way of [1, -1]) for (const y of heights) {
+  for (const f of faces(city).filter((q) => !process.env.ONLY || q.kind === process.env.ONLY)) for (const way of [1, -1]) for (const y of heights) {
     if (y > f.top - 1) continue; const h = f.along.clone().multiplyScalar(way), look = h.clone().normalize(), at = (s) => f.at.clone().addScaledVector(h, s).addScaledVector(f.n, 0.55).setY(y);
     let from = null; for (let s = -f.l / 2 + 0.6; s < f.l / 2 - 5; s += 1) if (room(city, at(s), f.n) && room(city, at(s + 4), f.n) && flush(at(s), f.n) && flush(at(s + 4), f.n)) { from = s; break; } // from the first spot with room
     if (from === null) continue; from = Math.max(from, f.l / 2 - 22);
