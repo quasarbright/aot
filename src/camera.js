@@ -6,14 +6,14 @@ import { SOLID, HOOKABLE, OBSTACLE, GIANT, closestOnSegment, rayCapsule, rayConv
 
 // The camera is a small ball on an arm behind her, like a spring arm in other games. It is never inside anything solid. Big things that stand still
 // shorten the arm once they've hidden her for a moment, so flying past a corner changes nothing. Things that move, and thin ones, may pass in between.
-// Nothing ever turns see-through. How big something is goes by the middle one of its three sides: a post is thin, a wall or a house isn't. Boughs taper.
-const ARM = { ball: 0.3, least: 0.35, big: 3, wait: 0.25, ahead: [0.1, 0.2, 0.3], in: 0.28, out: 0.045, aside: 1.4, over: 1.5, lift: 0.9, short: 2.6 };
+// Where only its edge touches something, it moves over a little instead. Nothing ever turns see-through. How big something is goes by the middle one of its three sides: a post is thin, a wall or a house isn't. Boughs taper.
+const ARM = { ball: 0.3, least: 0.35, big: 3.6, wait: 0.25, ahead: [0.1, 0.2, 0.3], in: 0.28, out: 0.045, aside: 1.4, over: 0.35, lift: 0.3, short: 2, nudge: 0.35, open: [1.3, 0.6, 0.3], head: 0.62 };
 const across = (c) => { const k = c.taper ? 0.33 : 1; return c.across ??= [(c.w ?? c.max.x - c.min.x) * k, (c.d ?? c.max.z - c.min.z) * k, c.max.y - c.min.y].sort((a, b) => a - b)[1]; };
 const slim = (c) => across(c) < ARM.big;
 
 export class ChaseCamera {
-  constructor(world) { this.world = world; this.yaw = 0; this.pitch = 0; this.reset(V()); }
-  reset(pos, yaw = 0, pitch = -0.2) { this.yaw = this.aimYaw = yaw; this.pitch = this.aimPitch = pitch; this.trail = pos.clone(); this.past = []; this.now = { lag: V(), slide: 0, dist: CAMERA.near, fov: CAMERA.fov, roll: 0, low: 0, aside: V(), lift: 0, held: 1 }; this.hid = 0; this.was = this.now; this.dist = CAMERA.near; this.fov = CAMERA.fov; this.shake = 0; this.kick = 0; this.spring = { v: V(), at: V(), wide: 0, open: 0 }; this.eye = null; this.position = pos.clone(); this.target = pos.clone(); }
+  constructor(world) { this.solid = world; this.world = Object.create(world); this.yaw = 0; this.pitch = 0; this.reset(V()); }
+  reset(pos, yaw = 0, pitch = -0.2) { this.yaw = this.aimYaw = yaw; this.pitch = this.aimPitch = pitch; this.trail = pos.clone(); this.past = []; this.now = { lag: V(), slide: 0, dist: CAMERA.near, fov: CAMERA.fov, roll: 0, low: 0, aside: V(), lift: 0, held: 1, over: V() }; this.hid = 0; this.was = this.now; this.dist = CAMERA.near; this.fov = CAMERA.fov; this.shake = 0; this.kick = 0; this.spring = { v: V(), at: V(), wide: 0, open: 0 }; this.eye = this.lastLook = null; this.position = pos.clone(); this.target = pos.clone(); }
   // The mouse turns the aim one physics step at a time. The picture adds whatever moved since, so it never waits.
   turn(dx, dy) { [this.aimYaw, this.aimPitch] = this.turned(dx, dy); this.peek(0, 0); return this.look; }
   peek(dx, dy) { [this.yaw, this.pitch] = this.turned(dx, dy); }
@@ -28,6 +28,8 @@ export class ChaseCamera {
   base(pos, look) { const right = rightOf(dir(flat(look))), up = right.clone().cross(look); return { right, base: pos.clone().addScaledVector(up, CAMERA.offsetY).addScaledVector(right, CAMERA.offsetX) }; }
   // Moves the camera along with one physics step. Aiming goes by where it is here, never by when the screen draws.
   tick(player, look = this.look) {
+    this.world.convexes = [...this.solid.convexes || [], ...this.solid.eaves || []]; // the roofs' edges are only in its way, not in hers
+    const turning = this.lastLook ? look.clone().sub(this.lastLook) : V(); this.lastLook = look.clone();
     const pos = player.pos, dt = TICK, { right, base } = this.base(pos, look), was = this.was = this.now, now = this.now = { ...was };
     // In the air the camera hangs a little toward where you were over half a second ago, so gassing hard
     // carries you out ahead of it. On the ground it catches up.
@@ -40,6 +42,9 @@ export class ChaseCamera {
     // Slide in from the shoulder when a wall is close on that side.
     const side = this.world.raycast(V(pos.x, base.y, pos.z), right, 1.1, mask), want = side ? Math.max(0, 1.1 - side.dist) : 0;
     now.slide = lerp(was.slide, want, lerpPerFrame(want > was.slide ? 0.3 : 0.05, dt)); base.addScaledVector(right, -Math.min(now.slide, 0.75));
+    // On a wall run it moves to the open side and up a bit, so she isn't where you aim the jump. 
+    const w = player.wallRun && player.wallRun.kind === 'side' ? player.wallRun : player.skim && player.skim.kind === 'side' ? player.skim : null;
+    now.over = was.over.clone().lerp(w ? V(w.side > 0 ? -ARM.open[0] - 0.55 + Math.min(now.slide, 0.55) : ARM.open[1], ARM.open[2], 0) : V(), lerpPerFrame(0.1, dt)); base.addScaledVector(right, now.over.x).addScaledVector(UP, now.over.y);
     const l = now.lag.length(), wall = l > 0.3 && this.world.raycast(base, dir(now.lag), l + 0.2, mask, slim); // never through a wall
     now.held = lerp(was.held, wall ? Math.max(0, wall.dist - 0.2) / l : 1, lerpPerFrame(wall ? 0.3 : 0.06, dt)); now.lag.multiplyScalar(now.held);
     const target = base.clone().add(now.lag);
@@ -56,8 +61,8 @@ export class ChaseCamera {
     now.aside = was.aside.clone().lerp(aside, lerpPerFrame(aside.lengthSq() > was.aside.lengthSq() ? 0.16 : 0.05, dt)); target.add(now.aside);
     const hidden = this.behind(target, back, d); this.hid = hidden ? Math.min(ARM.wait + 0.1, this.hid + dt) : Math.max(0, this.hid - 2 * dt);
     let room = this.free(target, back, d); if (this.hid >= ARM.wait && hidden) room = Math.min(room, Math.max(ARM.least, hidden.dist - ARM.ball));
-    let soon = room; if (!player.grabbed) for (const t of ARM.ahead) soon = Math.min(soon, lerp(this.free(target.clone().addScaledVector(player.vel, t), back, d), d, t)); // starts in before it has to
-    const eased = lerp(was.dist, soon, lerpPerFrame(soon < was.dist ? ARM.in : player.dash ? 0.035 : ARM.out, dt)); now.dist = this.free(target, back, eased);
+    let soon = room; if (!player.grabbed) for (const t of ARM.ahead) soon = Math.min(soon, lerp(this.free(target.clone().addScaledVector(player.vel, t), dir(back.clone().addScaledVector(turning, -t / TICK * 0.5)), d, false), d, t)); // starts in before it has to
+    const eased = lerp(was.dist, soon, lerpPerFrame(soon < was.dist ? ARM.in : player.dash ? 0.035 : was.aside.y > 0.2 ? 0.14 : ARM.out, dt)); now.dist = this.free(target, back, eased);
     // Very close, it rises a little, so she stays low in the picture and off the crosshair.
     const up = clamp01((ARM.short - now.dist) / (ARM.short - ARM.least)) * Math.max(0, ARM.lift - now.aside.y), roof = up > 0.01 && this.world.raycast(target.clone().addScaledVector(back, now.dist), UP, up + ARM.ball, mask);
     now.lift = lerp(was.lift, roof ? Math.max(0, roof.dist - ARM.ball) : up, lerpPerFrame(0.12, dt)); if (roof) now.lift = Math.min(now.lift, Math.max(0, roof.dist - ARM.ball));
@@ -66,31 +71,38 @@ export class ChaseCamera {
   // The first big, still thing between her and the end of the arm.
   behind(target, back, dist) { return this.world.raycast(target, back, dist + ARM.ball, OBSTACLE, slim); }
   // The furthest the ball can sit, no further than `dist`, without being in anything. A thin thing it ends up in may leave it just behind instead.
-  free(target, back, dist) {
+  free(target, back, dist, nudge = true) {
     const r = ARM.ball - 0.01, touching = (d) => { const at = target.clone().addScaledVector(back, d), all = [];
       this.world.collideSphere(at, r, (n, deep, c) => { if (c && c.planes) all.push(c); });
       if (this.mask & GIANT) for (const g of this.world.giants) if (!g.dead && Math.hypot(g.pos.x - at.x, g.pos.z - at.z) < 14) for (const s of g.capsules()) if (at.distanceTo(closestOnSegment(at, s.a, s.b)) < s.r + r) all.push(s);
       return all; };
     for (let n = 0; n < 6 && dist > ARM.least; n++) {
-      const all = touching(dist); if (!all.length) break; let to = dist;
-      if (all.length === 1 && all[0].planes && slim(all[0])) { const from = dist + 1.2, h = rayConvex(target.clone().addScaledVector(back, from), back.clone().negate(), 1.2, all[0]), past = h ? from - h.dist + ARM.ball / Math.max(0.3, back.dot(h.normal)) : dist + 0.3; if (past - dist < 1 && !touching(past).length) return past; }
+      const all = touching(dist); if (!all.length || nudge && this.nudged(target.clone().addScaledVector(back, dist))) break; let to = dist;
+      if (all.length === 1 && all[0].planes && slim(all[0])) { const from = dist + 2.2, h = rayConvex(target.clone().addScaledVector(back, from), back.clone().negate(), 2.2, all[0]), past = h ? from - h.dist + ARM.ball / Math.max(0.3, back.dot(h.normal)) : dist + 0.3; if (past - dist < 2 && !touching(past).length) return past; }
       for (const c of all) if (c.planes) { const h = rayConvex(target, back, dist + ARM.ball, c); to = Math.min(to, h ? h.dist - ARM.ball / Math.max(0.3, -back.dot(h.normal)) : dist - 0.3); } else { const t = rayCapsule(target, back, dist + 1, c.a, c.b, c.r + ARM.ball); to = Math.min(to, t === null ? dist - 0.3 : t - 0.02); }
       dist = Math.max(ARM.least, Math.min(to, dist - 0.02));
     }
     return Math.max(ARM.least, dist);
   }
-  place(player, target, look, dist, lift = 0) {
+  // That spot, moved out of whatever its edge is in, or null if it would have to go too far.
+  nudged(at) {
+    const p = at.clone(), r = ARM.ball - 0.01, out = () => { let n = 0; this.world.collideSphere(p, r, (v, deep) => { if (deep > 1e-4) { p.addScaledVector(v, deep + 0.002); n++; } });
+      if (this.mask & GIANT) for (const g of this.world.giants) if (!g.dead && Math.hypot(g.pos.x - p.x, g.pos.z - p.z) < 14) for (const s of g.capsules()) { const v = p.clone().sub(closestOnSegment(p, s.a, s.b)), l = v.length(); if (l < s.r + r - 1e-4 && l > 1e-4) { p.addScaledVector(v, (s.r + r - l + 0.002) / l); n++; } } return n; };
+    for (let i = 0; i < 4; i++) if (!out()) return p.distanceTo(at) <= ARM.nudge ? p : null; return null;
+  }
+  place(player, target, look, dist, lift = 0, pos = player.pos) {
     const back = look.clone().negate(), at = target.clone().addScaledVector(back, dist); at.y = Math.max(0.3, at.y + lift);
     if (player.grabbed) for (const c of player.grabbed.giant.capsules()) { // stay outside the body that is holding you
       const q = closestOnSegment(at, c.a, c.b), n = at.clone().sub(q), l = n.length(); if (l < c.r + 0.7) at.addScaledVector(l > 0.01 ? n.divideScalar(l) : back, c.r + 0.7 - l);
     }
-    return at;
+    const face = pos.clone().add(V(0, 0.6, 0)), d = at.distanceTo(face); if (d < ARM.head && d > 0.01) { const q = this.nudged(at.clone().sub(face).setLength(ARM.head).add(face)); if (q) return q; } // nor inside her head
+    const p = this.nudged(at); return p || (lift > 0 ? this.place(player, target, look, dist, 0, pos) : at);
   }
   // The picture: between the last two steps, `part` of the way, looking where the mouse points right now.
   draw(player, pos, part, dt) {
     const look = this.look, { right, base } = this.base(pos, look), { was, now } = this, mix = (k) => lerp(was[k], now[k], part); base.y -= mix('low'); this.roll = mix('roll');
-    this.target.copy(base).addScaledVector(was.lag.clone().lerp(now.lag, part), 1).addScaledVector(right, -Math.min(mix('slide'), 0.75)).add(was.aside.clone().lerp(now.aside, part));
-    this.fov = mix('fov'); this.dist = this.free(this.target, look.clone().negate(), mix('dist')); this.position.copy(this.place(player, this.target, look, this.dist, mix('lift')));
+    this.target.copy(base).addScaledVector(was.lag.clone().lerp(now.lag, part), 1).addScaledVector(right, -Math.min(mix('slide'), 0.75)).add(was.aside.clone().lerp(now.aside, part)).addScaledVector(right, lerp(was.over.x, now.over.x, part)).addScaledVector(UP, lerp(was.over.y, now.over.y, part));
+    this.fov = mix('fov'); this.dist = this.free(this.target, look.clone().negate(), mix('dist')); this.position.copy(this.place(player, this.target, look, this.dist, mix('lift'), pos));
     this.kick *= Math.exp(-7 * dt); this.fov -= this.kick;
     const s = this.spring; if (s.wide > 0.001 || s.open > 0.001 || s.at.lengthSq() > 1e-6) { // each eases toward an impulse that is itself dying away
       const die = Math.exp(-9 * dt), go = 1 - Math.exp(-26 * dt); s.v.multiplyScalar(die); s.wide *= die; s.at.lerp(s.v, go); s.open = lerp(s.open, s.wide, go); this.fov += CAMERA.burst.fov * s.open; this.roll += CAMERA.burst.roll * s.at.dot(right);

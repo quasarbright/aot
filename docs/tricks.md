@@ -25,6 +25,9 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Run the wall.** Hold a key toward a wall as you skim it and you run along it, quick even if you came in slow. Look a little away and press Space for a kick nearly as strong as a burst, for no rune.
 - **Climb, then backflip.** Run or jump at a wall head-on with W held and you run up it. Pull back and press Space to flip away over whatever was behind you. A second climb of the same wall before you land or hook on only gets the speed you bring to it.
 - **Slam, then flip.** Fly straight into a wall and you stick to it for half a second. Space backflips you off it, or leaps up it with W held.
+- **Slide, then run.** Come down into a wall and you slide. Hold A or D to build speed along it until you're running.
+- **Round the corner.** Look round the end of a wall as you run off it and you carry on along the next one.
+- **Wall to wall.** In a narrow street, kick from one side to the other. Space just before you touch counts too.
 - **Burst up a wall.** Fly at a wall while you're rising, or burst up next to one, and you run up it with all of that upward speed. No key needed.
 - **Hook into a wall and keep W held.** Reeling into a wall turns your speed along it or up it. Run past your hook and it lets go when the wall ends, so the next one fires ahead of you. With no key held you come to rest at the hook instead.
 - **Slide out.** Landing fast puts you on your knees, still quick. Jump or hook out of the slide to keep the speed.
