@@ -14,10 +14,13 @@ export const HOURS = {
     haze: 0x52649e, cloud: [0.42, 0.44, 0.78], glow: 0xf0b8a8, sky: [[-0.1, 0xb48aa0], [0.02, 0xc093a4], [0.08, 0x8f82b4], [0.2, 0x4f63a8], [0.45, 0x2b4088], [1, 0x162560]] },
 };
 const TINTS = ['sun', 'up', 'side', 'away', 'warm', 'lift', 'deep', 'fire', 'skin', 'blush', 'low', 'rune', 'rim', 'beam', 'puff'], named = (k) => 't' + k[0].toUpperCase() + k.slice(1);
-const U = { uLow: { value: null }, uWide: { value: null }, uFire: { value: null }, uHigh: { value: null }, uFeet: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 1)) }, tToSun: { value: V() }, tSunAt: { value: SUN }, tWash: { value: 0 }, tInner: { value: 0 }, ...Object.fromEntries(TINTS.map((k) => [named(k), { value: V() }])) };
+const U = { uLow: { value: null }, uWide: { value: null }, uFire: { value: null }, uHigh: { value: null }, uBeside: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uReach: { value: [1, 1, 1, 1] }, uFacing: { value: Array.from({ length: 4 }, () => V()) }, uFeet: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 1)) }, tToSun: { value: V() }, tSunAt: { value: SUN }, tWash: { value: 0 }, tInner: { value: 0 }, ...Object.fromEntries(TINTS.map((k) => [named(k), { value: V() }])) };
 
 const PARS = `
 uniform vec3 tSun, tUp, tSide, tAway, tWarm, tLift, tDeep, tFire, tSkin, tBlush, tLow, tRune, tToSun, tSunAt, tBeam; uniform float tWash, tInner; uniform sampler2D uLow, uWide, uFire, uHigh; uniform vec4 uFeet[6]; varying vec3 vSpot;
+#ifdef MOVES
+uniform vec4 uBeside[4]; uniform float uReach[4]; uniform vec3 uFacing[4];
+#endif
 float above(sampler2D t, vec3 p, float bias) { vec3 h = texture2D(t, p.xz / ${(HALF * 2).toFixed(1)} + 0.5).rgb; float m = h.r * 40.0, v = max(h.b * 1600.0 - m * m, 0.25), d = m - p.y - bias; return 0.5 + 0.5 * d / sqrt(v + d * d); }
 // The light of the fires around a spot. Every place in the map holds how much light there is, how high it comes from, and which way.
 float pool(sampler2D map, vec3 p, vec3 n) {
@@ -46,6 +49,11 @@ vec3 storybook(vec3 albedo, vec3 direct, vec3 sunIn, vec3 n) {
   vis = smoothstep(0.3, 1.0, vis); float day = min(vis * 1.45, 1.0) * (1.0 - 0.35 * dark); vec3 key = tSun * day * (1.0 + 0.1 * tWash * wash * vec3(0.2, 0.5, -1.4)) * mix(tLow, vec3(1.0), mix(1.0, high, wall));
   key = mix(key, key * tBlush, 4.0 * vis * (1.0 - vis) * 0.45);                                              // the edge of a shadow blushes
   float lamp = pool(uFire, p, n) + pool(uHigh, p, n); lamp = min(lamp, 0.45 + (lamp - 0.45) * 0.25); // close to a fire it levels off, or the snow turns yellow
+  #ifdef MOVES
+  { float close = 1.0 - smoothstep(4.0, 7.0, distance(p, uFeet[0].xyz)), beam = 0.0; // round the hero the map is too coarse to say which side a window is on, so the nearest lights shine on her from where they really are
+    if (close > 0.0) { for (int i = 0; i < 4; i++) { vec3 to = uBeside[i].xyz - p; float far = max(length(to), 0.05), out_ = dot(uFacing[i], uFacing[i]) > 0.5 ? 1.0 : 0.0, front = max(-dot(to, uFacing[i]), 0.0); vec3 from = mix(to, 0.35 * to - 0.65 * front * uFacing[i], out_); // a window shines straight out of its wall, so it reaches her side and hardly her back
+      beam += uBeside[i].w * exp(-far * far / (uReach[i] * uReach[i])) * mix(1.0, smoothstep(0.3, 0.8, front / far), out_) * smoothstep(0.0, 0.7, dot(n, normalize(from))); } lamp = mix(lamp, min(beam, 1.4), close); } }
+  #endif
   float full = dot(albedo, vec3(0.3, 0.5, 0.2)); vec3 body = mix(vec3(full), albedo, 0.955);
   float gaze = max(dot(normalize(p - cameraPosition), tSunAt), 0.0); vec3 air = tBeam * gaze * gaze * smoothstep(12.0, 110.0, distance(p, cameraPosition)); // the air between you and far things warms toward the sun. Close things keep their own colors
   return air + body * (shade * (1.0 - 0.92 * day) * (1.0 - vec3(0.0, 0.075, 0.48) * min(lamp, 1.0)) + key + tFire * min(lamp, 1.2) * (1.0 - 0.75 * day)) + tLift * (1.0 - day) * (1.0 - 0.7 * dark) * (1.0 - full);
@@ -101,11 +109,12 @@ function survey(view) {
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), eye = new THREE.Camera(), blur = (from, n, sigma) => { let src = from; for (const d of [[1, 0], [0, 1]]) { const out = target(n), px = sigma / (HALF * 2) / 4; quad.material = new THREE.ShaderMaterial({ uniforms: { t: { value: src.texture } }, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `uniform sampler2D t; varying vec2 u; void main() { vec4 a = vec4(0.0); float w = 0.0; for (int i = -10; i <= 10; i++) { float k = exp(-float(i * i) / 32.0); a += k * texture2D(t, u + vec2(${d}) * float(i) * ${px.toFixed(7)}); w += k; } gl_FragColor = a / w; }` }); r.setRenderTarget(out); r.render(quad, eye); src = out; } return src.texture; };
   U.uLow.value = blur(raw, 1024, 1.5); U.uWide.value = blur(raw, 256, 8);
   // Every fire, lantern and lit window.
-  const N = 256, low = new Float32Array(N * N * 4), high = new Float32Array(N * N * 4), spots = new Map(), add = (x, y, z, k, wide, back = [0, 0]) => { const q = [x, y, z].map((c) => Math.round(c / 1.5)).join(); if (!spots.has(q)) spots.set(q, [x, y, z, k, wide, back]); };
-  town[0].traverse((o) => { if (!o.isMesh) return; if (o.isInstancedMesh && o.material.isMeshBasicMaterial) { const m = new THREE.Matrix4(), a = V(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); const s = Math.hypot(m.elements[0], m.elements[2]); a.setFromMatrixPosition(m); add(a.x, a.y + 0.5, a.z, 0.55 + 0.2 * s, 4 + 2.2 * s); } } else if (o.geometry.attributes.color && !o.isInstancedMesh) { const c = o.geometry.attributes.color, p = o.geometry.attributes.position, n = o.geometry.attributes.normal; for (let i = 0; i < c.count; i++) if (c.getX(i) > 1.5) add(p.getX(i) + n.getX(i), p.getY(i), p.getZ(i) + n.getZ(i), 0.09, 2.4, [n.getX(i) * -1.2, n.getZ(i) * -1.2]); } });
+  const N = 256, low = new Float32Array(N * N * 4), high = new Float32Array(N * N * 4), spots = new Map(), lights = [], add = (x, y, z, k, wide, back = [0, 0]) => { const q = [x, y, z].map((c) => Math.round(c / 1.5)).join(); if (!spots.has(q)) spots.set(q, [x, y, z, k, wide, back]); };
+  town[0].traverse((o) => { if (!o.isMesh) return; if (o.isInstancedMesh && o.material.isMeshBasicMaterial) { const m = new THREE.Matrix4(), a = V(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); const s = Math.hypot(m.elements[0], m.elements[2]); a.setFromMatrixPosition(m); add(a.x, a.y + 0.5, a.z, 0.55 + 0.2 * s, 4 + 2.2 * s); lights.push({ at: V(a.x, a.y + 0.5, a.z), k: 0.75 + 0.2 * s, size: 3 + 1.6 * s, n: 0, out: V() }); } } else if (o.geometry.attributes.color && !o.isInstancedMesh) { const c = o.geometry.attributes.color, p = o.geometry.attributes.position, n = o.geometry.attributes.normal; for (let i = 0; i < c.count; i++) if (c.getX(i) > 1.5) { const v = V().fromBufferAttribute(p, i); let l = lights.find((q) => q.n && q.at.distanceTo(v) < 1.7); if (!l) lights.push(l = { at: v.clone(), k: 1.7, size: 2.3, n: 0, out: V() }); l.at.lerp(v, 1 / ++l.n); l.out.lerp(V(n.getX(i), 0, n.getZ(i)), 1 / l.n); // the corners of one window or lantern make one light in its middle
+    add(p.getX(i) + n.getX(i), p.getY(i), p.getZ(i) + n.getZ(i), 0.09, 2.4, [n.getX(i) * -1.2, n.getZ(i) * -1.2]); } } });
   for (const [x, y, z, k, wide, [bx, bz]] of spots.values()) { const sum = y < 14 ? low : high, s = N / (HALF * 2), R = Math.ceil(wide * 2 * s), cx = (x + HALF) * s, cz = (z + HALF) * s; for (let j = Math.floor(cz) - R; j <= cz + R; j++) for (let i = Math.floor(cx) - R; i <= cx + R; i++) if (i >= 0 && j >= 0 && i < N && j < N) { const w = k * Math.exp(-((i + 0.5 - cx) ** 2 + (j + 0.5 - cz) ** 2) / (wide * s) ** 2), q = (j * N + i) * 4; sum[q] += w; sum[q + 1] += w * y / 40; sum[q + 2] += w * (x + bx - (i + 0.5) / s + HALF) / 10; sum[q + 3] += w * (z + bz - (j + 0.5) / s + HALF) / 10; } }
   for (const [name, sum] of [['uFire', low], ['uHigh', high]]) { const fire = U[name].value = new THREE.DataTexture(Uint16Array.from(sum, (x) => THREE.DataUtils.toHalfFloat(x)), N, N, THREE.RGBAFormat, THREE.HalfFloatType); fire.minFilter = fire.magFilter = THREE.LinearFilter; fire.needsUpdate = true; } // lamps up on the pillars have a map of their own, or they'd pull the light off the ground
-  quad.geometry.dispose(); top.dispose(); r.setRenderTarget(old); r.setClearColor(color, alpha); r.shadowMap.autoUpdate = shadows; r.shadowMap.needsUpdate = need; raw.dispose();
+  quad.geometry.dispose(); top.dispose(); r.setRenderTarget(old); r.setClearColor(color, alpha); r.shadowMap.autoUpdate = shadows; r.shadowMap.needsUpdate = need; raw.dispose(); return lights;
 }
 
 
@@ -145,16 +154,21 @@ class Glow {
 
 // `bloom` off leaves out the glow's passes, for a machine that can't keep up. The colors, the dark edge and everything else stay the same.
 export class Storybook {
-  constructor(view) { this.view = view; this.bloom = true; this.glow = new Glow(); this.domes = {}; this.sky = view.scene.children.find((o) => o.renderOrder === -1).children; view.scene.fog.near = 35; view.scene.fog.far = 640; for (const o of [view.town, ...view.scene.children.filter((c) => c.receiveShadow && c.isMesh && !c.castShadow), ...view.snow.roofs.flatMap((q) => [q.fine, q.plain])]) o.traverse((q) => { for (const m of [].concat(q.material || [])) still.add(m); }); survey(view); this.start(); }
+  constructor(view) { this.view = view; this.bloom = true; this.glow = new Glow(); this.domes = {}; this.sky = view.scene.children.find((o) => o.renderOrder === -1).children; view.scene.fog.near = 35; view.scene.fog.far = 640; for (const o of [view.town, ...view.scene.children.filter((c) => c.receiveShadow && c.isMesh && !c.castShadow), ...view.snow.roofs.flatMap((q) => [q.fine, q.plain])]) o.traverse((q) => { for (const m of [].concat(q.material || [])) still.add(m); }); this.lights = survey(view); this.start(); }
   // A new run: late in the day or dusk, whichever the dice say, unless the address or `name` says which.
   start(name = HOURS[NEW] ? NEW : Math.random() < 0.5 ? 'late' : 'dusk') {
     const h = HOURS[this.hour = name], { scene } = this.view; for (const k of TINTS) U[named(k)].value.set(...h[k]); U.tWash.value = h.wash; U.tInner.value = h.inner; SUN.set(...h.at).normalize(); U.tToSun.value.copy(dir(flat(SUN)));
     this.sky[0].geometry.setAttribute('color', this.domes[name] ??= dome(this.sky[0], h)); this.sky[1].material.color.setRGB(...h.cloud); scene.fog.color.set(h.haze); scene.background.set(h.haze); this.view.renderer.shadowMap.needsUpdate = true;
   }
   draw() {
-    const { renderer: r, scene, camera } = this.view; scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) paint(m); }); feet(this.view); // every frame, because giants and broken pieces come along later
+    const { renderer: r, scene, camera } = this.view; scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) paint(m); }); feet(this.view); near(this.view, this.lights); // every frame, because giants and broken pieces come along later
     this.glow.draw(r, scene, camera, this.bloom);
   }
 }
 // Soft dark spots where the hero and the nearest giants stand.
 function feet(view) { const p = view.player.group.position, all = [[p.x, p.y - 1, p.z, 0.75]]; for (const [t] of view.giants) for (const s of ['L', 'R']) { const h = t.point('heel' + s); all.push([h.x, h.y, h.z, 2.2]); } U.uFeet.value.forEach((f, i) => f.set(...(all[i] || [0, -99, 0, 1]))); }
+// The four lights that count most for the hero, each fading out before another takes its place. A window's light comes from a bit inside the wall, because she runs so close that her shoulder is past the opening.
+function near(view, lights) {
+  const p = view.player.group.position, best = []; for (const l of lights) { const far = l.at.distanceTo(p), reach = l.size * 2.6; if (far < reach) best.push([l, l.k * clamp01((reach - far) / l.size), far / l.size]); }
+  best.sort((a, b) => a[2] - b[2]); const next = best[4] ? best[4][2] : Infinity; U.uBeside.value.forEach((q, i) => { const b = best[i]; if (!b) return q.set(0, -99, 0, 0); const { at, out } = b[0]; q.set(at.x - out.x * 0.6, at.y, at.z - out.z * 0.6, b[1] * clamp01((next - b[2]) * 4)); U.uReach.value[i] = b[0].size; U.uFacing.value[i].copy(b[0].out); });
+}
