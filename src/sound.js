@@ -9,15 +9,15 @@ export const quietFall = (e) => !!(e.heavy && e.giant.dead && e.giant.rank && e.
 const clampv = (x) => Math.max(0, Math.min(1, x));
 // The song for beating Ymir, played once from its start.
 const SONG = 'you-saved-the-kingdom';
-// The menus: a dry tick of ice as the hook reaches another item, and a clear note as you choose it. The notes are in tune with themselves, so they ding and don't clang.
-const MENU = { move: (s, r) => s.clip('icesnap', { gain: 0.38, rate: 0.62 * r, from: 0.055, low: 5200 }) }, MENU_CLIPS = ['icesnap'];
-const note = (s, f, parts, gain, at = 0) => { for (const [k, v, time] of parts) s.tone({ from: f * k, time, gain: gain * v, at }); };
+// The menus: a dry tick of ice as the hook reaches another item, and a short solid tap as you choose it, with a bit of bright pitch in it that's gone at once.
+const MENU = { move: (s, r) => s.clip('icesnap', { gain: 0.38, rate: 0.62 * r, from: 0.055, low: 5200 }) }, MENU_CLIPS = ['icesnap', 'chop1'];
+const tap = (s, bright, time) => { s.clip('chop1', { gain: 0.62, rate: 1.45, from: 0.018, time: 0.08, low: 5000 }); s.tone({ from: 1760, time, gain: bright }); s.tone({ from: 3520, time: time * 0.5, gain: bright * 0.25 }); };
 export const DINGS = {
-  icicle: { name: 'Icicle', play: (s) => note(s, 1568, [[1, 1, 1.5], [2, 0.22, 0.8], [2.76, 0.16, 0.35], [5.4, 0.07, 0.12]], 0.34) },
-  bell: { name: 'Small Bell', play: (s) => note(s, 880, [[1, 1, 1.9], [0.5, 0.35, 1.3], [2, 0.6, 1.4], [3, 0.32, 0.9], [4, 0.16, 0.6], [6, 0.08, 0.25]], 0.26) },
-  rise: { name: 'Two Notes', play: (s) => { const soft = [[1, 1, 1.2], [2, 0.18, 0.6], [4, 0.1, 0.16]]; note(s, 784, soft, 0.3); note(s, 1175, soft, 0.34, 0.085); } },
+  hint: { name: 'Barely', play: (s) => tap(s, 0.07, 0.13) },
+  some: { name: 'A Little', play: (s) => tap(s, 0.15, 0.18) },
+  more: { name: 'A Bit More', play: (s) => tap(s, 0.26, 0.24) },
 };
-const DING = 'icicle';
+const DING = 'some';
 export class Sound {
   constructor(volume = 0.7, small = false) { this.volume = volume; this.small = small; this.ctx = null; this.clips = {}; this.files = typeof fetch === 'function' && typeof window !== 'undefined' ? (small ? MENU_CLIPS.map((n) => [n, `${n}.wav`]) : [...CLIPS.map((n) => [n, `${n}.wav`]), [SONG, `${SONG}.mp3`]]).map(([n, file]) => [n, fetch(new URL(`../audio/${file}`, import.meta.url)).then((q) => (q.ok ? q.arrayBuffer() : null)).catch(() => null)]) : []; }
   start() {

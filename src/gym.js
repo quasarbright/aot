@@ -155,7 +155,7 @@ function listSounds() {
   addEventListener('pointerover', (e) => { const r = row(e); if (sound && r && r !== over && e.pointerType === 'mouse') clicks.play('move'); over = r; });
   addEventListener('click', (e) => {
     const r = row(e); if (!sound || !r) return; clicks.play('choose');
-    if (r.href && !r.target && !e.button && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); setTimeout(() => { location.href = r.href; }, 260); } // long enough to hear it
+    if (r.href && !r.target && !e.button && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); setTimeout(() => { location.href = r.href; }, 160); } // long enough to hear it
   }, true);
 }
 // Drag to turn around the subject, scroll or pinch to come closer. From the game's camera, a drag takes over from where it is.

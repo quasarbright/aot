@@ -68,7 +68,7 @@ export function startMenus() {
     const b = r && (r.matches('button') ? r : r.querySelector('input, button')); if (b && document.activeElement !== b && !body.dataset.asking) b.focus({ preventScroll: true });
   });
   document.addEventListener('mousedown', (e) => { if (body.dataset.screen !== 'play' && !e.target.closest('button, input, label, a')) e.preventDefault(); }); // a click on nothing keeps your place
-  document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.page) setTimeout(() => { location.href = b.dataset.page; }, 260); /* long enough to hear the choice */ else if (b.dataset.open) open(b.dataset.open, b); else if (b.classList.contains('back')) close(); tracks(); });
+  document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.page) setTimeout(() => { location.href = b.dataset.page; }, 160); /* long enough to hear the choice */ else if (b.dataset.open) open(b.dataset.open, b); else if (b.classList.contains('back')) close(); tracks(); });
   document.addEventListener('input', tracks);
   // Esc goes back one screen before it does anything else.
   addEventListener('keydown', (e) => {
