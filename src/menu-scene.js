@@ -8,7 +8,7 @@ import { fire } from './art/town.js';
 
 export const SHOT = {
   giant: [-1.9, 47.2, -0.5], hero: [-5.73, 13.98, 51.47], turn: -1.28, dive: -0.55, side: -1, tilt: -1, pitch: 0, vel: [16, -8, -14], hook: [-0.25, -0.2, 0.27], // where each stands and faces, and where in the neck the hook bites
-  eye: [-6.2, 13, 55.2], to: [-5.45, 15.35, 46], fov: 55, beat: 1, size: 1.3,
+  eye: [-6.2, 13, 55.2], to: [-5.45, 15.35, 46], fov: 55, beat: 1, size: 2.5,
 };
 const at = (a) => V(...a);
 
@@ -28,7 +28,7 @@ export class MenuScene {
     const p = this.game.player, t = this.giant, s = this.shot;
     p.slashSide = p.slice.side = s.side; p.slice.tilt = s.tilt; p.slice.pitch = s.pitch; p.slice.cross = 0; p.slice.was = { ...p.slice, was: null }; p.slashTarget = null; p.pos.copy(at(s.hero)); p.prevPos.copy(p.pos); p.prevRot.copy(p.rot); p.vel.copy(at(s.vel));
     const bite = t.out(t.local.neckSpot.clone().add(at(s.hook)));
-    Object.assign(p.hooks[0], { state: 'attached', target: bite, turn: null, size: s.size, length: p.pos.distanceTo(bite), max: 20, current: 10, giant: null });
+    Object.assign(p.hooks[0], { state: 'attached', target: bite, turn: null, size: s.size, sink: 0.12, length: p.pos.distanceTo(bite), max: 20, current: 10, giant: null });
   }
   // The models are run until they settle into the pose, and after that only the camera is set, so it fits a window that changes size.
   frame(view) {

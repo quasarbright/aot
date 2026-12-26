@@ -48,7 +48,7 @@ export const KNEE = { start: 19, end: 11.5, steer: 85, brake: 3, coast: 0.8 }; /
 export const HOOK = { speed: 250 };
 // Reeled all the way in you come to rest: feet on the wall, hips this far `out` from it and this far `down` from the hook and to the `side` of it, so it's never by her head. Where there's no wall for either foot she hangs under the hook by a straight arm instead (`free`), or this far `under` a beam.
 // `pull` is how firmly (1/s). It takes hold at the distance it needs to stop you, never further than `reach`, and with a key held or on a giant only when you're `slow` and `near`.
-export const REST = { out: 0.78, down: 0.68, side: 0.58, free: { out: 0.42, down: 1.12, side: 0.31 }, under: 1.33, pull: 14, reach: 4.5, near: 1.4, slow: 6, turn: 14 };
+export const REST = { out: 0.78, down: 0.86, side: 0.6, free: { out: 0.84, down: 1.12, side: 0.31 }, under: 1.75, pull: 14, reach: 4.5, near: 1.4, slow: 6, turn: 14 };
 // Hooks snap a little: to the neck, or else to any part of a giant, when you aim this many degrees off it, and no more than this many meters. With a building in reach under the crosshair, the `wall` pair is used for the body. `keep` holds on a bit longer so it doesn't flicker.
 export const SNAP = { neck: 4, neckMost: 2.2, body: 3, bodyMost: 1.5, wall: 1.5, wallMost: 0.5, keep: 1.35 };
 
@@ -63,10 +63,10 @@ export const JUMP = { idleDelay: 0.327, runDelay: 0.308, idleTime: 0.42, runTime
 
 export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2, hold: 0.05 }; // `hold`: how long the picture stops as a hard one hits (s)
 
-// The hook comes out of her right wrist, since the right mouse button fires it, and the right axe hangs on her back until it's let go. The left one cuts eyes, legs and hands meanwhile. A neck takes both.
+// Her right arm is wood and ends in a three-bladed axe. The right mouse button throws it: the blades open into a hook, and it's gone from her arm until she lets go. The left axe cuts eyes, legs and hands meanwhile. A neck takes both.
 export const HANDS = {
   hook: 1,     // by hand, 0 left and 1 right
-  late: 0.15,  // letting go of the hook this long (s) after the slash still counts: the axe jumps to the hand and joins the swing
+  late: 0.15,  // letting go of the hook this long (s) after the slash still counts: the axe snaps back onto her arm and joins the swing
   busy: 0.12,  // in the middle of a two-handed swing the hook only goes out this long after it began
 };
 

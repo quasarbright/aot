@@ -7,12 +7,12 @@ import { SLASH, TICK, GRAVITY, BURST, CHOP, HANDS } from '../config.js';
 import { pace } from '../wallrun.js';
 import { Skin, Body, mirror, around } from './body.js';
 import { poly } from './look.js';
-import { stowed, ringAt as ropeRing } from './hook.js';
+import { closedAxe, foldingAxe, forearm, ringAt as ropeRing, POINT, BLADE } from './hook.js';
 import { nearest, part as untangle } from './apart.js';
 import { hang, pointing, clear, miss, strain, ARM } from './ropes.js';
 
 // About six heads tall, slim, in a short plum coat with white fur, an iron cap and an orange scarf, with a
-// hatchet in each hand, a rope launcher strapped to her right wrist, and a gas flask at the small of the back.
+// hatchet in her left hand, a wooden right arm that ends in a three-bladed axe, which is also her hook, and a gas flask at the small of the back.
 const B = { pelvis: -0.09, thigh: 0.41, shin: 0.41, upperArm: 0.285, foreArm: 0.262, spine: 0.44, neck: 0.075, head: 0.24, hip: 0.08, shoulder: 0.158 };
 export const PLAYER_PARTS = [['pelvis', 'pelvis', 'waist'], ['chest', 'waist', 'chest'], ['head', 'neck', 'headTop'],
   ...['L', 'R'].flatMap((s) => [['collar' + s, 'collar' + s, 'shoulder' + s], ['upperArm' + s, 'shoulder' + s, 'elbow' + s], ['foreArm' + s, 'elbow' + s, 'wrist' + s], ['hand' + s, 'wrist' + s, 'knuckle' + s], ['thigh' + s, 'hip' + s, 'knee' + s], ['shin' + s, 'knee' + s, 'ankle' + s], ['foot' + s, 'ankle' + s, 'toe' + s]])];
@@ -187,11 +187,12 @@ function build() {
   }
   for (const s of ['L', 'R']) {
     const k = s === 'L' ? -1 : 1, J = (q) => j[q + s], limb = (a, b, t, pts, w) => around(a.clone().lerp(b, t), b.clone().sub(a).normalize(), k, pts, w), Q = 'collar' + s, U = 'upperArm' + s, F = 'foreArm' + s, H = 'hand' + s, T = 'thigh' + s, S = 'shin' + s, X = 'foot' + s, sh = J('shoulder'), el = J('elbow'), wr = J('wrist'), hip = J('hip'), kn = J('knee'), an = J('ankle');
-    // Sleeves to the wrist, ending in a cuff of fur.
-    skin.loft([limb(sh, el, -0.34, hex(0.04, 0.05), { chest: 0.7, [Q]: 0.3 }), limb(sh, el, -0.12, hex(0.066, 0.074), { [Q]: 1 }), limb(sh, el, 0.1, hex(0.064, 0.068), { [Q]: 0.35, [U]: 0.65 }), limb(sh, el, 0.4, hex(0.054, 0.057), { [U]: 1 }), limb(sh, el, 0.97, hex(0.043, 0.045), { [U]: 0.5, [F]: 0.5 }), limb(el, wr, 0.35, hex(0.046, 0.047), { [F]: 1 }), limb(el, wr, 0.8, hex(0.038, 0.039), { [F]: 1 }), limb(el, wr, 0.76, hex(0.054, 0.055), { [F]: 1 }), limb(el, wr, 0.97, hex(0.054, 0.055), { [F]: 1 })], (i) => vary(i > 6 ? C.fur : C.jacket, i < 3 ? 1.08 : 1));
+    // Sleeves to the wrist, ending in a cuff of fur. Her right one stops below the elbow, where the wooden arm begins.
+    const wood = s === 'LR'[HANDS.hook];
+    skin.loft([limb(sh, el, -0.34, hex(0.04, 0.05), { chest: 0.7, [Q]: 0.3 }), limb(sh, el, -0.12, hex(0.066, 0.074), { [Q]: 1 }), limb(sh, el, 0.1, hex(0.064, 0.068), { [Q]: 0.35, [U]: 0.65 }), limb(sh, el, 0.4, hex(0.054, 0.057), { [U]: 1 }), limb(sh, el, 0.97, hex(0.043, 0.045), { [U]: 0.5, [F]: 0.5 }), ...(wood ? [limb(el, wr, 0.14, hex(0.045, 0.046), { [F]: 1 })] : [limb(el, wr, 0.35, hex(0.046, 0.047), { [F]: 1 }), limb(el, wr, 0.8, hex(0.038, 0.039), { [F]: 1 }), limb(el, wr, 0.76, hex(0.054, 0.055), { [F]: 1 }), limb(el, wr, 0.97, hex(0.054, 0.055), { [F]: 1 })])], (i) => vary(i > 6 ? C.fur : C.jacket, i < 3 ? 1.08 : 1));
     // A closed fist in a leather glove. The handle runs through it crosswise, so the blade leaves the front of the hand.
-    const d = dir(wr.clone().sub(el)), fist = (t, a, b) => around(wr.clone().addScaledVector(d, t), d, k, [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([x, y]) => [x * a, y * b]), { [H]: 1 }); skin.loft([fist(-0.035, 0.024, 0.027), fist(0.006, 0.032, 0.044), fist(0.076, 0.034, 0.048), fist(0.092, 0.025, 0.038)], () => vary(C.belt, 1.25));
-    const thumb = (t, x, f0) => around(wr.clone().addScaledVector(d, t).add(V(0, 0, -f0)).addScaledVector(dir(d.clone().cross(V(0, 0, -1))), x), d, k, [[0.017, 0.017], [0.017, -0.017], [-0.017, -0.017], [-0.017, 0.017]], { [H]: 1 }); skin.loft([thumb(0.0, 0.034, 0.045), thumb(0.055, 0.034, 0.056)], () => vary(C.belt, 1.1));
+    if (!wood) { const d = dir(wr.clone().sub(el)), fist = (t, a, b) => around(wr.clone().addScaledVector(d, t), d, k, [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([x, y]) => [x * a, y * b]), { [H]: 1 }); skin.loft([fist(-0.035, 0.024, 0.027), fist(0.006, 0.032, 0.044), fist(0.076, 0.034, 0.048), fist(0.092, 0.025, 0.038)], () => vary(C.belt, 1.25));
+    const thumb = (t, x, f0) => around(wr.clone().addScaledVector(d, t).add(V(0, 0, -f0)).addScaledVector(dir(d.clone().cross(V(0, 0, -1))), x), d, k, [[0.017, 0.017], [0.017, -0.017], [-0.017, -0.017], [-0.017, 0.017]], { [H]: 1 }); skin.loft([thumb(0.0, 0.034, 0.045), thumb(0.055, 0.034, 0.056)], () => vary(C.belt, 1.1)); }
     // Warm trousers, and boots with a fur cuff just below the knee.
     skin.loft([limb(hip, kn, -0.08, hex(0.066, 0.078), { pelvis: 0.6, [T]: 0.4 }), limb(hip, kn, 0.12, hex(0.083, 0.092), { [T]: 1 }), limb(hip, kn, 0.3, hex(0.08, 0.088), { [T]: 1 }), limb(hip, kn, 0.34, hex(0.071, 0.078), { [T]: 1 }), limb(hip, kn, 0.98, hex(0.052, 0.057), { [T]: 0.5, [S]: 0.5 }), limb(kn, an, 0.16, hex(0.047, 0.05), { [S]: 1 })], (i) => vary(i < 3 ? C.cloth : C.pants));
     skin.loft([limb(kn, an, 0.1, hex(0.068, 0.073), { [S]: 1 }), limb(kn, an, 0.24, hex(0.07, 0.075), { [S]: 1 }), limb(kn, an, 0.25, hex(0.055, 0.058), { [S]: 1 }), limb(kn, an, 0.45, hex(0.056, 0.06, -0.01), { [S]: 1 }), limb(kn, an, 1.02, hex(0.039, 0.046), { [S]: 0.5, [X]: 0.5 })], (i) => vary(i < 1 ? C.fur : C.boot));
@@ -210,7 +211,7 @@ function hatchet() {
     s.spike([V(-0.016, 0.035, -0.83), V(0.016, 0.035, -0.83), V(0.016, 0.035, -0.75), V(-0.016, 0.035, -0.75)], V(0, 0.17, -0.77), w, C.steel);
   });
 }
-const AXE_ENDS = [V(0, 0, -1), V(0, -0.235, -0.98), V(0, -0.235, -0.585)]; // the corners of an axe that could touch the ground
+const AXE_ENDS = [[V(0, 0, -1), V(0, -0.235, -0.98), V(0, -0.235, -0.585)], BLADE.map(([y, z]) => V(0, y, z))]; // the corners of each axe that could touch the ground
 // One pulse of light through both axes when a slash is fully charged: the steel lights up and a soft halo swells and fades.
 class Glow {
   constructor(blades) {
@@ -230,19 +231,6 @@ function flask() {
     const body = [[-0.1, 0.03], [-0.07, 0.048], [0.1, 0.048], [0.135, 0.024], [0.165, 0.024]]; s.loft(body.map(([y, r]) => ({ w, pts: ngon(8, r, r, 0, 0.055, 0.5).map(([x, z]) => V(x, y, z)) })), (i) => (i === 1 ? C.wood : C.iron));
   });
 }
-// The launcher: a leather bracer with a flat iron rail along the back of the forearm and a little rope in it. Its pick folds down
-// over the back of the hand. -Z is toward the hand, +Y is out from the back of the arm.
-function launcher() {
-  return solid((s, w) => {
-    const cuff = (z, a, b) => ringAt(z, ngon(8, a, b, 0, 0, 0.5), w); s.loft([cuff(0.075, 0.056, 0.055), cuff(0.045, 0.059, 0.058), cuff(-0.045, 0.053, 0.053), cuff(-0.075, 0.05, 0.05)], (i) => (i === 1 ? C.belt : C.iron));
-    const box = (z, x, y0, y1) => ringAt(z, [[-x, y0], [x, y0], [x * 0.8, y1], [-x * 0.8, y1]], w);
-    s.loft([box(0.07, 0.022, 0.045, 0.062), box(0.045, 0.03, 0.045, 0.084), box(-0.03, 0.03, 0.042, 0.084), box(-0.085, 0.022, 0.04, 0.066)], () => C.iron);
-    s.loft([box(0.032, 0.034, 0.05, 0.079), box(-0.018, 0.034, 0.05, 0.079)], () => C.rope); s.loft([box(-0.08, 0.017, 0.042, 0.064), box(-0.1, 0.017, 0.042, 0.064)], () => C.edge); // the mouth the rope comes out of
-  });
-}
-// A leather loop for an axe on her back.
-// `out` is how far the loop stands off her coat, along the way `to`: a leather tab holds it there.
-function loop(to, out) { return solid((s, w) => { const side = dir(V(0, 1, 0).cross(to)).multiplyScalar(0.026), tab = (r, y) => ({ w, pts: [side.clone().negate().setY(-y), side.clone().setY(-y), side.clone().setY(y), side.clone().negate().setY(y)].map((q) => q.addScaledVector(to, r)) }); s.loft([tab(0.03, 0.026), tab(out, 0.045)], () => C.belt); const ring = (y, a, b) => ({ w, pts: ngon(6, a, b).map(([x, z]) => V(x, y, z)) }); s.loft([ring(-0.035, 0.026, 0.045), ring(0.03, 0.03, 0.05)], () => C.belt); s.loft([ring(-0.012, 0.031, 0.051), ring(0.006, 0.032, 0.052)], () => C.edge); }); }
 // A smooth path through evenly spaced points, from 0 to 1.
 const path = (...keys) => { const c = new THREE.CatmullRomCurve3(keys.map((k) => V(...k))); return (e) => c.getPoint(clamp01(e)); };
 // The cut, measured from the hips, as wound up on the right: a flat swing with both arms, like a forehand and a
@@ -367,21 +355,18 @@ function cleave(q, t, arm) {
   q.edgeR.set(0, -0.7, -0.7); if (arm < 0) flip(q);
 }
 
-// An axe on the hip, measured from the hips: where its head sits, which way the haft points up to it, and where the edge faces.
-const STOW = [-1, 1].map((k) => ({ grip: V(k * 0.235, 0.545, 0.14 + k * 0.02), way: dir(V(-k * 0.64, -0.75, 0.12)), edge: V(k * 0.76, -0.65, 0) }));
 
 const facing = (to, edge) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(V(), to, edge.clone().negate().addScaledVector(to, edge.dot(to)).add(V(0.001, 0.002, 0.003)))); // an axe pointing one way with its sharp side another
 
+const EMPTY = new THREE.BufferGeometry();
 export class PlayerArt {
   constructor(scene) {
     shared = shared || build(); this.scene = scene; this.elbows = { at: {}, pull: {}, most: 0 }; this.pose = rest(); this.phase = 0; this.windup = 0; this.ready = false; this.swing = -1; this.turn = 1;
     this.body = new Body(shared.geometry, poly({ rim: 0.5 }), PLAYER_PARTS, shared.bind); this.group = this.body.group; scene.add(this.group);
-    const c = shared.bind; this.blades = [hatchet(), hatchet()]; this.group.add(...this.blades); this.glow = new Glow(this.blades);
+    const c = shared.bind; this.blades = [hatchet(), closedAxe()]; this.whole = this.blades[1].geometry; this.fan = foldingAxe(); this.fan.visible = false; this.blades[1].add(this.fan); this.open = 0; this.group.add(...this.blades); this.glow = new Glow(this.blades);
     this.body.attach('pelvis', flask(), c.pelvis.clone().add(V(0, 0.0, 0.14)));
-    this.launchers = ['LR'[HANDS.hook]].map((s) => { const m = launcher(), out = dir(c['wrist' + s].clone().sub(c['elbow' + s])); m.quaternion.setFromUnitVectors(V(0, 0, -1), out); return this.body.attach('foreArm' + s, m, c['wrist' + s].clone().addScaledVector(out, -0.05)); });
-    this.stowed = this.launchers.map((m) => { const h = stowed(); h.scale.setScalar(0.17); h.position.set(0, 0.075, -0.1); m.add(h); m.updateMatrix(); return h; }); // the pick, folded on it
-    this.loops = STOW.flatMap((t) => [0.15, 0.56].map((u) => { const at = t.grip.clone().addScaledVector(t.way, u), turn = new THREE.Quaternion().setFromUnitVectors(V(0, -1, 0), t.way), to = V(at.x * 0.6, at.y, 0.05).sub(at), m = loop(dir(to.clone().applyQuaternion(turn.clone().invert())), to.length()); m.quaternion.copy(turn); return this.body.attach('chest', m, c.pelvis.clone().add(at)); })); // two leather loops on her back for each axe
-    { const a = PLAYER_PARTS.find(([n]) => n === 'chest')[1]; this.back = STOW.map((t) => c.pelvis.clone().add(t.grip).sub(c[a])); } this.ropes = [0, 1].map(() => ({ on: 0, way: null, stow: 0 })); this.brace = { k: 0, t: 0, on: 0, sway: 0, phase: 0, foot: [0, 0], hit: [null, null], far: [0.78, 0.78], n: V(0, 0, 1), was: 0.72 }; this.hang = new THREE.Quaternion(); this.hung = null; this.shove = [V(), V()]; this.sides = [0, 0]; this.grab = [null, null];
+    { const s = 'LR'[HANDS.hook], a = c['elbow' + s], out = c['wrist' + s].clone().sub(a), long = out.length() + 0.05, m = forearm(long); out.normalize(); m.quaternion.setFromUnitVectors(V(0, 0, -1), out); this.body.attach('foreArm' + s, m, a.clone().addScaledVector(out, long)); }
+    this.ropes = [0, 1].map(() => ({ on: 0, way: null, out: false })); this.brace = { k: 0, t: 0, on: 0, sway: 0, phase: 0, foot: [0, 0], hit: [null, null], far: [0.78, 0.78], n: V(0, 0, 1), was: 0.72 }; this.hang = new THREE.Quaternion(); this.hung = null; this.shove = [V(), V()]; this.sides = [0, 0];
     this.tails = [-1, 1].map((k) => { // the loose ends of the scarf
       const g = new THREE.Group(), n = 3; let on = g; const links = Array.from({ length: n }, (_, i) => { const m = solid((s, w) => { const a = 0.036 + i * 0.004, end = [[-a, -0.008], [a, -0.008], [a, 0.008], [-a, 0.008]]; s.loft([ringAt(0, end, w), ringAt(0.115, end.map(([x, y]) => [x * 1.1, y]), w)], () => C.scarf.clone().multiplyScalar(i === n - 1 ? 1.25 : i % 2 ? 0.92 : 1)); }); m.position.z = i ? 0.112 : 0; on.add(m); on = m; return m; });
       this.body.attach('chest', g, c.pelvis.clone().add(V(k * 0.045, 0.47, 0.105))); return { g, links, k };
@@ -567,9 +552,8 @@ export class PlayerArt {
     const clearAxes = p.world && !cutting && !p.primed && !held && !p.grabbed && !st && !p.landing && !p.sliding && this.brace.k < 0.3; this.gripping = clamp01((this.gripping || 0) + (winding || cutting ? 8 : -5) * dt); const shown = { ...o, gripping: this.gripping, taut: this.brace.k * (1 - this.brace.on) * this.ropes[HANDS.hook].on, soleL: lerp(o.sole, 1, this.brace.foot[0]), soleR: lerp(o.sole, 1, this.brace.foot[1]) }, chest = new THREE.Quaternion().setFromEuler(new THREE.Euler(-o.pitch, o.twist, o.roll, 'YXZ')), hips = V(0, B.pelvis + o.y, 0);
     const ways = roped.map((on, i) => { if (!on) return false; const way = pointing(i ? 1 : -1, wayTo(i).applyQuaternion(this.ahead.clone().invert()).applyQuaternion(chest.clone().invert())); if (!this.brace.k) return way; /* dangling, the arm goes straight to the hook, wherever a rope would have looked best */ const to = ropeRing(p.hooks[0]).sub(pos).applyQuaternion(bare).applyQuaternion(this.ahead.clone().invert()).sub(hips).applyQuaternion(chest.clone().invert()).sub(V((i ? 1 : -1) * B.shoulder, B.spine, -0.03)); this.ropes[i].near = to.length(); return dir(way.lerp(dir(to), smooth(this.brace.k))); }); if (hung && this.joints) { const head = this.body.bones.head.matrix, back = chest.clone().invert(), horns = [-1, 1].map((e) => HORN.map(([x, y, z]) => V(x * e, y, z).multiplyScalar(SKULL).applyMatrix4(head).sub(hips).applyQuaternion(back))); ways.forEach((w, i) => { if (w) ways[i] = miss(w, V((i ? 1 : -1) * B.shoulder, B.spine, -0.03), horns); }); }
     this.ropes.forEach((r, i) => {
-      const s = i ? 'R' : 'L', side = i ? 1 : -1; r.stow = clamp01(r.stow + (roped[i] ? dt / 0.09 : -dt / (cutting ? 0.06 : r.stow > 0.5 ? 0.12 : 0.26))); r.on = clamp01(r.on + (roped[i] ? (r.stow > 0.5 ? dt / 0.06 : 0) : -dt / 0.05)); // over the shoulder: the hand leaves its axe on her back on the way to the rope, and goes by there for it again
+      const s = i ? 'R' : 'L', side = i ? 1 : -1; r.out = roped[i] || !loose && i === HANDS.hook && !!p.hooks && !!p.hooks[0] && p.hooks[0].state === 'returning' && !(p.attacking && p.cutHands && p.cutHands[i]); r.on = clamp01(r.on + (roped[i] ? dt / 0.07 : -dt / (cutting ? 0.06 : 0.2))); // `out`: that axe is at the end of the rope
       if (roped[i]) { const way = ways[i]; r.way = r.way && r.on > 0.2 ? dir(r.way.lerp(way, k(32))) : way; }
-      if (r.stow && this.grab[i]) { const w = r.stow <= 0.5 ? smooth(r.stow / 0.5) : roped[i] ? 1 : smooth((1 - r.stow) / 0.42), g = this.grab[i]; shown['hand' + s] = o['hand' + s].clone().lerp(V(g.x / 0.88, g.y + 0.08, g.z / 0.9), w); shown['elbow' + s] = o['elbow' + s].clone().multiplyScalar(1 - w); }
       if (!r.on || !r.way) return; const at = V(side * B.shoulder, B.spine, -0.03).addScaledVector(r.way, r.reach = clamp(this.brace.k ? clamp(r.near - 0.08, 0.3, ARM) : ARM, (r.reach || ARM) - 2.6 * dt, (r.reach || ARM) + 2.6 * dt)).applyQuaternion(chest).add(hips);
       if (wr && p.wallNormal) { const n = p.wallNormal.clone().applyQuaternion(rot.clone().invert()); at.addScaledVector(n, Math.max(0, -0.34 - at.dot(n))); } // never into the wall she's running on
       const from = shown['hand' + s] || o['hand' + s]; shown['hand' + s] = from.clone().lerp(V(at.x / 0.88, at.y + 0.08, at.z / 0.9), smooth(r.on)); shown['elbow' + s] = shown['elbow' + s].clone().multiplyScalar(1 - r.on);
@@ -580,7 +564,7 @@ export class PlayerArt {
       const h = shown['hand' + F], push = clear([V((i ? 1 : -1) * B.shoulder, B.spine, -0.03).applyQuaternion(chest).add(hips), V(shown['hand' + S].x * 0.88, shown['hand' + S].y - 0.08, shown['hand' + S].z * 0.9)], [V((f ? 1 : -1) * B.shoulder, B.spine, -0.03).applyQuaternion(chest).add(hips), V(h.x * 0.88, h.y - 0.08, h.z * 0.9)], dir(shown['blade' + F]), this.sides, i);
       this.shove[f].lerp(push.multiplyScalar(r.on), k(cutting ? 60 : 40)); const by = this.shove[f]; shown['hand' + F] = h.clone().add(V(by.x / 0.88, by.y, by.z / 0.9));
     });
-    const axeOf = (j, i) => (this.ropes[i].stow ? null : { position: j['grip' + 'LR'[i]], quaternion: facing(j['haft' + 'LR'[i]], o['edge' + 'LR'[i]]) });
+    const axeOf = (j, i) => (this.ropes[i].out ? null : { position: j['grip' + 'LR'[i]], quaternion: facing(j['haft' + 'LR'[i]], o['edge' + 'LR'[i]]) });
     // Arms and axes that would pass through each other, or through her, are moved apart until they don't.
     const apartNow = winding || cutting || this.settle > 0, before = { at: { ...this.elbows.at }, pull: { ...this.elbows.pull } }, own = { L: shown.handL, R: shown.handR }; this.apart.forEach((v) => v.multiplyScalar(1 - k(12)));
     let j; for (let round = 0; ; round++) {
@@ -591,28 +575,14 @@ export class PlayerArt {
     this.blades.forEach((g, i) => {
       const s = i ? 'R' : 'L', side = i ? 1 : -1, r = this.ropes[i], d = j['haft' + s]; g.position.copy(j['grip' + s]);
       g.quaternion.copy(facing(d, o['edge' + s]));
-      if (!r.stow && p.grounded && !p.landing && !p.jump && !p.stun) { const deep = -1 - Math.min(...AXE_ENDS.map((c) => c.clone().applyQuaternion(g.quaternion).y + g.position.y)); if (deep > 0) { const out = V(d.x, 0, d.z).normalize(), up = new THREE.Quaternion().setFromAxisAngle(V(-out.z, 0, out.x), Math.min(0.5, deep * 1.15)); g.quaternion.premultiply(up); } } // the last bit, measured on the axe itself
-      { // on its way to the loops on her back or out of them: the handle goes over that hand's own shoulder, the head hangs low on the other side, and the two make an X
-        const back = this.body.bones.chest.matrix, about = new THREE.Quaternion().setFromRotationMatrix(back), { way, edge } = STOW[i], at = this.back[i].clone().applyMatrix4(back); this.grab[i] = at.clone();
-        if (r.stow) {
-          const to = way.clone().applyQuaternion(about), u = smooth(r.stow / 0.5), turn = facing(to, edge.clone().applyQuaternion(about)), round = facing(dir(V(side, 0.1, 0.35)).applyQuaternion(about), V(0, -1, 0).applyQuaternion(about));
-          if (p.grounded) { const low = at.y + Math.min(...AXE_ENDS.map((c) => c.clone().applyQuaternion(turn).y)); at.addScaledVector(to, -Math.max(0, -1 - low) / Math.max(0.3, -to.y)); } // low on her knees they ride higher, out of the snow
-          for (let n = 0; n < 12; n++) { // held off her legs, her other arm and the axe in it, by swinging a little in its loops
-            const on = (y, z) => V(0, y, z).applyQuaternion(turn).add(at), mine = [[on(0, 0.1), on(0, -0.97)], [on(-0.18, -0.72), on(-0.21, -0.9)]], other = this.blades[1 - i], F = 'LR'[1 - i]; let most = 0, push = null;
-            const near = ['L', 'R'].flatMap((q) => [[j['hip' + q].clone().lerp(j['knee' + q], 0.3), j['knee' + q], 0.1], [j['knee' + q], j['ankle' + q], 0.085]]); near.push([j['elbow' + F], j['wrist' + F], 0.075]); if (!this.ropes[1 - i].stow) near.push([0.1, -0.97].map((z) => V(0, 0, z).applyQuaternion(other.quaternion).add(other.position)).concat(0.06));
-            for (const m of mine) for (const [a, b, room] of near) { const c = nearest(m, [a, b]), off = c.on.clone().sub(c.off), deep = room - off.length(); if (deep > most) { most = deep; push = [c.on, dir(off)]; } }
-            if (!push) break; if (p.sliding && push[1].y > 0.2 || push[1].dot(to) < -0.45) { at.addScaledVector(to, -most * 1.2); continue; } /* her heels are under it: it rides up */ const arm = push[0].clone().sub(at); if (arm.length() < 0.25) { at.addScaledVector(push[1], most); continue; } turn.premultiply(new THREE.Quaternion().setFromUnitVectors(dir(arm), dir(arm.clone().addScaledVector(push[1], most * 1.1))));
-          }
-          if (u < 0.5) g.quaternion.slerp(round, u * 2); else g.quaternion.copy(round).slerp(turn, u * 2 - 1); // round the outside of the shoulder, never through her
-          g.position.lerp(at, smooth((r.stow - 0.3) / 0.2));
-        }
+      r.line = r.out ? 1 : Math.max(0, (r.line || 0) - dt / (cutting ? 0.05 : 0.18)); if (r.line) { const fore = dir(j['wrist' + s].clone().sub(j['elbow' + s])); g.quaternion.slerp(facing(fore, o['edge' + s]), smooth(r.line)); } // it comes back in line with her arm, then turns to where she holds it
+      if (!r.out && p.grounded && !p.landing && !p.jump && !p.stun) { const deep = -1 - Math.min(...AXE_ENDS[i].map((c) => c.clone().applyQuaternion(g.quaternion).y + g.position.y)); if (deep > 0) { const out = V(d.x, 0, d.z).normalize(), up = new THREE.Quaternion().setFromAxisAngle(V(-out.z, 0, out.x), Math.min(0.5, deep * 1.15)); g.quaternion.premultiply(up); } } // the last bit, measured on the axe itself
+      if (this.brace.k > 0.3) { const off = this.brace.n.clone().applyQuaternion(rot.clone().invert()); for (let n = 0; n < 6; n++) { // a cut made hanging on a wall slides along it, however she's turned (`off` is the way out from the wall)
+        const way = V(0, 0, -1).applyQuaternion(g.quaternion), least = Math.min(0, ...AXE_ENDS[i].map((c) => c.clone().applyQuaternion(g.quaternion).dot(off))), wall = Math.min(-0.02, lerp(-0.4, -0.7, this.brace.on) - g.position.dot(off)); if (least >= wall) break;
+        const was = way.dot(off), now = Math.min(0.95, was + (wall - least) * 1.1), side = way.clone().addScaledVector(off, -was); g.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(way, dir(side.setLength(Math.sqrt(1 - now * now)).addScaledVector(off, now)))); }
       }
-      if (this.brace.k > 0.3) for (let n = 0; n < 6; n++) { // a cut made hanging on a wall slides along it
-        const way = V(0, 0, -1).applyQuaternion(g.quaternion), least = Math.min(0, ...AXE_ENDS.map((c) => c.clone().applyQuaternion(g.quaternion).z)), wall = Math.min(-0.02, lerp(-0.4, -0.7, this.brace.on) - g.position.z); if (least >= wall) break;
-        const to = way.clone(); to.z = Math.min(0.95, way.z + (wall - least) * 1.1); const f = Math.sqrt((1 - to.z * to.z) / Math.max(0.01, way.x * way.x + way.y * way.y)); to.x *= f; to.y *= f; g.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(way, dir(to)));
-      }
-      if (clearAxes && !r.stow) for (let n = 0; n < 5; n++) { // beside a wall the axe leans away from it, turned about the hand that holds it
-        let most = 0.004, arm = null, push = null; for (const c of AXE_ENDS) {
+      if (clearAxes && !r.out) for (let n = 0; n < 5; n++) { // beside a wall the axe leans away from it, turned about the hand that holds it
+        let most = 0.004, arm = null, push = null; for (const c of AXE_ENDS[i]) {
           const at = c.clone().applyQuaternion(g.quaternion), to = at.clone().add(g.position).applyQuaternion(rot), l = to.length(), hit = p.world.raycast(pos, to.clone().divideScalar(l), l + 0.03, OBSTACLE); if (!hit || p.grounded && Math.abs(hit.normal.y) > 0.6) continue;
           const deep = (l + 0.03 - hit.dist) * -to.dot(hit.normal) / l; if (deep > most) { most = deep; arm = at; push = hit.normal; }
         }
@@ -623,13 +593,16 @@ export class PlayerArt {
     this.glow.update(dt, !!p.primed && !!p.charged, p.free ? [p.free(0), p.free(1)] : [true, true], rot.clone().invert().multiply(this.eye || rot)); // the halo faces the camera
     { // The scarf's ends stream out behind you, and hang when you stand still.
       const back = this.body.bones.chest.matrix, turn = new THREE.Quaternion().setFromRotationMatrix(back), air = p.vel.clone().multiplyScalar(-1).add(V(0, -5, 0)).applyQuaternion(rot.clone().multiply(turn).invert()), speed = clamp01(p.vel.length() / 30);
-      this.wind = (this.wind || V(0, -1, 0.3)).lerp(dir(air), k(9)); const d = this.wind.clone(), from = clamp01(-d.z * 1.5); d.z = Math.max(d.z, d.y * 1.1, lerp(0.3, 0.8, Math.max(this.ropes[0].stow, this.ropes[1].stow))); /* over the axes on her back */ d.y = lerp(d.y, -0.9, from); d.normalize(); /* with the wind at her back they lie down it, not up over her helmet */ const part = 0.12 + 0.45 * Math.max(0, d.y); // blown upward they part, and stay off the helmet
+      this.wind = (this.wind || V(0, -1, 0.3)).lerp(dir(air), k(9)); const d = this.wind.clone(), from = clamp01(-d.z * 1.5); d.z = Math.max(d.z, d.y * 1.1, 0.3); d.y = lerp(d.y, -0.9, from); d.normalize(); /* with the wind at her back they lie down it, not up over her helmet */ const part = 0.12 + 0.45 * Math.max(0, d.y); // blown upward they part, and stay off the helmet
       for (const t of this.tails) { t.g.rotation.set(-Math.asin(d.y), Math.atan2(d.x, d.z) + t.k * part, 0, 'YXZ'); t.links.forEach((m, i) => { const a = p.time * (5 + 13 * speed) - i * 1.1 + t.k; m.rotation.set(Math.sin(a) * (0.05 + 0.24 * speed), Math.sin(a * 0.7) * 0.16 * speed, 0); }); }
     }
     this.world = (v) => v.clone().applyQuaternion(rot).add(pos);
     this.gasPoint = this.world(j.pelvis.clone().add(V(0, 0.0, 0.42)));
-    // The mouth of the launcher, where the rope comes out.
-    this.reelPoint = ['LR'[HANDS.hook]].map((s, i) => this.world(V(0, 0.054, -0.1).applyMatrix4(this.launchers[i].matrix).applyMatrix4(this.body.bones['foreArm' + s].matrix)));
+    // The end of her wooden arm, where the rope comes out.
+    this.reelPoint = [this.world(j['grip' + 'LR'[HANDS.hook]])];
+  }
+  // Whether the blades are on her arm (`far` false), and how far open they are. They finish closing there.
+  fold(far, open) { const b = this.blades[HANDS.hook], moving = !far && open > 0; this.fan.visible = moving; if (moving) this.fan.open(open); b.visible = !far; b.geometry = moving ? EMPTY : this.whole;
   }
   setVisible(v) { this.group.visible = v; }
 }
