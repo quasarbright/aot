@@ -92,7 +92,7 @@ vec3 storybook(vec3 albedo, vec3 direct, vec3 sunIn, vec3 n) {
     light = mix(light, vec3(dot(light, vec3(0.3, 0.5, 0.2))), 0.35) * 1.25 + tSkin * 0.7 + (light + 0.05) * 1.4 * pow(1.0 - clamp(dot(normalize(vViewPosition), normalize((viewMatrix * vec4(n, 0.0)).xyz)), 0.0, 1.0), 2.5);
     #endif
     vec3 warm = tSun * lit; warm = mix(warm, warm * tBlush, 4.0 * vis * (1.0 - vis) * 0.45);
-    done = air + body * (light + warm); if (known > 0.99) return done;
+    done = air + body * (light + warm) + tLift * 1.1 * (1.0 - lit) * (1.0 - full) * (1.0 - smoothstep(0.05, 0.75, max(b.r, max(b.g, b.b)))); // deep shade goes violet, never brown if (known > 0.99) return done;
   } else known = 0.0;
   #else
   float known = 0.0; vec3 done = vec3(0.0);
