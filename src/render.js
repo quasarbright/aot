@@ -131,6 +131,11 @@ export class View {
       const n = p.wallNormal || UP, hard = e.type === 'wallstep' ? 1 : 3, at = p.pos.clone().addScaledVector(n, -0.42).add(V(0, -0.85, 0));
       for (let i = 0; i < 3 * hard * w.few; i++) w.chip(at, n.clone().multiplyScalar(1.5 + Math.random() * 3).addScaledVector(rand(), 4), 0.04 + Math.random() * 0.06, { color: WOOD[i % 3], life: 0.6 }); for (let i = 0; i < hard; i++) this.puffs.add(at, n.clone().multiplyScalar(1.2).addScaledVector(rand(), 2), { size: 0.03, grow: 0.09, life: 0.4, color: 0xffffff, alpha: 0.8, puff: true });
     }
+    else if (e.type === 'wallslam') { // her whole weight into a wall: a ring of dust and snow runs out along it, and splinters fly
+      const n = e.n, k = 0.7 + 0.5 * clamp01((e.speed - 15) / 25), at = e.point.clone().addScaledVector(n, 0.08), side = V(0, 1, 0).cross(n).normalize(), tones = e.giant ? [0x8fd0ea, 0xdff2fb, 0x4c9bcd] : WOOD, few = w.few ?? 1;
+      for (let i = 0, N = 30 * few; i < N; i++) { const a = (i + Math.random() * 0.7) / N * Math.PI * 2, out = side.clone().multiplyScalar(Math.cos(a)).setY(Math.sin(a)); this.puffs.add(at.clone().addScaledVector(out, 0.45), out.multiplyScalar((6 + Math.random() * 5) * k).addScaledVector(n, 0.8 + Math.random()), { size: 0.07, grow: 0.14 + Math.random() * 0.22, life: 0.3 + Math.random() * 0.28, color: i % 3 ? 0xffffff : e.giant ? 0xbfeaff : 0xe2d3c0, alpha: 0.7, puff: true, drag: 5 }); }
+      for (let i = 0; i < 24 * few; i++) { const a = Math.random() * 6.28, out = side.clone().multiplyScalar(Math.cos(a)).setY(Math.sin(a)); w.chip(at.clone().addScaledVector(out, 0.35), out.multiplyScalar(3 + Math.random() * 6).addScaledVector(n, 3 + Math.random() * 6).add(V(0, 1.5, 0)), 0.06 + Math.random() * 0.13, { color: tones[i % tones.length], life: 0.8 + Math.random() * 0.6 }); }
+    }
     else if (e.type === 'treehit') this.timber.hit(e); else if (e.type === 'treeshakes') this.timber.shakes(e); else if (e.type === 'treegoes') this.timber.goes(e); else if (e.type === 'treelands') this.timber.lands(e); else if (e.type === 'treebreaks') this.timber.breaks(e);
     else if (e.type === 'burst') this.kicks.burst(p, e.dir, this.still);
   }

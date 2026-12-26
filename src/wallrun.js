@@ -74,7 +74,8 @@ export function wallToJump(p) { const left = !p.grounded && !p.hooked && p.leftW
 export function tickWallRun(p) {
   const { input } = p;
   if (p.grounded) { p.wallUsed = null; p.leftWall = null; } // a new hook landing also gives you the wall back, see moveHooks
-  if (p.flip && (p.flip.t += TICK) > p.flip.time || p.flip && (p.grounded || p.hooked)) p.flip = null;
+  // A backflip is over at once when you do something else: slash, hook or burst.
+  if (p.flip && ((p.flip.t += TICK) > p.flip.time || p.grounded || p.hooked || p.primed || p.attacking || p.burst || p.hooks.some((h) => h.state === 'flying'))) p.flip = null;
   if (p.kick && (p.kick.t += TICK) > p.kick.time || p.kick && (p.grounded || p.hooked)) p.kick = null;
   let w = p.wallRun;
   // A jump off the wall, which still counts for a moment after it runs out. It lets go of your hooks, or they'd pull you straight back.

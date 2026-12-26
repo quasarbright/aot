@@ -7,6 +7,7 @@ import { buildCity } from './city.js';
 import { View } from './render.js';
 import { Clock } from './clock.js';
 import { Sound, quietFall } from './sound.js';
+import { MenuSound } from '../ui/menu-sound.js';
 import { Stage } from './stage.js';
 import { SCENES } from './scenes.js';
 import { ALSO, listed } from './moves.js';
@@ -22,7 +23,7 @@ const touch = matchMedia('(hover: none)').matches, calm = matchMedia('(prefers-r
 // --- the page --------------------------------------------------------------------------------------
 const groups = listed(SCENES), scenes = groups.flatMap((g) => g.scenes).filter((s) => !s.play);
 const SPEEDS = [0.0625, 0.125, 0.25, 0.5, 1, 2], NAMES = { 0.0625: '1/16×', 0.125: '1/8×', 0.25: '1/4×', 0.5: '1/2×', 1: '1×', 2: '2×' };
-const MARKS = { jump: 'Jump', land: 'Lands', slide: 'Slides', fire: 'Fires', attach: 'Catches', release: 'Lets go', burst: 'Burst', noburst: 'No runes', nohook: 'No hook', wallrun: 'On the wall', walljump: 'Jumps off', launch: 'Off the top', treeshakes: 'Snow falls', slash: 'Swings', kill: 'Kill', eyes: 'Eyes cut', knee: 'Leg cut', evade: 'Hand cut', sever: 'Hand chopped off', grabbed: 'Grabbed', escape: 'Breaks free', tug: 'Tugs', dead: 'Dead', stun: 'Stunned', bump: 'Hits the body', spawn: 'Arrives', attack: 'Attacks', miss: 'Misses', treehit: 'Chop', treegoes: 'Tips over', treelands: 'Crashes down', treeslides: 'Slides', treebreaks: 'Breaks on a giant' };
+const MARKS = { jump: 'Jump', land: 'Lands', slide: 'Slides', fire: 'Fires', attach: 'Catches', release: 'Lets go', burst: 'Burst', noburst: 'No runes', nohook: 'No hook', wallrun: 'On the wall', walljump: 'Jumps off', wallslam: 'Slams', launch: 'Off the top', treeshakes: 'Snow falls', slash: 'Swings', kill: 'Kill', eyes: 'Eyes cut', knee: 'Leg cut', evade: 'Hand cut', sever: 'Hand chopped off', grabbed: 'Grabbed', escape: 'Breaks free', tug: 'Tugs', dead: 'Dead', stun: 'Stunned', bump: 'Hits the body', spawn: 'Arrives', attack: 'Attacks', miss: 'Misses', treehit: 'Chop', treegoes: 'Tips over', treelands: 'Crashes down', treeslides: 'Slides', treebreaks: 'Breaks on a giant' };
 let city, view, hud, stage, scene, sound = null, info = null, playing = true, speed = 1, clockTime = 0, angle = 'Default', chosen = null, side = 0, follow = null, dirty = true, last = 0, wantTick = null, ratio = Math.min(devicePixelRatio || 1, 2), slow = 0;
 const clock = new Clock(), orbit = new Orbit(), started = new WeakMap(), ui = {};
 
@@ -63,7 +64,8 @@ function happened(e, quiet) {
   const size = e.type === 'kill' ? e.rank : ['eyes', 'knee', 'evade', 'sever'].includes(e.type) ? 'cut' : null;
   if (size && !calm) { if (!quiet) clock.hold(RANK.hold[size] * Math.min(1, speed)); /* no longer to the eye in slow motion, where it would look stuck */ chase.punch({ melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !calm) { if (!quiet) clock.hold(LAND.hold * Math.min(1, speed)); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
-  if (e.type === 'walljump' && !calm) chase.punch(e.kind === 'flip' ? 5 : 3);
+  if (e.type === 'wallslam' && !calm) { if (!quiet) clock.hold(LAND.hold * Math.min(1, speed)); chase.slam(0.8 + Math.min(0.5, e.speed / 80)); }
+  if (e.type === 'walljump' && !calm) { chase.punch(e.kind === 'hop' ? 3 : 5); if (e.kind === 'side') chase.jolt(0.6); }
   if (e.type === 'treehit') chase.jolt((e.big ? 0.7 : 0.4) * (e.by ? Math.max(0, 1 - e.point.distanceTo(p.pos) / 60) : 1)); else if (e.type === 'treelands' || e.type === 'treebreaks') chase.jolt(1.5 * Math.max(0, 1 - e.point.distanceTo(p.pos) / 60));
   if (e.type === 'step') { const d = e.giant.pos.distanceTo(p.pos); if (p.grounded && d < 70 && !quietFall(e)) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed' || e.type === 'stun') chase.jolt(1.4); else if (e.type === 'tug') chase.jolt(0.35);
 }
@@ -131,7 +133,7 @@ function controls() {
     for (const s of list) { const e = own ? make('a', { href: `index.html?scene=${s.id}` }, s.name, icon('out')) : make('button', { type: 'button', textContent: s.name, onclick: () => { open(s); document.body.classList.remove('listing'); } }); box.append(e); if (!own) ui.items.push([s, e]); }
     const d = make('details', { name: 'groups' }, make('summary', {}, make('span', { textContent: group }), make('small', { textContent: list.length }), icon('on')), box); $('groups').append(d);
   }
-  const none = make('p', { id: 'none', textContent: 'No scene has those words.', hidden: true }); $('groups').append(none);
+  listSounds(); const none = make('p', { id: 'none', textContent: 'No scene has those words.', hidden: true }); $('groups').append(none);
   // Typing in the box narrows the list to the scenes with every word in their name or their group's.
   const box = $('find'), all = [...document.querySelectorAll('#groups details')]; box.oninput = () => {
     const words = box.value.toLowerCase().split(/\s+/).filter(Boolean); let found = 0;
@@ -146,6 +148,15 @@ function controls() {
   });
   addEventListener('keydown', (e) => { if (e.key === 'Tab') document.body.classList.add('tabbing'); }); addEventListener('pointerdown', () => document.body.classList.remove('tabbing'));
   setTimeout(() => $('tell').classList.add('gone'), 7000); hold($('view')); $('tell').textContent = touch ? 'Drag to look around, pinch to zoom' : 'Drag to look around, pinch or use the wheel to zoom';
+}
+// The list and links sound like the game's menus, unless the sound is off.
+function listSounds() {
+  const clicks = new MenuSound(0.7), row = (e) => e.target.closest && e.target.closest('#list :is(a, button, summary), #top a, #own'); let over = null;
+  addEventListener('pointerover', (e) => { const r = row(e); if (sound && r && r !== over && e.pointerType === 'mouse') clicks.play('move'); over = r; });
+  addEventListener('click', (e) => {
+    const r = row(e); if (!sound || !r) return; clicks.play('choose');
+    if (r.href && !r.target && !e.button && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); setTimeout(() => { location.href = r.href; }, 160); } // long enough to hear it
+  }, true);
 }
 // Drag to turn around the subject, scroll or pinch to come closer. From the game's camera, a drag takes over from where it is.
 function hold(el) {
