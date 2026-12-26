@@ -74,11 +74,14 @@ export class Sound {
   // The shot: a snap and a push of compressed air at once, then a long airy tail while the cable runs out.
   shoot(side, r) {
     const now = this.ctx.currentTime, loud = 1.36 * (now - (this.shotAt ?? -9) < 0.06 ? 0.5 : 1), into = this.run(side), c = (name, o) => this.clip(name, { ...o, gain: o.gain * loud }); this.shotAt = now; // when both hooks fire at once the second is half as loud
-    c('snap', { gain: 0.5, rate: 0.9 * r }); c('thump', { gain: 1, rate: 0.9 * r }); c('air', { gain: 1, rate: 0.85 * r, from: 0.1 }); c('blast', { gain: 0.3, rate: 0.62 * r, from: 0.03, low: 5200 });
-    c('air', { gain: 0.3, rate: 0.55 * r, at: 0.1, attack: 0.08, into }); this.puff({ from: 420, to: 160, time: 0.28, gain: 1.4, q: 0.5, type: 'lowpass', attack: 0.002 });    c('latch', { gain: 0.55, rate: 1.75 * r, at: 0.03, high: 900 });
+    c('snap', { gain: 0.5, rate: 0.9 * r, from: 0.01 }); c('thump', { gain: 1, rate: 0.9 * r, from: 0.005 }); c('air', { gain: 1, rate: 0.85 * r, from: 0.1 }); c('blast', { gain: 0.3, rate: 0.62 * r, from: 0.03, low: 5200 });
+    c('air', { gain: 0.3, rate: 0.55 * r, at: 0.1, attack: 0.08, into }); this.puff({ from: 420, to: 160, time: 0.28, gain: 1.4, q: 0.5, type: 'lowpass', attack: 0.002 });    c('latch', { gain: 0.55, rate: 1.6 * r, from: 0.104, time: 0.085, high: 900 }); // from just before its click: it has a tenth of a second of quiet first, and a second click after
   }
-  // Her axe's blades sliding over each other: open (1) they ring up and out in three quick clicks, closing (-1) they come down and shut.
-  blades(way, at) { for (let i = 0; i < 3; i++) { const k = way > 0 ? i : 2 - i, t = at + i * 0.034; this.clip('clank', { gain: 0.16, rate: 1.7 + k * 0.28, at: t, from: 0.012, time: 0.16, high: 1400 }); this.puff({ from: way > 0 ? 3200 + k * 900 : 5000 - i * 900, to: way > 0 ? 5200 + k * 900 : 3000 - i * 500, time: 0.05, gain: 0.35, q: 2.5, at: t }); } if (way < 0) this.clip('latch', { gain: 0.5, rate: 1.35, at: at + 0.11 }); }
+  // Her axe's blades sliding over each other. Opening (1) is part of the throw: two clicks so close they're one, right as it fires. Closing (-1) is one click, as they shut. More clicks than that sounded like an insect.
+  blades(way, at) {
+    if (way > 0) { for (const i of [0, 1]) this.clip('clank', { gain: 0.24, rate: 1.75 + i * 0.3, at: at + i * 0.016, from: 0.004, time: 0.07, high: 1400 }); this.puff({ from: 3600, to: 6200, time: 0.045, gain: 0.4, q: 1.5, at }); return; }
+    this.clip('clank', { gain: 0.26, rate: 1.25, at, from: 0.004, time: 0.14, low: 5200 }); this.clip('latch', { gain: 0.5, rate: 1.25, at, from: 0.104, time: 0.12, low: 6000 });
+  }
   tone({ from, to = from, time, gain, type = 'sine', at = 0 }) { const c = this.ctx, t = c.currentTime + at, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + time); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + time); o.connect(g).connect(this.out); o.start(t); o.stop(t + time + 0.02); }
   // Somewhere out in the world: louder when near, off to its side, with a bit of echo.
   place(point, player, loud = 1, reach = 90) {
@@ -155,8 +158,8 @@ export class Sound {
       // Hooks: a pop of air and a snap of metal, the cable running out until it bites, the bite, and the cable whipping back into its box.
       case 'fire': this.cutCable(e.side); this.shoot(e.side, r); break;
       case 'attach': { const v = 0.4 + 0.6 * far(e.point, 90); this.cutCable(e.side); if (e.giant) { this.puff({ from: 1500 * r, to: 320, time: 0.13, gain: 2.688 * v, q: 0.9 }); this.tone({ from: 170, to: 80, time: 0.12, gain: 1.176 * v }); this.clip('clonk', { gain: 0.35 * v, rate: 0.6 * r, low: 2500 }); } else { this.clip('clonk', { gain: 1.4 * v, rate: 0.72 * r }); this.clip('clank', { gain: 0.45 * v, rate: 0.8 * r, from: 0.1, time: 0.3 }); this.clip('thump', { gain: 0.6 * v, rate: 0.75 * r }); this.puff({ from: 1900 * r, to: 700, time: 0.12, gain: 1.3 * v, q: 0.6, attack: 0.002 }); this.puff({ from: 900, to: 400, time: 0.22, gain: 0.35 * v, at: 0.05, q: 0.6 }); } break; }
-      case 'release': { this.cutCable(e.side); const into = this.run(e.side); this.clip('snap', { gain: 0.3, rate: 0.7 * r, low: 3500 }); this.clip('line', { gain: 0.32, rate: 0.55 * r, time: 0.36, attack: 0.1, low: 4600, into }); this.puff({ from: 700, to: 1300, time: 0.34, gain: 0.35, q: 0.5, attack: 0.2 }); this.clip('clonk', { gain: 0.3, rate: 0.8 * r, at: 0.22 }); break; }
-      case 'reshape': this.blades(e.form === 'hook' ? 1 : -1, e.form === 'hook' ? 0.05 : player.attacking ? 0 : 0.09); break; // her right arm turns into the hook on its way out, or back into an axe
+      case 'release': this.cutCable(e.side); this.clip('snap', { gain: 0.45, rate: 0.75 * r, from: 0.012, low: 4200 }); this.clip('thump', { gain: 0.35, rate: 1.3 * r, from: 0.006, low: 1200 }); this.puff({ from: 900, to: 380, time: 0.16, gain: 0.5, q: 0.5, attack: 0.004 }); break; // letting go: one short snap and a breath of air. The rope makes no sound of its own coming back, it rattled
+      case 'reshape': this.blades(e.form === 'hook' ? 1 : -1, e.form === 'hook' ? 0 : player.attacking ? 0.04 : 0.1); break; // her right arm turns into the hook on its way out, or back into an axe
       case 'burst': this.blast(r); break; // a shove of air, with a soft low breath of the rune under it. Nothing in it rings
       case 'ready': this.puff({ from: 3200, to: 4600, time: 0.2, gain: 0.48, q: 3, attack: 0.09 }); this.clink({ pitch: 2300 * r, time: 0.2, gain: 0.105, at: 0.1 }); break;
       case 'charged': this.charge(); break;
