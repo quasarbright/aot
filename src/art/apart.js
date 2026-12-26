@@ -30,3 +30,9 @@ export function part(j, axes, up, free, share = 0.5) {
   }
   return move[0].lengthSq() + move[1].lengthSq() > 1e-7 ? move : null;
 }
+// How far a hand has to move for the axe in it to clear her legs, shins and boots included.
+export function offLegs(j, g) {
+  const at = (y, z) => V(0, y, z).applyQuaternion(g.quaternion).add(g.position), axe = [[at(0, 0.1), at(0, -0.98)], [at(-0.2, -0.95), at(-0.23, -0.6)]]; let most = 0.002, move = null;
+  for (const piece of axe) for (const [a, b, thick] of [['hipL', 'kneeL', 0.085], ['hipR', 'kneeR', 0.085], ['kneeL', 'ankleL', 0.068], ['kneeR', 'ankleR', 0.068]]) { const { on, off } = nearest(piece, [j[a], j[b]]), out = on.clone().sub(off), deep = thick - out.length(); if (deep > most) { most = deep; const n = dir(out), way = dir(n.clone().add(V(-1.2, 0, 0))); /* round the outside of the leg, not between them */ move = way.multiplyScalar((deep + 0.004) / Math.max(0.5, way.dot(n))); } }
+  return move;
+}

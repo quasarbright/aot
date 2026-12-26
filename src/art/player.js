@@ -8,7 +8,7 @@ import { pace } from '../wallrun.js';
 import { Skin, Body, mirror, around } from './body.js';
 import { poly } from './look.js';
 import { closedAxe, foldingAxe, forearm, ringAt as ropeRing, POINT, BLADE } from './hook.js';
-import { nearest, part as untangle } from './apart.js';
+import { nearest, offLegs, part as untangle } from './apart.js';
 import { hang, pointing, clear, miss, strain, ARM } from './ropes.js';
 
 // About six heads tall, slim, in a short plum coat with white fur, an iron cap and an orange scarf, with a
@@ -569,7 +569,8 @@ export class PlayerArt {
     const apartNow = winding || cutting || this.settle > 0, before = { at: { ...this.elbows.at }, pull: { ...this.elbows.pull } }, own = { L: shown.handL, R: shown.handR }; this.apart.forEach((v) => v.multiplyScalar(1 - k(12)));
     let j; for (let round = 0; ; round++) {
       for (const [i, s] of [[0, 'L'], [1, 'R']]) { const by = this.apart[i]; shown['hand' + s] = own[s].clone().add(V(by.x / 0.88, by.y, by.z / 0.9)); }
-      this.elbows = { at: { ...before.at }, pull: { ...before.pull }, most: 32 * dt }; j = this.joints = joints(shown, this.elbows); if (!apartNow || round > 18) break;
+      this.elbows = { at: { ...before.at }, pull: { ...before.pull }, most: 32 * dt }; j = this.joints = joints(shown, this.elbows); if (round > 18) break;
+      if (!apartNow) { const step = !this.ropes[0].on && offLegs(j, axeOf(j, 0)); if (!step) break; this.apart[0].add(step).clampLength(0, 0.3); continue; }
       const free = [0, 1].map((i) => !this.ropes[i].on), move = (free[0] || free[1]) && untangle(j, [axeOf(j, 0), axeOf(j, 1)], V(0, 0.6, -0.8), free, this.turn < 0 ? 0.35 : 0.65); if (!move) break; move.forEach((m, i) => this.apart[i].add(m).clampLength(0, 0.3));
     } this.body.pose(j, { pelvis: o.twist * o.hips, chest: o.twist, head: o.look });
     this.blades.forEach((g, i) => {
@@ -587,6 +588,9 @@ export class PlayerArt {
           const deep = (l + 0.03 - hit.dist) * -to.dot(hit.normal) / l; if (deep > most) { most = deep; arm = at; push = hit.normal; }
         }
         if (!arm) break; g.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(dir(arm), dir(arm.clone().addScaledVector(push.clone().applyQuaternion(rot.clone().invert()), most * 1.15))));
+      }
+      for (let n = 0; !i && n < 3; n++) { // leaning off a wall or the snow mustn't put it through a leg: the hand stays, the axe turns
+        const step = offLegs(j, g); if (!step) break; const way = V(0, 0, -1).applyQuaternion(g.quaternion); g.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(way, dir(way.clone().addScaledVector(step, 2.4))));
       }
       const out = V(0, 0, -1).applyQuaternion(g.quaternion); this.tips[i].copy(g.position).addScaledVector(out, 0.98).applyQuaternion(rot).add(pos); this.hands[i].copy(g.position).addScaledVector(out, 0.35).applyQuaternion(rot).add(pos);
     });
