@@ -16,6 +16,8 @@ export class ChaseCamera {
   reset(pos, yaw = 0, pitch = -0.2) { this.yaw = this.aimYaw = yaw; this.pitch = this.aimPitch = pitch; this.trail = pos.clone(); this.past = []; this.now = { lag: V(), slide: 0, dist: CAMERA.near, fov: CAMERA.fov, roll: 0, low: 0, aside: V(), lift: 0, held: 1, over: V() }; this.hid = 0; this.was = this.now; this.dist = CAMERA.near; this.fov = CAMERA.fov; this.shake = 0; this.kick = 0; this.spring = { v: V(), at: V(), wide: 0, open: 0 }; this.eye = this.lastLook = null; this.position = pos.clone(); this.target = pos.clone(); }
   // The mouse turns the aim one physics step at a time. The picture adds whatever moved since, so it never waits.
   turn(dx, dy) { [this.aimYaw, this.aimPitch] = this.turned(dx, dy); this.peek(0, 0); return this.look; }
+  // In a staged scene it comes round to where the scene looks, about as fast as a hand on the mouse.
+  comeTo(look) { const yaw = Math.atan2(-look.x, -look.z) - this.aimYaw; this.aimYaw += Math.atan2(Math.sin(yaw), Math.cos(yaw)) * 0.2; this.aimPitch += (Math.asin(clamp(look.y, -1, 1)) - this.aimPitch) * 0.2; this.peek(0, 0); }
   peek(dx, dy) { [this.yaw, this.pitch] = this.turned(dx, dy); }
   turned(dx, dy) { const m = THREE.MathUtils.degToRad(CAMERA.pitchMax); return [this.aimYaw - dx, clamp(this.aimPitch - dy, -m, m)]; }
   get look() { return this.pointing(this.yaw, this.pitch); }
@@ -23,8 +25,8 @@ export class ChaseCamera {
   punch(k) { this.kick = Math.max(this.kick, k); } // a touch of zoom on a hit
   // A burst throws you out ahead of the camera. It springs back within a third of a second, only in the picture, so your aim never moves.
   burst(d) { if (this.calm) return; this.spring.v.copy(d).multiplyScalar(-1); this.spring.wide = 1; }
-  // Off a wall it's a burst too: left behind and wide, never zooming in, which would swallow the speed.
-  leap(d) { this.burst(d); this.jolt(1); }
+  // A punchy jump is a burst too, as hard as it says: left behind and wide, never zooming in, which would swallow the speed.
+  leap(d, k = 1) { if (this.calm) return; this.burst(d); this.spring.v.multiplyScalar(k); this.spring.wide = k; this.jolt(k); }
   slam(k) { if (this.calm) return; this.spring.v.set(0, -k, 0); this.jolt(1.1 * k); } // a heavy landing drops the picture with you, and it comes back up
   jolt(k) { if (this.calm) return; this.shake = Math.max(this.shake, k); }
   base(pos, look) { const right = rightOf(dir(flat(look))), up = right.clone().cross(look); return { right, base: pos.clone().addScaledVector(up, CAMERA.offsetY).addScaledVector(right, CAMERA.offsetX) }; }

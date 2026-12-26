@@ -15,6 +15,7 @@ import { Clock, LONGEST } from './clock.js';
 import { Pace, levels } from './pace.js';
 import { Recorder } from './record.js';
 import { SCENES } from './scenes.js';
+import { NEW } from './art/look.js';
 import { ABOUT } from './moves.js';
 import { MenuScene } from './menu-scene.js';
 import { VictoryScene } from './victory-scene.js';
@@ -34,11 +35,12 @@ if (scene) {
   document.querySelector('.for-menu .goal').firstChild.replaceWith(name); document.querySelectorAll('.for-menu .goal br').forEach((e, i) => { e.nextSibling.remove(); if (i) e.remove(); else e.after('A scene from the gym, with you at the controls.'); });
   $('tutorial').hidden = true; $('menu1').textContent = $('menu2').textContent = $('menu3').textContent = 'Gym'; for (const b of [$('menu1'), $('menu2'), $('menu3'), document.querySelector('.for-menu [data-page]')]) b.dataset.page = back;
 }
+if (NEW !== null) for (const b of document.querySelectorAll('[data-page^="gym.html"]')) b.dataset.page = b.dataset.page.replace('gym.html', `gym.html?look${NEW && '=' + NEW}`); // the gym in the new look too
 keysScreen(); startMenus();
 
 let stale = new Set(); // keys held since before this menu opened, which must not press its buttons
 const steps = new Clock();
-const pace = new Pace(levels(Math.min(devicePixelRatio || 1, 2), matchMedia('(pointer: coarse)').matches)), fps = params.has('fps') ? document.createElement('output') : null; // ?fps shows how fast it's running
+const pace = new Pace(levels(Math.min(devicePixelRatio || 1, 2), matchMedia('(pointer: coarse)').matches, NEW !== null)), fps = params.has('fps') ? document.createElement('output') : null; // ?fps shows how fast it's running
 let screen = 'loading', last = 0, drawn = 0;
 const settings = {};
 let city, game, view, chase, input, touch, sound, hud, tape, front, end, victory, lesson = null; // `lesson` is the tutorial while it's running, front and end are the pictures behind the main menu and the death screen
@@ -102,7 +104,7 @@ function feelPanel() {
   }
   addEventListener('keydown', (e) => { const f = FEELS[{ Digit1: 0, Digit2: 1, Digit3: 2 }[e.code]]; if (f && screen === 'play') { set(f); hud.tip(f.name); } }); set({});
 }
-function resize() { view.resize(innerWidth, innerHeight, pace.now.ratio); if (screen === 'pause' || screen === 'taught') view.render(); }
+function resize() { view.resize(innerWidth, innerHeight, pace.now.ratio); if (view.look) view.look.bloom = pace.now.bloom !== false; if (screen === 'pause' || screen === 'taught') view.render(); }
 
 function toMenu() {
   if (document.pointerLockElement) document.exitPointerLock(); teach(null); end.leave(); victory.leave(); wrap(); game.reset(); view.reset(); hud.reset(); sound.hush(); show('menu');
@@ -115,7 +117,7 @@ function capture(then, orStay = false) {
 }
 function teach(l) { lesson = l; hud.teach(l); document.body.classList.toggle('teaching', !!l); }
 function taught() { input.clear(); sound.hush(); title($('taughtTitle'), lesson.skipped ? 'Time to|Play' : 'You’re|Ready'); if (!lesson.skipped) { store.set('taught', 1); hud.learned(); } teach(null); settle(); show('taught'); if (document.pointerLockElement) document.exitPointerLock(); }
-function begin(tutorial = false) { capture(() => { bestBefore = store.get('best3', 0); touch.start(); end.leave(); victory.leave(); wrap(); front.leave(view.camera); game = new Game(city); view.reset(); hud.reset(); teach(tutorial ? new Tutorial(game, { touch: touch.on, held: !settings.autohook }) : null); chase.reset(game.player.pos, tutorial ? 0.35 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
+function begin(tutorial = false) { capture(() => { bestBefore = store.get('best3', 0); touch.start(); end.leave(); victory.leave(); wrap(); front.leave(view.camera); game = new Game(city); view.reset(); if (view.look) view.look.start(); pace.fresh(); hud.reset(); teach(tutorial ? new Tutorial(game, { touch: touch.on, held: !settings.autohook }) : null); chase.reset(game.player.pos, tutorial ? 0.35 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
 const LINGER = 3; // seconds you stay on the scene after you die, before the runestone
 let pausedAt = 0, bestBefore = 0, overAt = 0;
 // You may still be clicking when a run ends: clicks and keys only count a moment after its screen is up.
@@ -155,7 +157,7 @@ function happened(e) {
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !calm()) { steps.hold(LAND.hold); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
   if (e.type === 'wallslam' && !calm()) { steps.hold(LAND.hold); chase.slam(0.8 + Math.min(0.5, e.speed / 80)); }
   if (e.type === 'vaultoff' && !calm()) { chase.punch(5); chase.jolt(0.6); } // the shove off her hand
-  if (e.type === 'walljump' && !calm()) { if (e.kind === 'side') chase.leap(e.dir); else chase.punch(e.kind === 'hop' ? 3 : 5); }
+  if (e.punch && !calm()) chase.leap(e.dir, e.punch);
   if (e.type === 'treehit') chase.jolt((e.big ? 0.7 : 0.4) * (e.by ? Math.max(0, 1 - e.point.distanceTo(p.pos) / 60) : 1)); else if (e.type === 'treelands' || e.type === 'treebreaks') chase.jolt(1.5 * Math.max(0, 1 - e.point.distanceTo(p.pos) / 60));
   if (e.type === 'drop') { const d = e.giant.pos.distanceTo(p.pos); if (d < 70) chase.jolt((1 - d / 70) * 1.5 * e.k); }
   if (e.type === 'step') { const d = e.giant.pos.distanceTo(p.pos); if (p.grounded && d < 70 && !quietFall(e)) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed' || e.type === 'stun') chase.jolt(1.4); else if (e.type === 'tug') chase.jolt(0.35);
@@ -167,7 +169,7 @@ function frame(raw, now = Infinity) {
   if (screen === 'play') {
     steps.advance(dt, now, (at) => {
       let i = quiet;
-      if (finale) i = { ...quiet, look: chase.look, eye: chase.eye || p.pos.clone(), ...(scene && scene.act ? scene.act(game, quiet) : {}), slash: false }; else if (screen === 'play') { const [x, y] = input.turn(at), look = chase.turn(x * k, y * k); i = input.read(look, chase.eye || p.pos.clone(), at); if (touch.on) touch.step(p, i, at, TICK); if (scene && scene.act) Object.assign(i, scene.act(game, i)); if (tape) i = tape.keep(i); }
+      if (finale) i = { ...quiet, look: chase.look, eye: chase.eye || p.pos.clone(), ...(scene && scene.act ? scene.act(game, quiet) : {}), slash: false }; else if (screen === 'play') { const [x, y] = input.turn(at), look = chase.turn(x * k, y * k); i = input.read(look, chase.eye || p.pos.clone(), at); if (touch.on) touch.step(p, i, at, TICK); if (scene && scene.act) { Object.assign(i, scene.act(game, i)); if (i.follow) chase.comeTo(i.look); } if (tape) i = tape.keep(i); }
       game.tick(i); if (lesson && screen === 'play') lesson.tick(game, i, game.events); chase.tick(p, i.look); for (const e of game.events.splice(0)) happened(e);
     });
     if (screen === 'play' && !finale) { const [x, y] = input.ahead(); chase.peek(x * k, y * k); }
@@ -181,6 +183,6 @@ function loop(now) {
   requestAnimationFrame(loop); const raw = (now - last) / 1000 || 0; last = now; if (document.hidden) return;
   if (screen === 'play' && raw < 0.5 && !dev && pace.frame(raw)) resize(); // before drawing, because a new size wipes the picture
   if (!['pause', 'fail', 'taught'].includes(screen)) { frame(raw, now / 1000); const shadows = view.renderer.shadowMap; shadows.autoUpdate = pace.now.shadows === 1; if (drawn++ % pace.now.shadows === 0) shadows.needsUpdate = true; view.render(); }
-  if (fps) fps.textContent = `${Math.round(1 / Math.max(pace.mean, 1e-3))} frames a second, sharpness ${pace.now.ratio.toFixed(1)}`;
+  if (fps) fps.textContent = `${Math.round(1 / Math.max(pace.mean, 1e-3))} frames a second, sharpness ${pace.now.ratio.toFixed(1)}${view.look ? `, ${view.look.hour}, glow ${view.look.bloom ? 'on' : 'off'}` : ''}`;
 }
 requestAnimationFrame(() => setTimeout(boot, 30));

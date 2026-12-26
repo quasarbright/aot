@@ -114,7 +114,7 @@ export class Game {
     const neckSpot = by('neckSpot'); if (neckSpot <= REACH.neckSpot * p.reach && !t.covers(p.pos)) out.push({ part: 'neckSpot', d: neckSpot });
     const eyes = by('eyes'); if (t.blind <= 0 && eyes <= REACH.eyes * p.reach && p.vel.dot(t.forward) <= 0.4 * p.speed + 0.5 && Math.min(now, was) < t.local.eyes.z + 0.35) out.push({ part: 'eyes', d: eyes });
     // The back of the leg, from the knee down to the heel.
-    if (t.injured.knee <= 0 && !t.down) for (const s of ['L', 'R']) { const d = Math.min(by('knee' + s), by('calf' + s), by('heel' + s)); if (d <= (p.grounded ? REACH.step : REACH.calf) * p.reach && Math.max(now, was) > t.local['calf' + s].z - 1.2) out.push({ part: 'calf' + s, d }); }
+    if (t.injured.knee <= 0 && !t.down) for (const s of ['L', 'R']) if (!t.footless[s]) { const d = Math.min(by('knee' + s), by('calf' + s), by('heel' + s)); if (d <= (p.grounded ? REACH.step : REACH.calf) * p.reach && Math.max(now, was) > t.local['calf' + s].z - 1.2) out.push({ part: 'calf' + s, d }); }
     return out.sort(this.closer(t));
   }
   // Several parts at once: the one you're going for, the same one the ring shows, then the neck from behind, then the closest.
@@ -190,7 +190,7 @@ export class Game {
     if (p.slashTarget?.giant !== t || p.slashTarget?.part !== part) p.aimSlice(t.point(part)); // the axes go through whatever broke
     if (part === 'neckSpot') return this.killGiant(t, speed, off);
     if (part === 'eyes') t.hurtEyes(); else t.hurtKnee(part.slice(-1));
-    p.earnRunes(); this.renew(5); this.emit(part === 'eyes' ? 'eyes' : 'knee', { points: this.payCut(t, part === 'eyes' ? 'eyes' : 'knee'), giant: t, point: t.point(part).clone(), dir: dir(p.vel) });
+    p.earnRunes(); this.emit(part === 'eyes' ? 'eyes' : 'knee', { ...(part === 'eyes' ? {} : { side: part.slice(-1) }), points: this.payCut(t, part === 'eyes' ? 'eyes' : 'knee'), giant: t, point: t.point(part).clone(), dir: dir(p.vel) });
   }
   // Each part pays once per giant, both legs counting as one.
   payCut(t, part) { t.paid ||= new Set(); if (t.paid.has(part)) return 0; t.paid.add(part); this.score += SCORE.cut; return SCORE.cut; }
@@ -200,11 +200,10 @@ export class Game {
     const frenzy = t.blind > 0, { rank, great, bonuses, points: worth } = gradeKill({ speed, off, knee: t.down, free: this.hookless(t), frenzy });
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const points = Math.max(10, Math.round(worth * clamp(1 + 0.1 * Math.sqrt(this.streak ** 3), 1, 1.5) / 10) * 10);
-    this.score += points; this.renew(15); this.player.earnRunes(3);
+    this.score += points; this.streakLeft = SCORE.streak; this.player.earnRunes(3);
     t.kill(); t.rank = rank; { const p = this.player, v = p.speed; if (v > 1) p.vel.setLength(Math.max(v, Math.min(v + SCORE.shove.speed, SCORE.shove.top))); } // on to the next one
     this.emit('kill', { giant: t, points, rank, great, bonuses, frenzy, streak: this.streak, point: t.point('neckSpot', this.player.pos), dir: dir(this.player.vel), speed });
   }
-  renew(s) { if (this.streak) this.streakLeft = Math.min(30, this.streakLeft + s); }
 
   // --- being hit -------------------------------------------------------------------------------------
   checkGiantHits() {
@@ -222,7 +221,7 @@ export class Game {
       if (h) {
         if (p.freeHands && (p.primed && p.waited > 0 && p.time - p.releasedAt >= SLASH.evadeGap || p.waited > 0 && p.slash === 0 && p.slashGap >= SLASH.evadeGap)) return; // you pressed in time: the hand closes a moment later, once the axes come round
         if (p.slashFrames > 0 && p.slashFrames <= SLASH.evadeFrames && p.slashGap >= SLASH.evadeGap) {
-          t.hurtHand(h); t.contact = 1; if (this.swing) this.swing.hit = true; p.aimSlice(t.hand(h)); p.startEvade(); p.earnRunes(); this.renew(5); this.emit('evade', { points: this.payCut(t, 'hand' + h), giant: t, point: t.hand(h), dir: dir(p.slashVel) });
+          t.hurtHand(h); t.contact = 1; if (this.swing) this.swing.hit = true; p.aimSlice(t.hand(h)); p.startEvade(); p.earnRunes(); this.emit('evade', { points: this.payCut(t, 'hand' + h), giant: t, point: t.hand(h), dir: dir(p.slashVel) });
         } else if (t.swipe) { if (!p.canStun) continue; t.contact = 0.5; this.knock('arm', t, flat(p.pos.clone().sub(t.pos))); } // a wild arm throws you, it can't hold you
         else { p.grab({ giant: t, side: h }); this.grabTime = 0; this.struggle = 0; t.hold(p, h); }
         return;
