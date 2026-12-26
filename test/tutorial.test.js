@@ -42,7 +42,8 @@ test('A giant lesson never starts with the giant out of sight or across town, wh
 });
 test('Hanging in the wall jump lesson, or bursting instead of jumping, says why it did not count', () => {
   const { g, t } = lesson('walljump'), p = g.player; p.grounded = false; t.step.tick(t, g, input(p), [{ type: 'burst', key: 'up' }]); assert.match(t.note, /burst/); assert.equal(t.ending, null);
-  p.hooks[0].state = 'attached'; p.vel.set(0, 0, 0); for (let i = 0; i < 60; i++) t.step.tick(t, g, input(p), []); assert.match(t.note, /hanging/);
+  p.hooks[0].state = 'attached'; p.hooks[0].target = V(0, 9, 0); p.vel.set(0, 0, 0); for (let i = 0; i < 60; i++) t.step.tick(t, g, input(p), []); assert.match(t.note, /hanging/);
+  p.hooks[0].target = V(0, 0, 0); t.step.tick(t, g, input(p), []); assert.match(t.note, /hooked the ground/);
 });
 test('A giant you lost turns up on a street near you, facing you when it hunts and away when it does not', () => {
   for (const id of ['dodge', 'hand', 'legs', 'neck']) for (const at of [V(90, 1.03, -60), V(-80, 1.03, 150), V(0, 1.03, 190)]) {
@@ -91,12 +92,25 @@ test('Hanging still gets you caught, then let go with both its hands good for an
   assert.equal(t.step.id, 'dodge'); assert.equal(t.ending, null); assert.equal(t.giant.injured.L + t.giant.injured.R, 0);
 });
 test('Hang too high and it still reaches for you', () => { const { t } = reach(10, 'dodge', 24); assert.ok(t.ending !== null); });
-test('Caught on purpose, tapping the slash key cuts you free and passes', () => { const { g, t, go } = reach(-9, 'hand'); assert.ok(g.player.grabbed); let n = 0; while (t.ending === null && n++ < 200) go(1, (i) => ({ slashTap: n % 8 === 0 })); assert.ok(n < 100, String(n)); assert.ok(!g.player.grabbed); });
+test('Caught on purpose, tapping the slash key cuts you free and passes', () => { const { g, t, go } = reach(-9, 'hand'); assert.ok(g.player.grabbed); let n = 0; while (t.ending === null && n++ < 200) go(1, (i) => ({ slashTap: n % 8 === 0 })); assert.ok(n < 100, String(n)); go(10); assert.ok(!g.player.grabbed); });
 test('Breaking free during the dodge lesson means you are not caught again just to practice it', () => {
-  const { g, t, go } = reach(-9); for (let n = 0; g.player.grabbed && n < 200; n++) go(1, () => ({ slashTap: n % 8 === 0 })); assert.ok(t.broke); assert.equal(t.step.id, 'dodge'); t.done(0); go(2); assert.equal(t.step.id, 'legs');
+  const { g, t, go } = reach(-9); for (let n = 0; g.player.grabbed && n < 200; n++) go(1, () => ({ slashTap: n % 8 === 0 })); assert.ok(t.broke); assert.equal(t.step.id, 'dodge'); t.done(0); go(2); assert.equal(t.step.id, 'cuthand'); t.done(0); go(2); assert.equal(t.step.id, 'legs');
 });
 test('A slash from far away says to get close', () => { const { g, t, go } = lesson('eyes'); t.tick(g, input(g.player), [{ type: 'slash' }]); go(40); assert.match(t.note, /Too far/); });
 test('Drifting onto a wall before you can read the lesson does not pass it', () => { const { g, t } = lesson('wallrun'); g.player.wallRun = {}; for (let i = 0; i < 40; i++) t.step.tick(t, g, input(g.player), []); assert.equal(t.ending, null); });
 test('Waiting in its hand drops you to try again', () => { const { g, t, go } = reach(-9, 'hand'); go(230); assert.ok(!g.over && t.ending === null); });
-test('After the hands, the giant turns its back on you and stays put', () => { const { g, t, go } = lesson('dodge'); g.player.reset(V(0, 1.03, 90)); go(200); t.skip(); go(2); t.skip(); go(2); assert.equal(t.step.id, 'legs'); const from = g.player.pos.clone(); go(200); assert.ok(Math.abs(t.giant.facing(from)) > 2.4, String(t.giant.facing(from))); const at = t.giant.pos.clone(); go(100); assert.ok(at.distanceTo(t.giant.pos) < 0.1); });
+test('After the hands, the giant turns its back on you and stays put', () => { const { g, t, go } = lesson('dodge'); g.player.reset(V(0, 1.03, 90)); go(200); while (t.step.id !== 'legs') { t.skip(); go(2); }; const from = g.player.pos.clone(); go(200); assert.ok(Math.abs(t.giant.facing(from)) > 2.4, String(t.giant.facing(from))); const at = t.giant.pos.clone(); go(100); assert.ok(at.distanceTo(t.giant.pos) < 0.1); });
 test('A kill finishes the last lesson, once its effects have had time to play', () => { const { g, t, go } = lesson('neck'); t.tick(g, input(g.player), [{ type: 'kill' }]); go(60); assert.ok(!t.finished); go(80); assert.ok(t.finished); });
+test('A slash let go just before the hand closes passes the hand lesson, and too early says so', () => {
+  const swing = (near) => { const { g, t, go } = lesson('cuthand'); t.giant.yaw = Math.PI; let let_go = false;
+    for (let i = 0; i < 400 && t.ending === null && !g.player.grabbed && !t.note?.startsWith('Too early'); i++) { g.player.pos.set(0, 9, 75.5); g.player.vel.set(0, 0, 0); const h = t.giant.activeHand; if (i > 20 && (near ? h && t.giant.hand(h).distanceTo(g.player.pos) < 4.2 : true)) let_go = true; go(1, () => ({ slash: !let_go })); } return t; };
+  assert.ok(swing(true).ending !== null); const early = swing(false); assert.equal(early.ending, null); assert.match(early.note, /Too early/);
+});
+test('In an alley too tight to swing, the swinging lesson sends you to a roof, and on the main street it does not', () => {
+  const { g, t } = lesson('stop'); g.player.grounded = true; t.step.tick(t, g, input(g.player, { stop: false }), []); assert.equal(t.note, null);
+  let at = null; for (let x = -80; x <= 80 && !at; x += 2) for (let z = -100; z < 180; z += 2) { const p = V(x, 3, z), wall = (a) => g.city.world.raycast(p, V(a, 0, 0), 20, 1)?.dist ?? 20; if (wall(1) + wall(-1) < 6 && wall(1) > 1 && wall(-1) > 1) { at = p; break; } }
+  assert.ok(at); g.player.pos.set(at.x, 1.03, at.z); t.looked = -9; t.step.tick(t, g, input(g.player, { stop: false }), []); assert.match(t.note, /tight/);
+});
+test('Why a swing missed shows in the lesson, never over it', () => { const { g, t } = lesson('neck'), e = [{ type: 'miss', why: 'Too far away' }]; t.tick(g, input(g.player), e); assert.equal(e.length, 0); assert.match(t.note, /Too far away/); });
+test('The lessons say that giants bite, and where', () => { for (const touch of [false, true]) assert.ok(new Tutorial(new Game(city, { seed: 7, giants: false }), { touch }).steps.some((s) => /mouth.*bitten/.test(s.line.join(' ')))); });
+test('Standing where the giant can’t get to you says to go to it', () => { const { g, t, go } = lesson('cuthand'); t.giant.pos.copy(g.player.pos).add(V(0, 0, -30)); t.quiet = 9; t.step.tick(t, g, input(g.player), []); assert.match(t.note, /can’t get to you/); });

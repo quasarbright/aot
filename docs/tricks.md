@@ -6,7 +6,6 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Slingshot.** Let go of a hook at the bottom of a swing. You keep all the speed.
 - **Burst out of a reach.** A giant's hand commits 0.55 seconds in. Burst when it draws back and it grabs air.
 - **Turn on the spot.** A burst wipes out speed against it and keeps the rest, so a backward burst stops a dive past a giant and sends you straight back at its neck.
-- **Spin through the other hand.** Breaking out of a fist, the spin cuts any hand that reaches for you.
 - **Cut the hand.** A slash released in the 6 frames before a hand closes cuts it, and you fly on.
 - **Swing one-handed.** With one hook out you can still cut eyes, legs and hands on the way past, without losing the rope.
 - **Let go and cut at once.** Drop the hook as you release the slash. There's a 0.15 second grace, so the order doesn't matter.
@@ -26,3 +25,4 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Burst up a wall.** Fly at a wall while you're rising, or burst up next to one, and you run up it with all of that upward speed. No key needed.
 - **Hook into a wall and keep W held.** Reeling into a wall turns your speed along it or up it. Run past your hook and it lets go when the wall ends, so the next one fires ahead of you. With no key held you come to rest at the hook instead.
 - **Slide out.** Landing fast puts you on your knees, still quick. Jump or hook out of the slide to keep the speed.
+- **Fell a tree.** Two slashes at a bare trunk, or one fully charged, bring a pine down the way you cut. It's solid once it lies still, and it goes to pieces on a giant without hurting it.

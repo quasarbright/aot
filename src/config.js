@@ -40,27 +40,28 @@ export const RUNWALL = {
   lift: 0.45, hop: 7, climb: 18, climbGravity: 1.25, vault: 5, // up: your speed turned into height, then it runs out
   topJump: 30, // a wall jump only adds speed up to here, so bouncing between two walls never beats the hooks
   touch: 0.4, towLift: 0.62, towClimb: 28, tow: 16, towTop: 34, // reeling into a wall: how close counts as touching it, how much speed turns upward, and how much the cable adds
-  grace: 0.2, push: 2, off: 9, up: 7.5, hopUp: 8.5, hopOut: 2, flipOut: 14, flipUp: 8.5, flipTime: 0.7,
+  grace: 0.2, push: 2, off: 9, up: 7.5, hopUp: 8.5, hopOut: 2, hopMore: 3, flipOut: 14, flipNear: 7.5, flipUp: 8.5, flipTime: 0.7,
   pace: { side: [4.8, 2.6, 3.8], up: [3.6, 2, 3.4] }, // steps: meters each, and the fewest and most a second
 };
 export const KNEE = { start: 19, end: 11.5, steer: 85, brake: 3, coast: 0.8 }; // landing this fast slides you on your knees down to a run. Keys turn it up to `steer` degrees a second, holding back brakes, holding on along it goes a little further
 
 export const HOOK = { speed: 250 };
-// Reeled all the way in you come to rest: hips this far `out` from the wall and this far `down` from the hook and to the `side` of it, so it's never by her head, or this far `under` a beam.
+// Reeled all the way in you come to rest: feet on the wall, hips this far `out` from it and this far `down` from the hook and to the `side` of it, so it's never by her head. Where there's no wall for either foot she hangs under the hook by a straight arm instead (`free`), or this far `under` a beam.
 // `pull` is how firmly (1/s). It takes hold at the distance it needs to stop you, never further than `reach`, and with a key held or on a giant only when you're `slow` and `near`.
-export const REST = { out: 0.78, down: 0.68, side: 0.58, under: 1.05, pull: 14, reach: 4.5, near: 1.4, slow: 6, turn: 14 };
+export const REST = { out: 0.78, down: 0.68, side: 0.58, free: { out: 0.42, down: 1.12, side: 0.31 }, under: 1.33, pull: 14, reach: 4.5, near: 1.4, slow: 6, turn: 14 };
 // Hooks snap a little: to the neck, or else to any part of a giant, when you aim this many degrees off it, and no more than this many meters. With a building in reach under the crosshair, the `wall` pair is used for the body. `keep` holds on a bit longer so it doesn't flicker.
 export const SNAP = { neck: 4, neckMost: 2.2, body: 3, bodyMost: 1.5, wall: 1.5, wallMost: 0.5, keep: 1.35 };
 
 // A burst is one kick: `out` is the speed it leaves you with that way, on top of any you had. `surge` is more on top, gone again within `time` seconds.
 // The pose is held for `hold` seconds and over after `show`. LIMIT.burstCooldown is the gap before another one can cancel it.
 export const BURST = { tank: 100, cost: 100 / 3, refill: 75, refillDelay: 1.5, quickTap: 0.2, doubleTap: 0.28, out: { level: 18, up: 18, down: 20 }, surge: 16, time: 0.2, hold: 0.45, show: 0.65 };
-// Breaking out of a hand: thrown out and up (m/s), spinning this many whole turns in `time`. No slash for the first `busy` seconds, so the last taps don't break the spin.
-export const SPIN = { out: 13, up: 10, time: 0.6, turns: 2, busy: 0.45 };
+// Breaking out of a hand: up onto its open palm in `rise` seconds, the axe through the wrist at `hit`, and away (out and up, m/s) at `leave`.
+// She stands `back` from the wrist and `over` it to swing. The swing is over `after` seconds past `hit`.
+export const CHOP = { rise: 0.22, hit: 0.36, leave: 0.44, after: 0.4, back: 0.8, over: 1.25, out: 13, up: 10 };
 
 export const JUMP = { idleDelay: 0.327, runDelay: 0.308, idleTime: 0.42, runTime: 0.82 };
 
-export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2 };
+export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2, hold: 0.05 }; // `hold`: how long the picture stops as a hard one hits (s)
 
 // The hook comes out of her left wrist, and the left axe hangs on her back until it's let go. The right one cuts eyes, legs and hands meanwhile. A neck takes both.
 export const HANDS = {
@@ -79,8 +80,11 @@ export const SLASH = {
   range: 30,
   tilt: [6, 62], tiltSpeed: [4, 13], follow: 0.2, // flying steeper than this (degrees) starts to tilt the slice, until it's straight up or down. Below these speeds (m/s) the target's height decides instead. `follow` is how fast it keeps up, share per step
 };
-// Hit by a foot or a wild arm: thrown (out, up, in m/s) or flattened, then down for a while (s). `safe` is how long after it nothing can knock you down again.
-export const STUN = { out: 14, up: 6, kick: 0.7, stomp: 2.6, safe: 1.5, longest: 3 };
+// Chopping a pine: blows to fell it (a charged one does it alone), and how far from its bark a swing reaches. `low` is the lowest cut, just over the
+// drift round its foot, and `under` how far below you your arms get. It falls by `pull` / its height, from a first `push`. One lying across a street sinks after `lies` seconds.
+export const TREE = { hits: 2, reach: 2.1, low: 1.3, under: 1.3, push: 0.09, pull: 95, lies: 9, sinks: 2.5 };
+// Hit by a foot or a wild arm: thrown (out, up, in m/s) or flattened, then down for a while (s), a kick for as long as a stomp. `safe` is how long after it nothing can knock you down again.
+export const STUN = { out: 14, up: 6, kick: 2.6, stomp: 2.6, arm: 0.7, safe: 1.5, longest: 3 };
 
 // What a neck kill is worth: (base + speed + accuracy + no hook) × leg × streak. The first three alone set the rank.
 export const SCORE = {
@@ -113,7 +117,7 @@ export const GIANT = {
   biteWindup: 0.5, biteCooldown: 1.5, bitePath: 2, biteSees: 24, biteFeels: 16, throat: 2.5, biteLunge: 4.5, biteLow: 3.2, // head back and mouth open, then it snaps
   swipeBack: 0.32, swipeEnd: 0.72, swipeGap: 0.1, bothArms: 0.45, // a blind swing draws back this long, then hits until here
   clutch: 0.8, flail: 5, // after an eye cut: holding its face, then going wild
-  kickWindup: 0.6, kickEnd: 0.84, grabInstead: 0.35, // the foot drawn back, the kick, and how often it reaches down for you instead of kicking or stomping
+  kickWindup: 0.95, kickEnd: 1.19, grabInstead: 0.35, // the foot drawn back, the kick, and how often it reaches down for you instead of kicking or stomping
   close: 3, closeFor: 3.5, closeFree: 5, back: 2, backGrab: [0.6, 0.75], // hang this near its body this long and it reaches back for you, over `back` seconds, catching you in this part of them
 };
 

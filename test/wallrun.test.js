@@ -3,6 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, fresh, run, has, city, input as inputFor } from './help.js';
 import { plainWall } from '../src/wallrun.js';
+import { THREE } from '../src/math.js';
+import { PlayerArt } from '../src/art/player.js';
+import { SCENES } from '../src/scenes.js';
+import { Stage } from '../src/stage.js';
 import { World, prism } from '../src/world.js';
 import { RUNWALL as R, SPEED } from '../src/config.js';
 
@@ -33,8 +37,10 @@ test('Space on a side run throws you off the wall with your speed', () => {
 test('A wall jump adds speed only up to 30, and above that you keep what you had', () => {
   for (const v of [15, 25, 29, 40]) { const g = beside(v, 4), p = g.player; let was = 0; run(g, 21, (i) => { if (i === 20) was = p.speedXZ; return space(20, alongKeys)(i); }); const now = flat(p.vel); assert.ok(p.vel.dot(w.out) > R.off * 0.8); assert.ok(now >= was - 0.3 && now <= Math.max(R.topJump, was) + 0.1, `${was} became ${now}`); }
 });
-test('Space on the way up hops higher, or backflips away when you pull back', () => {
-  const hop = beside(0, 18, { off: 3 }); assert.equal(run(hop, 27, space(25, upKeys)).find((e) => e.type === 'walljump').kind, 'hop'); assert.ok(hop.player.vel.y > 7 && hop.player.vel.dot(w.out) < 4);
+// Mike: "if you're holding forward on an up wall run just do a little jump up no flip".
+test('Space on the way up hops up the wall while you hold W, and backflips when you let go of it or pull back', () => {
+  const hop = beside(0, 18, { off: 3 }); assert.equal(run(hop, 27, space(25, upKeys)).find((e) => e.type === 'walljump').kind, 'hop'); assert.ok(!hop.player.flip && hop.player.vel.y > 7 && hop.player.vel.dot(w.out) < 3);
+  const near = beside(0, 18, { off: 3 }); assert.equal(run(near, 27, (i) => ({ ...space(25, upKeys)(i), y: i < 24 ? 1 : 0 })).find((e) => e.type === 'walljump').kind, 'flip'); assert.ok(near.player.flip && near.player.vel.y > 7 && near.player.vel.dot(w.out) < 8);
   const flip = beside(0, 18, { off: 3 }); const log = run(flip, 27, (i) => ({ ...space(25, upKeys)(i), y: i < 25 ? 1 : -1 })); assert.equal(log.find((e) => e.type === 'walljump').kind, 'flip'); assert.ok(flip.player.flip && flip.player.vel.dot(w.out) > 8);
 });
 test('A jump just after the wall lets you go still counts', () => {
@@ -152,6 +158,20 @@ test('Climbing again on the same wall gives no gas back', () => {
 test('Hanging at a hook, you know which way the wall is and where each foot can stand', () => {
   const hang = (hook, from, world) => { const g = fresh(from), p = g.player; if (world) p.world = world; run(g, 150, () => ({ look: hook.clone().sub(p.pos).lengthSq() > 0.3 ? hook.clone().sub(p.pos).normalize() : V(0, 0, -1), hooks: [true], reel: true })); return p; };
   const wall = new World([prism({ x: 0, z: -5, w: 60, d: 10, y1: 40 })]); let p = hang(V(0, 12, 0), V(0, 8, 9), wall); assert.ok(p.hang && p.hang.n, JSON.stringify([p.pos, p.speed, !!p.hang])); assert.ok(p.hang.n.z > 0.99); assert.ok(p.hang.feet[0] && p.hang.feet[1]); assert.ok(p.hang.feet[0].x < p.hang.feet[1].x, 'left foot on the left'); assert.ok(-p.forward.z > 0.95, 'facing the wall');
-  p = hang(V(-0.5, 12, 0), V(-0.5, 8, 9), new World([prism({ x: -30, z: -5, w: 60, d: 10, y1: 40 })])); assert.ok(p.hang && p.hang.feet[0] && !p.hang.feet[1], 'at a corner one leg hangs');
+  p = hang(V(-0.25, 12, 0), V(-0.25, 8, 9), new World([prism({ x: -30, z: -5, w: 60, d: 10, y1: 40 })])); assert.ok(p.hang && p.hang.feet[0] && !p.hang.feet[1], 'at a corner one leg hangs');
   p = hang(V(0, 12, 0), V(0, 8, 9), new World([prism({ x: 0, z: -0.5, w: 8, d: 1, y0: 11.6, y1: 12.6 })])); assert.ok(p.hang && !p.hang.n && !p.hang.feet[0] && !p.hang.feet[1], 'under a beam both legs hang'); assert.ok(p.hang.hook.distanceTo(V(0, 12, 0)) < 0.5);
+});
+test('Running into the big wall, she pulls up in front of it instead of putting her head in', async () => {
+  const { PlayerArt } = await import('../src/art/player.js'), { THREE, dir } = await import('../src/math.js'), { joint, INWARD, WALL_THICK } = await import('../src/layout.js');
+  for (const u of [3, 30, 60]) for (const turn of [0, 0.8]) {
+    const n = INWARD[1], a = joint(1, WALL_THICK / 2), g = fresh(a.clone().addScaledVector(dir(joint(2, WALL_THICK / 2).sub(a)), u).addScaledVector(n, 2.5).setY(1.03)), art = new PlayerArt(new THREE.Scene()), look = n.clone().negate().applyAxisAngle(V(0, 1, 0), turn);
+    for (let i = 0; i < 70; i++) { g.tick(inputFor(g.player, { y: 1, look: look.clone() })); art.update(g.player, 1, 0.02); art.group.updateMatrixWorld(true); const head = art.group.localToWorld(art.joints.skullAt.clone()); let deep = -9; g.city.world.collideSphere(head, 0.2, (m, d) => { deep = Math.max(deep, d); }); assert.ok(deep < 0.13, `${u} m along, turned ${turn}, step ${i}: ${deep.toFixed(2)}`); }
+  }
+});
+// Mike's most repeated complaint: limbs and axes going through things.
+test('Climbing, flipping off and dropping beside a wall, neither she nor her axes go into it', () => {
+  const V0 = V(), inside = (at) => Math.max(0, ...city.world.convexes.filter((c) => at.x > c.min.x && at.x < c.max.x && at.z > c.min.z && at.z < c.max.z && at.y < c.max.y).map((c) => Math.min(...c.planes.map((f) => f.d - f.n.dot(at)))));
+  for (const id of ['wallup', 'wallflip', 'wallside']) { const s = new Stage(city, SCENES.find((x) => x.id === id)), art = new PlayerArt(new THREE.Scene()); for (let n = 0; n < 118; n++) { s.tick(); art.update(s.game.player, 1, 1 / 50); art.group.updateMatrixWorld(true);
+    for (const b of art.blades) for (const q of [[0, 0, -0.3], [0, 0, -1], [0, -0.235, -0.98], [0, -0.235, -0.585]]) { const d = inside(b.localToWorld(V0.set(...q))); assert.ok(d < 0.1, `${id}, step ${n}: an axe is ${d.toFixed(2)} into the wall`); }
+    for (const k of ['headTop', 'wristL', 'wristR', 'kneeL', 'kneeR', 'ankleL', 'ankleR']) { const d = inside(art.group.localToWorld(V0.copy(art.joints[k]))); assert.ok(d < 0.1, `${id}, step ${n}: ${k} is ${d.toFixed(2)} into the wall`); } } }
 });

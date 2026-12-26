@@ -22,11 +22,12 @@ export class Orbit {
     const { scene } = stage, first = stage.game.giants[0] || info.stage.game.giants[0], small = on === 'hero' || on === 'hook', own = on === scene.on, preset = ANGLES[angle], [turn, tilt, far] = scene.cam;
     this.face = scene.faces && angle === 'Default' && first ? first.yaw : on === 'boss' ? stage.game.boss.yaw : on === 'lineup' ? Math.PI : small || !first ? heading(stage) : stage.game.giants[0] ? first.yaw : 0;
     [this.turn, this.tilt] = preset || (own ? [turn, tilt] : [0.7, 0.1]); this.far = own ? far : small ? 7 : 24; if (aspect < 1) this.far *= on === 'lineup' ? 1.9 : small ? 1.15 : 1.35;
-    this.room = on === 'boss' ? 22 : on === 'lineup' ? ROOM.lineup : on === 'hero' && !info.stage.game.giants.length && !info.states.size || on === 'hook' ? ROOM.hero : ROOM.giant; this.jump = true;
+    this.room = on === 'hero' && scene.spot ? ROOM.lineup : on === 'boss' ? 22 : on === 'lineup' ? ROOM.lineup : on === 'hero' && !info.stage.game.giants.length && !info.states.size || on === 'hook' ? ROOM.hero : ROOM.giant; this.jump = true;
   }
+  // `spot` keeps the camera on one place, for scenes about something the hero does to the town.
   // Where the thing it follows is, `part` of the way from the last step to the next.
   static at(stage, info, on, part = 1) {
-    const p = stage.game.player, t = stage.game.giants[0]; if (on === 'hero') return p.prevPos.clone().lerp(p.pos, part); if (on === 'lineup') return V(0, 8.6, 4); if (on === 'boss') return stage.game.boss.pos.clone().setY(17);
+    const p = stage.game.player, t = stage.game.giants[0]; if (on === 'hero' && stage.scene.spot) return V(...stage.scene.spot); if (on === 'hero') return p.prevPos.clone().lerp(p.pos, part); if (on === 'lineup') return V(0, 8.6, 4); if (on === 'boss') return stage.game.boss.pos.clone().setY(17);
     if (on === 'hook') { const e = info.log.find((x) => x.type === 'attach'); return e ? e.point.clone().setY(Math.max(e.point.y, 0.55)) : p.pos; } if (!t) return V(0, 8, 4);
     if (on === 'giant') { const fall = t.pose.fall || 0; return t.prevPos.clone().lerp(t.pos, part).setY(8.4 - 4 * fall).addScaledVector(t.forward, 6 * fall); }
     const yaw = t.yaw, now = t.point(on); return now || t.pos.clone().setY(8);

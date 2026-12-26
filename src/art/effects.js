@@ -53,8 +53,8 @@ export class Slabs {
   }
   update(dt, eye) {
     for (const o of this.list) {
-      o.life -= dt; o.age += dt; if (o.pop && o.age > o.pop) { o.life = 0; this.scene.remove(o.g); o.then(o.g.position.clone(), o.v); continue; } if (o.melt) { const k = clamp01(1 - (o.age - 0.5) / o.melt); o.g.scale.set(1.25 - 0.25 * k, Math.max(0.02, k), 1.25 - 0.25 * k); } const p = o.g.position, rest = o.r * 0.5;
-      if (!o.down) { o.v.y -= (o.drop || 22) * dt; p.addScaledVector(o.v, dt); o.g.rotateOnWorldAxis(o.axis, o.spin * dt); if (p.y < rest) { p.y = rest; if (o.v.y < -6) this.landed(p, o.r); if (Math.abs(o.v.y) < 5) o.down = true; o.v.set(o.v.x * 0.4, -o.v.y * 0.16, o.v.z * 0.4); o.spin *= 0.35; } }
+      o.life -= dt; o.age += dt; if (o.pop && o.age > o.pop) { o.life = 0; this.scene.remove(o.g); o.then(o.g.position.clone(), o.v); continue; } if (o.melt) { const k = clamp01(1 - (o.age - 0.5) / o.melt); o.g.scale.setScalar(0.25 + 0.75 * k); } const p = o.g.position, rest = o.melt ? o.r * (1.1 * o.g.scale.x - 0.62) : o.r * 0.5; if (o.melt && o.down) p.y = Math.min(p.y, rest); // a melting piece gets smaller and goes down into its own puddle
+      if (!o.down) { o.v.y -= (o.drop || 22) * dt; p.addScaledVector(o.v, dt); o.g.rotateOnWorldAxis(o.axis, o.spin * dt); if (p.y < rest) { p.y = rest; if (o.pool) { o.pool(p); o.pool = null; } if (o.breaks) { o.life = 0; this.scene.remove(o.g); o.then(p.clone(), o.v); continue; } if (o.v.y < -6) this.landed(p, o.r); if (Math.abs(o.v.y) < 5) o.down = true; o.v.set(o.v.x * 0.4, -o.v.y * 0.16, o.v.z * 0.4); o.spin *= 0.35; } }
       if (o.life < 1.3) p.y -= o.r * 1.5 * dt; o.g.visible = p.distanceTo(eye) > o.r + 0.7; if (o.life <= 0) this.scene.remove(o.g);
     }
     this.list = this.list.filter((o) => o.life > 0);
@@ -117,14 +117,19 @@ export class Wounds {
   // lies there frozen. Shattered: it flies out ahead of the shards and bursts.
   behead(head, rank, way, vel) {
     const go = V(way.x, 0, way.z); if (go.length() > 0.01) go.normalize(); const on = V(vel.x, 0, vel.z).multiplyScalar(0.22), turn = { axis: dir(V(go.z, 0.25, -go.x)), drop: 15 };
-    if (rank === 'melted') this.slabs.add(head, go.multiplyScalar(3.4).addScaledVector(on, 0.4).add(V(0, 3.5, 0)), 1.6, 3.4, { ...turn, melt: 2.6 });
+    if (rank === 'melted') this.slabs.add(head, go.multiplyScalar(3.4).addScaledVector(on, 0.4).add(V(0, 3.5, 0)), 1.6, 3.4, { ...turn, melt: 2.6, pool: (at) => this.puddle(at.clone().setY(0), 2.3) });
     else if (rank === 'iced') this.slabs.add(head, go.multiplyScalar(7).add(on).add(V(0, 10, 0)), 4, 6.5, turn);
     else this.slabs.add(head, go.multiplyScalar(11).add(on).add(V(0, 9, 0)), 7, 4, { ...turn, pop: 0.8, then: (at, v) => { this.cut(at, UP, { k: 1.7, chips: 46, chunks: 6, drops: 70, up: 7, speed: 9 }); this.bloom(at, 18, 3); for (let i = 0; i < 16 * this.few; i++) this.puffs.add(at, jit().multiplyScalar(22), { size: 0.3, grow: 1.1, life: 0.7, color: i % 2 ? 0xffffff : 0xd3e8f4, alpha: 0.8, puff: true, drag: 3 }); } });
+  }
+  // A hand cut off at the wrist: it turns over once on the way down and breaks on the ground.
+  handOff(hand, way) {
+    this.slabs.add(hand, V(way.x, 0, way.z).multiplyScalar(6).add(V(0, 6, 0)), 4.5, 6, { axis: dir(V(way.z, 0.15, -way.x)), drop: 20, breaks: true, then: (at) => { this.cut(at, UP, { k: 1.2, chips: 30, chunks: 7, drops: 24, up: 6, speed: 7 }); this.snow(at, 8, 1.6); } });
   }
   flat(geometry, material, at, y, life, size) { const m = new THREE.Mesh(geometry, material); m.receiveShadow = true; m.position.set(at.x, at.y + y, at.z); m.rotation.y = Math.random() * 6; this.scene.add(m); this.flats.push({ m, life, size, age: 0 }); }
   puddle(at, r) { const s = (k) => (a) => { const g = r * k * (1 - (1 - clamp01(a / 2.2)) ** 2) * clamp01((7 - a) / 1.5); return [g, 1, g * 0.8]; }; const turn = this.flats.length; this.flat(BLOT, this.rim, at, 0.05, 7, s(1.13)); this.flat(BLOT, this.pool, at, 0.08, 7, s(1)); this.flats[turn + 1].m.rotation.y = this.flats[turn].m.rotation.y; }
   // A ring of snow knocked outward along the ground: a low, soft wave that thins as it spreads.
   ring(at, r, time = 0.55) { if (this.few < 1) return; const n = Math.round(14 + r * 1.6); for (let i = 0; i < n; i++) { const a = (i + Math.random() * 0.7) / n * 6.28, c = Math.cos(a), s = Math.sin(a), v = r / time * (0.85 + Math.random() * 0.3); this.puffs.add(V(at.x + c * r * 0.12, 0.25, at.z + s * r * 0.12), V(c * v, 0.7 + Math.random() * 1.2, s * v), { size: 0.25, grow: 0.3 + r * 0.045, life: time * (1.1 + Math.random() * 0.4), color: i % 3 ? 0xffffff : 0xd3e2f4, alpha: 0.6, puff: true, drag: 1.6 }); } }
+  spray(at, k) { const n = Math.round(16 * k * this.few); for (let i = 0; i < n; i++) { const a = i / n * 6.28 + Math.random() * 0.3, v = (1.6 + Math.random() * 1.8) * k; this.puffs.add(V(at.x + Math.cos(a) * 0.5, at.y + 0.1, at.z + Math.sin(a) * 0.5), V(Math.cos(a) * v, (2.4 + Math.random() * 2.6) * k, Math.sin(a) * v), { size: 0.12, grow: 0.25, life: 0.45 + Math.random() * 0.35, color: i % 3 ? 0xffffff : 0xd3e2f4, alpha: 0.75, puff: true, drag: 2.2 }); } }
   snow(at, n, r) { this.wisps?.round(V(at.x, Math.min(at.y, 0.6), at.z), Math.round(n * 0.4 * this.few), r * 1.2, 0.2); }
   breath(at, way) { this.puffs.add(at.clone().addScaledVector(jit(), 0.7), way.clone().multiplyScalar(7 + Math.random() * 5).addScaledVector(jit(), 2.5), { size: 0.18, grow: 0.95, life: 0.9, color: 0xf4faff, alpha: 0.6, puff: true, drag: 1.6 }); }
   update(dt, eye) {

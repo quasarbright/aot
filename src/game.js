@@ -1,9 +1,10 @@
 // The rules of a run: giants arriving, cuts, grabs, score, streak and the end. No drawing here.
-import { V, UP, clamp, clamp01, ratio, dir, flat, rng } from './math.js';
-import { TICK, SLASH, HANDS, GIANT, SPAWN, RANK, SCORE, STRUGGLE, SPIN } from './config.js';
+import { V, UP, clamp, clamp01, lookRotation, ratio, dir, flat, rng } from './math.js';
+import { TICK, SLASH, HANDS, GIANT, SPAWN, RANK, SCORE, STRUGGLE, CHOP } from './config.js';
 import { Player } from './player.js';
 import { Giant, EAT, sweepDistance } from './giant.js';
 import { closestOnSegment } from './world.js';
+import { Trees } from './trees.js';
 
 export const REACH = { neckSpot: 2.5, calf: 1.6, eyes: 1.9, sure: 4.2, hand: 1.35, back: 2, swipe: 2.4, mouth: 1.2, foot: 1.9, kick: 2, step: 2.4 };
 // `off` is how far your line runs from the center of the neck. `free` says which no-hook bonuses you earned, see hookless.
@@ -29,14 +30,16 @@ export function cutsNow({ giant, part, point }, p) {
   return to.addScaledVector(v, -when).length() <= (part === 'neckSpot' ? REACH.neckSpot : part === 'eyes' ? REACH.eyes : REACH.calf) * p.reach;
 }
 
+// Which way a giant's palm faces, level with the ground.
+const palmOf = (t, s) => (t.palm ? dir(flat(t.palm(s))) : dir(UP.clone().cross(dir(flat(t.point('fingers' + s).sub(t.point('wrist' + s)))))));
 export class Game {
   constructor(city, { seed = Date.now(), giants = true } = {}) {
     this.city = city; this.world = city.world; this.seed = seed; this.spawning = giants;
-    this.player = new Player(this.world, city.playerSpawn, 0);
+    this.player = new Player(this.world, city.playerSpawn, 0); this.trees = new Trees(city);
     this.reset();
   }
   reset() {
-    this.rand = rng(this.seed);
+    this.rand = rng(this.seed); this.trees.reset();
     this.player.reset(this.city.playerSpawn, 0); this.player.events.length = 0;
     this.giants = []; this.world.giants = this.giants; this.events = [];
     this.time = 0; this.kills = 0; this.score = 0; this.streak = 0; this.streakLeft = 0; this.bestStreak = 0; this.over = null;
@@ -50,7 +53,8 @@ export class Game {
     if (!this.over) { p.tick(input); this.noteHooks(); }
     for (const t of this.giants) t.tick(this.over ? null : p, this.giants);
     this.giants = this.world.giants = this.giants.filter((t) => !t.gone);
-    if (!this.over) { this.checkGrab(input); this.checkSlash(); this.checkGiantHits(); }
+    if (!this.over) { this.checkGrab(input); this.checkSlash(); this.trees.swing(this); this.checkGiantHits(); }
+    this.trees.tick(this);
     if (this.spawning) this.spawn();
     if (this.streak && !this.over && (this.streakLeft -= TICK) <= 0) { this.streak = 0; this.streakLeft = 0; }
     for (const e of p.events) this.events.push({ ...e, who: 'player' });
@@ -125,7 +129,7 @@ export class Game {
     }
     if (!p.attacking) { // a swing that ended close to a neck without touching it says why
       const w = this.swing; this.finishSwing(); this.swing = null;
-      if (w && !w.hit && !p.stun) { const why = this.missReason(w); if (why) this.miss(why); }
+      if (w && !w.hit && !w.wood && !p.stun) { const why = this.missReason(w); if (why) this.miss(why); }
       return;
     }
     const frames = p.slashFrames;
@@ -212,11 +216,10 @@ export class Game {
       if (k && p.canStun) { const f = closestOnSegment(p.pos, t.joints['heel' + k], t.joints['toe' + k]); if (f.distanceTo(p.pos) < REACH.kick) return this.knock('kick', t, flat(p.pos.clone().sub(t.pos)).addScaledVector(t.forward, 3)); }
       const range = (t.swipe ? REACH.swipe : t.attack?.kind === 'back' ? REACH.back : REACH.hand), h = t.contact <= 0 && t.liveHands.find((s) => sweepDistance(p.prevPos, p.pos, t.hand(s)) < range);
       if (h) {
-        if (p.spin) { t.hurtHand(h); t.contact = 1; this.renew(5); this.emit('evade', { points: this.payCut(t, 'hand' + h), giant: t, point: t.hand(h), dir: dir(p.vel) }); return; }
         if (p.freeHands && (p.primed && p.waited > 0 && p.time - p.releasedAt >= SLASH.evadeGap || p.waited > 0 && p.slash === 0 && p.slashGap >= SLASH.evadeGap)) return; // you pressed in time: the hand closes a moment later, once the axes come round
         if (p.slashFrames > 0 && p.slashFrames <= SLASH.evadeFrames && p.slashGap >= SLASH.evadeGap) {
           t.hurtHand(h); t.contact = 1; if (this.swing) this.swing.hit = true; p.aimSlice(t.hand(h)); p.startEvade(); this.renew(5); this.emit('evade', { points: this.payCut(t, 'hand' + h), giant: t, point: t.hand(h), dir: dir(p.slashVel) });
-        } else if (t.swipe) { if (!p.canStun) continue; t.contact = 0.5; this.knock('kick', t, flat(p.pos.clone().sub(t.pos))); } // a wild arm throws you, it can't hold you
+        } else if (t.swipe) { if (!p.canStun) continue; t.contact = 0.5; this.knock('arm', t, flat(p.pos.clone().sub(t.pos))); } // a wild arm throws you, it can't hold you
         else { p.grab({ giant: t, side: h }); this.grabTime = 0; this.struggle = 0; t.hold(p, h); }
         return;
       }
@@ -227,7 +230,7 @@ export class Game {
   // Bodies are solid. The first touch costs half your speed.
   bumpInto(t) {
     const p = this.player;
-    if (Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) > 11) return;
+    if (Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) > 11 || p.stun && p.stun.down) return; // flat on the ground, a foot lifting off you doesn't push you up
     for (const c of t.capsules()) {
       const q = closestOnSegment(p.pos, c.a, c.b), n = p.pos.clone().sub(q), d = n.length(), gap = c.r + 0.38;
       if (d >= gap || d < 1e-4) continue;
@@ -245,18 +248,31 @@ export class Game {
     if (!g) { this.grip = Math.max(0, this.grip - TICK / STRUGGLE.fade); return; }
     this.grabTime += TICK;
     const { giant, side } = g, spot = giant.hand(side);
-    if (giant.dead || !giant.holding) { p.letGo(); return; } // killed, or hurt enough to drop you
+    if (giant.dead || !giant.holding && !(g.chop && g.chop.cut)) { p.letGo(); return; } // killed, or hurt enough to drop you
     const fall = clamp01(1 - (giant.eatAt - this.grabTime) / EAT.drop); if (fall) spot.lerp(giant.point('mouth').lerp(giant.point('neck'), 0.5), fall * fall); // let go of, over its open mouth
-    p.pos.copy(spot); p.next.copy(spot);
-    if (tap) { this.struggle += 1 / STRUGGLE.taps(this.grip); this.emit('tug', { giant, side }); }
-    const bored = this.grabTime >= this.dropAt; // only in the tutorial, where it lets go by itself
-    if (this.struggle >= 1 - 1e-6 || bored) {
-      this.grip += bored ? 0 : 1; this.struggle = 0; if (bored) { giant.letGo(); giant.settle(); } else giant.hurtHand(side); giant.contact = 1; giant.clock.attack = 2;
-      giant.bump = 0.5; // its own body doesn't slow you on the way out
-      p.breakFree(giant.forward.multiplyScalar(SPIN.out).add(V(0, SPIN.up, 0)));
-      this.emit('escape', { points: bored ? 0 : this.payCut(giant, 'hand' + side), giant, point: spot.clone(), dir: UP.clone() }); return;
+    const out = palmOf(giant, side); g.facing ??= p.forward.dot(out) < 0 ? -1 : 1; // looking into its palm, or out at you, whichever way she was caught
+    if (g.chop) { this.tickChop(g, spot, out); return; }
+    p.pos.copy(spot); p.next.copy(spot); p.rot.slerp(lookRotation(out.multiplyScalar(g.facing)), 1 - Math.exp(-14 * TICK));
+    if (tap) { this.struggle += 1 / STRUGGLE.taps(this.grip); g.tugAt = this.time; this.emit('tug', { giant, side }); }
+    if (this.grabTime >= this.dropAt) { // only in the tutorial, where it lets go by itself
+      this.struggle = 0; giant.letGo(); giant.settle(); giant.contact = 1; giant.clock.attack = 2; giant.bump = 0.5; p.breakFree(this.away(giant)); this.emit('escape', { giant, side, dropped: true, point: spot.clone(), dir: UP.clone() }); return;
+    }
+    if (this.struggle >= 1 - 1e-6) { // out: the hand is forced open, and she takes it off at the wrist before she goes
+      this.grip += 1; this.struggle = 0; g.chop = { t: 0, from: p.pos.clone(), arm: side === 'R' ? -1 : 1, cut: false }; this.emit('escape', { giant, side, point: spot.clone(), dir: UP.clone() }); return;
     }
     if (this.grabTime >= giant.eatAt) this.die('eaten', giant);
+  }
+  away(giant) { return giant.forward.multiplyScalar(CHOP.out).add(V(0, CHOP.up, 0)); }
+  // Up out of the opened hand, one axe over her head, and down through the wrist. Then she kicks off, still facing it.
+  tickChop(g, spot, out) {
+    const p = this.player, { giant, side, chop } = g; chop.t += TICK; giant.eatAt += TICK; // the arm stays where it is meanwhile
+    if (!chop.cut) {
+      const wrist = giant.point('wrist' + side), in_ = dir(flat(wrist.clone().sub(giant.point('fingers' + side)))), stand = wrist.addScaledVector(in_, -CHOP.back).add(V(0, CHOP.over, 0)), u = clamp01(chop.t / CHOP.rise); chop.way = in_;
+      p.pos.copy(chop.from).lerp(stand, 1 - (1 - u) ** 2.4); p.rot.slerp(lookRotation(in_), 1 - Math.exp(-16 * TICK));
+      if (chop.t >= CHOP.hit) { chop.cut = true; const point = giant.point('wrist' + side); giant.sever(side); giant.contact = 1; giant.clock.attack = 2; this.emit('sever', { giant, side, point, dir: dir(in_.clone().multiplyScalar(0.35).add(V(0, -1, 0))) }); }
+    }
+    p.next.copy(p.pos);
+    if (chop.t >= CHOP.leave) { giant.bump = 0.5; p.breakFree(this.away(giant), chop); } // its own body doesn't slow her on the way out
   }
   get grabLeft() { return this.player.grabbed ? clamp01(1 - this.grabTime / GIANT.eatTime) : 1; }
   die(how, giant, by = how) { this.player.dead = true; this.player.prevPos.copy(this.player.pos); this.player.prevRot.copy(this.player.rot); this.player.grabbed = null; if (giant) giant.letGo(); this.player.dropHooks(); this.over = { how, by, time: this.time }; this.emit('dead', { how, point: this.player.pos.clone() }); }
