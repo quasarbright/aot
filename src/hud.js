@@ -23,7 +23,7 @@ const BY_THUMB = {
   run: 'Hold the up arrow to run off the wall',
   hook: 'Drag to look around. When a green mark shows, tap Hook to shoot a hook there',
   stop: 'Tap Hook again to swing on, or tap Slice to let go',
-  jump: 'Tap Up to jump. Tap it again in the air to burst up',
+  jump: 'Tap Jump to jump. In the air it says Up, and bursts you up',
   burst: 'Tap Up in the air to burst up',
   slash: 'Fly at its neck. Hold Slice, then let go when the ring turns red',
 };
@@ -62,7 +62,7 @@ export class Hud {
     const l = this.lesson, s = l.step, more = l.note || (l.touch && l.slip && SLIPS[l.slip]) || (s.of ? `${l.count} of ${s.of} ${s.count}` : ''), id = [s.id, more, l.passed].join(); if (id === this.shown) return; this.shown = id;
     const e = $('hint'), words = document.createElement('div'), foot = document.createElement('small'), key = (name) => { const b = document.createElement('kbd'); b.textContent = name; return b; }; e.textContent = ''; e.classList.toggle('passed', l.passed); e.classList.toggle('on', !(l.passed && s.id === 'neck')); // the last kill has its own show
     if (l.passed) { words.textContent = '✓ Done'; e.append(words); if (s.fact) { const f = document.createElement('p'); f.textContent = s.fact; e.append(f); } return; }
-    let keys = null; for (const part of s.line) { if (!part.key) { keys = null; words.append(part); continue; } if (!keys) { keys = document.createElement('span'); keys.className = 'together'; words.append(keys); } keys.append(key(l.touch ? BUTTONS[part.key] : keyName(part.key))); } // keys side by side stay on one line
+    let keys = null; for (const part of s.line) { if (!part.key) { keys = null; words.append(part); continue; } if (!keys) { keys = document.createElement('span'); keys.className = 'together'; words.append(keys); } keys.append(key(l.touch ? part.says || BUTTONS[part.key] : keyName(part.key))); } // keys side by side stay on one line
     e.append(words); if (more) { const c = document.createElement('b'); c.textContent = more; e.append(c); }
     if (l.touch) document.querySelector('#touch .extra').textContent = `Skip Lesson ${l.number} of ${l.total}`; else { foot.append(`Lesson ${l.number} of ${l.total}. Press`, key('Enter'), 'to skip.'); e.append(foot); } // by thumb the button says it, to leave the view clear
   }

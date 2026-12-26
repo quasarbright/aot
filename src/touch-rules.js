@@ -3,6 +3,7 @@ import { clamp01 } from './math.js';
 import { BURST } from './config.js';
 
 export const TOUCH = {
+  label: 0.1,             // the jump button's word changes once it has been true this long (s)
   twice: 0.3,             // a second tap this soon (s) counts as the same one
   grace: 0.25,            // a tap keeps trying this long, so one that came a moment early still catches
   tapTime: 0.4, tapMove: 16, slop: 4, // a finger down no longer, and moved no further (px), is a tap. Under `slop` it hasn't begun to aim
@@ -55,3 +56,9 @@ export class Pairs {
 
 // A slow finger aims finely, a fast one turns you round.
 export function aimGain(speed) { const [a, b] = TOUCH.gain, [from, to] = TOUCH.pace; return a + (b - a) * clamp01((speed - from) / (to - from)); }
+
+// What the jump button says: Jump when it would, Up when it would burst. It only changes once that has been true for a moment, so touching down for an instant doesn't make it flicker.
+export class Label {
+  constructor() { this.on = true; this.since = null; }
+  step(jumps, at) { if (jumps === this.on) { this.since = null; return false; } this.since ??= at; if (at - this.since < TOUCH.label) return false; this.on = jumps; this.since = null; return true; }
+}

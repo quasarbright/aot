@@ -22,7 +22,7 @@ const touch = matchMedia('(hover: none)').matches, calm = matchMedia('(prefers-r
 // --- the page --------------------------------------------------------------------------------------
 const groups = listed(SCENES), scenes = groups.flatMap((g) => g.scenes).filter((s) => !s.play);
 const SPEEDS = [0.0625, 0.125, 0.25, 0.5, 1, 2], NAMES = { 0.0625: '1/16×', 0.125: '1/8×', 0.25: '1/4×', 0.5: '1/2×', 1: '1×', 2: '2×' };
-const MARKS = { jump: 'Jump', land: 'Lands', slide: 'Slides', fire: 'Fires', attach: 'Catches', release: 'Lets go', burst: 'Burst', noburst: 'No gas', nohook: 'No hook', wallrun: 'On the wall', walljump: 'Jumps off', slash: 'Swings', kill: 'Kill', eyes: 'Eyes cut', knee: 'Leg cut', evade: 'Hand cut', sever: 'Hand chopped off', grabbed: 'Grabbed', escape: 'Breaks free', tug: 'Tugs', dead: 'Dead', stun: 'Stunned', bump: 'Hits the body', spawn: 'Arrives', attack: 'Attacks', miss: 'Misses', treehit: 'Chop', treegoes: 'Tips over', treelands: 'Crashes down', treebreaks: 'Breaks on a giant' };
+const MARKS = { jump: 'Jump', land: 'Lands', slide: 'Slides', fire: 'Fires', attach: 'Catches', release: 'Lets go', burst: 'Burst', noburst: 'No gas', nohook: 'No hook', wallrun: 'On the wall', walljump: 'Jumps off', slash: 'Swings', kill: 'Kill', eyes: 'Eyes cut', knee: 'Leg cut', evade: 'Hand cut', sever: 'Hand chopped off', grabbed: 'Grabbed', escape: 'Breaks free', tug: 'Tugs', dead: 'Dead', stun: 'Stunned', bump: 'Hits the body', spawn: 'Arrives', attack: 'Attacks', miss: 'Misses', treehit: 'Chop', treegoes: 'Tips over', treelands: 'Crashes down', treeslides: 'Slides', treebreaks: 'Breaks on a giant' };
 let city, view, hud, stage, scene, sound = null, info = null, playing = true, speed = 1, clockTime = 0, angle = 'Default', chosen = null, side = 0, follow = null, dirty = true, last = 0, wantTick = null, ratio = Math.min(devicePixelRatio || 1, 2), slow = 0;
 const clock = new Clock(), orbit = new Orbit(), started = new WeakMap(), ui = {};
 
@@ -37,8 +37,8 @@ function restart() { stage.reset(); view.reset(); hud.reset(); clock.reset(); cl
 // The main moments, written over the line where they happen, as many as fit.
 function drawMarks() {
   const box = $('marks'), wide = box.clientWidth, n = scene.time * 50, flails = (e) => e.kind === 'swipe', first = info.log.find(flails); box.textContent = ''; const was = {};
-  const rank = (e) => (['kill', 'eyes', 'knee', 'evade', 'sever', 'grabbed', 'escape', 'dead', 'stun', 'treehit', 'treegoes', 'treelands', 'treebreaks'].includes(e.type) ? 0 : ['fire', 'release', 'attack', 'bump'].includes(e.type) ? 2 : 1), all = info.log.filter((e) => MARKS[e.type] && !(flails(e) && e !== first) && !(e.type === 'land' && e.tick < 5) && (e.tick - (was[e.type] ?? -99) > 6 && (was[e.type] = e.tick, true)));
-  const placed = []; for (const e of all.sort((a, b) => rank(a) - rank(b) || a.tick - b.tick)) { const x = e.tick / n * wide, t = make('span', { textContent: flails(e) ? 'Flails' : MARKS[e.type] }); box.append(t); const half = t.offsetWidth / 2, at = clamp(x, half - 8, wide - half + 8); if (placed.some((p) => Math.abs(p.at - at) < p.half + half + 8)) { t.remove(); continue; } placed.push({ at, half }); t.style.left = at + 'px'; const i = make('i'); i.style.left = x + 'px'; box.append(i); }
+  const rank = (e) => (['kill', 'eyes', 'knee', 'evade', 'sever', 'grabbed', 'escape', 'dead', 'stun', 'treehit', 'treegoes', 'treelands', 'treeslides', 'treebreaks'].includes(e.type) ? 0 : ['fire', 'release', 'attack', 'bump'].includes(e.type) ? 2 : 1), all = info.log.filter((e) => MARKS[e.type] && !(flails(e) && e !== first) && !(e.type === 'land' && e.tick < 5) && (e.tick - (was[e.type] ?? -99) > 6 && (was[e.type] = e.tick, true)));
+  const placed = []; for (const e of all.sort((a, b) => rank(a) - rank(b) || a.tick - b.tick)) { const x = e.tick / n * wide, t = make('span', { textContent: flails(e) ? 'Flails' : e.type === 'treehit' && e.by ? 'Knocks it' : MARKS[e.type] }); box.append(t); const half = t.offsetWidth / 2, at = clamp(x, half - 8, wide - half + 8); if (placed.some((p) => Math.abs(p.at - at) < p.half + half + 8)) { t.remove(); continue; } placed.push({ at, half }); t.style.left = at + 'px'; const i = make('i'); i.style.left = x + 'px'; box.append(i); }
 }
 
 // --- the picture -------------------------------------------------------------------------------------
@@ -64,7 +64,7 @@ function happened(e, quiet) {
   if (size && !calm) { if (!quiet) clock.hold(RANK.hold[size] * Math.min(1, speed)); /* no longer to the eye in slow motion, where it would look stuck */ chase.punch({ melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !calm) { if (!quiet) clock.hold(LAND.hold * Math.min(1, speed)); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
   if (e.type === 'walljump' && !calm) chase.punch(e.kind === 'flip' ? 5 : 3);
-  if (e.type === 'treehit') chase.jolt(e.big ? 0.7 : 0.4); else if (e.type === 'treelands' || e.type === 'treebreaks') chase.jolt(1.5 * Math.max(0, 1 - e.point.distanceTo(p.pos) / 60));
+  if (e.type === 'treehit') chase.jolt((e.big ? 0.7 : 0.4) * (e.by ? Math.max(0, 1 - e.point.distanceTo(p.pos) / 60) : 1)); else if (e.type === 'treelands' || e.type === 'treebreaks') chase.jolt(1.5 * Math.max(0, 1 - e.point.distanceTo(p.pos) / 60));
   if (e.type === 'step') { const d = e.giant.pos.distanceTo(p.pos); if (p.grounded && d < 70 && !quietFall(e)) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed' || e.type === 'stun') chase.jolt(1.4); else if (e.type === 'tug') chase.jolt(0.35);
 }
 function step(quiet = false) { for (const e of stage.tick()) happened(e, quiet); }

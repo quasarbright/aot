@@ -2,9 +2,9 @@
 // The rules and their order follow the reference game step by step, because the order is part of
 // the feel. No drawing here.
 import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards, curve } from './math.js';
-import { STRUGGLE, HANDS, TICK, GRAVITY, SPEED, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, STUN, CAMERA, REST, FEEL, EASE, AIR, KNEE, SNAP, CHOP } from './config.js';
+import { STRUGGLE, HANDS, TICK, GRAVITY, SPEED, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, STUN, CAMERA, REST, FLAT_HOOK, FEEL, EASE, AIR, KNEE, SNAP, CHOP } from './config.js';
 import { SOLID, OBSTACLE, GIANT, HOOKABLE, nearestToRay } from './world.js';
-import { hanging, pushOff, tickWallRun } from './wallrun.js';
+import { hanging, pushOff, tickWallRun, wallToJump } from './wallrun.js';
 
 const wallStopCurve = curve([[0, 0, 3.203, 3.203], [1, 1, 0, 0]]);
 
@@ -286,9 +286,9 @@ export class Player {
     const h = this.hooks[0], out = this.rest;
     if (!this.hooked || this.grounded || this.takeOff && this.height < 1.6 || this.burst || this.evade || this.wallRun || this.flip) { this.rest = null; if (out) this.perched = false; return; }
     const at = restAt(h, this.pos, this.forward, this.world); if (!at) { this.rest = null; return; }
-    const v = this.vel.clone().sub(h.drift), d = at.distanceTo(this.pos), speed = v.length();
+    const v = this.vel.clone().sub(h.drift), d = at.distanceTo(this.pos), speed = v.length(), near = REST.near + (h.giant && !this.moving ? REST.body : 0); // a body is round, and she can end up a little way round it
     if (!out) { // a movement key means you're on your way somewhere, and a giant's body is something you fly up to and cut
-      if (!this.input.reel || d > REST.reach || d > Math.max(REST.near, speed / REST.pull) || (this.moving || h.giant) && (speed > REST.slow || d > REST.near)) return;
+      if (!this.input.reel || d > REST.reach || d > Math.max(near, speed / REST.pull) || (this.moving || h.giant) && (speed > REST.slow || d > near)) return;
     }
     this.rest = at; this.perched = true;
   }
@@ -346,6 +346,8 @@ export class Player {
     const again = this.jumpAgain && !this.grounded && !crouching; if (again) this.jumpAgain = false;
     if (again || input.jumpPressed && !this.jumpUsed && !this.grounded && !crouching && this.wall !== WALL.jump) this.input = { ...input, vertical: 1 };
   }
+  // Whether the jump key would jump now, off the ground or a wall. If not, it bursts up. The on-screen button says which.
+  get wouldJump() { if (this.grounded) return !this.jump || this.jump.fired; return !!(this.wallStop && !this.hooked || this.perched || wallToJump(this)); }
   // A burst is one kick, all at once. Up and down take a single press, the movement keys a double tap.
   checkBurstKeys() {
     const { input, time } = this, press = input.vertical !== this.heldVertical ? input.vertical : 0; this.heldVertical = input.vertical;
@@ -569,7 +571,9 @@ export class Player {
       if (h.state === 'flying') {
         h.length += step - this.vel.dot(dir(h.target.clone().sub(this.pos))) * this.dt; // the tip flies at its own speed, however fast you follow it
         if (h.length >= dist) { h.state = 'attached'; h.length = h.max = dist; h.current = dist; h.turn.copy(biteTurn(h.normal, h.target.clone().sub(this.pos))); if (h.giant) h.localTurn = h.giant.turnOf(h.bone).invert().multiply(h.turn); this.slipped[i] = null; if (!this.wallRun) this.wallUsed = null; this.emit('attach', { side: i, point: h.target.clone(), normal: h.normal, giant: h.giant, kind: h.kind }); }
-      } else if (h.state === 'returning') { h.length = Math.min(h.length, dist) - step; if (h.length <= 0) h.state = 'idle'; } else h.length = dist;
+      } else if (h.state === 'returning') { h.length = Math.min(h.length, dist) - step; if (h.length <= 0) h.state = 'idle'; } else {
+        h.length = dist; if (this.height < 1.3 && !h.giant && !h.moving && h.normal.y > FLAT_HOOK.up && dist < FLAT_HOOK.near) { this.slipped[i] = dir(this.vel.lengthSq() > 1 ? this.vel : this.forward); this.releaseHook(i); } // standing right over a hook in the ground, it would only tie you there
+      }
     });
   }
 

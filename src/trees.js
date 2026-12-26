@@ -1,6 +1,7 @@
 // Pines you can chop down: which one a slice reaches, how it falls, and what's left standing. No drawing here.
 // A tree is only ever cut by a swing that isn't cutting a giant. It leans the way she cut, picks up speed, and comes down on the
-// snow or against whatever is in its way. A giant it touches is not hurt: the tree goes to pieces on it.
+// snow or against whatever is in its way. Against a house it leans there, and on a slope it slides, slowly, until it rests or drops off
+// the edge. A giant it touches is not hurt: the tree goes to pieces on it. A giant's hand, foot or body going fast knocks one over too.
 import { V, UP, THREE, clamp, clamp01, dir, flat, rightOf } from './math.js';
 import { SLASH, TICK, TREE } from './config.js';
 import { prism, closestOnSegment } from './world.js';
@@ -10,6 +11,9 @@ export const trunkRadius = (h) => 0.021 * h, trunkTop = (h) => 0.13 * h; // unde
 const FLAT = Math.PI / 2, deg = THREE.MathUtils.degToRad;
 // The solid shape of planes and corners, for things that aren't upright.
 const solid = (planes, corners) => ({ kind: 'pine', planes, min: corners.reduce((a, c) => a.min(c), V(1e9, 1e9, 1e9)), max: corners.reduce((a, c) => a.max(c), V(-1e9, -1e9, -1e9)) });
+// Where the line from a to b goes into this shape, grown by r, as a share of the way. Null if it never does.
+const enters = (c, a, b, r) => { let from = 0, to = 1; for (const { n, d } of c.planes) { const s = n.dot(a) - d - r, e = n.dot(b) - d - r; if (s > 0 && e > 0) return null; if (s > 0) from = Math.max(from, s / (s - e)); else if (e > 0) to = Math.min(to, s / (s - e)); if (from > to) return null; } return from; };
+const turned = (way, by) => way.clone().applyAxisAngle(UP, by);
 const inside = (c, p, r = 0) => c.planes.every((q) => q.n.dot(p) - q.d < r);
 
 // Everything about a fallen tree's place follows from how far it has tipped.
@@ -23,7 +27,7 @@ export class Trees {
   constructor(city) { this.city = city; this.world = city.world; this.reset(); }
   reset() {
     const w = this.world, pines = this.city.pines; w.whole ??= w.convexes; w.convexes = w.whole; w.trees = this;
-    w.trunks = pines.map((c) => ({ x: c.x, z: c.z, r: trunkRadius(c.h), top: trunkTop(c.h) })); this.cut = []; this.passed = null; this.careless = false; // cut: every tree a blade has touched. careless: it doesn't look out for giants, for the gym
+    w.trunks = pines.map((c) => ({ x: c.x, z: c.z, r: trunkRadius(c.h), top: trunkTop(c.h) })); this.cut = []; this.passed = null; this.were = new Map(); this.careless = false; // cut: every tree a blade has touched. careless: it doesn't look out for giants, for the gym
   }
   of(i) { return this.cut.find((t) => t.i === i); }
   standing(i) { return !this.of(i); }
@@ -56,38 +60,70 @@ export class Trees {
     const at = point.clone().addScaledVector(out, -trunkRadius(c.h));
     game.emit('treehit', { tree: t, point: at, dir: way.clone(), big }); this.fell(game, t, way);
   }
+  // A giant striking, thrashing or falling takes a tree with it, the way that part of it was going. One walking by only brushes the boughs.
+  knocks(game) {
+    for (const g of game.giants) {
+      const now = g.capsules().map((c) => [c.a.clone(), c.b.clone().lerp(c.a, 0.5), c.b.clone()]), was = this.were.get(g); this.were.set(g, now);
+      if (!was || !(g.attack || g.swipe || g.dead || ['flail', 'clutch', 'fall'].includes(g.state))) continue; const least = g.dead ? TREE.knock.fall : TREE.knock.hit;
+      this.city.pines.forEach((c, i) => {
+        if (Math.abs(c.x - g.pos.x) > 18 || Math.abs(c.z - g.pos.z) > 18 || !this.standing(i)) return;
+        for (const [k, part] of now.entries()) for (const [j, p] of part.entries()) {
+          if (p.y > c.h * 0.8) continue; const v = flat(p.clone().sub(was[k][j])).divideScalar(TICK), to = V(c.x - p.x, 0, c.z - p.z);
+          if (v.length() < least || to.length() > g.capsules()[k].r + trunkRadius(c.h) * (1 - p.y / c.h) + 0.35 || v.dot(to) < 0) continue;
+          const way = dir(v), t = { i, c, cut: TREE.low, way, by: g }; this.cut.push(t);
+          game.emit('treehit', { tree: t, point: V(c.x, Math.max(TREE.low, Math.min(p.y, 0.12 * c.h)), c.z).addScaledVector(way, -trunkRadius(c.h)), dir: way.clone(), big: true, by: g }); this.fell(game, t, way); t.w = TREE.knock.push; return;
+        }
+      });
+    }
+    for (const g of this.were.keys()) if (!game.giants.includes(g)) this.were.delete(g);
+  }
 
   // --- coming down ---------------------------------------------------------------------------------
   fell(game, t, way) {
-    const w = this.world, own = t.c; Object.assign(t, this.pick(t, way, this.careless ? [] : game.giants)); t.state = 'falling'; t.t = 0; t.th = t.was = 0; t.w = TREE.push; t.pull = TREE.pull / own.h;
+    const w = this.world, own = t.c; Object.assign(t, this.pick(t, way, this.careless ? [] : game.giants.filter((g) => g !== t.by))); t.state = 'falling'; t.t = 0; t.th = t.was = 0; t.w = TREE.push; t.pull = TREE.pull / own.h;
     w.convexes = w.convexes.filter((c) => c !== own); w.trunks[t.i].top = t.cut; for (const [k, h] of game.player.hooks.entries()) if (h.convex === own) game.player.releaseHook(k);
     game.emit('treegoes', { tree: t, point: V(own.x, t.cut, own.z), dir: t.way.clone() });
   }
-  // The way she cut, or as near to it as there's room for it to lie down, and clear of giants if it can be.
+  // The way it was cut or struck, give or take a little: enough to miss a corner, and further to keep clear of a giant.
   pick(t, want, giants) {
     const { c } = t, rest = trunkRadius(c.h) + 0.35, high = c.h, close = this.world.convexes.filter((o) => o.kind !== 'pine' && o.min.x < c.x + high && o.max.x > c.x - high && o.min.z < c.z + high && o.max.z > c.z - high); let best = null, top = -1e9;
-    for (const off of [0, 12, -12, 24, -24, 36, -36, 48, -48, 60, -60, 75, -75, 90, -90]) {
+    for (const off of [0, 12, -12, 24, -24, 36, -36, 48, -48, 60, -60]) {
       const way = want.clone().applyAxisAngle(UP, deg(off)), q = { c, cut: t.cut, rest, way, stop: FLAT }; q.stop = this.room(q, close);
       const giant = giants.some((g) => { if (g.dead) return false; const to = flat(g.pos).sub(V(c.x, 0, c.z)), a = to.dot(way); return a > 0 && a < high + 3 && to.addScaledVector(way, -a).length() < 4; });
-      const score = Math.min(1, q.stop / FLAT) * 1.4 - Math.abs(off) / 100 - (giant ? 0.7 : 0); if (score > top + 1e-9) { top = score; best = q; }
+      const score = Math.min(1, q.stop / FLAT) * 0.2 - Math.abs(off) / 100 - (giant ? 0.7 : 0); if (score > top + 1e-9) { top = score; best = q; }
     }
-    return { way: best.way, stop: best.stop, rest };
+    return { way: best.way, stop: best.stop, rest, close };
   }
   // How far over it gets before its trunk meets something solid.
   room(q, close) {
-    for (let a = 0.12; a < FLAT; a += 0.06) { const at = spine({ ...q, stop: 0 }, a); for (let s = 0.2; s <= 0.96; s += 0.076) { const p = at(s); if (close.some((o) => p.x > o.min.x && p.x < o.max.x && p.z > o.min.z && p.z < o.max.z && p.y < o.max.y && p.y > o.min.y && inside(o, p, 0.1))) return Math.max(0.1, a - 0.03); } }
+    const hits = (a) => { const at = spine({ ...q, stop: 0 }, a), from = at(0.15), to = at(0.96); return close.some((o) => enters(o, from, to, 0.1) !== null); };
+    for (let a = 0.06; a < FLAT; a += 0.06) if (hits(a)) { let lo = a - 0.06, hi = a; for (let k = 0; k < 6; k++) { const m = (lo + hi) / 2; if (hits(m)) hi = m; else lo = m; } return Math.max(0.05, lo); }
     return FLAT;
   }
+  // Leaning on something, its weight takes it sideways down any slope it lies across. Snow is slick, but not on the flat.
+  slip(game, t) {
+    const S = TREE.slide, room = (by) => this.room({ ...t, way: turned(t.way, by) }, t.close), e = 0.03, slope = (room(e) - room(-e)) / (2 * e), pull = clamp(slope, -3, 3);
+    if (t.caught || t.t < S.wait) return; if (t.sliding && pull * t.turn < 0) return this.settle(t); // the bottom of a dip
+    if (Math.abs(pull) > S.grip) t.turn = clamp(t.turn + Math.sign(pull) * (Math.abs(pull) - S.grip) * S.pull * TICK, -S.top, S.top); else if (Math.abs(t.turn *= 0.9) < 0.004) return this.settle(t);
+    if (!t.sliding) { t.sliding = true; this.unsolid(game, t); game.emit('treeslides', { tree: t, point: this.touch(t) }); }
+    const way = turned(t.way, t.turn * TICK), stop = this.room({ ...t, way }, t.close); if (stop < t.th - 1e-3) return this.settle(t); // it never climbs
+    t.way = way; if (stop - t.th > 0.1 || stop >= FLAT) { t.state = 'falling'; t.stop = stop; t.landed = t.sliding = false; t.w = 0.05; t.t = 0; } else t.th = t.stop = stop; // off the edge, or still on it
+  }
+  settle(t) { if (t.sliding) t.t = 0; t.turn = 0; t.sliding = false; t.caught = true; }
+  // Where it rests against the house.
+  touch(t) { const at = spine({ ...t, stop: 0 }, t.th + 0.03), from = at(0.15), to = at(0.96), s = t.close.map((o) => enters(o, from, to, 0.1)).filter((k) => k !== null); return from.lerp(to, s.length ? Math.min(...s) : 0.6); }
   tick(game) {
+    this.knocks(game);
     for (const t of this.cut) {
-      t.was = t.th; if (!t.stump) this.stump(t, game.player); if (t.state === 'gone') continue; t.t += TICK;
-      if (t.state !== 'sinking' && this.meets(t, game.giants)) { this.smash(game, t); continue; }
+      t.was = t.th; t.wasWay = t.way; if (!t.stump) this.stump(t, game.player); if (t.state === 'gone') continue; t.t += TICK;
+      if (t.state !== 'sinking' && this.meets(t, t.state === 'falling' ? game.giants.filter((g) => g !== t.by) : game.giants)) { this.smash(game, t); continue; }
       if (t.state === 'falling') {
         t.w += t.pull * Math.sin(t.th + 0.02) * TICK; t.th += t.w * TICK;
         if (t.th < t.stop) continue; t.th = t.stop; const hard = !t.landed;
         if (hard) { t.landed = true; const at = spine(t); game.emit('treelands', { tree: t, point: at(0.5), from: at(0.1), to: at(1), dir: t.way.clone(), flat: t.stop >= FLAT }); }
-        if (hard && t.w > 0.6) t.w *= -0.13; else { t.state = 'down'; t.t = 0; t.w = 0; } // one small bounce
+        if (hard && t.w > 0.6) t.w *= -0.13; else { t.state = 'down'; t.t = 0; t.w = 0; t.turn = 0; t.caught = false; } // one small bounce
       } else if (t.state === 'down') {
+        if (t.stop < FLAT) { this.slip(game, t); if (t.sliding || t.state !== 'down' || t.t < TREE.slide.wait + 0.2) continue; }
         if (!t.shape) { const s = this.shape(t); if (!s.some((c) => inside(c, game.player.pos, 1.1))) { t.shape = s; this.world.convexes = [...this.world.convexes, ...s]; } } // it turns solid once you're clear of it
         if (t.stop >= FLAT && t.t > TREE.lies && this.onStreet(t)) { this.unsolid(game, t); t.state = 'sinking'; t.t = 0; } // the streets stay open
       } else if (t.t > TREE.sinks) t.state = 'gone';

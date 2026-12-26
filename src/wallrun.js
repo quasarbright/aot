@@ -42,6 +42,8 @@ function stepOver(p) {
   const over = at(-0.05).addScaledVector(go, foot.dist + 0.1), tops = [-0.35, 0, 0.35].map((x) => { const o = over.clone().addScaledVector(rightOf(go), x), h = p.world.raycast(o, UP.clone().negate(), 1.1, OBSTACLE); return h ? o.y - h.dist : -Infinity; }), lift = Math.max(...tops) + 1.08 - p.pos.y;
   if (lift > 0 && lift < 0.9 && !p.world.raycast(at(0.6), UP, lift, OBSTACLE)) { p.pos.y += lift; p.vel.y = Math.max(p.vel.y, 1); }
 }
+// The wall a jump would throw you off now, or null: the one you're on, or for a moment the one you just ran out of.
+export function wallToJump(p) { const w = p.wallRun || (!p.grounded && !p.hooked && p.leftWall && p.time - p.leftWall.at <= R.grace ? p.leftWall : null); return w && !(w.again && !awayFrom(p, w)) ? w : null; }
 // One tick of it. Returns true while you're on the wall.
 export function tickWallRun(p) {
   const { input } = p;
@@ -50,8 +52,8 @@ export function tickWallRun(p) {
   if (p.kick && (p.kick.t += TICK) > p.kick.time || p.kick && (p.grounded || p.hooked)) p.kick = null;
   let w = p.wallRun;
   // A jump off the wall, which still counts for a moment after it runs out. It lets go of your hooks, or they'd pull you straight back.
-  if (w && input.jumpPressed && !(w.again && !awayFrom(p, w))) { jumpOff(p, w); return false; }
-  if (!w && p.leftWall && !p.grounded) { if (p.time - p.leftWall.at > R.grace) p.leftWall = null; else if (input.jumpPressed && !p.hooked && !(p.leftWall.again && !awayFrom(p, p.leftWall))) { jumpOff(p, p.leftWall); return false; } }
+  if (!w && p.leftWall && !p.grounded && p.time - p.leftWall.at > R.grace) p.leftWall = null;
+  const off = input.jumpPressed && wallToJump(p); if (off) { jumpOff(p, off); return false; }
   if (!free(p) || p.kick && p.kick.t < 0.2 || p.flip) { if (w) leave(p); return false; }
   if (!w) {
     stepOver(p); const t = touch(p); if (!t) return false;

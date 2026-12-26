@@ -49,7 +49,9 @@ export const KNEE = { start: 19, end: 11.5, steer: 85, brake: 3, coast: 0.8 }; /
 export const HOOK = { speed: 250 };
 // Reeled all the way in you come to rest: feet on the wall, hips this far `out` from it and this far `down` from the hook and to the `side` of it, so it's never by her head. Where there's no wall for either foot she hangs under the hook by a straight arm instead (`free`), or this far `under` a beam.
 // `pull` is how firmly (1/s). It takes hold at the distance it needs to stop you, never further than `reach`, and with a key held or on a giant only when you're `slow` and `near`.
-export const REST = { out: 0.78, down: 0.68, side: 0.58, free: { out: 0.42, down: 1.12, side: 0.31 }, under: 1.33, pull: 14, reach: 4.5, near: 1.4, slow: 6, turn: 14 };
+// A hook in flat ground (its normal points up at least this much) lets go once you're standing this near (m) to it.
+export const FLAT_HOOK = { up: 0.7, near: 1.8 };
+export const REST = { out: 0.78, down: 0.68, side: 0.58, free: { out: 0.42, down: 1.12, side: 0.31 }, under: 1.33, pull: 14, reach: 4.5, near: 1.4, body: 0.9, slow: 6, turn: 14 };
 // Hooks snap a little: to the neck, or else to any part of a giant, when you aim this many degrees off it, and no more than this many meters. With a building in reach under the crosshair, the `wall` pair is used for the body. `keep` holds on a bit longer so it doesn't flicker.
 export const SNAP = { neck: 4, neckMost: 2.2, body: 3, bodyMost: 1.5, wall: 1.5, wallMost: 0.5, keep: 1.35 };
 
@@ -83,7 +85,9 @@ export const SLASH = {
 };
 // Chopping a pine, which takes one slash: how far from its bark a swing reaches. `low` is the lowest cut, just over the
 // drift round its foot, and `under` how far below you your arms get. It falls by `pull` / its height, from a first `push`. One lying across a street sinks after `lies` seconds.
-export const TREE = { reach: 2.1, low: 1.3, under: 1.3, push: 0.09, pull: 95, lies: 9, sinks: 2.5 };
+export const TREE = { reach: 2.1, low: 1.3, under: 1.3, push: 0.09, pull: 95, lies: 9, sinks: 2.5,
+  slide: { wait: 0.5, grip: 0.3, pull: 0.25, top: 0.16 }, // leaning on a slope steeper than `grip` it slides off after `wait` seconds, turning round its foot no faster than `top` (rad/s)
+  knock: { hit: 12, fall: 5, push: 0.45 } }; // how fast (m/s) a part of a giant has to go to knock one over, when it's striking or falling down dead, and how fast the tree starts to tip
 // Hit by a foot or a wild arm: thrown (out, up, in m/s) or flattened, then down for a while (s), a kick for as long as a stomp. `safe` is how long after it nothing can knock you down again.
 export const STUN = { out: 14, up: 6, kick: 2.6, stomp: 2.6, arm: 0.7, safe: 1.5, longest: 3 };
 
