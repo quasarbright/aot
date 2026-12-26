@@ -136,8 +136,9 @@ const calm = () => !!settings.calm;
 function happened(e) {
   const p = game.player; view.react(e, game); sound.play(e, p); hud.react(e, game);
   // A hit stops time for an instant and nudges the zoom. Your keys, speed and steering are left alone.
-  const size = e.type === 'kill' ? e.rank : ['eyes', 'knee', 'evade', 'sever'].includes(e.type) ? 'cut' : null;
-  if (size && !calm()) { steps.hold(RANK.hold[size]); chase.punch({ melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }
+  const size = e.type === 'kill' ? e.rank : ['eyes', 'knee', 'evade', 'sever', 'chip'].includes(e.type) ? 'cut' : null;
+  if (size && !calm()) { steps.hold(RANK.hold[size] + (e.hooked ? RANK.hold.hooked : 0), e.type === 'kill'); chase.punch({ killed: 0.6, melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size] + (e.hooked ? 9 : 0)); }
+  if (e.type === 'drop') { const d = e.giant.pos.distanceTo(p.pos); if (d < 70) chase.jolt((1 - d / 70) * 1.5 * e.k); }
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !calm()) { steps.hold(LAND.hold); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
   if (e.type === 'wallslam' && !calm()) { steps.hold(LAND.hold); chase.slam(0.8 + Math.min(0.5, e.speed / 80)); }
   if (e.type === 'walljump' && !calm()) { if (e.kind === 'side') chase.leap(e.dir); else chase.punch(e.kind === 'hop' ? 3 : 5); }
@@ -155,7 +156,7 @@ function frame(raw, now = Infinity) {
       game.tick(i); if (lesson && screen === 'play') lesson.tick(game, i, game.events); chase.tick(p, i.look); for (const e of game.events.splice(0)) happened(e);
     });
     if (screen === 'play') { const [x, y] = input.ahead(); chase.peek(x * k, y * k); }
-    const a = steps.part; chase.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.update(game, chase, a, dt); hud.update(game, view, dt); sound.update(p, !!game.over);
+    const a = steps.part; chase.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); view.update(game, chase, a, steps.moved(dt)); hud.update(game, view, dt); sound.update(p, !!game.over);
     if (lesson && lesson.finished) taught(); else if (game.over && screen === 'play' && game.time - game.over.time > LINGER) finish();
   } else if (screen === 'over') end.frame(view, dt, calm());
   else if (screen === 'menu') front.frame(view);

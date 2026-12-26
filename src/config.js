@@ -119,7 +119,7 @@ export const SCORE = {
   cut: 30, // eyes, a leg and each hand, once each per giant
   show: 100, great: 900, // a bonus this big is named on screen, and a total this big, without the streak, `giant` and `frenzy`, turns the number gold
 };
-export const RANK = { iced: 500, shattered: 900, hold: { melted: 0.04, iced: 0.07, shattered: 0.12, cut: 0.025 } };
+export const RANK = { iced: 500, shattered: 900, hold: { killed: 0, melted: 0.06, iced: 0.1, shattered: 0.14, cut: 0.025, hooked: 0.05 } };
 // Breaking out of a hand: taps of the slash key, more with each time you've done it. That fades a level in `fade` seconds.
 export const STRUGGLE = { after: 0.5, taps: (level) => 8 + 12 * level + 2 * level * level, fade: 60 };
 
@@ -136,7 +136,7 @@ export const GIANT = {
   windup: 0.3, commit: 0.55, // an extra moment to see it coming; then the hand goes for one place, so a late dodge beats it
   attackCooldown: 1.5, turnCooldown: 2, walkCooldown: 2, lead: 0.85, // aims at where you'll be this long after the reach begins
   alertLimit: 50, forgetHidden: 3.3, forgetBlocked: 4.2, // how it notices and forgets you
-  handHeals: 15, kneeHeals: 5,
+  handHeals: 15, kneeHeals: 5, footGrows: 1.1,
   eatTime: 5.417 * 0.85,
   biteWindup: 0.5, biteCooldown: 1.5, bitePath: 2, biteSees: 24, biteFeels: 16, throat: 2.5, biteLunge: 4.5, biteLow: 3.2, // head back and mouth open, then it snaps
   swipeBack: 0.32, swipeEnd: 0.72, swipeGap: 0.1, bothArms: 0.45, // a blind swing draws back this long, then hits until here

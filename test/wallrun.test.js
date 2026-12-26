@@ -8,7 +8,7 @@ import { PlayerArt } from '../src/art/player.js';
 import { SCENES } from '../src/scenes.js';
 import { Stage } from '../src/stage.js';
 import { World, prism } from '../src/world.js';
-import { RUNWALL as R, SPEED } from '../src/config.js';
+import { RUNWALL, RUNWALL as R, SPEED } from '../src/config.js';
 
 const w = plainWall(city), into = w.out.clone().negate(), flat = (v) => Math.hypot(v.x, v.z);
 // Beside the wall, `off` meters out, with speed along it and into it.
@@ -177,11 +177,11 @@ test('Running into the big wall, she pulls up in front of it instead of putting 
   }
 });
 // Mike: "make backflip snappier".
-test('A backflip takes half a second, ends upright, and a slash cuts it short', () => {
+test('The big flip off a slam holds its line, then whips over within three quarters of a second, ends upright, and a slash cuts it short', () => {
   const go = (slashAt) => { const s = new Stage(city, SCENES.find((x) => x.id === 'wallslam')), p = s.game.player, art = new PlayerArt(new THREE.Scene()), act = s.scene.act; let on = 0, worst = 0;
     s.scene = { ...s.scene, act: (g, i) => ({ ...act(g, i), slash: slashAt !== undefined && on >= slashAt }) };
     for (let n = 0; n < 120; n++) { s.tick(); art.update(p, 1, 1 / 50); if (p.flip) on++; else if (on) { for (let j = 0; j < (slashAt === undefined ? 0 : 12); j++) { s.tick(); art.update(p, 1, 1 / 50); } worst = V(0, 1, 0).applyQuaternion(art.group.quaternion).y; break; } } return { on, up: worst }; };
-  const whole = go(), cut = go(8); assert.ok(whole.on >= 20 && whole.on <= 26, `took ${whole.on} ticks`); assert.ok(whole.up > 0.9, `ends leaning, ${whole.up.toFixed(2)}`); assert.ok(cut.on <= 10, `the slash waited ${cut.on} ticks`); assert.ok(cut.up > 0.6, `still turning after the slash, ${cut.up.toFixed(2)}`);
+  const whole = go(), cut = go(8); assert.equal(RUNWALL.flipTime, 0.5); assert.ok(whole.on >= 34 && whole.on <= 38, `took ${whole.on} ticks`); assert.ok(whole.up > 0.9, `ends leaning, ${whole.up.toFixed(2)}`); assert.ok(cut.on <= 10, `the slash waited ${cut.on} ticks`); assert.ok(cut.up > 0.6, `still turning after the slash, ${cut.up.toFixed(2)}`);
 });
 // Mike's most repeated complaint: limbs and axes going through things.
 test('Climbing, flipping off and dropping beside a wall, neither she nor her axes go into it', () => {
