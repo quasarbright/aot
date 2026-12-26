@@ -7,6 +7,7 @@ import { PARTS, EAT, restPose, solvePose } from '../giant.js';
 import { Skin, Body } from './body.js';
 import { ice, spotColor, Halos, SPOTS } from './look.js';
 import { SIMPLE, simpleGiant } from './simple.js'; // mock
+import { NORSE, norseLook, norseGiant, norseJaw, norseEyes } from './norse.js'; // mock
 
 const bindPose = () => ({ ...restPose(), pitch: 0, handL: V(-4.9, 8.3, 0), handR: V(4.9, 8.3, 0), footL: V(-1.3, 0, 0), footR: V(1.3, 0, 0), curl: 0 });
 const C = Object.fromEntries(Object.entries({ deep: 0x24609c, mid: 0x4c9bcd, pale: 0xa6dbec, snow: 0xf1f6fb, glow: 0x7ff3ff, dark: 0x0d2140 }).map(([k, v]) => [k, new THREE.Color(v)]));
@@ -66,9 +67,10 @@ function frost(skin, look, rand, bare) {
 const NONE = V(1e-4, 1e-4, 1e-4);
 const cache = []; // the three giants, built once
 function build(look) {
+  if (NORSE) look = norseLook(look);
   const j = solvePose(bindPose()), skin = new Skin(BONES.map((q) => q[0])), rand = rng(look.seed), { slab, shard, icicles, spot } = maker(skin, rand);
   const P = (x, y, z) => j.pelvis.clone().add(V(x, y, z)), hips = { pelvis: 1 }, chest = { chest: 1 }, mid = { pelvis: 0.5, chest: 0.5 }, [cw, cd] = look.chest, [bw, bd] = look.belly, [hw, hd] = look.hips;
-  if (SIMPLE.giant) simpleGiant({ skin, j, look, spot, spotColor, SPIN: inHead }); else {
+  if (NORSE) norseGiant({ skin, j, look, spotColor, SPIN: inHead }); else if (SIMPLE.giant) simpleGiant({ skin, j, look, spot, spotColor, SPIN: inHead }); else {
   // The light inside, seen wherever two slabs don't quite meet.
   const core = (cuts) => slab(cuts, { rough: 0.05, color: GLOW });
 
@@ -135,7 +137,7 @@ function build(look) {
   }
   const neckSpot = P(0, 4.62, 0.11), clear = look.neck + 0.45; frost(skin, look, rng(look.seed + 1), (a, b, c) => [a, b, c].some((v) => v.distanceTo(neckSpot) < clear)); // no snow over the neck
   }
-  return { look, geometry: skin.geometry(), bind: j, at: { neckSpot: P(0, 4.62, 0.11), ...Object.fromEntries(['L', 'R'].map((s) => ['calf' + s, j['knee' + s].clone().lerp(j['ankle' + s], 0.6).add(V(0, 0, look.leg + 0.15))])) }, jaw: jaw(look), eyes: eyes(look), lids: eyes(look, true) };
+  return { look, geometry: skin.geometry(), bind: j, at: { neckSpot: P(0, 4.62, 0.11), ...Object.fromEntries(['L', 'R'].map((s) => ['calf' + s, j['knee' + s].clone().lerp(j['ankle' + s], 0.6).add(V(0, 0, look.leg + 0.15))])) }, jaw: NORSE ? norseJaw(look) : jaw(look), eyes: NORSE ? norseEyes(look, spotColor) : eyes(look), lids: eyes(look, true) };
 }
 
 // The lower jaw, its mouth of light and both rows of icicle teeth, each built round the neck joint.
