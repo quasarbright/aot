@@ -180,3 +180,18 @@ test('Climbing, flipping off and dropping beside a wall, neither she nor her axe
     for (const b of art.blades) for (const q of [[0, 0, -0.3], [0, 0, -1], [0, -0.235, -0.98], [0, -0.235, -0.585]]) { const d = inside(b.localToWorld(V0.set(...q))); assert.ok(d < 0.1, `${id}, step ${n}: an axe is ${d.toFixed(2)} into the wall`); }
     for (const k of ['headTop', 'wristL', 'wristR', 'kneeL', 'kneeR', 'ankleL', 'ankleR']) { const d = inside(art.group.localToWorld(V0.copy(art.joints[k]))); assert.ok(d < 0.1, `${id}, step ${n}: ${k} is ${d.toFixed(2)} into the wall`); } } }
 });
+// Mike: "When you are hooked and go against a wall, you should wall run but still get pulled by the hook. Purely visual except for the fact that it lets you do a wall jump off".
+const pulled = (n, { blind = false, jump = -1 } = {}) => { const g = beside(14, 1, { off: 1.3 }), p = g.player, at = w.foot.clone().addScaledVector(w.along, 14).setY(11), path = []; if (blind) Object.defineProperty(p, 'skim', { get: () => null, set() {} }); let ran = 0;
+  const log = run(g, n, (i) => { if (p.skim) ran++; path.push(p.pos.clone()); return { look: at.clone().sub(p.pos).normalize(), hooks: [i < jump || jump < 0], reel: true, jumpPressed: i === jump }; }); return { g, p, log, path, ran }; };
+test('Hooked against a wall, your legs run on it and the pull stays exactly the same', () => {
+  const a = pulled(60), b = pulled(60, { blind: true }); assert.ok(a.ran > 15, `ran ${a.ran} ticks`); assert.ok(has(a.log, 'wallstep')); assert.equal(b.ran, 0); a.path.forEach((v, i) => assert.ok(v.distanceTo(b.path[i]) < 1e-9, `tick ${i}`));
+});
+test('Running on a wall while hooked, Space throws you off it and lets go of the hook', () => { let n = 0; const { p: q, path } = pulled(60); assert.ok(path.length && q); for (let i = 5; i < 50 && !n; i++) if (pulled(i).p.skim) n = i + 3; const { p, log } = pulled(n + 2, { jump: n }); assert.ok(has(log, 'walljump')); assert.ok(!p.hooked && p.vel.dot(w.out) > 4); });
+test('Hooked away from any wall, nobody runs on air', () => { const g = fresh(V(0, 45, 170)), p = g.player; p.skim = null; Object.defineProperty(p, 'hooked', { get: () => true }); p.vel.set(0, 0, -20); run(g, 1); assert.equal(p.skim, null); });
+// Mike: "When you slide up a roof with high speed you should continue off the roof instead of sliding down the other side. Low speed can slide down".
+import { upRoof } from '../src/moves.js';
+test('A fast slide up a roof flies on off the ridge, and a slow one goes down the other side', () => {
+  for (const n of [12, 36, 48, 60, 84, 96, 108]) { const h = city.houses[n], ridge = h.y1 + h.roof, over = (v) => { const g = fresh(), p = g.player; upRoof(g, null, h, v); let top = 0, low = 99; const log = run(g, 90, (i) => { top = Math.max(top, p.pos.y); return { look: g.facing.clone() }; }); return { top: top - ridge, log, far: p.pos.clone().sub(V(h.x, 0, h.z)).dot(g.facing) }; };
+    const fast = over(32), slow = over(20); assert.ok(has(fast.log, 'launch') && fast.top > 6, `${n}: ${fast.top}`); assert.ok(!has(slow.log, 'launch') || slow.top < 9, `${n}: ${slow.top}`); assert.ok(fast.far > h.d / 2, `${n}: only got ${fast.far}`); }
+  const g = fresh(), p = g.player; upRoof(g, null, city.houses[48], 22); const log = run(g, 140, () => ({ look: g.facing.clone() })); assert.ok(has(log, 'slide') && !has(log, 'launch')); assert.ok(p.pos.clone().sub(V(city.houses[48].x, 0, city.houses[48].z)).dot(g.facing) > 1, 'over and down the far side');
+});

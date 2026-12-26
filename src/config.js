@@ -39,12 +39,13 @@ export const RUNWALL = {
   hang: { reach: 2.2, speed: 3, leg: 1.3, feet: [-0.6, -0.85] }, // hanging at a hook: how near it, how slow, and how far a foot reaches
   lift: 0.45, hop: 7, climb: 18, climbGravity: 1.25, vault: 5, // up: your speed turned into height, then it runs out
   body: { steep: 0.55, throw: 25, fling: 12, away: 0.05, again: 0.5 }, // on a giant: how far a part may lean and still be a wall, how fast (m/s) it can move before it throws you off, and the most of that speed you take along. You leave a leg as you come round it (`away`), and it can't catch you `again` for a moment
+  skim: { reach: 0.62, keep: 0.85, slow: 4 }, // hooked and up against a wall: how near it you start and stop running on it, and how slow is too slow
   topJump: 30, // a wall jump only adds speed up to here, so bouncing between two walls never beats the hooks
   touch: 0.4, towLift: 0.62, towClimb: 28, tow: 16, towTop: 34, // reeling into a wall: how close counts as touching it, how much speed turns upward, and how much the cable adds
   grace: 0.2, push: 2, off: 9, up: 7.5, hopUp: 8.5, hopOut: 2, leap: 14, leapMore: 4, leapOut: 4.5, flipOut: 14, flipNear: 7.5, flipUp: 8.5, flipTime: 0.7,
   pace: { side: [4.8, 2.6, 3.8], up: [3.6, 2, 3.4] }, // steps: meters each, and the fewest and most a second
 };
-export const KNEE = { start: 19, end: 11.5, steer: 85, brake: 3, coast: 0.8 }; // landing this fast slides you on your knees down to a run. Keys turn it up to `steer` degrees a second, holding back brakes, holding on along it goes a little further
+export const KNEE = { start: 19, end: 11.5, steer: 85, brake: 3, coast: 0.8, ramp: 18 }; // over a roof's ridge at `ramp` or more you fly on the way you were going, and slower you slide down the far side. landing this fast slides you on your knees down to a run. Keys turn it up to `steer` degrees a second, holding back brakes, holding on along it goes a little further
 
 export const HOOK = { speed: 250 };
 // Reeled all the way in you come to rest: feet on the wall, hips this far `out` from it and this far `down` from the hook and to the `side` of it, so it's never by her head. Where there's no wall for either foot she hangs under the hook by a straight arm instead (`free`), or this far `under` a beam.
@@ -88,7 +89,7 @@ export const SLASH = {
 // drift round its foot, and `under` how far below you your arms get. It falls by `pull` / its height, from a first `push`. One lying across a street sinks after `lies` seconds.
 export const TREE = { reach: 2.1, low: 1.3, under: 1.3, push: 0.09, pull: 95, lies: 9, sinks: 2.5,
   slide: { wait: 0.3, grip: 0.3, pull: 0.5, top: 0.22 }, // leaning on a slope steeper than `grip` it slides off after `wait` seconds, turning round its foot no faster than `top` (rad/s)
-  knock: { hit: 12, fall: 5, push: 0.45 } }; // how fast (m/s) a part of a giant has to go to knock one over, when it's striking or falling down dead, and how fast the tree starts to tip
+  knock: { shake: 3, hit: 7, fall: 5, push: 0.45 } }; // how fast (m/s) a part of a giant has to go to knock one over, when it's striking or falling down dead, and how fast the tree starts to tip
 // Hit by a foot or a wild arm: thrown (out, up, in m/s) or flattened, then down for a while (s), a kick for as long as a stomp. `safe` is how long after it nothing can knock you down again.
 export const STUN = { out: 14, up: 6, kick: 2.6, stomp: 2.6, arm: 0.7, safe: 1.5, longest: 3 };
 

@@ -32,7 +32,7 @@ body.gym { background: #a9b9d4; color: #fff; font: 600 16px/1.3 Barlow, system-u
 
 #top { position: fixed; top: 16px; left: calc(var(--side) + 16px); right: 16px; display: flex; gap: 10px; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 2; } #top > * { pointer-events: auto; }
 #title { display: flex; align-items: center; min-height: var(--row); margin: 0; padding: 0 16px; background: var(--glass); font: 700 18px/1.2 Barlow, system-ui, sans-serif; } #open { display: none; }
-#title { flex: 0 1 auto; } #near { flex: none; }
+#title { flex: 0 1 auto; min-width: 0; display: block; line-height: var(--row); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #near { flex: none; }
 /* The angles never move. What only some scenes have goes below them. */
 #angles { margin-left: auto; display: grid !important; grid-template-columns: 1fr auto; justify-items: end; gap: 10px; background: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; } #views { grid-column: 1 / -1; } #who { grid-column: 1; } #own { grid-column: 2; }
 #under { position: fixed; left: calc(var(--side) + 16px); right: 16px; top: calc(var(--h) - var(--foot) - 8px); transform: translateY(-100%); max-width: 900px; margin: 0 auto; z-index: 2; display: grid; gap: 8px; }

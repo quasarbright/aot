@@ -46,7 +46,7 @@ const fail = (msg, reload = false) => { $('failText').textContent = msg; $('relo
 function boot() {
   city = buildCity(); game = new Game(city);
   try { view = new View(canvas, city); } catch (e) { console.error(e); return fail('This browser can’t draw 3D graphics (WebGL). Try another browser, or turn on hardware acceleration.'); }
-  chase = new ChaseCamera(city.world); front = new MenuScene(city); end = new EndScene(city); victory = new VictoryScene(city); input = new Input(canvas); sound = new Sound(store.get('volume', 70) / 100); view.onShed = (o) => sound.play({ type: 'shed', point: o.a, size: o.r }, game.player); hud = new Hud(!scene); input.drag = params.has('drag'); touch = new Touch(input, () => pause());
+  chase = new ChaseCamera(city.world); front = new MenuScene(city); end = new EndScene(city); victory = new VictoryScene(city); input = new Input(canvas); sound = new Sound(store.get('volume', 70) / 100); view.timber.onBrush = () => sound.play({ type: 'shed', point: game.player.pos, size: 0.05 }, game.player); view.onShed = (o) => sound.play({ type: 'shed', point: o.a, size: o.r }, game.player); hud = new Hud(!scene); input.drag = params.has('drag'); touch = new Touch(input, () => pause());
   // Thumbs or a mouse: whichever you last used on a menu. A phone starts with thumbs.
   const useTouch = (on) => { if (on === touch.on) return; touch.use(on); input.drag = on || params.has('drag'); }; useTouch(matchMedia('(pointer: coarse)').matches);
   touch.button('Skip Lesson', () => { if (lesson && screen === 'play') lesson.skip(); });

@@ -43,7 +43,7 @@ function stepOver(p) {
   if (lift > 0 && lift < 0.9 && !p.world.raycast(at(0.6), UP, lift, OBSTACLE)) { p.pos.y += lift; p.vel.y = Math.max(p.vel.y, 1); }
 }
 // The wall a jump would throw you off now, or null: the one you're on, or for a moment the one you just ran out of.
-export function wallToJump(p) { const w = p.wallRun || (!p.grounded && !p.hooked && p.leftWall && p.time - p.leftWall.at <= R.grace ? p.leftWall : null); return w && !(w.again && !awayFrom(p, w)) ? w : null; }
+export function wallToJump(p) { const w = p.wallRun || p.skim || (!p.grounded && !p.hooked && p.leftWall && p.time - p.leftWall.at <= R.grace ? p.leftWall : null); return w && !(w.again && !awayFrom(p, w)) ? w : null; }
 // One tick of it. Returns true while you're on the wall.
 export function tickWallRun(p) {
   const { input } = p;
@@ -98,6 +98,17 @@ export function tickWallRun(p) {
   const was = Math.floor(w.steps); w.steps += pace(w, p.speed) * TICK; if (Math.floor(w.steps) > was) p.emit('wallstep'); // art/player.js moves the legs by the same count
   p.face(w.heading, 12); p.wallNormal = n;
   return true;
+}
+// Hooked and up against a wall without running on it: the cable moves you exactly as ever, your legs run along the wall, and you can jump off it.
+export function skim(p) {
+  const was = p.skim; if (p.wallRun || !p.hooked || p.grounded || p.perched || p.rest || p.burst || p.flip || p.evade || p.stun || p.kick && p.kick.t < 0.2 || p.speed < R.skim.slow) return null;
+  const o = V(p.pos.x, p.pos.y - 0.4, p.pos.z), v = flat(p.vel), go = v.lengthSq() > 1 ? dir(v) : dir(flat(p.hookDirection())), r = rightOf(go), reach = was ? R.skim.keep : R.skim.reach; let best = null;
+  for (const d of [was && was.n.clone().negate(), go, r, r.clone().negate(), dir(go.clone().add(r)), dir(go.clone().sub(r))]) { if (!d || !d.lengthSq()) continue; const h = p.world.raycast(o, d, reach + 0.5, WALLS); if (!steep(h) || h.giant && (p.primed || p.attacking || HEAD.test(h.bone))) continue; const n = dir(flat(h.normal)), dist = h.dist * -d.dot(n); if (dist < reach && (!best || dist < best.dist - 0.05)) best = { n, dist, giant: h.giant || null }; }
+  if (!best || p.vel.dot(best.n) > 3) return null; // on your way off it
+  const n = best.n, along = v.clone().addScaledVector(n, -v.dot(n)), a = along.length(), up = p.vel.y, kind = up > a * (was && was.kind === 'up' ? 0.8 : 1.25) ? 'up' : 'side'; if (kind === 'side' && a < R.skim.slow) return null; // dropping down a wall isn't running
+  const heading = kind === 'up' ? n.clone().negate() : dir(along), w = { kind, n, dist: best.dist, giant: best.giant, heading, side: Math.sign(rightOf(heading).dot(n)) * -1 || 1, t: was ? was.t + TICK : 0, steps: was ? was.steps : 0.5 };
+  const n0 = Math.floor(w.steps); w.steps += pace(w, p.speed) * TICK; if (!was) p.emit('wallrun', { kind, giant: best.giant, hooked: true }); else if (Math.floor(w.steps) > n0) p.emit('wallstep');
+  p.wallNormal = n; return w;
 }
 // Steps a second on a wall: long bounds, not a patter.
 export const pace = (w, speed) => { const [long, least, most] = R.pace[w.kind]; return clamp(speed / long, least, most); };

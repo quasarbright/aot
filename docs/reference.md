@@ -32,7 +32,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Main gas tank | 1,000 units, no gauge, running out does nothing | none | It never mattered in play |
 | Burst | a push of 35 over 0.3 s, turned toward the way you fly, that slows your other speed | one kick: 18 (20 down) on top of the speed you had that way, cancels speed the other way, leaves the rest alone. 16 more for 0.2 s | Mike's ask: instant and punchy |
 | Burst up and down | rises for as long as you hold | one press, one kick | Mike's ask |
-| Burst tank, use, refill, wait | 100, 110 a second, 75, 1.5 | 100, a third at once, 75, 1.5, and only on the ground, a wall or a hook | Refilling in free air let up bursts fly forever |
+| Burst tank, use, refill, wait | 100, 110 a second, 75, 1.5 | 100, a third at once, 75, 1.5, and only on the ground or a wall. A cut gives a third, a kill all of it | Refilling in free air let up bursts fly forever |
 | Time between bursts | 0.75 | 0.18 | One burst can cancel another |
 | Double tap window | 0.2 | 0.2 | |
 | Hard landing starts at | 20 | 20 | |
@@ -42,6 +42,8 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Reeling into a wall | stops you dead at the hook | W held carries your speed along or up it, and a hook you ran past lets go | Hitting a wall killed the flow. No key held still stops you |
 | Hooks near a giant | go exactly where you aim | snap to a neck within 4 degrees, or a body within 3, unless you turn it off | I asked for a little snap (2026-12-25). Lines in `SNAP` |
 | Climbing a wall | none | rising at 5 or more toward a wall runs you up it with that speed, a burst included. No key needed from 7 up | I wanted any upward speed into a wall to become a climb |
+| Hooked against a wall | none | her legs run on it while the cable pulls her exactly as before, and Space jumps off it | It should look and work like a wall run (2026-12-26) |
+| Sliding over a roof | follows the ground | at 18 or more she flies on off the ridge the way she was going, slower she slides down the far side | A fast slide up a roof should carry on (2026-12-26) |
 | Giants as walls | no | every wall move works on their legs, back and chest, and moves with them. Not on hands or head | I wanted to be able to wall run on giants (2026-12-26) |
 | Knee slide | from 45 m/s down to 25 | from 19 m/s down to 11.5, whichever way you face, and you can steer it hard, brake it or stretch it | I wanted it on any fast landing, with more freedom in it |
 | Camera lag in the air | a tenth of the way to where you were 0.6 seconds ago | same, but never through a wall | Same note. Ours only lagged 0.2 seconds |

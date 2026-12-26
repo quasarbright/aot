@@ -4,7 +4,7 @@
 import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards, curve } from './math.js';
 import { STRUGGLE, HANDS, TICK, GRAVITY, SPEED, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, STUN, CAMERA, REST, FLAT_HOOK, FEEL, EASE, AIR, KNEE, SNAP, CHOP } from './config.js';
 import { SOLID, OBSTACLE, GIANT, HOOKABLE, nearestToRay } from './world.js';
-import { hanging, pushOff, tickWallRun, wallToJump } from './wallrun.js';
+import { hanging, pushOff, skim, tickWallRun, wallToJump } from './wallrun.js';
 
 const wallStopCurve = curve([[0, 0, 3.203, 3.203], [1, 1, 0, 0]]);
 
@@ -58,12 +58,12 @@ export class Player {
     this.aim = [{ ok: false, inRange: false }];
     this.grounded = false; this.sloped = false; this.height = 99; this.takeOff = false; this.takeOffTimer = 0;
     this.stationary = false; this.stillTicks = 0;
-    this.jump = null; this.landing = null; this.slide = null; this.sliding = false; this.slideRise = 0;
+    this.jump = null; this.landing = null; this.slide = null; this.sliding = false; this.slideRise = 0; this.uphill = null; this.launched = -9;
     this.runSpeed = 0; this.landDir = V(0, 0, -1); this.wasGrounded = false;
     this.axisX = 0; this.lowPass = 0; this.gasTime = 0;
     this.tank = BURST.tank; this.tankWait = 0; this.heldVertical = 0;
     this.burst = this.dash = this.chop = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
-    this.rest = this.hang = this.wallRun = this.flip = this.kick = this.wallUsed = this.leftWall = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
+    this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
     this.primed = this.charged = this.heavy = false; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.jumpAgain = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false]; this.form = 'axe'; this.heldSlash = false; this.cutHands = [false, false];
     this.wedged = 0; this.hopped = -9; this.stoodAt = V(0, -99, 0); this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
@@ -143,7 +143,7 @@ export class Player {
     this.lowPass = lerp(this.lowPass, want, lerpPerFrame(0.1, dt));
     if ((want === 0 && this.lowPass <= 0.05) || (want === 1 && this.lowPass >= 0.95)) this.lowPass = want;
 
-    let air = !!this.jump && this.jump.t > this.jump.leave || !!this.stun && !this.stun.down && this.vel.y > 0;
+    let air = this.time - this.launched < 0.2 || !!this.jump && this.jump.t > this.jump.leave || !!this.stun && !this.stun.down && this.vel.y > 0;
     if (this.hooked && this.takeOff) {
       if (this.height > 2 || !input.reel) { this.takeOffTimer += dt; if (this.takeOffTimer > 0.25) this.takeOff = false; }
       air = true;
@@ -210,6 +210,7 @@ export class Player {
     const v = dir(flat(this.vel)).lengthSq() ? dir(flat(this.vel)) : this.landDir;
     this.slide = a <= 60 ? 'front' : a <= 120 ? (angle(this.side, v) > 90 ? 'right' : 'left') : 'back';
     this.runSpeed = this.speedXZ;
+    const roof = this.world.raycast(this.pos, V(0, -1, 0), 2, SOLID), along = roof && roof.normal && roof.normal.y < 0.99 && this.vel.clone().addScaledVector(roof.normal, -this.vel.dot(roof.normal)); if (along && along.y > 0) { this.runSpeed = along.length(); this.uphill = dir(along); } // onto a roof and up it, the climb is part of your speed
     if (this.runSpeed < this.slideStart()) this.runSpeed *= a <= 135 ? 1 - a / 135 : 0;
   }
   slideStart() { return KNEE.start; }
@@ -252,7 +253,10 @@ export class Player {
       const b = this.world.raycast(this.pos.clone().addScaledVector(n, -0.25), down, 2, SOLID);
       if (a && b) d = a.point.clone().sub(b.point);
     }
-    this.vel.copy(dir(d).multiplyScalar(this.runSpeed));
+    // Over the top of a roof with speed: straight on, like off a ramp.
+    d = dir(d); const up = this.uphill; this.uphill = this.sliding && (d.y > 0.2 || up && d.y > up.y - 0.2) ? (up && up.y > d.y ? up : d.clone()) : null;
+    if (up && !this.uphill && this.sliding && this.runSpeed >= KNEE.ramp) { d = up; this.launched = this.time; this.sliding = this.grounded = false; this.emit('launch', { speed: this.runSpeed }); }
+    this.vel.copy(d).multiplyScalar(this.runSpeed);
     const f = dir(flat(this.forward)), x = rightOf(f); this.room = this.runSpeed > 1 && !slideAnim ? Math.min(...[-0.2, 0, 0.2].map((k) => { const h = this.world.raycast(this.pos.clone().addScaledVector(x, k).setY(this.pos.y + 0.6), f, 2, OBSTACLE); return h ? h.dist : 9; })) : 9; // how far it is to what's in front of her face, so she doesn't lean into it
   }
   onSlope() { const h = this.world.raycast(this.pos, V(0, -1, 0), 2, SOLID); return !!h && h.normal.y < 0.99; }
@@ -283,7 +287,7 @@ export class Player {
       this.perched = still && (this.perched || !!this.world.raycast(V(this.pos.x, this.pos.y - 0.7, this.pos.z), dir(flat(this.forward)), 1, OBSTACLE | GIANT));
     }
     if (this.perched && input.jumpPressed) { this.perched = false; this.rest = null; this.jumpUsed = true; pushOff(this); }
-    this.hang = hanging(this);
+    this.hang = hanging(this); this.skim = skim(this);
   }
   // Where you end up when a hook has reeled you all the way in: hips back from the wall, the hook just above your head, or straight below
   // a beam. You glide there and stop. Without this you fly past the hook, get yanked back by it and swing about for seconds.
@@ -391,9 +395,11 @@ export class Player {
   push(d, a) { this.accel.addScaledVector(d, a); }
   setXZ(v) { this.vel.x = v.x; this.vel.z = v.z; }
 
-  // Gas only comes back with something to hold on to, or up bursts alone would keep you flying forever.
+  // Runes come back on the ground or a wall, and from cuts: one for a cut, all of them for a kill. Never in free air or from a hook alone, or bursts would keep you flying forever.
+  earnRunes(n = 1) { this.tank = Math.min(BURST.tank, this.tank + n * BURST.cost); }
   fillTank() {
-    if (!this.grounded && !this.hooked && !this.grabbed && (!this.wall && !this.wallRun || this.wallRun && this.wallRun.again)) { this.tankWait = Math.min(this.tankWait + this.dt, BURST.refillDelay - this.dt); return; }
+    const wall = this.skim || this.wallRun && !this.wallRun.again || !this.wallRun && this.wall || this.perched && this.hang && this.hang.feet.some(Boolean); // feet on a wall. A hook alone is no help
+    if (!this.grounded && !wall) { this.tankWait = Math.min(this.tankWait + this.dt, BURST.refillDelay - this.dt); return; }
     if (this.tank < BURST.tank && (this.tankWait += this.dt) >= BURST.refillDelay) this.tank = Math.min(BURST.tank, this.tank + BURST.refill * this.dt);
   }
 
@@ -714,6 +720,7 @@ export class Player {
     const toHook = () => { const h = flat(this.hookDirection()); return h.lengthSq() > 1e-4 ? h : flat(this.forward); };
     if (this.rest) { const h = this.hooks[0]; return this.face(Math.abs(h.normal.y) < 0.6 ? flat(h.normal).negate() : h.giant ? toHook() : flat(this.forward), REST.turn); }
     if (this.perched) return this.face(toHook(), 5);
+    if (this.skim) return this.face(this.skim.heading, 12);
     if (!this.grounded && this.hooked) {
       if (this.stationary) return this.face(toHook(), 5);
       const d = input.reel ? dir(this.vel) : this.hookDirection().addScaledVector(this.vel, 0.1);
@@ -730,7 +737,7 @@ export class Player {
   // A kick or a wild arm throws you, a stomp flattens you. You lie there for a moment and can't do anything about it.
   get canStun() { return !this.stun && !this.grabbed && !this.evade && !this.dead && this.time >= this.stunSafe; }
   knock(kind, out) {
-    this.dropHooks(); this.wallRun = this.flip = this.kick = this.leftWall = null; this.burst = this.dash = this.chop = this.jump = this.landing = this.wallStop = this.wallJump = null; this.wall = WALL.none; this.perched = this.takeOff = this.sliding = false; this.primed = false; this.slash = -1;
+    this.dropHooks(); this.wallRun = this.skim = this.flip = this.kick = this.leftWall = null; this.burst = this.dash = this.chop = this.jump = this.landing = this.wallStop = this.wallJump = null; this.wall = WALL.none; this.perched = this.takeOff = this.sliding = false; this.primed = false; this.slash = -1;
     if (kind === 'stomp') { this.vel.set(0, Math.min(0, this.vel.y), 0); this.runSpeed = 0; } else { this.vel.copy(dir(flat(out))).multiplyScalar(STUN.out).setY(STUN.up); this.grounded = false; this.pos.y += 0.15; this.next.copy(this.pos); }
     this.stun = { kind, t: 0, time: STUN[kind], down: kind === 'stomp', air: 0 }; if (this.stun.down) this.emit('dazed', { time: this.stun.time });
   }
@@ -758,7 +765,7 @@ export class Player {
   grab(by) {
     this.dropHooks(); this.hooks.forEach((h) => { h.state = 'idle'; });
     this.grabbed = by; this.stun = null; this.vel.set(0, 0, 0); this.accel.set(0, 0, 0);
-    this.wallRun = this.flip = this.kick = null; this.burst = this.dash = this.chop = this.jump = this.landing = this.wallStop = this.wallJump = null; this.wall = WALL.none; this.primed = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.reeling = this.steering = false;
+    this.wallRun = this.skim = this.flip = this.kick = null; this.burst = this.dash = this.chop = this.jump = this.landing = this.wallStop = this.wallJump = null; this.wall = WALL.none; this.primed = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.reeling = this.steering = false;
     this.emit('grabbed');
   }
   // Out of a giant's hand: away from it, still facing it while the axe comes round to the front.

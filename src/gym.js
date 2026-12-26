@@ -22,7 +22,7 @@ const touch = matchMedia('(hover: none)').matches, calm = matchMedia('(prefers-r
 // --- the page --------------------------------------------------------------------------------------
 const groups = listed(SCENES), scenes = groups.flatMap((g) => g.scenes).filter((s) => !s.play);
 const SPEEDS = [0.0625, 0.125, 0.25, 0.5, 1, 2], NAMES = { 0.0625: '1/16×', 0.125: '1/8×', 0.25: '1/4×', 0.5: '1/2×', 1: '1×', 2: '2×' };
-const MARKS = { jump: 'Jump', land: 'Lands', slide: 'Slides', fire: 'Fires', attach: 'Catches', release: 'Lets go', burst: 'Burst', noburst: 'No runes', nohook: 'No hook', wallrun: 'On the wall', walljump: 'Jumps off', slash: 'Swings', kill: 'Kill', eyes: 'Eyes cut', knee: 'Leg cut', evade: 'Hand cut', sever: 'Hand chopped off', grabbed: 'Grabbed', escape: 'Breaks free', tug: 'Tugs', dead: 'Dead', stun: 'Stunned', bump: 'Hits the body', spawn: 'Arrives', attack: 'Attacks', miss: 'Misses', treehit: 'Chop', treegoes: 'Tips over', treelands: 'Crashes down', treeslides: 'Slides', treebreaks: 'Breaks on a giant' };
+const MARKS = { jump: 'Jump', land: 'Lands', slide: 'Slides', fire: 'Fires', attach: 'Catches', release: 'Lets go', burst: 'Burst', noburst: 'No runes', nohook: 'No hook', wallrun: 'On the wall', walljump: 'Jumps off', launch: 'Off the top', treeshakes: 'Snow falls', slash: 'Swings', kill: 'Kill', eyes: 'Eyes cut', knee: 'Leg cut', evade: 'Hand cut', sever: 'Hand chopped off', grabbed: 'Grabbed', escape: 'Breaks free', tug: 'Tugs', dead: 'Dead', stun: 'Stunned', bump: 'Hits the body', spawn: 'Arrives', attack: 'Attacks', miss: 'Misses', treehit: 'Chop', treegoes: 'Tips over', treelands: 'Crashes down', treeslides: 'Slides', treebreaks: 'Breaks on a giant' };
 let city, view, hud, stage, scene, sound = null, info = null, playing = true, speed = 1, clockTime = 0, angle = 'Default', chosen = null, side = 0, follow = null, dirty = true, last = 0, wantTick = null, ratio = Math.min(devicePixelRatio || 1, 2), slow = 0;
 const clock = new Clock(), orbit = new Orbit(), started = new WeakMap(), ui = {};
 
@@ -37,7 +37,7 @@ function restart() { stage.reset(); view.reset(); hud.reset(); clock.reset(); cl
 // The main moments, written over the line where they happen, as many as fit.
 function drawMarks() {
   const box = $('marks'), wide = box.clientWidth, n = scene.time * 50, flails = (e) => e.kind === 'swipe', first = info.log.find(flails); box.textContent = ''; const was = {};
-  const rank = (e) => (e.type === 'treeslides' ? -1 : ['kill', 'eyes', 'knee', 'evade', 'sever', 'grabbed', 'escape', 'dead', 'stun', 'treehit', 'treegoes', 'treelands', 'treebreaks'].includes(e.type) ? 0 : ['fire', 'release', 'attack', 'bump'].includes(e.type) ? 2 : 1), all = info.log.filter((e) => MARKS[e.type] && !(flails(e) && e !== first) && !(e.type === 'land' && e.tick < 5) && (e.tick - (was[e.type] ?? -99) > 6 && (was[e.type] = e.tick, true)));
+  const rank = (e) => (e.type === 'treeslides' ? -1 : ['kill', 'eyes', 'knee', 'evade', 'sever', 'grabbed', 'escape', 'dead', 'stun', 'treehit', 'treegoes', 'treelands', 'treebreaks', 'launch', 'treeshakes'].includes(e.type) ? 0 : ['fire', 'release', 'attack', 'bump'].includes(e.type) ? 2 : 1), all = info.log.filter((e) => MARKS[e.type] && !(flails(e) && e !== first) && !(e.type === 'land' && e.tick < 5) && (e.tick - (was[e.type] ?? -99) > 6 && (was[e.type] = e.tick, true)));
   const placed = []; for (const e of all.sort((a, b) => rank(a) - rank(b) || a.tick - b.tick)) { const x = e.tick / n * wide, t = make('span', { textContent: flails(e) ? 'Flails' : e.type === 'treehit' && e.by ? 'Knocks it' : MARKS[e.type] }); box.append(t); const half = t.offsetWidth / 2, at = clamp(x, half - 8, wide - half + 8); if (placed.some((p) => Math.abs(p.at - at) < p.half + half + 8)) { t.remove(); continue; } placed.push({ at, half }); t.style.left = at + 'px'; const i = make('i'); i.style.left = x + 'px'; box.append(i); }
 }
 
@@ -80,7 +80,7 @@ function centerPicture() { const cam = view.camera, w = innerWidth - side, h = i
 // Goes to a moment. Going back means playing it again from the start, without the sound.
 function seek(tick) {
   tick = clamp(tick, 0, lastTick()); if (tick < stage.ticks) restart(); clock.reset(); const from = stage.ticks;
-  while (stage.ticks < tick) { clockTime = (stage.ticks + 1) * TICK; step(true); if ((stage.ticks - from) % 3 === 0 && stage.ticks < tick) { focusOn(0.06); stage.chase.draw(stage.game.player, stage.game.player.pos, 1, 0.06); view.update(stage.game, inGame() ? stage.chase : orbit, 1, 0.06); windAnimations(); } }
+  let owed = 0; while (stage.ticks < tick) { clockTime = (stage.ticks + 1) * TICK; step(true); if (++owed < 3 && stage.ticks < tick) continue; const dt = owed * TICK; owed = 0; focusOn(dt); stage.chase.draw(stage.game.player, stage.game.player.pos, 1, dt); view.update(stage.game, inGame() ? stage.chase : orbit, 1, dt); windAnimations(); } // the last few ticks too, or a small step would leave her pose behind
   clockTime = stage.ticks * TICK; dirty = true;
 }
 function loop(now) {
@@ -174,7 +174,7 @@ const wait = (text) => { $('wait').hidden = !text; $('wait').textContent = text;
 async function boot() {
   // The game's own words, frost and marks, from the game's own page, so they can't drift apart from it.
   const page = new DOMParser().parseFromString(await (await fetch('index.html')).text(), 'text/html'); $('view').after(document.adoptNode(page.getElementById('hud'))); document.querySelector('#grip kbd').textContent = touch ? 'Slice' : keyName('slash'); document.querySelectorAll('#burst kbd').forEach((k, i) => { k.textContent = keyName(['jump', 'burstDown'][i]); });
-  city = buildCity(); try { view = new View($('view'), city); view.onShed = (o) => { if (sound && playing) sound.play({ type: 'shed', point: o.a, size: o.r }, stage.game.player); }; } catch (e) { console.error(e); return wait('This browser can’t draw 3D graphics (WebGL). Try another browser, or turn on hardware acceleration.'); }
+  city = buildCity(); try { view = new View($('view'), city); view.timber.onBrush = () => { if (sound && playing) sound.play({ type: 'shed', point: stage.game.player.pos, size: 0.05 }, stage.game.player); }; view.onShed = (o) => { if (sound && playing) sound.play({ type: 'shed', point: o.a, size: o.r }, stage.game.player); }; } catch (e) { console.error(e); return wait('This browser can’t draw 3D graphics (WebGL). Try another browser, or turn on hardware acceleration.'); }
   const { Hud } = await import('./hud.js'); hud = new Hud(false); view.calm = hud.effects.calm = calm; controls(); resize(); addEventListener('resize', resize);
   const back = document.querySelector(`#groups a[href$="scene=${CSS.escape(location.hash.slice(1))}"]`), find = () => scenes.find((s) => s.id === location.hash.slice(1)); open(find() || scenes.find((s) => s.id === 'kill')); if (back) returned(back); addEventListener('hashchange', () => { const s = find(); if (s && s.id !== scene.id) open(s); });
   $('view').addEventListener('webglcontextlost', (e) => { e.preventDefault(); playing = false; wait('The 3D view stopped working. Reload the page to carry on.'); });
