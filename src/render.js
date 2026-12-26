@@ -152,7 +152,7 @@ export class View {
     }
     else if (e.type === 'treehit') this.timber.hit(e); else if (e.type === 'treeshakes') this.timber.shakes(e); else if (e.type === 'treegoes') this.timber.goes(e); else if (e.type === 'treelands') this.timber.lands(e); else if (e.type === 'treebreaks') this.timber.breaks(e);
     if (e.type === 'kill' && e.streak >= BURN.orange) this.fire.flash(this.still, e.streak);
-    if (e.type === 'burst') this.kicks.burst(p, e.dir, this.still);
+    if (e.type === 'burst') this.kicks.burst(p, e.dir, this.still); else if (e.type === 'walljump' && e.how === 'slam') this.kicks.burst(p, e.dir, this.still, false); // the big flip off a slam goes off like a burst, but no rune is spent
   }
 
   // Ymir, so far only in the gym. `y` is a YmirShow (art/ymirpose.js) or anything with the same fields.
