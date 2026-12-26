@@ -7,26 +7,24 @@ export const GRAVITY = 13;
 
 export const SPEED = {
   run: 10, idleJump: 7, runJump: 8,
-  // One hook pulls as hard as the reference's two together, or she'd sag past the necks she aims at.
-  reel: 3.15,                     // multiplies the acceleration curve
-  reelGrav: 4, reelGravBrake: 15, // downward pull while hooked
+  reelGravBrake: 15, // downward pull while hooked and not reeling
 };
 
 export const LIMIT = {
   horizontal: 60, vertical: 50, freeGas: 25,
-  hookRange: 70, burstCooldown: 0.18, takeOffHeight: 1,
+  hookRange: 70, burstCooldown: 0.25, takeOffHeight: 1,
 };
 
 export const REEL_CURVE = { max: 45, quadratic: 3, linear: 0.25 };
 
-// How hard gas pulls on a hook, and how much the movement keys change your speed while you gas.
-// The gym's feel page changes these two while you fly.
-export const FEELS = [
-  { name: 'As It Was', reel: 1, control: 0 },
-  { name: 'Softer', reel: 0.75, control: 0 },
-  { name: 'Softer, More Control', reel: 0.75, control: 1 },
-];
-export const FEEL = { ...FEELS[2] };
+// How a hook reels her in. `pull` multiplies the acceleration curve, `sink` is the downward pull, and `keep` is the sideways speed she keeps
+// each step (level, and up or down), which is what makes a swing. In the town it pulls as one hook did when she had two, and a tenth harder.
+// In a giant it pulls as hard as those two did together, straight to it.
+export const PULL = { world: { pull: 2.97, sink: 6, keep: [0.97, 0.97] }, giant: { pull: 3.15, sink: 4, keep: [0.92, 0.925] } };
+// The gym's feel page changes these while you fly. `world` and `giant` are how strong each is: stronger also swings and sinks less.
+// `Before` is how it was until 2026-12-26, when everything pulled as a giant does now.
+export const FEELS = [{ name: 'Before', world: 1, giant: 1, all: true }, { name: 'Now', world: 1, giant: 1, all: false }];
+export const FEEL = { reel: 0.75, control: 1, ...FEELS[1] };
 export const EASE = { time: 0.3, from: 0.45 };  // a softer reel also starts gently: this share of the pull at first, all of it after `time`
 export const AIR = { push: 11, brake: 0.3, steer: 1, free: 0.5, bend: 45, top: 16, after: 1 }; // keys while gassing on a hook: extra push, how much of the pull S takes off, how much wider A and D bend the path, the share of the push without a hook or while you hold the reel, and how many degrees a second the keys turn your path in free air. Keys alone only take you up to `top`, except for `after` seconds off a hook
 
@@ -57,7 +55,7 @@ export const REST = { out: 0.78, down: 0.86, side: 0.6, free: { out: 0.78, down:
 export const SNAP = { neck: 4, neckMost: 2.2, body: 3, bodyMost: 1.5, wall: 1.5, wallMost: 0.5, keep: 1.35 };
 
 // A burst is one kick: `out` is the speed it leaves you with that way, on top of any you had. `surge` is more on top, gone again within `time` seconds.
-// The pose is held for `hold` seconds and over after `show`. LIMIT.burstCooldown is the gap before another one can cancel it.
+// The pose is held for `hold` seconds and over after `show`. LIMIT.burstCooldown is the gap before another one can cancel it, and before the first one after a jump.
 export const BURST = { tank: 100, cost: 100 / 3, refill: 75, refillDelay: 1.5, quickTap: 0.2, doubleTap: 0.28, out: { level: 18, up: 18, down: 20 }, surge: 16, time: 0.2, hold: 0.45, show: 0.65 };
 // Breaking out of a hand: up onto its open palm in `rise` seconds, the axe through the wrist at `hit`, and away (out and up, m/s) at `leave`.
 // She stands `back` from the wrist and `over` it to swing. The swing is over `after` seconds past `hit`.

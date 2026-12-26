@@ -21,19 +21,19 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Where a hook can go | ahead of the body | anywhere you aim, in range | |
 | Reel pull from a standstill | 45 | 34, starting at 45% of that and all there after 0.3 | My note: reeling pulled too hard |
 | Reeling | hold Space | by itself, hold C to stop | My ask |
-| Reel multiplier, two hooks / one | 3.15 / 2.7 | one hook, 3.15 | One rope pulls as hard as two did |
-| Downward pull while reeling, two hooks / one | 4 / 6 | one hook, 4 | Same |
+| Reel multiplier, two hooks / one | 3.15 / 2.7 | one hook: 3.15 in a giant, 2.97 in anything else | In the town a hook should swing her, and pull a tiny bit harder than one hook did (2026-12-26). A giant pulls her straight in |
+| Downward pull while reeling, two hooks / one | 4 / 6 | 4 in a giant, 6 in anything else | Same |
 | Downward pull while hooked, not reeling | 15 | 15 | |
 | W and S while gassing on a hook | nothing | W adds up to 11 of push where you look, S takes 30% off the pull and pushes back | My note: more control of my airspeed, but not much. The `feel` gym page changes both |
 | A and D while gassing on a hook | bend the pull a little | bend it twice as much, and push that way too, with or without the reel | Same. Until 2026-12-25 the push was missing with A or D alone and went the wrong way with S |
-| Sideways speed kept each step while reeling, two hooks / one | 0.92 / 0.97 | one hook, 0.92 | Same |
+| Sideways speed kept each step while reeling, two hooks / one | 0.92 / 0.97 | 0.92 in a giant, 0.97 in anything else | Same |
 | Letting go of a hook | keeps your speed | keeps your speed | |
 | Free air push | 25, uses gas | 25, but only adds speed up to 16 m/s after 1 second off a hook. No gas | Air movement is free, and it shouldn't be faster than hooking |
 | Main gas tank | 1,000 units, no gauge, running out does nothing | none | It never mattered in play |
 | Burst | a push of 35 over 0.3 s, turned toward the way you fly, that slows your other speed | one kick: 18 (20 down) on top of the speed you had that way, cancels speed the other way, leaves the rest alone. 16 more for 0.2 s | Mike's ask: instant and punchy |
 | Burst up and down | rises for as long as you hold | one press, one kick | Mike's ask |
 | Burst tank, use, refill, wait | 100, 110 a second, 75, 1.5 | 100, a third at once, 75, 1.5, and only on the ground or a wall. A cut gives a third, a kill all of it | Refilling in free air let up bursts fly forever |
-| Time between bursts | 0.75 | 0.18 | One burst can cancel another |
+| Time between bursts | 0.75 | 0.25, and as long after a jump before the first | One burst can cancel another, but not by accident (2026-12-26) |
 | Double tap window | 0.2 | 0.2 | |
 | Hard landing starts at | 20 | 20 | |
 | Field of view, slow to fast | 60 to 70 | 60 to 70 | |
