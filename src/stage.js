@@ -16,13 +16,8 @@ export class Stage {
   tick() {
     const g = this.game, c = this.chase, p = g.player, i = { ...IDLE(), look: c.look, eye: c.eye || p.pos.clone() }, was = p.pos.clone();
     if (this.scene.act) Object.assign(i, this.scene.act(g, i));
-    if (i.follow) this.follow(i.look);
+    if (i.follow) this.chase.comeTo(i.look);
     const at = p.pos.clone(), held = at.distanceTo(was); g.tick(i); if (p.pos.equals(at)) p.prevPos.copy(at); if (held > 0 && held < 1) p.prevPos.copy(was); /* the picture runs from one step to the next, also when a scene holds her in place or it's over */ c.tick(p, i.look); this.ticks++; return g.events.splice(0);
-  }
-  // The game's camera comes round to where the scene looks, about as fast as a hand on the mouse.
-  follow(look) {
-    const c = this.chase, yaw = Math.atan2(-look.x, -look.z), pitch = Math.asin(look.y), turn = Math.atan2(Math.sin(yaw - c.aimYaw), Math.cos(yaw - c.aimYaw));
-    c.yaw = c.aimYaw += turn * 0.2; c.pitch = c.aimPitch += (pitch - c.aimPitch) * 0.2;
   }
   // Everything that happens in one play through, without drawing any of it.
   static log(city, scene) {

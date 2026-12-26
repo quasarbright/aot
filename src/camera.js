@@ -16,6 +16,8 @@ export class ChaseCamera {
   reset(pos, yaw = 0, pitch = -0.2) { this.yaw = this.aimYaw = yaw; this.pitch = this.aimPitch = pitch; this.trail = pos.clone(); this.past = []; this.now = { lag: V(), slide: 0, dist: CAMERA.near, fov: CAMERA.fov, roll: 0, low: 0, aside: V(), lift: 0, held: 1, over: V() }; this.hid = 0; this.was = this.now; this.dist = CAMERA.near; this.fov = CAMERA.fov; this.shake = 0; this.kick = 0; this.spring = { v: V(), at: V(), wide: 0, open: 0 }; this.eye = this.lastLook = null; this.position = pos.clone(); this.target = pos.clone(); }
   // The mouse turns the aim one physics step at a time. The picture adds whatever moved since, so it never waits.
   turn(dx, dy) { [this.aimYaw, this.aimPitch] = this.turned(dx, dy); this.peek(0, 0); return this.look; }
+  // In a staged scene it comes round to where the scene looks, about as fast as a hand on the mouse.
+  comeTo(look) { const yaw = Math.atan2(-look.x, -look.z) - this.aimYaw; this.aimYaw += Math.atan2(Math.sin(yaw), Math.cos(yaw)) * 0.2; this.aimPitch += (Math.asin(clamp(look.y, -1, 1)) - this.aimPitch) * 0.2; this.peek(0, 0); }
   peek(dx, dy) { [this.yaw, this.pitch] = this.turned(dx, dy); }
   turned(dx, dy) { const m = THREE.MathUtils.degToRad(CAMERA.pitchMax); return [this.aimYaw - dx, clamp(this.aimPitch - dy, -m, m)]; }
   get look() { return this.pointing(this.yaw, this.pitch); }
