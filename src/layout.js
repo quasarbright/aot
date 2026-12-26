@@ -12,12 +12,23 @@ export const ENTRIES = [[-104, -136], [130, -122], [2, -184], [-160, 8], [160, 3
 // Where rock and ice break through the wall: which side of the ring, how far along it, and how wide.
 export const CRAGS = [[1, 60, 60], [4, 48, 52], [5, 66, 40], [7, 68, 54], [9, 48, 56]];
 export const WALL_HEIGHT = 50, WALL_THICK = 10;
-export const FLANK = 22; // how high the banked timbers beside the gates go
-export const POSTS = [[1.6, 3.6], [-WALL_THICK / 2 + 1.2, 3.8]]; // the round posts at the wall's corners: how far in from the wall's middle line, and how thick. The inner ones hardly stick out, so a run along the wall goes round the bend.
+export const POST = [-WALL_THICK / 2 + 1.2, 3.8]; // the round post at each of the wall's outer corners: how far in from the wall's middle line, and how thick
 export const STAKES = 2.9; // how far the sharpened trunks along the wall's outer edge reach in over the walk
 // The way each side of the wall faces, into the town, and the corner before side i, `o` meters in from the wall's middle line.
 export const INWARD = RING.map(([ax, az], i) => { const [bx, bz] = RING[(i + 1) % RING.length], l = Math.hypot(bx - ax, bz - az); return V(-(bz - az) / l, 0, (bx - ax) / l); });
 export const joint = (i, o) => { const N = RING.length, n = INWARD[i % N], h = dir(n.clone().add(INWARD[(i + N - 1) % N])); return V(RING[i % N][0], 0, RING[i % N][1]).addScaledVector(h, o / h.dot(n)); };
+// The wall's face toward the town is flat along each side and bends round every corner in a wide curve, so you can run a whole lap of it. Nothing solid stands out of it, and what's drawn on it stays within RELIEF.
+export const BEND = 36, RELIEF = 0.32; // how wide the curve is, and how far carvings, beams and ice come out of the face, in meters
+export const bends = RING.map((_, i) => {
+  const n0 = INWARD[(i + RING.length - 1) % RING.length], n1 = INWARD[i], turn = Math.acos(n0.dot(n1)), c = joint(i, WALL_THICK / 2), long = BEND * Math.tan(turn / 2), mid = c.clone().addScaledVector(dir(n0.clone().add(n1)), BEND / Math.cos(turn / 2)), m = Math.ceil(turn / 0.07);
+  return { long, mid, points: Array.from({ length: m + 1 }, (_, k) => mid.clone().addScaledVector(dir(n0.clone().multiplyScalar(Math.sin(turn * (1 - k / m))).addScaledVector(n1, Math.sin(turn * k / m))), -BEND)) }; // long: how much of each side it takes up
+});
+// How far into the town from the wall's face a spot is, and which way the face looks there.
+export function face(x, z) {
+  let d = Infinity, side = 0; INWARD.forEach((n, i) => { const e = (x - RING[i][0]) * n.x + (z - RING[i][1]) * n.z - WALL_THICK / 2; if (e < d) { d = e; side = i; } });
+  for (const i of [side, (side + 1) % RING.length]) { const { mid, points } = bends[i], o = V(mid.x - x, 0, mid.z - z), l = o.length(), a = V(mid.x - points[0].x, 0, mid.z - points[0].z), b = V(mid.x - points.at(-1).x, 0, mid.z - points.at(-1).z); if (l > BEND * 0.5 && a.x * o.z - a.z * o.x > 0 && o.x * b.z - o.z * b.x > 0) return { d: BEND - l, n: o.multiplyScalar(1 / l) }; }
+  return { d, n: INWARD[side] };
+}
 export const SEAGATE = 9; // the one on this side is the harbor's water gate: two towers, a frozen grating between them
 
 // Streets: half their width, then the points they run through.
