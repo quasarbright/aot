@@ -92,15 +92,15 @@ export function simplePillar(c, { p, frame, sides, at, beam, block, beast, lante
 const GOLDEN = C(0xd59a3e);
 // A watchtower: stacked logs with their ends crossing at the corners, a leaning brace and one slit a side. No bands, frames or rows of windows: it looked like an apartment block.
 export function simpleTower(c, { p, fine, frame, sides, at, beam, block, brazier, icicles, LIT }) {
-  const f = frame(c), y = c.y1, w = c.w / 2, H = y - 1.4, y0 = 1.6, n = Math.round((H - y0) / 1.5), h = (H - y0) / n; block(c, 0.35, 0, y0, STONE, 1, false, SNOW);
+  const rail = c.big ? -0.3 : 0.75, f = frame(c), y = c.y1, w = c.w / 2, H = y - 1.4, y0 = 1.6, n = Math.round((H - y0) / 1.5), h = (H - y0) / n; block(c, 0.35, 0, y0, STONE, 1, false, SNOW);
   sides(c).forEach((q, i) => {
     const hub = at(q, 0.5, y / 2, -3), ax = dir(q.b.clone().sub(q.a)); for (let k = 0; k < n; k++) { const v = y0 + k * h, o = 0.24, tone = 0.94 + 0.12 * ((k * 7 + i * 3) % 5) / 4, T = (a, b, u, s, m) => p.off([at(q, 0, v + a * h, u), at(q, 1, v + a * h, u), at(q, 1, v + b * h, s), at(q, 0, v + b * h, s)], hub.clone().setY(v + h / 2), LOGS, m * tone); T(0, 0.28, 0, o, 0.95); T(0.28, 0.72, o, o, 1.15); T(0.72, 1, o, 0, 1.3);
       notch(p, q, v, h, (k + i) % 2); }
-    const m = q.w / 2, v = y * (i % 2 ? 0.42 : 0.62), R = (u0, u1, a, b, o, col, k) => fine.face([at(q, u0 / q.w, a, o), at(q, u1 / q.w, a, o), at(q, u1 / q.w, b, o), at(q, u0 / q.w, b, o)], q.n, col, k); R(m - 0.3, m + 0.3, v, v + 1.7, 0.27, LIT, 1); for (const k of [-1, 1]) beam(at(q, (m + k * 0.48) / q.w, v - 0.2, 0.13), at(q, (m + k * 0.48) / q.w, v + 1.8, 0.13), 0.18, OAK, fine); for (const u of [-0.25, 1.95]) beam(at(q, (m - 0.85) / q.w, v + u, 0.14), at(q, (m + 0.85) / q.w, v + u, 0.14), 0.18, OAK, fine);
-    beam(at(q, i % 2 ? 0.1 : 0.9, y0, 0.09), at(q, i % 2 ? 0.9 : 0.1, v - 1.2, 0.09), 0.23, OAK, p); // one long brace below the slit
+    for (const lift of c.big ? [0.18, 0.4, 0.62, 0.84] : [0.62]) { const m = q.w / 2, v = y * (lift - (i % 2 ? c.big ? 0.1 : 0.2 : 0)), R = (u0, u1, a, b, o, col, k) => fine.face([at(q, u0 / q.w, a, o), at(q, u1 / q.w, a, o), at(q, u1 / q.w, b, o), at(q, u0 / q.w, b, o)], q.n, col, k); R(m - 0.3, m + 0.3, v, v + 1.7, 0.27, LIT, 1); for (const k of [-1, 1]) beam(at(q, (m + k * 0.48) / q.w, v - 0.2, 0.13), at(q, (m + k * 0.48) / q.w, v + 1.8, 0.13), 0.18, OAK, fine); for (const u of [-0.25, 1.95]) beam(at(q, (m - 0.85) / q.w, v + u, 0.14), at(q, (m + 0.85) / q.w, v + u, 0.14), 0.18, OAK, fine);
+    if (lift < 0.3 || !c.big) beam(at(q, i % 2 ? 0.1 : 0.9, y0, 0.09), at(q, i % 2 ? 0.9 : 0.1, v - 1.2, 0.09), 0.23, OAK, p); } // one long brace below the slit
   });
-  for (const u of [-1, 1]) for (const v of [-1, 1]) { beam(f(u * w, y - 4.6, v * w), f(u * (w + 1), y - 1.4, v * (w + 1)), 0.24, OAK); const o = f(u * (w + 0.75), 0, v * (w + 0.75)); beam(o.clone().setY(y - 0.4), o.clone().setY(y + 2.3), 0.28, OAK, p, 0.14); }
-  block(c, 1.1, y - 1.4, y - 0.7, OAK, 0.85, true); block(c, 1, y - 0.7, y, LOGS, 1, false, SNOW); for (const q of sides(c, 0.75)) { beam(at(q, 0, y + 1.4), at(q, 1, y + 1.4), 0.15, OAK); icicles(at(q, 0, y - 1.4, 0.3), at(q, 1, y - 1.4, 0.3), 4); } brazier(V(c.x, y, c.z), 1.9);
+  for (const u of [-1, 1]) for (const v of [-1, 1]) { if (!c.big) beam(f(u * w, y - 4.6, v * w), f(u * (w + 1), y - 1.4, v * (w + 1)), 0.24, OAK); const o = f(u * (w + rail), 0, v * (w + rail)); beam(o.clone().setY(y - 0.4), o.clone().setY(y + 2.3), 0.28, OAK, p, 0.14); }
+  block(c, c.big ? 0.3 : 1.1, y - 1.4, y - 0.7, OAK, 0.85, true); block(c, c.big ? 0.2 : 1, y - 0.7, y, LOGS, 1, false, SNOW); for (const q of sides(c, rail)) { beam(at(q, 0, y + 1.4), at(q, 1, y + 1.4), 0.15, OAK); icicles(at(q, 0, y - 1.4, 0.3), at(q, 1, y - 1.4, 0.3), 4); } brazier(V(c.x, y, c.z), c.big ? 3 : 1.9);
 }
 
 // --- things people left out: firewood, barrels, a sledge, a rack of drying fish. They stand close against something solid and stay under

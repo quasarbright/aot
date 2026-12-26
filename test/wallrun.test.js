@@ -91,12 +91,12 @@ test('After a climb, a held hook button does not fire back down the wall', () =>
   const { p } = reelInto(0, 0), low = w.foot.clone().setY(3), log = run(g2(p), 90, () => ({ y: 1, reel: true, hooks: [true], look: low.clone().sub(p.pos).normalize() })); assert.ok(has(log, 'wallend')); assert.ok(!has(log, 'fire'));
 });
 test('Reeling into something small on a roof takes you over it with speed left', () => {
-  let tried = 0; const kept = [];
-  for (const c of city.world.convexes.filter((c) => c.kind === 'vent')) for (const d of [V(1, 0, 0), V(0, 0, 1)]) {
-    const at = V(c.x, c.y1 - 0.5, c.z), from = at.clone().addScaledVector(d, -16); if (tried > 40 || !city.world.raycast(from, d, 16)?.convex || city.world.raycast(from, d, 16).convex !== c) continue;
-    tried++; const g = fresh(from), p = g.player; p.vel.copy(d).multiplyScalar(30); let slowest = 99; run(g, 40, (i) => { if (i > 3) slowest = Math.min(slowest, p.speed); return { y: 1, look: at.clone().sub(p.pos).normalize(), hooks: [i < 28], reel: i > 2 }; }); kept.push(slowest);
+  let tried = 0; const kept = [], small = city.extras.filter((c) => c.kind === 'vent'), all = city.world.convexes, put = () => { city.world.convexes = [...all, ...small]; }; // the smoke holes aren't solid in the game, so they are only here
+  for (const c of small) for (const d of [V(1, 0, 0), V(0, 0, 1)]) {
+    put(); const at = V(c.x, c.y1 - 0.5, c.z), from = at.clone().addScaledVector(d, -16); if (tried > 40 || !city.world.raycast(from, d, 16)?.convex || city.world.raycast(from, d, 16).convex !== c) continue;
+    tried++; const g = fresh(from), p = g.player; put(); p.vel.copy(d).multiplyScalar(30); let slowest = 99; run(g, 40, (i) => { if (i > 3) slowest = Math.min(slowest, p.speed); return { y: 1, look: at.clone().sub(p.pos).normalize(), hooks: [i < 28], reel: i > 2 }; }); kept.push(slowest);
   }
-  kept.sort((a, b) => a - b); assert.ok(tried > 5, `${tried} tries`); assert.ok(kept[kept.length >> 1] > 9, kept.map((k) => k.toFixed(0)).join(' '));
+  city.world.convexes = all; kept.sort((a, b) => a - b); assert.ok(tried > 5, `${tried} tries`); assert.ok(kept[kept.length >> 1] > 9, kept.map((k) => k.toFixed(0)).join(' '));
 });
 test('Steps on a wall are long bounds: about four a second at most, at any speed', () => {
   for (const speed of [12, 20, 30]) { const log = run(beside(speed, 4), 90, () => alongKeys), steps = log.filter((e) => e.type === 'wallstep').map((e) => e.i); assert.ok(steps.length > 1, `${speed} m/s: ${steps.length} steps`); steps.slice(1).forEach((i, k) => assert.ok(i - steps[k] >= 12, `${speed} m/s: ${i - steps[k]} ticks between steps`)); }
@@ -199,6 +199,7 @@ test('Hooked against a wall, your legs run on it and the pull stays exactly the 
 });
 test('Running on a wall while hooked, Space throws you off it and lets go of the hook', () => { let n = 0; const { p: q, path } = pulled(60); assert.ok(path.length && q); for (let i = 5; i < 50 && !n; i++) if (pulled(i).p.skim) n = i + 3; const { p, log } = pulled(n + 2, { jump: n }); assert.ok(has(log, 'walljump')); assert.ok(!p.hooked && p.vel.dot(w.out) > 4); });
 test('Hooked away from any wall, nobody runs on air', () => { const g = fresh(V(0, 45, 170)), p = g.player; p.skim = null; Object.defineProperty(p, 'hooked', { get: () => true }); p.vel.set(0, 0, -20); run(g, 1); assert.equal(p.skim, null); });
+test('The smoke holes on the roofs are not solid, so a slide over the ridge never stops at one', () => { assert.ok(city.extras.some((c) => c.kind === 'vent')); assert.ok(!city.world.convexes.some((c) => c.kind === 'vent')); });
 // Mike: "When you slide up a roof with high speed you should continue off the roof instead of sliding down the other side. Low speed can slide down".
 import { upRoof, openRoofs } from '../src/moves.js';
 test('A fast slide up a roof flies on off the ridge, and a slow one goes down the other side', () => {

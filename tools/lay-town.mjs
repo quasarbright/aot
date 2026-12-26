@@ -1,6 +1,6 @@
 // Sets out the town, and writes src/town-plan.js. Houses go in blocks along the streets, so that a run along any wall ends in the open or carries on along the next one.
-//   node tools/lay-town.mjs 11          writes the town from seed 14
-//   node tools/lay-town.mjs 11 --look   only says how good it is
+//   node tools/lay-town.mjs 9          writes the town from seed 14
+//   node tools/lay-town.mjs 9 --look   only says how good it is
 // Afterwards it runs along every wall with the real player, and takes out the trees and pillars that end a run.
 import fs from 'node:fs';
 import { V, rng } from '../src/math.js';
@@ -34,6 +34,9 @@ function layTown(seed) {
   [[34, 0, 9.5, 9.5], [10.6, 9.5, 21, 8], [7, 21, 29, 6.5], [4, 29, 35.5, 12.5]].forEach(([w, y0, y1, roof], i) => add({ kind: 'stave', tier: i, x: 1, z: -38, w, d: i ? w : 15, y0, y1, roof, taper: i > 0 }, i ? extras : houses));
   for (const [x, z] of [[-35.5, 39.5], [35.5, 39.5], [-41, -20], [45, -18]]) add({ kind: 'beacon', x, z, w: 6.4, d: 6.4, y1: 30 });
   for (const [x, z, yaw] of [[-12.5, -23, 0.25], [13.5, -23.5, -0.2], [-22, 29, -0.5], [22, 29.5, 0.55]]) add({ kind: 'stone', x, z, yaw, w: 3.4, d: 1.3, y1: 7.6 }, extras);
+  // Two towers higher than the great wall, one each side of the main street, near enough to swing from one to the other. Mike: "let's add one or two larger towers".
+  // Their walls are smooth all the way up. The log one has a flat top with a fire on it, the plank one a ledge halfway and a spire.
+  const towers = [add({ kind: 'beacon', big: true, x: 36, z: 62, w: 12, d: 12, y1: 58 }), add({ kind: 'spire', tier: 0, x: -38, z: 62, w: 15, d: 15, y1: 36 })]; add({ kind: 'spire', tier: 1, x: -38, z: 62, w: 9.5, d: 9.5, y0: 36, y1: 52, roof: 13, taper: true }, extras);
   // A tall storehouse with a long flat side to the main street, and the boat shed facing it.
   const stores = [add({ kind: 'store', x: -20.8, z: 94, yaw: Math.PI / 2, w: 36, d: 15, y1: 23, roof: 8 }), add({ kind: 'store', x: 21.3, z: 116, yaw: Math.PI / 2, w: 26, d: 16, y1: 15, roof: 9 })];
   // Two carved gateways stand over the main street, high enough for a giant to walk under. Their posts stand in line with the houses.
@@ -55,7 +58,7 @@ function layTown(seed) {
     for (const [p, d, h] of [[a, da, c.w / 2 + 0.3], [b, db, c.d / 2 + 0.3]]) { if (Math.abs(d) < 1e-6) { if (Math.abs(p) > h) return false; continue; } const n = (-Math.sign(d) * h - p) / d, f = (Math.sign(d) * h - p) / d; if (n > t0) { t0 = n; flat = Math.abs(d); } t1 = Math.min(t1, f); if (t0 > t1) return false; }
     return flat === 0 ? true : flat > 0.45;
   };
-  const solids = () => [...houses, ...extras].filter((c) => !c.y0 && !(c.kind === 'stave' && c.tier)), flows = (c, own = true) => !ways4.some((w) => faces(w, c)) && !(own && sides(c).some((w) => solids().some((o) => faces(w, o))));
+  const solids = () => [...houses, ...extras].filter((c) => !c.y0 && !((c.kind === 'stave' || c.kind === 'spire') && c.tier)), flows = (c, own = true) => !ways4.some((w) => faces(w, c)) && !(own && sides(c).some((w) => solids().some((o) => faces(w, o))));
   const wall = (c) => { ways4.push(...sides(c)); };
   // Where a row can stand: a straight front along `line` from `s` meters down it, `l` long, on one side. It touches the houses' line and never crosses it.
   const ways = STREETS.map(([half, p]) => { const far = [0]; for (let i = 1; i < p.length; i++) far.push(far[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); const at = (s) => { let i = 1; while (i < p.length - 1 && far[i] < s) i++; const t = (s - far[i - 1]) / (far[i] - far[i - 1]); return [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t]; }; return { half, at, long: far.at(-1) }; });
@@ -95,7 +98,7 @@ function layTown(seed) {
   add({ kind: 'pillar', x: CLEARING.x, z: CLEARING.z, yaw: 0.6, w: 3, d: 3, y1: 25 }, extras);
 
   // Blocks of houses along both sides of every street: a front row, then more behind it across a back lane, all ending at the same alleys.
-  for (const c of [...stores, houses[0]]) wall(c);
+  for (const c of [...stores, ...towers, houses[0]]) wall(c);
   for (const c of stores) rows({ x: Math.sign(c.x) * 13.3, z: c.z - c.w / 2, ux: 0, uz: 1, nx: Math.sign(c.x), nz: 0, l: c.w }, c.d + LANE, 1); let cabins = 0;
   const blocks = (lengths) => { for (const w of ways) for (const side of [1, -1]) for (let s = 2; s < w.long - 11;) {
     let done = 0; for (const l of lengths()) {
@@ -130,7 +133,7 @@ function layTown(seed) {
 }
 
 const seed = +process.argv[2], town = layTown(seed); if (process.argv.includes('--count')) { const H = town.houses.filter((h) => h.kind === 'hall'); console.log(seed, 'houses', H.length, 'ground', Math.round(H.reduce((a, h) => a + h.w * h.d, 0)), 'trees', town.pines.length); process.exit(); }
-const keys = ['kind', 'x', 'z', 'yaw', 'w', 'd', 'y0', 'y1', 'roof', 'taper', 'tint', 'h', 'tier', 'iced'], round = (v) => (typeof v === 'number' ? +v.toFixed(3) : v), given = (c) => Object.fromEntries(keys.filter((k) => c[k] !== undefined && c[k] !== false && !(c[k] === 0 && /yaw|y0|roof/.test(k))).map((k) => [k, round(c[k])]));
+const keys = ['kind', 'x', 'z', 'yaw', 'w', 'd', 'y0', 'y1', 'roof', 'taper', 'tint', 'h', 'tier', 'iced', 'big'], round = (v) => (typeof v === 'number' ? +v.toFixed(3) : v), given = (c) => Object.fromEntries(keys.filter((k) => c[k] !== undefined && c[k] !== false && !(c[k] === 0 && /yaw|y0|roof/.test(k))).map((k) => [k, round(c[k])]));
 const { buildCity } = await import('../src/city.js'), { runs, count, soon } = await import('./wall-runs.mjs'), house = (l) => l.filter((r) => r.kind !== 'wall');
 let list = [], out = 0; for (let n = 0; n < 3; n++) {
   list = runs(buildCity(town), [3, 6]); const bad = new Set(list.filter((r) => soon(r) && r.hit && (r.hit.kind === 'pine' || r.hit.kind === 'pillar' && Math.abs(r.hit.y1 - 27) < 0.1)).map((r) => r.hit)); if (!bad.size) break;

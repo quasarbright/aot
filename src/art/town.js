@@ -144,13 +144,21 @@ export function buildTown(city) {
   const beacon = (c) => { // a log watchtower with a fire burning on top
     if (SIMPLE) leave(c, stuff() < 0.5 ? ['wood', 'casks'] : ['sledge', 'wood']);
     if (SIMPLE) return simpleTower(c, { p, fine, frame, sides, at, beam, block, brazier, icicles, LIT });
-    const col = LOG[Math.floor(c.tint * 6)], f = frame(c), y = c.y1, w = c.w / 2, near = Math.hypot(c.x, c.z) < 90;
+    const col = LOG[Math.floor(c.tint * 6)], f = frame(c), y = c.y1, w = c.w / 2, near = Math.hypot(c.x, c.z) < 90, rail = c.big ? -0.3 : 0.75; // a big one has nothing that stands out from its walls, so a run up them never catches
     block(c, 0.3, 0, 2.2, STONE, 1, false, SNOW); logs(c, 2.2, y - 1.4, col, 1.2); for (const h of [11, 20]) block(c, 0.15, h, h + 0.5, TRIM, 0.85, true, SNOW);
-    for (const q of sides(c)) { for (const h of [6.5, 15, 24]) hatch(q, q.w / 2, h, 0.8, 1.5); if (near) shield(at(q, 0.5, 19.3), q.n, 1.2); }
-    for (const u of [-1, 1]) for (const v of [-1, 1]) { bit(c, f(u * (w - 0.3), 0, v * (w - 0.3)), 0.9, 0.9, 0, y - 1, TRIM, 0.85); beam(f(u * w, y - 4.6, v * w), f(u * (w + 1), y - 1.4, v * (w + 1)), 0.2, TRIM); const o = f(u * (w + 0.75), 0, v * (w + 0.75)); beam(o.clone().setY(y - 0.4), o.clone().setY(y + 2.1), 0.24, LOG[2], p, 0.16); }
-    block(c, 1.1, y - 1.4, y - 0.7, TRIM, 0.85, true); block(c, 1, y - 0.7, y, LOG[4], 0.95, false, SNOW);
-    for (const q of sides(c, 0.75)) { beam(at(q, 0, y + 1.5), at(q, 1, y + 1.5), 0.13, TRIM); icicles(at(q, 0, y - 1.4, 0.3), at(q, 1, y - 1.4, 0.3), 6); }
-    brazier(V(c.x, y, c.z), 1.9);
+    for (const q of sides(c)) { for (const h of c.big ? [9, 19, 29, 39, 49] : [6.5, 15, 24]) hatch(q, q.w / 2, h, 0.8, 1.5); if (near) shield(at(q, 0.5, 19.3), q.n, 1.2); }
+    for (const u of [-1, 1]) for (const v of [-1, 1]) { bit(c, f(u * (w - 0.3), 0, v * (w - 0.3)), 0.9, 0.9, 0, y - 1, TRIM, 0.85); if (!c.big) beam(f(u * w, y - 4.6, v * w), f(u * (w + 1), y - 1.4, v * (w + 1)), 0.2, TRIM); const o = f(u * (w + rail), 0, v * (w + rail)); beam(o.clone().setY(y - 0.4), o.clone().setY(y + 2.1), 0.24, LOG[2], p, 0.16); }
+    block(c, c.big ? 0.3 : 1.1, y - 1.4, y - 0.7, TRIM, 0.85, true); block(c, c.big ? 0.2 : 1, y - 0.7, y, LOG[4], 0.95, false, SNOW);
+    for (const q of sides(c, rail)) { beam(at(q, 0, y + 1.5), at(q, 1, y + 1.5), 0.13, TRIM); icicles(at(q, 0, y - 1.4, 0.3), at(q, 1, y - 1.4, 0.3), 6); }
+    brazier(V(c.x, y, c.z), c.big ? 3 : 1.9);
+  };
+  const spire = (c) => { // the tall plank tower: a broad shaft with a snowy ledge on top, and a narrow one under a spire
+    const f = frame(c), w = c.w / 2, low = !c.tier, from = c.y0 || 1.8, q0 = sides(c), col = LOG[3]; if (low) block(c, 0.28, 0, 1.8, STONE, 1, false, SNOW);
+    q0.forEach((q, k) => { const n = Math.round(q.w / 1.5); for (let i = 0; i < n; i++) rect(q, q.w * i / n, q.w * (i + 1) / n, from, c.y1, i % 2 ? 0.05 : 0, col, i % 2 ? 0.88 : 1.08); for (const u of low ? [0.27, 0.73] : [0.5]) for (let y = from + (low ? 8 + 3 * (k % 2) : 5); y < c.y1 - 4; y += 9) hatch(q, q.w * u, y, 0.9, 1.7); });
+    for (const y of low ? [12, 24, c.y1 - 1.3] : [c.y1 - 1.3]) { block(c, 0.2, y, y + 0.9, OCHRE, 0.95, true, TRIM); }
+    for (const u of [-1, 1]) for (const v of [-1, 1]) bit(c, f(u * (w - 0.3), 0, v * (w - 0.3)), 1, 1, from, c.y1, TRIM, 0.92);
+    if (low) { block(c, 0.1, c.y1 - 0.4, c.y1, TRIM, 1, false, SNOW); for (const u of [-1, 1]) for (const v of [-1, 1]) beast(f(u * (w - 0.7), c.y1 - 0.1, v * (w - 0.7)), dir(f(u, 0, v).sub(V(c.x, 0, c.z)).setY(0)), 1.7, GOLD); return; }
+    cap(c, c.y1, c.roof, 0.3, TAR); const y = c.y1 + c.roof; beam(V(c.x, y - 0.9, c.z), V(c.x, y + 1, c.z), 0.32, GOLD, p, 0.16); beast(V(c.x, y + 0.5, c.z), c.az, 1.5, GOLD);
   };
   const stave = (c) => { // one storey of the great hall: planks, a carved band, and a roof with a beast at each corner
     const q0 = sides(c), low = c.tier === 0, from = low ? 1.6 : c.y0 - 1.5; if (low) block(c, 0.25, 0, 1.6, STONE, 1, false, SNOW); staves(c, from, c.y1, LOG[3], 1); block(c, 0.18, c.y1 - 1.1, c.y1 - 0.4, OCHRE, 0.9, true, TRIM);
@@ -207,7 +215,7 @@ export function buildTown(city) {
     O.forEach((a, i) => { const b = O[(i + 1) % O.length]; if (!i) return; const K = (v, s) => f(v[0], v[1], s * d * (1 - v[1] * 0.03)); p.off([K(a, -1), K(b, -1), K(b, 1), K(a, 1)], hub, i > 1 && i < 5 ? SNOW : STONE, 0.95, i > 1 && i < 5); });
   };
 
-  const draw = { hall, store: hall, beacon, stave, ship, lintel, pillar, stone, jetty, berg, mound, menhir,
+  const draw = { hall, store: hall, beacon, spire, stave, ship, lintel, pillar, stone, jetty, berg, mound, menhir,
     vent: (c) => { bit(c, V(c.x, 0, c.z), c.w - 0.5, c.d - 0.6, c.y0, c.y1, DARK, 1.1); for (const u of [-1, 0, 1]) for (const v of [-1, 1]) beam(frame(c)(u * (c.w / 2 - 0.2), c.y0, v * (c.d / 2 - 0.2)), frame(c)(u * (c.w / 2 - 0.2), c.y1, v * (c.d / 2 - 0.2)), 0.12, TRIM); const f = frame(c); for (const s of [-1, 1]) { const q = [f(-c.w / 2 - 0.2, c.y1 - 0.1, s * (c.d / 2 + 0.3)), f(c.w / 2 + 0.2, c.y1 - 0.1, s * (c.d / 2 + 0.3)), f(c.w / 2 + 0.2, c.y1 + c.roof, 0), f(-c.w / 2 - 0.2, c.y1 + c.roof, 0)]; p.off(q, V(c.x, c.y0, c.z), SNOW, 1, true); p.off(q, V(c.x, c.y0, c.z), DARK, 1.2, false, -1); } },
     mast: (c) => { beam(V(c.x, 2.6, c.z), V(c.x, c.y1, c.z), 0.62, TRIM, p, 0.36); for (const y of [9, 18, 27, 34]) beam(V(c.x, y, c.z), V(c.x, y + 0.5, c.z), 0.66 - y * 0.006, IRON); beam(V(c.x, c.y1, c.z), V(c.x, c.y1 + 0.5, c.z), 0.5, GOLD, p, 0.2); const f = frame(c); for (const k of [0, 1]) p.auto((k ? (q) => q.reverse() : (q) => q)([f(0.2, c.y1 + 0.4, 0), f(3.4, c.y1 + 0.7, 0), f(2.6, c.y1 + 1.7, 0), f(0.2, c.y1 + 2.4, 0)]), GOLD, 1); beam(V(c.x, c.y1, c.z), V(c.x, c.y1 + 2.6, c.z), 0.1, IRON); }, // a gilded weather vane at the top
     yard: (c) => { const f = frame(c), n = 8, W = c.w - 1; beam(f(-c.w / 2, c.y1 - 0.45, 0), f(0, c.y1 - 0.4, 0), 0.2, TRIM, p, 0.34); beam(f(0, c.y1 - 0.4, 0), f(c.w / 2, c.y1 - 0.45, 0), 0.34, TRIM, p, 0.2); for (let i = 0; i < n; i++) { const a = -W / 2 + W * i / n, b = a + W / n, y = (u) => c.y1 - 1.25 - 0.28 * (1 - (u / W * 2) ** 2); beam(f(a, y(a), 0), f((a + b) / 2, y(a) - 0.12, 0), 0.5, i % 2 ? PAINT[3] : PAINT[0], p, 0.68); beam(f((a + b) / 2, y(a) - 0.12, 0), f(b, y(b), 0), 0.68, i % 2 ? PAINT[3] : PAINT[0], p, 0.5); beam(f(b, y(b) - 0.6, 0), f(b, c.y1 - 0.05, 0), 0.1, ROPE2); } beam(f(-c.w / 2 + 1, c.y1 - 0.08, 0), f(c.w / 2 - 1, c.y1 - 0.08, 0), 0.22, SNOW); for (const e of [-1, 1]) beam(f(e * (c.w / 2 - 0.6), c.y1 - 0.3, 0), V(c.x, 35, c.z), 0.06, ROPE); } }; // the sail, furled and tied
