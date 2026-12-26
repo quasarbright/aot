@@ -5,7 +5,7 @@ const s=new THREE.Scene();s.background=new THREE.Color(0x8fa0c4);const{sun,fill}
 const cam=new THREE.OrthographicCamera(-1.8,1.8,1.1,-1.1,.1,20);cam.position.set(1.6,1.0,6);cam.lookAt(0,0,0);
 const put=(m,x,y,spin=0)=>{const g=new THREE.Group(),i=new THREE.Group();i.add(m);i.rotation.z=spin;g.add(i);i.position.z=0;g.rotation.set(Math.PI/2,0,0);const o=new THREE.Group();o.add(g);o.rotation.y=-Math.PI/2+.25;o.position.set(x,y,0);s.add(o)};
 const art=new PlayerArt(new THREE.Scene()),now=art.blades[1].clone(false);const q=new URLSearchParams(location.search).get('k');cam.position.set(1.2,.9,6);cam.lookAt(0,0,0);
-const zoom=q==='shaft'?1.25:q in ARMS?1.45:q==='arm'?1.22:1.35;cam.zoom=zoom;cam.updateProjectionMatrix();
+const zoom=q==='shaft'?1.15:q in ARMS?1.45:q==='arm'?1.22:1.35;cam.zoom=zoom;cam.updateProjectionMatrix();
 if(q in ARMS){const S=(x,u,gap,y)=>{const f=ARMS[q]();f.open(u);const w=new THREE.Group();w.add(socket(),f);f.position.z=-gap;if(gap){const l=gap-.02,r=new THREE.Mesh(new THREE.CylinderGeometry(.013,.013,l,6),new THREE.MeshLambertMaterial({color:0xc8321e}));r.rotation.x=Math.PI/2;r.position.z=-.15-l/2+.04;w.add(r)}put(w,x,y)};put(now,-.95,-.4);S(-.38,0,0,-.35);S(.2,.45,.16,-.35);S(.8,1,.34,-.35)}
 else{const F=q==='arm'||q==='fan'?(q==='fan'?[0,.45,1]:[0,.5,1]):[0];put(now,q==='arm'?-1.0:q==='fan'?-1.05:-.55,-.42);F.forEach((u,i)=>{const m=MAKE[q]();if(m.open)m.open(u);put(m,q==='arm'?-.42+i*.68:q==='fan'?-.35+i*.62:.35,q==='arm'?-.05:-.42)})}
 r.render(s,cam);document.title='ready';
