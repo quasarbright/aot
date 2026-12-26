@@ -47,8 +47,8 @@ export class Pieces {
 // The body's own slabs, once it has come apart: rigid pieces that fly, land and sink into the snow.
 export class Slabs {
   constructor(scene, landed) { this.scene = scene; this.landed = landed; this.list = []; }
-  add({ geometry, material, matrix, center, r }, v, spin, life = 4.6, more = {}) {
-    const g = new THREE.Group(), m = new THREE.Mesh(geometry, material); g.position.copy(center); m.matrixAutoUpdate = false; m.matrix.makeTranslation(-center.x, -center.y, -center.z).multiply(matrix); m.castShadow = m.receiveShadow = true; g.add(m); this.scene.add(g);
+  add({ geometry, material, matrix, center, r, cap }, v, spin, life = 4.6, more = {}) {
+    const g = new THREE.Group(), m = new THREE.Mesh(geometry, material); g.position.copy(center); m.matrixAutoUpdate = false; m.matrix.makeTranslation(-center.x, -center.y, -center.z).multiply(matrix); m.castShadow = m.receiveShadow = true; g.add(m); if (cap) { const q = new THREE.Mesh(cap.geometry, cap.material); q.matrixAutoUpdate = false; q.matrix.copy(m.matrix); g.add(q); } this.scene.add(g);
     this.list.push({ g, v, r, life, axis: jit().normalize(), spin, down: false, age: 0, ...more }); if (this.list.length > 60) this.scene.remove(this.list.shift().g);
   }
   update(dt, eye) {
