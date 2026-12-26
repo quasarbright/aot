@@ -25,9 +25,9 @@ export class Sound {
     if (this.small) { this.ready = decode(); return; }
     const loop = (type, f, q) => { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(b).connect(g).connect(this.out); s.start(0, Math.random()); return { b, g }; };
     this.wind = loop('lowpass', 160, 0.6); this.scrape = loop('bandpass', 900, 0.7); // a hand along a wall, or knees through snow
+    { const g = c.createGain(); g.gain.value = 0; g.connect(this.out); for (const [f, k] of [[98, 0.6], [147, 0.3], [196.7, 0.16]]) { const o = c.createOscillator(), a = c.createGain(); o.frequency.value = f; a.gain.value = k; o.connect(a).connect(g); o.start(); } this.ghost = { g }; } // the blue ghost's faint hum
     // Reeling: rushing air over the low rumble of the drum, and a real reel running, which speeds up with you.
     this.blaze = loop('lowpass', 420, 0.5); // her fire, while a run of kills lasts
-    { const g = c.createGain(); g.gain.value = 0; g.connect(this.out); for (const [f, k] of [[98, 0.6], [147, 0.3], [196.7, 0.16]]) { const o = c.createOscillator(), a = c.createGain(); o.frequency.value = f; a.gain.value = k; o.connect(a).connect(g); o.start(); } this.ghost = { g }; } // the blue ghost's faint hum
     this.rush = loop('bandpass', 1500, 0.4); this.drum = loop('lowpass', 210, 0.8);
     this.reel = c.createGain(); this.reel.gain.value = 0; this.reelTone = c.createBiquadFilter(); this.reelTone.type = 'lowpass'; this.reelTone.frequency.value = 3200; this.reelTone.connect(this.reel).connect(this.out);
     this.ready = decode().then(() => { if (!this.clips.drag) return; const q = this.reelRun = c.createBufferSource(); q.buffer = this.clips.drag; q.loop = true; q.connect(this.reelTone); q.start(); });
@@ -193,6 +193,7 @@ export class Sound {
     if (!this.ctx) return; const t = this.ctx.currentTime, set = (n, v, k = 0.06) => n.setTargetAtTime(v, t, k), s = dead ? 0 : clampv((p.speed - 9) / 42);
     const fast = clampv((p.speed - 20) / 40), reel = !dead && p.reeling;
     set(this.wind.g.gain, 0.5 * s ** 1.3, 0.12); set(this.wind.b.frequency, 170 + 620 * fast, 0.12);
+    set(this.ghost.g.gain, dead ? 0 : 0.14 * (her.haunted || 0), 0.015);
     const on = p.wallRun || p.skim, drag = !dead && (on && on.kind === 'side' || p.wallSlide), knees = !dead && p.grounded && p.sliding; set(this.scrape.g.gain, drag ? 0.1 + 0.08 * fast : knees ? 0.2 + 0.22 * fast : 0, 0.04); set(this.scrape.b.frequency, drag ? 1500 + 900 * fast : 520 + 900 * fast, 0.08);
     if (this.lit && !dead && !(her.burning && her.burning.level)) this.play({ type: 'fireout' }, her); this.lit = !dead && !!(her.burning && her.burning.level);
     const fire = !dead && her.burning && her.burning.level ? her.burning : null; set(this.blaze.g.gain, fire ? (0.1 + 0.1 * (fire.level - 1)) * fire.k * (0.75 + 0.25 * Math.sin(t * 23) * Math.sin(t * 9.1)) * (1 + 0.8 * fire.flare) : 0, 0.05); set(this.blaze.b.frequency, fire && fire.level > 1 ? 300 : 520, 0.1); set(this.ghost.g.gain, dead ? 0 : 0.14 * (her.haunted || 0), 0.015);

@@ -71,10 +71,10 @@ export class Kicks {
     const light = (g) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ userData: SHINE, color: 0x35cfff, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })); m.visible = false; scene.add(m); return m; }; this.blast = { flash: light(glow()), ring: light(hoop()), t: 9, k: 1 };
     this.push = { flash: light(glow()), ring: light(hoop()), t: 9, k: 1 }; for (const m of [this.push.flash, this.push.ring]) m.material.color.set(0xe6f1fb);
     this.streak = { t: 9, at: [], dots: [0, 1, 2, 3, 4].map(() => light(glow())) }; for (const m of this.streak.dots) m.material.color.set(0xffc35a);
-    this.spark = { flash: light(glow()), ring: light(hoop()), t: 9 }; this.spark.flash.material.color.set(0xfff0b8); this.spark.ring.material.color.set(0xffd977); // letting go at the best moment: a small gold flash at her hook hand
+    this.spark = { flash: light(glow()), ring: light(hoop()), t: 9 }; this.spark.flash.material.color.set(0xfff0b8); this.spark.ring.material.color.set(0xffd977); // the hook back on her arm: a small gold flash at that hand
   }
-  // `size`, 0 to 1, is how much speed letting go gave her.
-  sparkle(calm, size = 1) { this.spark.t = 0; this.spark.k = (calm ? 0.5 : 1) * (0.45 + 0.55 * size); this.spark.r = 0.5 + 0.5 * size; }
+  // The hook slamming home onto her arm. `size` is 0 to 1.
+  caught(calm, size = 1) { this.spark.t = 0; this.spark.k = (calm ? 0.5 : 1) * (0.45 + 0.55 * size); this.spark.r = 0.5 + 0.5 * size; }
   // The hook on its way back into a cut: a hot streak that runs down the rope to her hand.
   comet(at, u) { const s = this.streak; s.t = 0; s.at.unshift(at.clone()); s.at.length = Math.min(s.at.length, 5); }
   // Off a wall: a white blast where her boots were, flat on the wall. It stays behind while she shoots away.

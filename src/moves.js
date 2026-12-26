@@ -10,7 +10,7 @@
 //   shows  the hero's moves that the scene promises to reach (see `doing` below), which a test checks
 import { plainWall } from './wallrun.js';
 import { onFoot } from './player.js';
-import { V, clamp01, dir, rightOf } from './math.js';
+import { V, clamp, clamp01, dir, rightOf } from './math.js';
 import { joint, INWARD, WALL_THICK } from './layout.js';
 
 export const GROUPS = ['New', 'Running and Jumping', 'Hooks and Flying', 'Bursts', 'Walls', 'Slices', 'Kills and Cuts', 'Trees', 'Getting Caught', 'Giants Moving', 'Giants Attacking', 'Hurt and Dying Giants', 'Ymir, Not in the Game Yet', 'Tracks in the Snow', 'Play It Yourself'];
@@ -209,6 +209,7 @@ export const MOVES = [
 // How the gym shows the scenes in src/scenes.js that don't say so themselves. Anything a scene does say wins.
 const own = { group: 'Play It Yourself', play: true };
 export const ABOUT = {
+  'burst-aim': { group: 'Bursts', time: 9, on: 'hero', cam: [2.2, 0.1, 5], view: 'game' },
   ymir: { group: 'Ymir, Not in the Game Yet', name: 'Everything Ymir does', time: 36, on: 'boss', cam: [0.15, -0.04, 50] }, 'ymir-armor': { group: 'Ymir, Not in the Game Yet', name: 'Ymir’s armor breaking off', time: 28, on: 'boss', cam: [0.15, -0.04, 50] },
   unaware: own, feel: { hide: true }, street: { ...own, name: 'An empty street, no giants' }, gas: { ...own, name: 'High over a street, ready to hook' }, empty: { ...own, name: 'In the air with no runes' }, wall: own, six: { ...own, name: 'Six giants at once' },
   reach: { group: 'Getting Caught', name: 'A giant walks up and grabs you', time: 5, on: 'hero', cam: [2.3, 0.12, 15], view: 'game' }, turn: { group: 'Giants Moving', hide: true }, grab: { hide: true }, grab2: { hide: true }, grab3: { group: 'Getting Caught', name: 'Swallowed, in the game’s view', time: 6.5, on: 'hero', view: 'game', cam: [2.4, 0.1, 13] }, chop: { group: 'Getting Caught', name: 'Grabbed, then chopping free', time: 5, on: 'hero', cam: [2.4, 0.1, 12], shows: ['grabbed', 'chop'] },

@@ -362,9 +362,9 @@ export class Player {
   }
   // It only changes your speed along its own line: what you had that way is added to, what you had against it is gone,
   // and everything across it is left alone. On top comes a short surge that's over in a moment.
-  startBurst(key, aim = null) {
+  startBurst(key) {
     this.endBurst();
-    const look = dir(flat(this.input.look)), side = rightOf(look), d = { w: this.ahead(look), s: look.clone().negate(), d: side, a: side.clone().negate(), up: V(0, 1, 0), down: V(0, -1, 0) }[key].clone(); if (aim && key === 'w') d.copy(dir(aim.clone())); // `aim` is for scenes
+    const look = dir(flat(this.input.look)), side = rightOf(look), d = { w: this.ahead(look), s: look.clone().negate(), d: side, a: side.clone().negate(), up: V(0, 1, 0), down: V(0, -1, 0) }[key].clone();
     const along = this.vel.dot(d), out = BURST.out[key] ?? BURST.out.level;
     this.vel.addScaledVector(d, Math.max(0, along) + out - along); this.capSpeed();
     this.vel.addScaledVector(d, BURST.surge); this.burst = { key, d, t: 0, surge: BURST.surge };
