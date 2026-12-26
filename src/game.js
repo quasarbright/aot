@@ -8,10 +8,10 @@ import { Trees } from './trees.js';
 
 export const REACH = { neckSpot: 2.5, calf: 1.6, eyes: 1.9, sure: 4.2, hand: 1.35, back: 2, swipe: 2.4, mouth: 1.2, foot: 1.9, kick: 2, step: 2.4 };
 // `off` is how far your line runs from the center of the neck. `free` says which no-hook bonuses you earned, see hookless. `air` is seconds of pure airtime, see noteHooks.
-export function gradeKill({ speed, off, knee = false, free = {}, frenzy = false, air = 0 }) {
-  const S = SCORE.speed, A = SCORE.accuracy, fast = S.points * ratio(speed, S.from, S.to) ** S.bend + S.extra * ratio(speed, S.to, S.top), near = A.points * (1 - ratio(off, ...A.spacing)) * ratio(speed, A.from, A.to), leg = knee ? SCORE.leg : 1, giant = free.giant ? SCORE.hook.giant : 0, none = free.none ? SCORE.hook.none : 0, wild = frenzy ? SCORE.frenzy : 0, pure = air >= SCORE.air.from ? Math.min(SCORE.air.most, SCORE.air.points * air) : 0;
-  const worth = SCORE.base + fast + near, points = (worth + giant + none + wild + pure) * leg, bonuses = { none: none * leg, giant: giant * leg, air: pure * leg, frenzy: wild * leg, speed: fast * leg, accuracy: near * leg };
-  return { points, bonuses, great: points - (giant + wild + pure) * leg >= SCORE.great, rank: worth >= RANK.shattered ? 'shattered' : worth >= RANK.iced ? 'iced' : 'melted' };
+export function gradeKill({ speed, off, knee = false, free = {}, frenzy = false, air = 0, charged = false }) {
+  const S = SCORE.speed, A = SCORE.accuracy, fast = S.points * ratio(speed, S.from, S.to) ** S.bend + S.extra * ratio(speed, S.to, S.top), near = A.points * (1 - ratio(off, ...A.spacing)) * ratio(speed, A.from, A.to), leg = knee ? SCORE.leg : 1, giant = free.giant ? SCORE.hook.giant : 0, none = free.none ? SCORE.hook.none : 0, wild = frenzy ? SCORE.frenzy : 0, pure = air >= SCORE.air.from ? Math.min(SCORE.air.most, SCORE.air.points * air) : 0, blue = charged ? SCORE.super : 0;
+  const worth = SCORE.base + fast + near, points = (worth + giant + none + wild + pure + blue) * leg, bonuses = { none: none * leg, giant: giant * leg, air: pure * leg, frenzy: wild * leg, speed: fast * leg, accuracy: near * leg, super: blue * leg };
+  return { points, bonuses, great: points - (giant + wild + pure + blue) * leg >= SCORE.great, rank: worth >= RANK.shattered ? 'shattered' : worth >= RANK.iced ? 'iced' : 'melted' };
 }
 
 // How fast giants arrive this far into a run.
@@ -205,12 +205,12 @@ export class Game {
   miss(why) { this.emit('miss', { why }); }
   killGiant(t, speed, off, light = false, more = false) { // `light`: two light slashes, the lamest way to do it. It pays the least there is and nothing on top
     if (off === null) { const p = this.player, to = t.point('neckSpot', p.pos).sub(p.pos), v = p.vel, ahead = to.dot(v) / Math.max(1, v.lengthSq()); off = to.addScaledVector(v, -Math.max(0, ahead)).length(); } // where your line will pass it
-    const frenzy = t.blind > 0, { rank, great, bonuses, points: worth } = light ? { rank: 'killed', great: false, bonuses: {}, points: SCORE.base } : gradeKill({ speed, off, knee: t.down, free: this.hookless(t), frenzy, air: this.air });
+    const frenzy = t.blind > 0, { rank, great, bonuses, points: worth } = light ? { rank: 'killed', great: false, bonuses: {}, points: SCORE.base } : gradeKill({ speed, off, knee: t.down, free: this.hookless(t), frenzy, air: this.air, charged: this.player.super });
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const times = this.streak, points = Math.max(10, Math.round(worth / 10) * 10) * times; // two kills within `SCORE.streak` seconds pay double, three triple, and so on
     this.score += points; this.streakLeft = SCORE.streak; this.player.earnRunes(3); this.player.killed(t);
     t.kill(); t.rank = rank; { const p = this.player, v = p.speed; if (v > 1 && !more) p.vel.setLength(Math.max(v, Math.min(v + SCORE.shove.speed, SCORE.shove.top))); } // on to the next one
-    this.emit('kill', { giant: t, points, rank, great, bonuses, frenzy, light, more, streak: this.streak, times, point: t.point('neckSpot', this.player.pos), dir: dir(this.player.vel), speed });
+    this.emit('kill', { giant: t, points, rank, great, bonuses, frenzy, light, more, super: this.player.super, streak: this.streak, times, point: t.point('neckSpot', this.player.pos), dir: dir(this.player.vel), speed });
   }
 
   // --- being hit -------------------------------------------------------------------------------------

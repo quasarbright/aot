@@ -105,6 +105,7 @@ export const HANDS = {
 export const SLASH = {
   releaseTime: 0.32,       // how long the cut itself lasts
   windup: 0.18, charge: 0.5, bigger: 1.3, // no swing before this long a wind-up, and a tap finishes it by itself. Held this long it's charged, and reaches this much further
+  super: 1.2,              // held this long with no hook out the whole time, it's Supercharged: blue, and worth a bonus. A hook thrown at any moment of it keeps it to a full charge
   taps: false,             // whether a quick slash kills a neck in one go when both axes are on her arms. Off: only a full charge does, and anything less chips it (Mike, 2026-12-26)
   nearly: 0.1,             // let go this long (s) before the full charge, and it finishes charging and then swings
   late: 0.2, lateReach: 16, // a cut lands if you're in reach at any moment of it, or were this long before, and no further than this from it now
@@ -135,6 +136,7 @@ export const SCORE = {
   hook: { giant: 400, none: 1000, time: 5 }, // `giant` for no hook on the one you kill for `time` seconds, `none` on top of that for no hook on anything
   air: { from: 2, points: 100, most: 500 }, // Pure Airtime: this many points a second for flying with no hook and no burst, once it's lasted `from` seconds
   shove: { speed: 5, top: 85 }, // a kill throws you on this much faster (m/s) the way you're going, up to `top`
+  super: 300, // for a kill with a Supercharged slash, for each giant it kills
   frenzy: 300, // for killing it while it's blinded and thrashing about
   leg: 0.5, // a kneeling giant is easier, so it pays less. A cut hand changes nothing
   cut: 30, // eyes, a leg and each hand, once each per giant

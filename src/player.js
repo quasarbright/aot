@@ -65,7 +65,7 @@ export class Player {
     this.tank = BURST.tank; this.tankWait = 0; this.heldVertical = 0;
     this.burst = this.dash = this.chop = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
     this.lip = this.leapt = this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slack = 0; this.whip = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
-    this.primed = this.charged = this.heavy = false; this.hot = 0; this.aimed = -9; this.spent = false; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
+    this.primed = this.charged = this.heavy = this.super = this.solo = false; this.superAt = 0; this.hot = 0; this.aimed = -9; this.spent = false; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false]; this.form = 'axe'; this.heldSlash = false; this.cutHands = [false, false];
     this.wedged = 0; this.hopped = -9; this.stoodAt = V(0, -99, 0); this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
@@ -411,7 +411,7 @@ export class Player {
     const { input, dt } = this;
     if (!input.slash && this.time > this.freedAt + STRUGGLE.after) this.waitSlash = false; const can = this.wall !== WALL.stop && !this.stun && !this.waitSlash && !this.chop; // taps left over from breaking out of a giant's hand don't cut
     this.heldSlash = input.slash; if (!this.primed) { this.wound = 0; this.charged = false; } // every cut earns its charge again
-    this.hot = Math.max(0, this.hot - dt);
+    this.hot = Math.max(0, this.hot - dt); this.supercharge();
     if (this.slash >= 0) {
       this.slash += dt; if (this.slash > SLASH.releaseTime) { this.slash = -1; this.cutHands = [false, false]; this.heavy = false; } else { if (this.slash <= HANDS.late + 1e-6) for (const i of [0, 1]) if (this.free(i)) this.cutHands[i] = true; return; }
     }
@@ -425,6 +425,13 @@ export class Player {
       if (can) this.releaseSlash();
       this.primed = false;
     }
+  }
+  // Supercharged: the same slash held on past a full charge, with no hook out from start to finish. `superAt` runs from 0 to 1 on the way there.
+  supercharge() {
+    if (['attached', 'flying'].includes(this.hooks[0].state)) this.solo = false; else if (!this.primed && !this.attacking) this.solo = true;
+    if (!this.solo || !this.primed && !this.attacking) { this.super = false; this.superAt = 0; return; }
+    if (this.super || !this.primed) return; this.superAt = this.charged && this.heldSlash ? clamp01((this.wound - SLASH.charge) / (SLASH.super - SLASH.charge) + 1e-6) : 0;
+    if (this.superAt >= 1) { this.super = true; this.emit('supercharged'); }
   }
   // A kill: your axes are charged for the next one, you can burst straight away, and a hook in what you killed comes loose, until you press again.
   // For the slow motion, a forward burst takes all her speed with it.

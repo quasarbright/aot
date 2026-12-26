@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SLASH } from '../src/config.js';
-import { cutsNow } from '../src/game.js';
+import { SLASH, SCORE } from '../src/config.js';
+import { cutsNow, gradeKill } from '../src/game.js';
 import { V, fresh, run, has } from './help.js';
 
 // Every cut has a wind-up, and holding it to the full makes the cut bigger.
@@ -32,3 +32,21 @@ test('Sliding straight at something you get the cross slice, and beside you a si
   for (const x of [3.1, -3.1]) { const by = slide(x, 60, (i, p, t) => i > 12 && p.pos.z > t.point('calfL').z + 0.4); assert.ok(has(by.log, 'knee'), String(x)); assert.ok(by.p.slice.cross < 0.4, `${x}: ${by.p.slice.cross}`); assert.equal(by.p.slashSide, -Math.sign(x)); assert.ok(by.seen.every((s) => !s.sliding || !s.on || Math.abs(s.turn) < Math.sin((SLASH.slideTurn + 2) * Math.PI / 180)), 'the body turns too far'); }
 });
 test('A slice in a slide doesn’t steer or slow it', () => { const a = slide(6, 40, () => false), b = slide(6, 40, (i) => i > 12 && i < 26); assert.ok(a.p.pos.distanceTo(b.p.pos) < 0.01, `${a.p.pos.distanceTo(b.p.pos)}`); });
+
+// Mike: "add another level of charge only possible when a charge starts and stays unhooked for its duration".
+const hook = (p, on) => Object.assign(p.hooks[0], on ? { state: 'attached', target: p.pos.clone().add(V(0, 25, -6)), giant: null, max: 60, length: 26, normal: V(0, 1, 0) } : { state: 'idle' });
+const blueAt = (hooked, n = 80) => { const g = air(), p = g.player, log = run(g, n, (i) => { const on = hooked(i, p); if (on !== undefined) hook(p, on); return { slash: true, hooks: [p.hooks[0].state === 'attached'], look: V(0, 1, 0) }; }); return { g, p, at: log.find((e) => e.type === 'supercharged')?.i, log }; };
+test('Held 1.2 seconds with no hook out, a slash is Supercharged, once, and stays it until the swing is over', () => {
+  const { g, p, at, log } = blueAt(() => {}); assert.ok(Math.abs(at * TICK - SLASH.super) < 0.05, `${at}`); assert.equal(log.filter((e) => e.type === 'supercharged').length, 1); assert.ok(p.super && p.superAt === 1);
+  let during = true; run(g, 10, () => { during &&= p.super; return {}; }); assert.ok(during && p.super && p.attacking); run(g, 20); assert.ok(!p.super && p.superAt === 0);
+});
+test('A hook at any moment of it keeps it to a full charge, also after it turned blue', () => {
+  for (const f of [(i) => (i === 0 ? true : i === 12 ? false : undefined), (i) => (i === 10 ? true : i === 14 ? false : undefined), (i) => (i === 50 ? true : i === 54 ? false : undefined)]) { const { p, at } = blueAt(f); assert.equal(at, undefined); assert.ok(p.charged && !p.super); }
+  const { p, at } = blueAt((i) => (i === 65 ? true : i === 70 ? false : undefined)); assert.ok(at && !p.super && p.superAt === 0 && p.charged);
+  const g = air(), q = g.player; run(g, 40, (i) => { if (i === 20) q.hooks[0].state = 'flying'; if (i === 21) q.hooks[0].state = 'returning'; return { slash: true, look: V(0, 1, 0) }; }); assert.ok(!q.solo); // a miss counts too
+});
+test('After a kill the axes start at a full charge, and holding on can still turn them blue', () => { const g = air(), p = g.player; p.hot = 1; const log = run(g, 60, () => ({ slash: true })), at = log.find((e) => e.type === 'supercharged').i; assert.ok(Math.abs(at * TICK - (SLASH.super - SLASH.charge)) < 0.05, `${at}`); });
+test('A Supercharged kill pays 300 more for each giant, reaches no further, and never changes the rank', () => {
+  const pay = (o) => gradeKill({ speed: 40, off: 0.5, ...o }), a = pay({}), b = pay({ charged: true }); assert.equal(b.points - a.points, SCORE.super); assert.equal(b.bonuses.super, 300); assert.equal(a.rank, b.rank); assert.equal(a.great, b.great); assert.equal(blueAt(() => {}).p.reach, SLASH.bigger);
+  const full = beside('neckSpot', V(0, 0.2, 2.3), 32), blue = beside('neckSpot', V(0, 0.2, 2.3), 70), kill = (r) => r.log.find((e) => e.type === 'kill'); assert.ok(!kill(full).super && !kill(full).bonuses.super); assert.ok(kill(blue).super && kill(blue).bonuses.super === 300);
+});

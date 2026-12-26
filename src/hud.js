@@ -36,7 +36,7 @@ const HELD = {
 export { clock };
 
 // Each bonus worth naming, the no-hook ones first.
-const BONUS = { none: 'No hook', giant: 'No hook on giant', air: 'Pure Airtime', frenzy: 'Frenzied', speed: 'Speed', accuracy: 'Accuracy' };
+const BONUS = { none: 'No hook', giant: 'No hook on giant', air: 'Pure Airtime', frenzy: 'Frenzied', speed: 'Speed', accuracy: 'Accuracy', super: 'Supercharged' };
 const RANKS = ['killed', 'melted', 'iced', 'shattered']; // from the lamest up
 export const bonusLines = (b = {}) => Object.entries(b).map(([k, v]) => [BONUS[k], Math.round(v / 10) * 10]).filter(([, v]) => v >= SCORE.show);
 // Hanging still on a giant with its neck out of reach.
