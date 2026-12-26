@@ -1,0 +1,19 @@
+// node film.cjs out kind(json file) secs W H look(json|null) Q every : films the game's own camera, light switched on
+const { chromium } = require('playwright'), fs = require('fs'), { spawnSync } = require('child_process');
+(async () => { const [out, kind, secs, W, H, look, Q = '', every = '1'] = process.argv.slice(2); fs.mkdirSync(out, { recursive: true });
+ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: +W, height: +H } }); p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => { if (m.type() === 'error' || m.text().startsWith('ERR')) console.log(m.text().slice(0, 300)); });
+ await p.route('**/clip/*', (r) => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync('/tmp/m/clip/' + r.request().url().split('/').pop(), 'utf8') }));
+ await p.addInitScript(() => { const real = requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => (window.jotun ? 1 : real(f)); const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, o) { return g.call(this, t, { ...o, preserveDrawingBuffer: true }); }; let s = 7; Math.random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; });
+ await p.goto('http://localhost:8123/index.html?drag&scene=street' + Q); await p.waitForFunction(() => window.jotun, null, { timeout: 120000, polling: 200 });
+ const data = fs.readFileSync(`/tmp/m/clip/${kind}.json`, 'utf8');
+ await p.evaluate(async ([data, kind, look]) => {
+  const { V } = await import('/src/math.js'), { pilot } = await import('/clip/pilot.js'), { SCENES } = await import('/src/scenes.js'), { SETUPS } = await import('/clip/setups.js'); const m = SETUPS[kind.replace(/\d+$/, '')](V, JSON.parse(data)), plan = m.at ? [[0, { ...m.plan[0][1], at: m.at }], ...m.plan.slice(1)] : m.plan, s = pilot(plan), sc = SCENES.find((x) => x.id === 'street');
+  sc.set = (g, c) => { m.set(g, c); const draw = Object.getPrototypeOf(c).draw; c.draw = function (pl, at, a, dt) { if (s.yaw !== null) { this.yaw = s.was[0] + (s.yaw - s.was[0]) * a; this.pitch = s.was[1] + (s.pitch - s.was[1]) * a; } return draw.call(this, pl, at, a, dt); }; };
+  sc.act = (g) => { let i = s.act(g, jotun.chase, V); return m.mod ? m.mod(g, i) : i; };
+  window.film = (await import('/tools/film-sound.js')).film; film.start(); window.Look = await import('/src/art/storybook.js');
+  document.getElementById('play').click(); window.setLook = () => { if (look) Look.on(jotun.view, look); };
+ }, [data, kind, JSON.parse(look)]); await p.waitForTimeout(600); console.log(await p.evaluate(() => document.body.dataset.screen)); await p.evaluate(() => setLook());
+ const N = Math.round(secs * 60), t0 = Date.now(); let n = 0;
+ for (let i = 0; i < N; i++) { const u = await p.evaluate(([draw]) => { film.open(1); jotun.step(1 / 60); film.close(); if (!draw) return null; jotun.view.renderer.shadowMap.needsUpdate = true; jotun.view.render(); return jotun.view.renderer.domElement.toDataURL('image/jpeg', 0.93); }, [i % +every === 0]); if (u) fs.writeFileSync(`${out}/${String(n++).padStart(4, '0')}.jpg`, Buffer.from(u.split(',')[1], 'base64')); }
+ const { wav, peak } = await p.evaluate(() => film.wav()), log = await p.evaluate(() => film.log()); fs.writeFileSync(`${out}/sound.wav`, Buffer.from(wav, 'base64')); console.log('peak', peak.toFixed(2), log.map((e) => `${e.at} ${e.rank || e.type}`).join(', '));
+ const made = spawnSync('ffmpeg', ['-v', 'error', '-y', '-framerate', String(60 / +every), '-i', `${out}/%04d.jpg`, '-i', `${out}/sound.wav`, '-c:v', 'libx264', '-crf', '19', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', out + '.mp4'], { encoding: 'utf8' }); console.log(made.stderr || out + '.mp4', n, (Date.now() - t0) / 1000); await b.close(); })();
