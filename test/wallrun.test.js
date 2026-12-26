@@ -200,18 +200,18 @@ test('Hooked against a wall, your legs run on it and the pull stays exactly the 
 test('Running on a wall while hooked, Space throws you off it and lets go of the hook', () => { let n = 0; const { p: q, path } = pulled(60); assert.ok(path.length && q); for (let i = 5; i < 50 && !n; i++) if (pulled(i).p.skim) n = i + 3; const { p, log } = pulled(n + 2, { jump: n }); assert.ok(has(log, 'walljump')); assert.ok(!p.hooked && p.vel.dot(w.out) > 4); });
 test('Hooked away from any wall, nobody runs on air', () => { const g = fresh(V(0, 45, 170)), p = g.player; p.skim = null; Object.defineProperty(p, 'hooked', { get: () => true }); p.vel.set(0, 0, -20); run(g, 1); assert.equal(p.skim, null); });
 // Mike: "When you slide up a roof with high speed you should continue off the roof instead of sliding down the other side. Low speed can slide down".
-import { upRoof } from '../src/moves.js';
+import { upRoof, openRoofs } from '../src/moves.js';
 test('A fast slide up a roof flies on off the ridge, and a slow one goes down the other side', () => {
-  for (const n of [11, 38, 48, 60, 83, 94]) { const h = city.houses[n], ridge = h.y1 + h.roof, over = (v) => { const g = fresh(), p = g.player; upRoof(g, null, h, v); let top = 0, low = 99; const log = run(g, 90, (i) => { top = Math.max(top, p.pos.y); return { look: g.facing.clone() }; }); return { top: top - ridge, log, far: p.pos.clone().sub(V(h.x, 0, h.z)).dot(g.facing) }; };
+  for (const [n, h] of openRoofs(city).slice(0, 6).entries()) { const ridge = h.y1 + h.roof, over = (v) => { const g = fresh(), p = g.player; upRoof(g, null, h, v); let top = 0, low = 99; const log = run(g, 90, (i) => { top = Math.max(top, p.pos.y); return { look: g.facing.clone() }; }); return { top: top - ridge, log, far: p.pos.clone().sub(V(h.x, 0, h.z)).dot(g.facing) }; };
     const fast = over(32), slow = over(20); assert.ok(has(fast.log, 'launch') && fast.top > 6, `${n}: ${fast.top}`); assert.ok(!has(slow.log, 'launch') || slow.top < 9, `${n}: ${slow.top}`); assert.ok(fast.far > h.d / 2, `${n}: only got ${fast.far}`); }
-  const g = fresh(), p = g.player; upRoof(g, null, city.houses[48], 22); const log = run(g, 140, () => ({ look: g.facing.clone() })); assert.ok(has(log, 'slide') && !has(log, 'launch')); assert.ok(p.pos.clone().sub(V(city.houses[48].x, 0, city.houses[48].z)).dot(g.facing) > 1, 'over and down the far side');
+  const g = fresh(), p = g.player; upRoof(g, null, openRoofs(city)[0], 22); const log = run(g, 140, () => ({ look: g.facing.clone() })); assert.ok(has(log, 'slide') && !has(log, 'launch')); assert.ok(p.pos.clone().sub(V(openRoofs(city)[0].x, 0, openRoofs(city)[0].z)).dot(g.facing) > 1, 'over and down the far side');
 });
 // Mike: "Jumping out of a slide should go just as high as the regular jump does."
 test('A jump out of a slide rises a bit higher than one from a run, by the same on the flat, near the end of it and down a roof', () => {
   const rise = (from, at, keys = { y: 1 }) => { const g = fresh(), p = g.player; from(g, p); let y = null, top = 0; run(g, 200, (i) => { const j = y === null && at(p, i); if (j) y = p.pos.y; if (y !== null) top = Math.max(top, p.pos.y); return { look: g.facing || V(0, 0, -1), ...keys, jumpPressed: !!j }; }); return top - y; };
   const ran = rise((g, p) => { p.reset(V(0, 1.03, 170)); p.grounded = true; }, (p, i) => i === 50), slid = (v) => (g, p) => { p.reset(V(0, 3, 178)); p.vel.set(0, -6, -v); }, after = (n) => { let k = 0; return (p) => p.sliding && ++k === n; };
   for (const [v, n] of [[20, 3], [34, 12], [50, 30]]) { const up = rise(slid(v), after(n)); assert.ok(up > ran * 1.25 && up < ran * 1.6, `${v}: ${up}, not ${ran}`); }
-  let k = 0; const down = rise((g) => upRoof(g, null, city.houses[6], 21), (p) => p.sliding && p.vel.y < -3 && ++k === 4, {}); assert.ok(down > ran * 1.25 && down < ran * 1.6, `down a roof ${down}`);
+  let k = 0; const down = rise((g) => upRoof(g, null, openRoofs(city)[0], 21), (p) => p.sliding && p.vel.y < -3 && ++k === 4, {}); assert.ok(down > ran * 1.25 && down < ran * 1.6, `down a roof ${down}`);
 });
 
 // Mike, 2026-12-26: "there should be like a reasonably quick minimum wall run speed", "generous amount of leeway", "a boost. Not quite as strong as a burst", "stop into the wall a little bit".
