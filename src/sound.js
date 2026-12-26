@@ -1,7 +1,7 @@
 import { V } from './math.js';
 // Sounds are made here from noise and simple tones, except the hooks, the ice and the growls, which layer short real recordings
 // (audio/CREDITS.md). If those don't load, the made parts still play.
-const CLIPS = ['air', 'blast', 'snap', 'thump', 'line', 'drag', 'clank', 'clonk', 'latch', 'icebite', 'icecrack', 'icesnap', 'icesmash', 'icesmash2', 'icefall', 'icecrunch', 'icedeep', 'bear', 'beast', 'camel', 'chop1', 'chop2', 'treecreak', 'treecrack', 'treecrash'];
+const CLIPS = ['anvil', 'air', 'blast', 'snap', 'thump', 'line', 'drag', 'clank', 'clonk', 'latch', 'icebite', 'icecrack', 'icesnap', 'icesmash', 'icesmash2', 'icefall', 'icecrunch', 'icedeep', 'bear', 'beast', 'camel', 'chop1', 'chop2', 'treecreak', 'treecrack', 'treecrash'];
 // Which ice cut and which giant's voice play. The sound board has all of them.
 const ICE = 'mix', VOICE = 'beast';
 // Only a giant that was sliced in two lands with a crash. A melted one sinks and a shattered one is already in pieces.
@@ -9,12 +9,11 @@ export const quietFall = (e) => !!(e.heavy && e.giant.dead && e.giant.rank && e.
 const clampv = (x) => Math.max(0, Math.min(1, x));
 // The song for beating Ymir, played once from its start.
 const SONG = 'you-saved-the-kingdom';
-// The menus: a dry tick of ice as the hook reaches another item, and an axe head knocking on metal as you choose it: as loud as the hook shot, a sharp start and a short clank.
+// The menus: a dry tick of ice as the hook reaches another item, and the full charge with a hammer hitting an anvil on top as you choose it.
 const MENU = {
   move: (s, r) => s.clip('icesnap', { gain: 0.38, rate: 0.62 * r, from: 0.055, low: 5200 }),
-  hard: (s) => { s.clip('icesnap', { gain: 1.3, rate: 0.9, from: 0.055 }); s.clip('clonk', { gain: 0.95, rate: 1.12, time: 0.11 }); s.clip('chop1', { gain: 0.55, rate: 1.5, from: 0.018, time: 0.06 }); },
-  harder: (s) => { s.clip('icesnap', { gain: 1.8, rate: 0.75, from: 0.055 }); s.clip('clonk', { gain: 1.05, rate: 0.92, time: 0.15 }); s.clip('clank', { gain: 1.1, rate: 1.5, from: 0.012, time: 0.13, high: 1100 }); for (const [f, gain, time] of [[2480, 0.16, 0.18], [3730, 0.14, 0.13], [5650, 0.09, 0.07]]) s.tone({ from: f, time, gain }); },
-}, MENU_CLIPS = ['icesnap', 'chop1', 'clank', 'clonk'], CHOOSE = 'harder';
+  choose: (s, r) => { s.charge(1.9); s.clip('anvil', { gain: 0.95, rate: r }); },
+}, MENU_CLIPS = ['icesnap', 'anvil'];
 export class Sound {
   constructor(volume = 0.7, small = false) { this.volume = volume; this.small = small; this.ctx = null; this.clips = {}; this.files = typeof fetch === 'function' && typeof window !== 'undefined' ? (small ? MENU_CLIPS.map((n) => [n, `${n}.wav`]) : [...CLIPS.map((n) => [n, `${n}.wav`]), [SONG, `${SONG}.mp3`]]).map(([n, file]) => [n, fetch(new URL(`../audio/${file}`, import.meta.url)).then((q) => (q.ok ? q.arrayBuffer() : null)).catch(() => null)]) : []; }
   start() {
@@ -39,10 +38,11 @@ export class Sound {
   pause() { if (this.ctx) this.ctx.suspend(); }
   playSong(name) { const buf = this.clips[name], c = this.ctx; if (!buf) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.connect(g).connect(this.music); s.start(); this.song = { s, g }; }
   stopSong() { if (!this.song) return; const { s, g } = this.song, t = this.ctx.currentTime; g.gain.setTargetAtTime(0, t, 0.08); s.stop(t + 0.5); this.song = null; }
+  charge(k = 1) { this.clink({ pitch: 1750, time: 0.55, gain: 0.16 * k }); this.clink({ pitch: 2620, time: 0.5, gain: 0.12 * k, at: 0.05 }); this.puff({ from: 2200, to: 6000, time: 0.32, gain: 0.5 * k, q: 2, attack: 0.05 }); } // a held slash is at its strongest
   // A tick cuts off the tick before it, so running down a list never piles up. Choosing cuts off everything, and isn't cut off by moving on.
-  menu(step, how = CHOOSE) {
+  menu(step) {
     const c = this.ctx, t = c.currentTime, all = this.out, g = c.createGain(), was = this.menus ||= {}; for (const k of step === 'move' ? ['move'] : ['move', 'choose']) if (was[k]) was[k].gain.setTargetAtTime(0, t, k === 'move' ? 0.006 : 0.03);
-    was[step] = g; g.connect(all); this.out = g; try { MENU[step === 'move' ? 'move' : how](this, 0.96 + 0.08 * Math.random()); } finally { this.out = all; }
+    was[step] = g; g.connect(all); this.out = g; try { MENU[step === 'move' ? 'move' : 'choose'](this, 0.96 + 0.08 * Math.random()); } finally { this.out = all; }
   }
   hush() { this.stopSong(); if (this.ctx) for (const l of [this.wind, this.scrape, this.rush, this.drum, { g: this.reel }]) l.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05); }
   // A burst of filtered noise that sweeps from one pitch to another.
@@ -116,7 +116,7 @@ export class Sound {
       case 'reshape': this.blades(e.form === 'hook' ? 1 : -1, e.form === 'hook' ? 0.05 : player.attacking ? 0 : 0.09); break; // her right arm turns into the hook on its way out, or back into an axe
       case 'burst': this.tone({ from: 150 * r, to: 48, time: 0.16, gain: 0.7 }); this.puff({ from: 900 * r, to: 240, time: 0.13, gain: 1.2, q: 0.7, attack: 0.002 }); this.puff({ from: 4200, to: 1500, time: 0.3, gain: 0.55, q: 0.5, attack: 0.005 }); this.puff({ from: 320, to: 90, time: 0.38, gain: 0.7, q: 0.4, type: 'lowpass', attack: 0.03 }); break; // a shove of air, with a soft low breath of the rune under it. Nothing in it rings
       case 'ready': this.puff({ from: 3200, to: 4600, time: 0.2, gain: 0.48, q: 3, attack: 0.09 }); this.clink({ pitch: 2300 * r, time: 0.2, gain: 0.105, at: 0.1 }); break;
-      case 'charged': this.clink({ pitch: 1750, time: 0.55, gain: 0.16 }); this.clink({ pitch: 2620, time: 0.5, gain: 0.12, at: 0.05 }); this.puff({ from: 2200, to: 6000, time: 0.32, gain: 0.5, q: 2, attack: 0.05 }); break;
+      case 'charged': this.charge(); break;
       case 'slash': if (player.heavy) { this.tone({ from: 150 * r, to: 60, time: 0.24, gain: 0.8 }); this.puff({ from: 800 * r, to: 260, time: 0.3, gain: 2.4, q: 0.9, attack: 0.05 }); } this.puff({ from: 1300 * r, to: 520, time: 0.19, gain: 2.7, q: 1.1, attack: 0.07 }); this.puff({ from: 5200, to: 3200, time: 0.15, gain: 0.288, q: 0.8, attack: 0.06 }); break;
       case 'kill': for (const v of this.voices) if (v.giant === e.giant) this.hushVoice(v); this.slice(e.ice || ICE, e.rank || 'iced', r, this.place(e.point, player, e.rank === 'melted' ? 1.25 : 1.05), clampv(((e.speed || 35) - 17) / 33)); break; // a dying giant makes no sound of its own
       case 'knee': case 'eyes': case 'evade': case 'sever': if (e.type === 'sever') this.puff({ from: 1300 * r, to: 420, time: 0.16, gain: 2.6, q: 1.1, attack: 0.02 }); if (e.ice !== null) this.slice(e.ice || ICE, 'cut', r, this.place(e.point, player, 0.8), clampv((player.speed - 15) / 35)); if (e.voice !== null) this.growl(e.voice || VOICE, e.type === 'sever' ? 'evade' : e.type, r, e.giant, e.point, player); break;
@@ -135,7 +135,7 @@ export class Sound {
       // Snow breaking off a ledge: a soft crumple, then a dull patter as it lands. Several at once count as one.
       case 'shed': { const now = this.ctx.currentTime; if (now - (this.shedAt ?? -9) < 0.09) break; this.shedAt = now; const k = 0.7 + Math.min(0.6, (e.size || 0.3) * 0.8); this.clip('icecrunch', { gain: 0.7 * k, rate: 0.62 * r, time: 0.3, attack: 0.012, low: 1700 }); this.puff({ from: 300, to: 120, time: 0.2, gain: 0.7 * k, q: 0.7, at: 0.22, attack: 0.03 }); break; }
       case 'launch': this.puff({ from: 420, to: 1300, time: 0.4, gain: 0.8, q: 0.6, attack: 0.06 }); break; // off a roof's ridge
-      case 'menu': this.menu(e.step, e.how); break;
+      case 'menu': this.menu(e.step); break;
       case 'wallslam': { const k = 0.75 + 0.4 * Math.min(1, e.speed / 40); this.tone({ from: 125 * r, to: 38, time: 0.36, gain: 1.05 * k }); this.clip('thump', { gain: 1 * k, rate: 0.8 * r }); this.boot(2.2 * k, 0.72 * r); this.clip(e.giant ? 'icecrack' : 'icecrunch', { gain: 0.35 * k, rate: 0.7 * r, at: 0.015, time: 0.4, low: 2200 }); this.puff({ from: 800, to: 170, time: 0.38, gain: 1 * k, q: 0.5 }); break; } // the hard landing, into timber: a deep thud and a wooden knock
       case 'wallslide': this.clip('chop2', { gain: 0.7, rate: 0.85 * r, from: 0.012, time: 0.2, low: 3200 }); this.boot(0.8, 0.9 * r); break; // the axe bites, and then the scraping starts
       case 'walljump': this.boot(1.7, 0.85 * r); this.puff({ from: 480, to: 1500, time: e.kind === 'flip' ? 0.55 : 0.32, gain: 0.8, q: 0.6, attack: 0.09 }); break;
@@ -184,7 +184,6 @@ const at = (x = 0, z = -8) => ({ pos: V(x, 0, z), forward: V(0, 0, -1) }), here 
 const hurt = { giant: at(), point: here() }, ice = [['Mix', 'mix'], ['Axe', 'axe'], ['Crush', 'crush']], voices = [['Beast', 'beast'], ['Bear', 'bear']], kill = (rank, k) => ({ type: 'kill', rank, speed: { melted: 22, iced: 36, shattered: 48 }[rank], ice: k, ...hurt });
 // The ones waiting on a pick.
 export const PICK = [
-  ['Choosing in a Menu', [['Hard', { type: 'menu', step: 'choose', how: 'hard' }], ['Harder', { type: 'menu', step: 'choose', how: 'harder' }]]],
   ...ice.map(([n, k], i) => [`${i + 1}. ${n} Ice`, [['Melted', kill('melted', k)], ['Sliced and Iced', kill('iced', k)], ['Shattered', kill('shattered', k)], ['Small Cut', { type: 'eyes', ice: k, voice: null, ...hurt }]]]),
   ...voices.map(([n, k], i) => [`${i + 4}. ${n} Growl`, [['Eyes', { type: 'eyes', voice: k, ...hurt }], ['Hand', { type: 'evade', voice: k, ...hurt }], ['Leg', { type: 'knee', voice: k, ...hurt }], ['Eyes, No Ice', { type: 'eyes', ice: null, voice: k, ...hurt }]]]),
 ];
