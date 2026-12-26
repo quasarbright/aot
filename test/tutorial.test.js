@@ -118,9 +118,9 @@ test('With Auto-Hold Hook off, the lessons say to hold Hook, and letting go pass
   const g = new Game(city, { seed: 7, giants: false }), t = new Tutorial(g, { touch: true, held: true }), words = t.steps.map((s) => s.line.filter((x) => typeof x === 'string').join(' ')).join(' '); assert.ok(!/until you slice/.test(words));
   t.index = STEPS.findIndex((s) => s.id === 'stop'); t.enter(g); g.player.grounded = false; g.player.hooks[0].state = 'attached'; t.step.tick(t, g, input(g.player), []); assert.equal(t.ending, null); g.player.hooks[0].state = 'idle'; t.step.tick(t, g, input(g.player), []); assert.ok(t.ending !== null);
 });
-test('Where a hunting giant can’t walk to you, it comes from a street it can use', () => {
-  let came = 0, stuck = 0; for (const at of [V(-35, 1.03, -50), V(100, 1.03, 24), V(57, 1.03, 32), V(49, 1.03, 3), V(-106, 1.03, -8), V(-120, 1.03, 104)]) {
-    const { g, t } = lesson('cuthand'); g.player.reset(at); t.enter(g); let last = 0, most = 0; for (let i = 0; i < 1500; i++) { g.tick(input(g.player, { look: V(0, 0, -1) })); if (g.events.some((e) => e.type === 'attack')) { most = Math.max(most, i - last); last = i; } t.tick(g, input(g.player), g.events.splice(0)); } if (Math.max(most, 1500 - last) < 900) came++; else stuck++;
+test('A hunting giant comes for you again and again while you wait by it, also right by a wall', () => {
+  for (const at of [V(66, 1.03, 125), V(-90, 1.03, -7), V(1, 1.03, 170), V(67, 1.03, 13), V(-15, 1.03, 163)]) {
+    const { g, t } = lesson('cuthand'); g.player.reset(at); t.enter(g); let last = 0, most = 0; for (let i = 0; i < 1500; i++) { const p = g.player, to = t.giant.pos.clone().sub(p.pos).setY(0), far = to.length(); g.tick(input(p, { look: to.normalize(), y: far > 6 ? 1 : 0 })); if (g.events.some((e) => e.type === 'attack')) { most = Math.max(most, i - last); last = i; } t.tick(g, p.input, g.events.splice(0)); }
+    assert.ok(Math.max(most, 1500 - last) < 600, `${at.toArray()} ${most / 50}`);
   }
-  assert.ok(came >= 4, `${came} ${stuck}`);
 });

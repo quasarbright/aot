@@ -244,7 +244,7 @@ export class Giant {
         goal = flat(player.pos).setY(0);
         // Someone up on a roof is watched from the street below them.
         // Its arms are long, so it only needs room to within a few steps of you, not right up to the wall you're standing by.
-        const by = goal.clone().sub(this.pos).setY(0), far = by.length(); if (!clear(this.world, this.pos, this.pos.clone().addScaledVector(by, Math.max(0, far - GIANT.nearEnough) / (far || 1)), 1.6)) goal = this.follow(goal);
+        if (!walksTo(this.world, this.pos, goal)) goal = this.follow(goal);
         else this.path = null;
       }
     }
@@ -529,6 +529,8 @@ export class Giant {
   }
 }
 
+// Whether a giant could walk straight from a to within reach of b.
+export function walksTo(world, a, b) { const by = b.clone().sub(a).setY(0), far = by.length(); return clear(world, a, a.clone().addScaledVector(by, Math.max(0, far - GIANT.nearEnough) / (far || 1)), 2); }
 // How far a moving point's path passes from a body point.
 export const sweepDistance = (from, to, point) => closestOnSegment(point, from, to).distanceTo(point);
 export { SLASH, UP, angle };

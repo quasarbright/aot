@@ -34,11 +34,12 @@ export function biteTurn(normal, came) {
 }
 // The spot where you hang from a hook, with the hook off to the side of the hand that's on it, or null on top of something, where you'd stand.
 // How far it is to the wall in front of each foot when her hips rest at `at` by a wall facing `n`: null where there's nothing to stand on.
-export const FEET = [[-0.13, -0.46], [0.13, -0.16]]; // how far to the side and how high they go
+export const FEET = [[-0.13, -0.16], [0.13, -0.46]]; // how far to the side and how high they go
 export function footing(world, at, n, on = SOLID) { const right = V(n.z, 0, -n.x); return FEET.map(([x, y]) => { const hit = world.raycast(at.clone().addScaledVector(right, x).add(V(0, y, 0)), n.clone().negate(), 1, on); return hit ? hit.dist : null; }); }
+// She hangs to the left of her hook, since it's on her right hand.
 function restAt(h, pos, ahead, world) {
-  const n = h.normal; if (!n || n.y > 0.6 && !h.giant) return null; if (n.y < -0.6) return h.target.clone().addScaledVector(rightOf(dir(flat(ahead))), REST.free.side * 0.4).add(V(0, -REST.under, 0));
-  const out = dir(flat(n.y > 0.6 ? pos.clone().sub(h.target) : n)), by = (r) => h.target.clone().addScaledVector(out, r.out).addScaledVector(rightOf(out), -r.side).add(V(0, -r.down, 0)), at = by(REST);
+  const n = h.normal; if (!n || n.y > 0.6 && !h.giant) return null; if (n.y < -0.6) return h.target.clone().addScaledVector(rightOf(dir(flat(ahead))), -REST.free.side * 0.4).add(V(0, -REST.under, 0));
+  const out = dir(flat(n.y > 0.6 ? pos.clone().sub(h.target) : n)), by = (r) => h.target.clone().addScaledVector(out, r.out).addScaledVector(rightOf(out), r.side).add(V(0, -r.down, 0)), at = by(REST);
   return at.distanceTo(pos) > REST.reach || footing(world, at, out, h.giant ? OBSTACLE | GIANT : SOLID).some((d) => d !== null) ? at : by(REST.free);
 }
 
@@ -53,7 +54,7 @@ export class Player {
     this.pos = pos.clone(); this.prevPos = pos.clone(); this.next = pos.clone();
     this.vel = V(); this.lastVel = V(); this.accel = V();
     this.rot = new THREE.Quaternion().setFromAxisAngle(UP, yaw); this.prevRot = this.rot.clone();
-    this.hooks = [makeHook()]; // just one, on her left wrist. Still a list, so nothing else has to care how many there are
+    this.hooks = [makeHook()]; // just one, on her right wrist (HANDS.hook). Still a list, so nothing else has to care how many there are
     this.aim = [{ ok: false, inRange: false }];
     this.grounded = false; this.sloped = false; this.height = 99; this.takeOff = false; this.takeOffTimer = 0;
     this.stationary = false; this.stillTicks = 0;
@@ -81,7 +82,7 @@ export class Player {
   get slashFrames() { return this.slash < 0 ? -1 : this.slash * 60; }
   get locked() { return !!this.landing || this.wall === WALL.stop; } // landing recovery
   // Hands are 0 left, 1 right. The right one is always free, the left one unless the hook is out and still held. On a touch screen the slice itself lets go.
-  free(i) { const s = this.hooks[0].state, n = this.input; return i === 1 || s !== 'flying' && s !== 'attached' || !!n && (n.cutDrops || !n.hooks[0]); }
+  free(i) { const s = this.hooks[0].state, n = this.input; return i !== HANDS.hook || s !== 'flying' && s !== 'attached' || !!n && (n.cutDrops || !n.hooks[0]); }
   get freeHands() { return this.free(0) + this.free(1); }
   get twoHanded() { return this.cutHands[0] && this.cutHands[1]; } // the swing that's going has both axes in it
   hookRange(look) { return LIMIT.hookRange + project(flat(this.vel), flat(look)).length() / 2; }
@@ -416,7 +417,7 @@ export class Player {
   // Which side the blades wind up on: 1 is your right, -1 your left. It's the side the target will be on
   // as you pass it, and it only changes when the target is clearly across, so it doesn't flicker.
   pickSide(fresh = false) {
-    const hand = this.reachingHand(), t = hand ? { point: hand } : this.wood || this.slashTarget, one = this.freeHands === 1; if (fresh && (one || !t)) this.slashSide = 1; if (!t) return; // nothing near: right to left, which is outward in for the right hand on its own
+    const hand = this.reachingHand(), t = hand ? { point: hand } : this.wood || this.slashTarget, one = this.freeHands === 1; if (fresh && (one || !t)) this.slashSide = 1; if (!t) return; // nothing near: right to left, with one hand too
     const to = flat(t.point.clone().sub(this.pos)), v = dir(flat(this.vel)), dist = to.length();
     if (!hand && this.speedXZ > 5 && to.dot(v) > 0) to.addScaledVector(v, -to.dot(v)); // where it is at the closest point
     const across = to.dot(rightOf(dir(flat(this.input.look)))); // left or right as you see it
@@ -431,7 +432,7 @@ export class Player {
   // A tree close by, when no giant is near enough to be what you're after.
   get wood() { const t = this.slashTarget; return this.world.trees && !(t && t.dist < Math.max(SLASH.near, this.speed * 0.45)) ? this.world.trees.near(this, 3.2) : null; }
   releaseSlash() {
-    this.heavy = this.charged; this.cutHands = [this.free(0), true];
+    this.heavy = this.charged; this.cutHands = [this.free(0), this.free(1)];
     this.slashTarget = this.nearestGiant(); this.pickSide(!this.primed); // fixed from here until the cut is over
     this.slashGap = this.time - this.releasedAt; this.releasedAt = this.time;
     this.slash = 0; this.slashSpeed = this.lastVel.length(); this.slashVel = this.lastVel.clone();
@@ -538,14 +539,14 @@ export class Player {
   controlHooks() {
     const { input } = this;
     this.hooks.forEach((h, i) => {
-      if (this.attacking && this.cutHands[i] && this.slash < HANDS.busy && input.hooks[i] && h.state === 'idle') return; // still swinging
+      if (this.attacking && this.cutHands[HANDS.hook] && this.slash < HANDS.busy && input.hooks[i] && h.state === 'idle') return; // still swinging
       if (this.locked && !this.sliding && !['rise', 'fall', 'hard'].includes(this.landing?.kind)) return; // a hook pulls you up off the ground
       const aim = this.aim[i]; if (!input.hooks[i] || !this.heldHooks[i]) this.slipped[i] = null;
       if (this.slipped[i] && !(aim.ok && aim.dist > 6 && dir(aim.point.clone().sub(this.pos)).dot(this.slipped[i]) > 0.3)) return; // a wall run let this cable go for you, so it only fires again ahead of you
       if (input.hooks[i] && h.state === 'idle' && aim.ok && aim.inRange) {
         Object.assign(h, { state: 'flying', target: aim.point.clone(), length: 0, giant: aim.giant, bone: aim.bone, normal: aim.normal, kind: aim.kind, convex: aim.convex });
         h.drift.set(0, 0, 0); h.local = aim.giant ? aim.giant.toLocal(aim.bone, aim.point) : null; h.localOut = aim.giant ? aim.giant.toLocal(aim.bone, aim.point.clone().add(aim.normal)) : null;
-        if (this.attacking) this.cutHands[i] = false; this.emit('fire', { side: i });
+        if (this.attacking) this.cutHands[HANDS.hook] = false; this.emit('fire', { side: i });
       } else if (!input.hooks[i] && h.state === 'attached') this.releaseHook(i);
       else if (input.hooks[i] && !this.heldHooks[i] && h.state === 'idle') this.emit('nohook', { side: i });
     });

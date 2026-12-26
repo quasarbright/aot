@@ -2,7 +2,7 @@
 // `line` is a list of words and keys: a string is text, { key } is an action whose key the player can change.
 import { V } from './math.js';
 import { OBSTACLE } from './world.js';
-import { clear } from './city.js';
+import { walksTo } from './giant.js';
 import { BURST } from './config.js';
 
 const START = V(0, 1.03, 184), PLACES = [V(0, 0, 70), V(0, 0, 112), V(0, 0, 28)]; // the giant stands down the street with its back to you, and another takes a free place if you kill it early
@@ -164,7 +164,7 @@ export class Tutorial {
   // Hunting you, but standing still because it can't walk to where you are? If there's a street it could come from, it comes from there.
   come(g) {
     const p = g.player, G = this.giant; this.stood = p.grounded && !p.grabbed && G.state === 'idle' && G.speed < 0.3 && G.pos.distanceTo(p.pos) > 9 ? (this.stood || 0) + this.dt : 0; if (this.stood < 3) return; this.stood = 0;
-    const from = g.city.nodes.filter((n) => { const d = Math.hypot(n.x - p.pos.x, n.z - p.pos.z); return d > 14 && d < LOST - 10 && clear(g.city.world, V(n.x, 0, n.z), V(p.pos.x, 0, p.pos.z), 1.6) && this.sees(g, n.x, n.z); }); if (from.length) this.bring(g, from);
+    const from = g.city.nodes.filter((n) => { const d = Math.hypot(n.x - p.pos.x, n.z - p.pos.z); return d > 14 && d < LOST - 10 && walksTo(g.city.world, V(n.x, 0, n.z), V(p.pos.x, 0, p.pos.z)); }); if (from.length) this.bring(g, from);
   }
   sees(g, x, z) { return !g.city.world.blocked(g.player.pos, V(x, 12, z)); }
   bring(g, from = g.city.nodes) {
