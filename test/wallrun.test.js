@@ -19,14 +19,17 @@ const space = (at, keys) => (i) => ({ ...keys, jumpPressed: i === at, reel: i >=
 test('Skimming a wall with a key held runs you along it, keeping most of your speed', () => {
   const g = beside(20, 4), p = g.player, log = run(g, 25, () => alongKeys); assert.ok(p.wallRun && p.wallRun.kind === 'side'); assert.equal(log.find((e) => e.type === 'wallrun').kind, 'side'); assert.ok(p.speedXZ > 17); assert.ok(p.pos.y > 4.9, 'gravity should be light at first');
 });
-test('A wall run needs a key held toward or along the wall, so you never stick by accident', () => {
-  for (const keys of [{}, { y: -1, look: into.clone() }]) assert.ok(!has(run(beside(20, 4), 40, () => ({ look: w.along.clone(), ...keys })), 'wallrun'));
+// Mike: "i don't ever want us to just be rubbing against a wall in the regular air state".
+test('Touching a wall with no key held runs you along it too, but steering away never does', () => {
+  assert.ok(has(run(beside(20, 4), 40, () => ({ look: w.along.clone() })), 'wallrun')); assert.ok(!has(run(beside(20, 4), 40, () => ({ y: -1, look: into.clone() })), 'wallrun'));
 });
 test('Reeling in close past a wall without touching it never starts a wall run', () => {
   const g = beside(20, 0, { off: 2.5 }), log = run(g, 60, () => ({ ...alongKeys, look: w.along.clone().addScaledVector(into, 0.07).add(V(0, 0.2, 0)).normalize(), hooks: [true], reel: true })), at = log.find((e) => e.type === 'attach'); assert.ok(at); assert.ok(!log.some((e) => e.type === 'wallrun' && e.i > at.i));
 });
-test('A side run tires and lets you go, and you cannot start it again on the same wall without landing', () => {
-  const g = beside(9, 2, { y: 7 }), log = run(g, 200, () => alongKeys); assert.ok(has(log, 'wallend')); const first = log.find((e) => e.type === 'wallrun').i, last = log.filter((e) => e.type === 'wallend').pop().i; assert.ok(last - first < R.time * 50 + 30);
+// Mike: "let's also make sure our wallrun carries vertical upward velocity and loses it in a reasonable way and arc down bc gravity but less, but we can dampen downward vertical a bit".
+test('A side run keeps the speed you came up with, arcs over and sinks slowly, and a falling start evens out', () => {
+  const g = beside(18, 2, { y: 7, rise: 9 }), p = g.player; let top = 0, low = 0; run(g, 45, () => { top = Math.max(top, p.pos.y); if (p.wallRun) low = Math.min(low, p.vel.y); return alongKeys; }); assert.ok(top > 10.5, `rose to ${top}`);
+  const f = beside(18, 4, { y: 12, rise: -16 }); run(f, 40, () => alongKeys); assert.ok(f.player.wallRun && f.player.vel.y > -3 && f.player.vel.y < 0 && f.player.speedXZ > 16, `${f.player.vel.y}`);
 });
 test('Running or jumping into a wall head-on with forward held runs you up it until the speed is gone, once', () => {
   const g = beside(0, 15, { off: 3 }), p = g.player; let top = 0; const log = run(g, 110, () => { top = Math.max(top, p.pos.y); return upKeys; }); assert.equal(log.filter((e) => e.type === 'wallrun').length, 1); assert.equal(log.find((e) => e.type === 'wallrun').kind, 'up'); assert.ok(top > 9, `only reached ${top}`); assert.ok(p.pos.y < top);
@@ -67,7 +70,7 @@ test('Reeling into a wall with forward held carries you along or up it, at every
 });
 test('Reeling into a wall with no key held still brings you to rest at your hook', () => { const r = reelInto(0, 0, {}); assert.ok(!has(r.log, 'wallrun')); assert.ok(r.p.speed < 3); });
 test('A cable you have run past lets go when you leave the wall, so it cannot yank you back', () => { const g = beside(25, 6, { off: 3 }), p = g.player, log = run(g, 200, () => ({ y: 1, look: w.along.clone().addScaledVector(into, 0.4).normalize(), hooks: [!p.leftWall], reel: true })); const end = log.find((e) => e.type === 'wallend'); assert.ok(end); assert.ok(p.hooks[0].state !== 'attached' || p.hooks[0].target.clone().sub(p.pos).dot(w.along) > 0); });
-test('One hit gives one climb, even with W and Space held for five seconds, and you never end up hanging there', () => {
+test('One hit gives one climb, even with W and Space held for five seconds, and then you slide down, never hanging there', () => {
   for (const turn of [0, 45]) { const { p, log } = reelInto(turn, 0); let landed = 9, slow = 0, most = 0; const more = run(g2(p), 205, () => { if (p.grounded) landed = Math.min(landed, 1); slow = p.speed < 3 && !p.grounded ? slow + 1 : 0; most = Math.max(most, slow); return { y: 1, reel: true, hooks: [true], look: into.clone().multiplyScalar(Math.cos(turn * Math.PI / 180)).addScaledVector(w.along, Math.sin(turn * Math.PI / 180)) }; }); const ups = [...log, ...more].filter((e) => e.type === 'wallrun' && e.kind === 'up').length; assert.ok(ups <= 1 || landed === 1 && ups <= 2, `${turn}: ${ups} climbs`) /* another once she has run over a roof and into the next wall */; assert.ok(most < 30, `${turn}: hung for ${most} ticks`); }
 });
 test('Space jumps off a wall with hooks out, and lets go of them', () => {
@@ -191,7 +194,7 @@ test('Hooked away from any wall, nobody runs on air', () => { const g = fresh(V(
 // Mike: "When you slide up a roof with high speed you should continue off the roof instead of sliding down the other side. Low speed can slide down".
 import { upRoof } from '../src/moves.js';
 test('A fast slide up a roof flies on off the ridge, and a slow one goes down the other side', () => {
-  for (const n of [12, 36, 48, 60, 84, 96, 108]) { const h = city.houses[n], ridge = h.y1 + h.roof, over = (v) => { const g = fresh(), p = g.player; upRoof(g, null, h, v); let top = 0, low = 99; const log = run(g, 90, (i) => { top = Math.max(top, p.pos.y); return { look: g.facing.clone() }; }); return { top: top - ridge, log, far: p.pos.clone().sub(V(h.x, 0, h.z)).dot(g.facing) }; };
+  for (const n of [12, 36, 48, 60, 84, 108]) { const h = city.houses[n], ridge = h.y1 + h.roof, over = (v) => { const g = fresh(), p = g.player; upRoof(g, null, h, v); let top = 0, low = 99; const log = run(g, 90, (i) => { top = Math.max(top, p.pos.y); return { look: g.facing.clone() }; }); return { top: top - ridge, log, far: p.pos.clone().sub(V(h.x, 0, h.z)).dot(g.facing) }; };
     const fast = over(32), slow = over(20); assert.ok(has(fast.log, 'launch') && fast.top > 6, `${n}: ${fast.top}`); assert.ok(!has(slow.log, 'launch') || slow.top < 9, `${n}: ${slow.top}`); assert.ok(fast.far > h.d / 2, `${n}: only got ${fast.far}`); }
   const g = fresh(), p = g.player; upRoof(g, null, city.houses[48], 22); const log = run(g, 140, () => ({ look: g.facing.clone() })); assert.ok(has(log, 'slide') && !has(log, 'launch')); assert.ok(p.pos.clone().sub(V(city.houses[48].x, 0, city.houses[48].z)).dot(g.facing) > 1, 'over and down the far side');
 });

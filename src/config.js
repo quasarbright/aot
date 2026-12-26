@@ -33,12 +33,15 @@ export const RUNWALL = {
   start: 8, stop: 5, reach: 1, gap: 0.5, minHeight: 1.6, away: 0.35, hold: 0.77, // how fast to catch a wall, how far off it you may steer as you catch it (20 degrees), and how far once you're running along it (50)
   draw: { reach: 2.2, pull: 16, most: 3.5 }, // how near a wall draws you in (m), how hard (m/s each second), and the most speed toward it that gives you
   slam: { speed: 16, straight: 0.82, time: 0.45, gap: 0.6, hardest: 45 }, // hitting a wall this fast, within 35 degrees of straight on, you slam into it and hold on for `time`
+  slide: { touch: 0.75, down: 5, fall: 0.6, ease: 2.2, steer: 16, drag: 1.2, tilt: 0.35 }, // against a wall in any other way you slide down it: how near counts, the speed it settles at, the gravity until then, how fast a faster fall eases off, how hard the keys push you along it, and how fast that dies. A slam coming down at more than `tilt` of its speed into the wall goes straight into this
+  corner: { ahead: 0.9, lean: 0.2, free: 0.5 }, // running off an outside corner while leaning this much round it, you carry on along the next wall, and needn't look that way for `free` seconds
+  early: 0.12, // Space this long before you touch a wall still jumps off it
   kick: { speed: 13, out: [0.7, 0.85] }, // a jump off a side run: a burst gives 18. `out` is how much of it goes away from the wall, more the further you look away
   steep: 1.2, // you run up when you hit it more head-on than this, along it otherwise
-  keep: 0.97, fall: 0.6, drag: 0.996, least: 16, boost: 4, fades: [14, 28], gain: 30, pop: 2.5, light: 0.1, heavy: 0.9, time: 1.8, // along: most of your speed kept, falling speed partly too (`fall`), and you're brought up to at least `least`, or `boost` more than you had, less of it the faster you are (none past the second of `fades`), `gain` m/s each second. Gravity light at first
-  rise: 5, // moving up this fast into a wall, you run up it with that speed
+  keep: 0.97, fall: 0.6, drag: 0.996, least: 16, boost: 4, fades: [14, 28], gain: 30, pop: 2.5, rise: 0.6, sink: 0.3, even: 3.5, // along: most of your speed kept, falling speed partly too (`fall`), and you're brought up to at least `least`, or `boost` more than you had, less of it the faster you are (none past the second of `fades`), `gain` m/s each second. You keep the speed you came up with, against `rise` of gravity, then sink with `sink` of it, and falling speed eases off at `even`
+  climbs: 5, // moving up this fast into a wall, you run up it with that speed
   hang: { reach: 2.2, speed: 3, leg: 1.3, feet: [-0.6, -0.85] }, // hanging at a hook: how near it, how slow, and how far a foot reaches
-  lift: 0.45, hop: 7, climb: 18, climbGravity: 1.25, vault: 5, // up: your speed turned into height, then it runs out
+  lift: 0.45, hop: 7, climb: 18, carry: 0.9, most: 34, climbGravity: 0.85, vault: 5, // up: your speed turned into height, at least as much as `lift` gives and `carry` of all you came with when you were rising already, then it runs out
   body: { steep: 0.55, throw: 25, fling: 12, away: 0.4, again: 0.5 }, // on a giant: how far a part may lean and still be a wall, how fast (m/s) it can move before it throws you off, and the most of that speed you take along. You leave a leg as you come round it (`away`), and it can't catch you `again` for a moment
   skim: { reach: 0.62, keep: 0.85, slow: 4 }, // hooked and up against a wall: how near it you start and stop running on it, and how slow is too slow
   topJump: 34, // a wall jump only adds speed up to here, so bouncing between two walls never beats the hooks

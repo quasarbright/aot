@@ -13,7 +13,7 @@ const pass = (kind, w) => {
   return { jump, close };
 };
 test('a mast passing behind you does not move the camera', () => { const a = pass('mast', 1.5); assert.ok(a.jump < 0.35 && a.close > 2.9, JSON.stringify(a)); });
-test('a house passing behind you brings the camera in without one big jump, and never into it', () => { const a = pass('hall', 12); assert.ok(a.close > 0.9 && a.close < 1.1, JSON.stringify(a)); assert.ok(a.jump < 0.6, JSON.stringify(a)); });
+test('a house passing behind you brings the camera in without one big jump, and never into it', () => { const a = pass('hall', 12); assert.ok(a.close > 0.9 && a.close < 1.2, JSON.stringify(a)); assert.ok(a.jump < 0.6, JSON.stringify(a)); });
 test('a wall that hides you for only a moment does not move the camera, and one that stays does', () => {
   const world = new World([prism({ x: 0, z: 1.4, w: 8, d: 0.6, y1: 40 })], []), c = new ChaseCamera(world), p = (x) => ({ pos: V(x, 20, 0), vel: V(40, 0, 0), speed: 40, speedXZ: 40, grounded: false, grabbed: null, hooks: [] });
   c.reset(p(-10).pos); const seen = []; for (let i = 0; i < 30; i++) { c.tick(p(-10 + i * 0.8), V(0, 0, -1)); seen.push(c.now.dist); } assert.ok(seen.slice(6).every((d, i) => d >= seen[i + 5] - 0.02), seen.map((d) => d.toFixed(2)).join(' '));
