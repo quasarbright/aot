@@ -15,6 +15,7 @@ import { Clock, LONGEST } from './clock.js';
 import { Pace, levels } from './pace.js';
 import { Recorder } from './record.js';
 import { SCENES } from './scenes.js';
+import { NEW } from './art/look.js';
 import { ABOUT } from './moves.js';
 import { MenuScene } from './menu-scene.js';
 import { EndScene } from './end-scene.js';
@@ -32,11 +33,12 @@ if (scene) {
   document.querySelector('.for-menu .goal').firstChild.replaceWith(name); document.querySelectorAll('.for-menu .goal br').forEach((e, i) => { e.nextSibling.remove(); if (i) e.remove(); else e.after('A scene from the gym, with you at the controls.'); });
   $('tutorial').hidden = true; $('menu1').textContent = $('menu2').textContent = 'Gym'; for (const b of [$('menu1'), $('menu2'), document.querySelector('.for-menu [data-page]')]) b.dataset.page = back;
 }
+if (NEW !== null) for (const b of document.querySelectorAll('[data-page^="gym.html"]')) b.dataset.page = b.dataset.page.replace('gym.html', `gym.html?look${NEW && '=' + NEW}`); // the gym in the new look too
 keysScreen(); startMenus();
 
 let stale = new Set(); // keys held since before this menu opened, which must not press its buttons
 const steps = new Clock();
-const pace = new Pace(levels(Math.min(devicePixelRatio || 1, 2), matchMedia('(pointer: coarse)').matches)), fps = params.has('fps') ? document.createElement('output') : null; // ?fps shows how fast it's running
+const pace = new Pace(levels(Math.min(devicePixelRatio || 1, 2), matchMedia('(pointer: coarse)').matches, NEW !== null)), fps = params.has('fps') ? document.createElement('output') : null; // ?fps shows how fast it's running
 let screen = 'loading', last = 0, drawn = 0;
 const settings = {};
 let city, game, view, chase, input, touch, sound, hud, tape, front, end, lesson = null; // `lesson` is the tutorial while it's running, front and end are the pictures behind the main menu and the death screen
@@ -100,7 +102,7 @@ function feelPanel() {
   }
   addEventListener('keydown', (e) => { const f = FEELS[{ Digit1: 0, Digit2: 1, Digit3: 2 }[e.code]]; if (f && screen === 'play') { set(f); hud.tip(f.name); } }); set({});
 }
-function resize() { view.resize(innerWidth, innerHeight, pace.now.ratio); if (screen === 'pause' || screen === 'taught') view.render(); }
+function resize() { view.resize(innerWidth, innerHeight, pace.now.ratio); if (view.look) view.look.bloom = pace.now.bloom !== false; if (screen === 'pause' || screen === 'taught') view.render(); }
 
 function toMenu() {
   if (document.pointerLockElement) document.exitPointerLock(); teach(null); end.leave(); game.reset(); view.reset(); hud.reset(); sound.hush(); show('menu');
@@ -113,7 +115,7 @@ function capture(then, orStay = false) {
 }
 function teach(l) { lesson = l; hud.teach(l); document.body.classList.toggle('teaching', !!l); }
 function taught() { input.clear(); sound.hush(); title($('taughtTitle'), lesson.skipped ? 'Time to|Play' : 'You’re|Ready'); if (!lesson.skipped) { store.set('taught', 1); hud.learned(); } teach(null); settle(); show('taught'); if (document.pointerLockElement) document.exitPointerLock(); }
-function begin(tutorial = false) { capture(() => { bestBefore = store.get('best3', 0); touch.start(); end.leave(); front.leave(view.camera); game = new Game(city); view.reset(); hud.reset(); teach(tutorial ? new Tutorial(game, { touch: touch.on, held: !settings.autohook }) : null); chase.reset(game.player.pos, tutorial ? 0.35 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
+function begin(tutorial = false) { capture(() => { bestBefore = store.get('best3', 0); touch.start(); end.leave(); front.leave(view.camera); game = new Game(city); view.reset(); if (view.look) view.look.start(); pace.fresh(); hud.reset(); teach(tutorial ? new Tutorial(game, { touch: touch.on, held: !settings.autohook }) : null); chase.reset(game.player.pos, tutorial ? 0.35 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
 const LINGER = 3; // seconds you stay on the scene after you die, before the runestone
 let pausedAt = 0, bestBefore = 0, overAt = 0;
 // You may still be clicking when a run ends: clicks and keys only count a moment after its screen is up.
@@ -165,6 +167,6 @@ function loop(now) {
   requestAnimationFrame(loop); const raw = (now - last) / 1000 || 0; last = now; if (document.hidden) return;
   if (screen === 'play' && raw < 0.5 && !dev && pace.frame(raw)) resize(); // before drawing, because a new size wipes the picture
   if (!['pause', 'fail', 'taught'].includes(screen)) { frame(raw, now / 1000); const shadows = view.renderer.shadowMap; shadows.autoUpdate = pace.now.shadows === 1; if (drawn++ % pace.now.shadows === 0) shadows.needsUpdate = true; view.render(); }
-  if (fps) fps.textContent = `${Math.round(1 / Math.max(pace.mean, 1e-3))} frames a second, sharpness ${pace.now.ratio.toFixed(1)}`;
+  if (fps) fps.textContent = `${Math.round(1 / Math.max(pace.mean, 1e-3))} frames a second, sharpness ${pace.now.ratio.toFixed(1)}${view.look ? `, ${view.look.hour}, glow ${view.look.bloom ? 'on' : 'off'}` : ''}`;
 }
 requestAnimationFrame(() => setTimeout(boot, 30));

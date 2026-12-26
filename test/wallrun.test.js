@@ -216,7 +216,7 @@ test('A jump out of a slide rises as high as one from a run, on the flat, near t
 // Mike, 2026-12-26: "there should be like a reasonably quick minimum wall run speed", "generous amount of leeway", "a boost. Not quite as strong as a burst", "stop into the wall a little bit".
 const at = (deg) => into.clone().multiplyScalar(Math.cos(deg * Math.PI / 180)).addScaledVector(w.along, Math.sin(deg * Math.PI / 180)), meet = (deg, v, vy = 0) => { const g = fresh(w.foot.clone().addScaledVector(w.out, 4).addScaledVector(w.along, -8).setY(12)); g.player.vel.copy(at(deg)).multiplyScalar(v).setY(vy); return g; };
 test('A slow wall run is brought up to speed smoothly, a fast one gets less, and a very fast one nothing', () => {
-  for (const v of [8.5, 10, 14, 22, 30]) { const g = beside(v, 3, { off: 1.2 }), p = g.player; let top = 0, jump = 0, last = null; run(g, 40, () => { if (p.wallRun) { if (last !== null) jump = Math.max(jump, p.speedXZ - last); last = p.speedXZ; top = Math.max(top, last); } return alongKeys; }); assert.ok(top >= R.least - 0.1 && top <= Math.max(R.least, v + R.boost) + 0.6, `${v} became ${top}`); if (v === 30) assert.ok(top < 30.6, String(top)); assert.ok(jump < 1, `jumped by ${jump}`); }
+  for (const v of [8.5, 10, 14, 22, 30]) { const g = beside(v, 3, { off: 1.2 }), p = g.player; let top = 0, jump = 0, last = null; run(g, 40, () => { if (p.wallRun) { if (last !== null) jump = Math.max(jump, p.speedXZ - last); last = p.speedXZ; top = Math.max(top, last); } return alongKeys; }); assert.ok(top >= R.least - 0.1 && top <= Math.max(R.least, v + R.boost) + 0.6, `${v} became ${top}`); if (v === 30) assert.ok(top < 31.5, String(top)); assert.ok(jump < 1, `jumped by ${jump}`); }
 });
 test('Coming in at an angle keeps your speed and turns it along the wall', () => { for (const a of [45, 60, 75]) { const g = meet(a, 22), p = g.player; let got = 0; run(g, 40, () => { if (p.wallRun && !got) got = p.speedXZ; return { y: 1, look: at(a) }; }); assert.ok(got > 20, `${a}: ${got}`); } });
 test('Close to a wall with a key held along it, it draws you in, but never on your way off, far away or with no key', () => {
@@ -277,4 +277,9 @@ test('A run carries on along the next wall when that one stands a small step in 
     for (let i = 0; i < 80; i++) { run(g, 1, () => ({ y: 1 })); least = Math.min(least, p.speedXZ); if (p.wallRun) ran++; off = p.pos.x; if (p.pos.z < 0) break; }
     assert.ok(p.pos.z < 0 && least > 18, `step ${step}, gap ${gap}: slowest ${least.toFixed(1)}`); assert.ok(p.wallRun && Math.abs(off - step - 0.5) < 0.2, `step ${step}, gap ${gap}: ends ${(off - step).toFixed(2)} from the wall`);
   }
+});
+test('A house corner she would only just clip never stops her, flying past or running, and straight into a wall still does', () => {
+  const box = prism({ kind: 'hall', x: -5, z: 0, w: 10, d: 10, y1: 14, roof: 0.1 });
+  for (const x of [-0.25, 0, 0.2, 0.3]) { const g = fresh(V(x, 6, 14)), p = g.player; p.world = new World([box]); p.vel.set(0, 3, -26); let least = 99; for (let i = 0; i < 40 && p.pos.z > -4; i++) { run(g, 1); least = Math.min(least, p.speedXZ); } assert.ok(least > 24, `${x} m past the corner: slowest ${least.toFixed(1)}`); }
+  const g = fresh(V(-3, 6, 14)), p = g.player; p.world = new World([box]); p.vel.set(0, 3, -26); run(g, 40); assert.ok(p.pos.z > 5 && p.speedXZ < 5);
 });

@@ -6,12 +6,13 @@
 // second, and it's written next to the folder with the game's real sounds in it: /tmp/down.mp4 here. The parts are in the folder: the
 // pictures, sound.wav, and sounds.json with the second each sound starts, to check them against the picture. In slow motion a sound starts
 // on the frame that shows it, and runs longer and lower. The sounds come from tools/film-sound.js.
+// LOOK=late or LOOK=dusk films it in the new look; PORT is the server's, if it isn't 8123.
 // --graph skips the pictures and only writes motion.json, which takes seconds instead of minutes.
 const { chromium } = require('playwright'), fs = require('fs'), { spawnSync } = require('child_process'); (async () => {
   const [scene, out, W, H, segs] = process.argv.slice(2).filter((a) => !a.startsWith('--')), only = process.argv.includes('--graph'); fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: +W, height: +H } }); p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => { if (m.text().startsWith('ERR')) console.log(m.text()); });
   await p.addInitScript(() => { const real = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => (window.jotun ? 1 : real(f)); const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, o) { return g.call(this, t, { ...o, preserveDrawingBuffer: true }); }; });
-  await p.goto('http://localhost:8123/index.html?drag&scene=' + scene); await p.waitForFunction(() => window.jotun, null, { timeout: 60000, polling: 200 });
+  await p.goto(`http://localhost:${process.env.PORT || 8123}/index.html?drag&scene=${scene}${process.env.LOOK ? '&look=' + process.env.LOOK : ''}`); await p.waitForFunction(() => window.jotun, null, { timeout: 60000, polling: 200 });
   await p.evaluate(() => document.getElementById('play').click()); await p.waitForTimeout(600); const screen = await p.evaluate(() => document.body.dataset.screen); if (screen !== 'play') console.log('screen', screen);
   if (!only) await p.evaluate(async () => { window.film = (await import('/tools/film-sound.js')).film; film.start(); });
   let n = 0; const motion = [], t0 = Date.now();

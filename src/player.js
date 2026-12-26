@@ -2,7 +2,7 @@
 // The rules and their order follow the reference game step by step, because the order is part of
 // the feel. No drawing here.
 import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards } from './math.js';
-import { PUNCH, SLIDEJUMP, STRUGGLE, HANDS, TICK, GRAVITY, SPEED, PULL, SWING, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, STUN, CAMERA, REST, FLAT_HOOK, FEEL, EASE, AIR, KNEE, DRAG, SNAP, CHOP } from './config.js';
+import { PUNCH, SLIDEJUMP, STRUGGLE, HANDS, TICK, GRAVITY, SPEED, PULL, SWING, LIMIT, REEL_CURVE, HOOK, BURST, CORNER, JUMP, LAND, SLASH, STUN, CAMERA, REST, FLAT_HOOK, FEEL, EASE, AIR, KNEE, DRAG, SNAP, CHOP } from './config.js';
 import { SOLID, OBSTACLE, GIANT, HOOKABLE, nearestToRay } from './world.js';
 import { hanging, pushOff, nearly, skim, tickSlam, tickSlide, tickWallRun, wallToJump } from './wallrun.js';
 
@@ -682,7 +682,19 @@ export class Player {
     if (d > h.max) this.pos.addScaledVector(out, Math.max(h.max - d, -0.6)); else h.max = d;
     h.current = d;
   }
+  // Flying or running past a house and about to clip only its corner, she moves out round it and keeps all her speed.
+  clearCorner() {
+    const v = flat(this.vel), s = v.length(), C = CORNER; if (this.grounded || this.perched || this.slammed || s < C.speed || Math.abs(this.vel.y) > s) return;
+    const d = v.divideScalar(s), right = rightOf(d); let hit = null;
+    for (const k of [0, C.body + 0.03, -C.body - 0.03]) for (const y of [0.35, -0.72]) { const h = this.world.raycast(this.pos.clone().addScaledVector(right, k).setY(this.pos.y + y), d, s * C.ahead + 0.5, OBSTACLE); if (h && h.convex && (!hit || h.dist < hit.dist)) hit = h; }
+    if (!hit || Math.abs(hit.normal.y) > 0.3 || hit.normal.dot(d) > -0.5 || this.hooks.some((h) => h && h.convex === hit.convex)) return;
+    const at = this.pos.clone().addScaledVector(d, hit.dist); let out = null;
+    for (const { n, d: far } of hit.convex.planes) { if (Math.abs(n.y) > 0.3 || n.dot(d) < -0.5 || n.dot(d) > 0.8) continue; const need = C.body + 0.05 - (n.dot(at) - far); if (need > 0 && need <= C.most && (!out || need < out.need)) out = { n: dir(flat(n)), need }; }
+    if (!out || this.world.raycast(this.pos.clone().addScaledVector(out.n, out.need), d, hit.dist + 1, OBSTACLE)) return;
+    this.pos.addScaledVector(out.n, out.need * Math.min(1, this.dt / Math.max(this.dt, (hit.dist - C.clear) / s))); const into = this.vel.dot(out.n); if (into < 0) this.vel.addScaledVector(out.n, -into);
+  }
   collide() {
+    this.clearCorner();
     const body = this.grounded ? [[-0.2, 0.2], [0.35, 0.25]] : [[-0.72, 0.32], [-0.2, 0.32], [0.35, 0.28]];
     for (const [y, r] of body) {
       const p = this.pos.clone(); p.y += y;
