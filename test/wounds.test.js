@@ -68,3 +68,18 @@ test('It opens its mouth when you fly at its face, not when you fly past, and it
   const go = (x, vel) => { const g = fresh(V(x, 14.2, 30)), t = g.addGiant(V(0, 0, 70), 0), p = g.player; t.alert = 100; t.roam = () => {}; let open = 0, turn = 0; for (let i = 0; i < 60; i++) { p.vel.copy(vel); const was = t.pose.headYaw; run(g, 1, () => ({ look: V(0, 0, 1) })); open = Math.max(open, t.pose.jaw); turn = Math.max(turn, Math.abs(t.pose.headYaw - was) / TICK); } return { open, turn }; };
   assert.ok(go(0, V(0, 0.3, 22)).open > 0.85); const past = go(12, V(0, 0.3, 30)); assert.ok(past.open < 0.1, `${past.open}`); assert.ok(past.turn <= WATCH.turn + 0.01); assert.ok(go(0, V(0, 0.3, -22)).open < 0.1);
 });
+
+// Mike's friend cut everything off a giant, and the game stopped when the eyes went.
+test('Cutting a giant in any order never breaks the game, in the middle of a bite, a grab or a strike too', () => {
+  const orders = (a) => (a.length < 2 ? [a] : a.flatMap((x, i) => orders([...a.slice(0, i), ...a.slice(i + 1)]).map((r) => [x, ...r]))), all = [...orders(['L', 'R', 'both', 'eyes']), ...orders(['L', 'heelL', 'heelR', 'eyes']), ...orders(['chip', 'both', 'eyes'])];
+  const cut = { L: (t) => t.hurtHand('L'), R: (t) => t.hurtHand('R'), both: (t) => t.hurtKnee('both'), heelL: (t) => t.hurtKnee('L'), heelR: (t) => t.hurtKnee('R'), eyes: (t) => t.hurtEyes(), chip: (t, p) => t.chip(p.pos) };
+  for (const during of ['nothing', 'bite', 'grab', 'back', 'eat']) for (const order of all) {
+    const g = fresh(V(0, 40, 90)), t = g.addGiant(V(0, 0, 0), 0), p = g.player;
+    order.forEach((c, k) => { if (k) run(g, 12); if (during === 'eat') { if (!t.injured.L && !t.down) { p.grab({ giant: t, side: 'L' }); t.hold(p, 'L'); } } else if (during !== 'nothing') { t.attack = { kind: during, side: 'L', aim: V(0, 10, -3), hit: false, kneeling: t.down }; t.go('attack'); } cut[c](t, p); run(g, 3); assert.ok(t.attack || t.state !== 'attack', `${during}: ${order}`); });
+  }
+});
+test('It eats you if you do nothing, however often you got out of its hand before', () => {
+  const g = fresh(V(0, 40, 0)), t = g.addGiant(V(0, 0, 0), 0), p = g.player, grab = () => { t.injured.L = 0; t.severed.L = false; p.grab({ giant: t, side: 'L' }); g.grabTime = g.struggle = 0; t.hold(p, 'L'); };
+  for (let n = 0; n < 4; n++) { grab(); for (let i = 0; i < 400 && p.grabbed; i++) run(g, 1, () => ({ slashTap: i % 2 === 0 })); assert.ok(!p.grabbed && !g.over, `out ${n}`); p.reset(V(0, 300, 200)); run(g, 20); }
+  grab(); const log = run(g, 260); assert.ok(!has(log, 'freed')); assert.equal(g.over && g.over.how, 'eaten');
+});

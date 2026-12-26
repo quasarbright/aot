@@ -24,15 +24,15 @@ const used = (code) => ['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'Ar
 // ones that came before it. So what you press lands on the same step at any refresh rate.
 export class Input {
   constructor(el) {
-    this.el = el; this.active = false; this.held = new Set(); this.drag = false; this.line = []; this.moves = []; this.buttons = 0; this.clear();
+    this.el = el; this.active = false; this.held = new Set(); this.drag = false; this.line = []; this.moves = []; this.buttons = 0; this.old = new Set(); this.clear();
     const add = (e, code, on) => this.line.push({ t: e.timeStamp / 1000, code, on });
     addEventListener('keydown', (e) => {
       const code = plain(e.code); this.held.add(e.code);
-      if (!this.active) return;
+      if (!e.repeat) this.old.delete(code); if (!this.active) return;
       if (used(code) && !e.metaKey && (!e.ctrlKey || MAC)) e.preventDefault(); // on a Mac Ctrl is a key of the game, and shortcuts use Command
-      if (!e.metaKey) add(e, code, e.repeat ? 'again' : 'down'); // a repeat counts as held, so a key pressed just before play starts still works
+      if (!e.metaKey) if (!this.old.has(code)) add(e, code, e.repeat ? 'again' : 'down'); // a repeat counts as held, so a key pressed just before play starts still works
     });
-    addEventListener('keyup', (e) => { this.held.delete(e.code); add(e, plain(e.code), 'up'); }, true); // first in line, so a menu can't hide that a key was let go
+    addEventListener('keyup', (e) => { this.held.delete(e.code); this.old.delete(plain(e.code)); if (/^Meta/.test(e.code)) { for (const k of this.held) add(e, plain(k), 'up'); this.held.clear(); } /* a Mac says nothing about keys let go while Command is down */ add(e, plain(e.code), 'up'); }, true); // first in line, so a menu can't hide that a key was let go
     addEventListener('blur', () => this.held.clear());
     // Which buttons are down, by the list that comes with each event. With Ctrl held on a Mac, some browsers call the
     // left button the right one, but the list still says left.
@@ -53,8 +53,10 @@ export class Input {
   press(id, on, t) { this.line.push({ t, code: codeOf(id), on }); }
   aim(x, y, t) { this.moves.push({ t, x, y }); }
   clear() { this.down = new Set(); this.taps = []; this.line.length = this.moves.length = 0; this.jumpPressed = this.slashTap = this.slashFresh = false; this.lift = 0; }
+  // A new run starts with nothing held: a key still down from the last one counts once it's pressed again.
+  forget() { this.old = new Set([...this.held].map(plain)); }
   // Held keys that count from the first moment when play starts.
-  resume() { const hold = [...Object.keys(MOVES), 'stop'].map(codeOf); for (const k of this.held) if (hold.includes(plain(k))) this.down.add(plain(k)); }
+  resume() { const hold = [...Object.keys(MOVES), 'stop'].map(codeOf); for (const k of this.held) if (hold.includes(plain(k)) && !this.old.has(plain(k))) this.down.add(plain(k)); }
   // How far the mouse moved up to a moment, taken once. `ahead` is what's left after that, for the picture.
   turn(at = Infinity) { let x = 0, y = 0; while (this.moves.length && this.moves[0].t <= at) { const m = this.moves.shift(); x += m.x; y += m.y; } return [x, y]; }
   ahead() { let x = 0, y = 0; for (const m of this.moves) { x += m.x; y += m.y; } return [x, y]; }

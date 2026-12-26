@@ -29,3 +29,14 @@ test('Keys saved when there were two hooks carry over', async () => {
   kept['jotunheim.keys'] = JSON.stringify({ forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', hookL: 'Mouse0', hookR: 'Mouse2', jump: 'Space', slash: 'KeyV', stop: 'KeyC', burstDown: 'Shift' }); const k = await import('../src/keys.js?old');
   assert.deepEqual(['hook', 'slash', 'slash2'].map(k.codeOf), ['Mouse2', 'Mouse0', 'KeyV']); delete kept['jotunheim.keys'];
 });
+
+// Mike: "if you leave tutorial holding w and then play it glitches out and auto walks forward". She walked off the tower the run starts on.
+test('Keys still held from the last run do nothing in a new one until they are pressed again, whatever the key', () => {
+  const read = { forward: (i) => i.y, back: (i) => i.y, left: (i) => i.x, right: (i) => i.x, stop: (i) => +i.stop, burstDown: (i) => i.vertical, slash2: (i) => +i.slash, jump: (i) => +i.jumpPressed };
+  for (const id in read) {
+    send('keydown', { code: code(id) }); assert.ok(read[id](ask()), id); input.active = false; input.clear(); input.forget(); input.clear(); input.active = true; input.resume(); // out of the lesson, and Play
+    assert.equal(read[id](ask()) || 0, 0, id); send('keydown', { code: code(id), repeat: true }); assert.equal(read[id](ask()) || 0, 0, `${id} repeating`);
+    send('keyup', { code: code(id) }); assert.equal(read[id](ask()) || 0, 0); send('keydown', { code: code(id) }); assert.ok(read[id](ask()), `${id} again`); send('keyup', { code: code(id) }); ask();
+  }
+  send('keydown', { code: 'KeyW' }); input.clear(); input.resume(); assert.equal(ask().y, 1, 'back from a pause it still counts'); send('keydown', { code: 'MetaLeft' }); send('keyup', { code: 'MetaLeft' }); assert.equal(ask().y, 0, 'let go under Command'); input.held.clear();
+});
