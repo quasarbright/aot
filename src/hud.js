@@ -19,14 +19,20 @@ const HINTS = [
   { id: 'slash', text: () => `Reel in, holding ${K('slash')} as you go. Let go of the hook close to the neck, then let go of ${K('slash')} when the ring turns red` },
 ];
 // The same, by thumb.
-const thumbs = () => document.body.classList.contains('touch');
+const thumbs = () => document.body.classList.contains('touch'), byFinger = () => document.body.classList.contains('hold-hook'); // whether the hook stays only while a finger is on it
 const BY_THUMB = {
   run: 'Hold the up arrow to run off the wall',
   hook: 'Drag to look around. When a green mark shows, tap Hook to shoot a hook there',
   stop: 'Tap Hook again to swing on, or tap Slice to let go',
-  jump: 'Tap Up to jump. Tap it again in the air to burst up',
+  jump: 'Tap Jump to jump. In the air it says Up, and bursts you up',
   burst: 'Tap Up in the air to burst up',
   slash: 'Fly at its neck. Hold Slice, then let go when the ring turns red',
+};
+// Where the hook stays only while your finger is on it.
+const HELD = {
+  hook: 'Drag to look around. When a green mark shows, hold Hook to hang on to it',
+  stop: 'Let go of Hook to fly on',
+  slash: 'Fly at its neck holding Slice. Let go of Hook, then of Slice when the ring turns red',
 };
 export { clock };
 
@@ -47,7 +53,7 @@ export class Hud {
   flash(id) { const e = $(id); e.classList.remove('flash'); void e.getBoundingClientRect(); e.classList.add('flash'); }
   react(e, game) {
     const cut = { knee: 'It can’t walk', eyes: 'It can’t see you', evade: 'It can’t use that hand', sever: 'It can’t use that hand' }[e.type]; if (cut || e.type === 'kill') { $('shout').className = ''; if (cut) this.effects.hit(e.type, 'cut', e.points ? `${cut}  +${e.points}` : cut); else this.effects.hit(e.rank, e.rank, `+${e.points.toLocaleString('en-US')}`, e.streak, e.great, bonusLines(e.bonuses)); } else if (e.type === 'miss') this.shout('Missed', e.why, 'bad quiet'); else if (e.type === 'escape' && !e.dropped) this.shout('You Broke Free', '', 'fine'); else if (e.type === 'grabbed') this.shout('Grabbed', '', 'bad'); else if (e.type === 'stun') this.shout('You’re Stunned', '', 'bad held'); else if (e.type === 'up') { if ($('shout').classList.contains('held')) $('shout').className = ''; } else if (e.type === 'dead') this.shout('Eaten', '', 'bad');
-    else if (e.type === 'nohook') this.flash('mark'); else if (e.type === 'slash') { if (this.tied) this.untie(); } else if (e.type === 'glance') this.shout('Scratched', 'Let go of the hook to cut the neck', 'bad quiet'); else if (e.type === 'noburst') { if (e.ground) this.tip('You can only burst in the air'); else this.flash('burst'); }
+    else if (e.type === 'nohook') this.flash('mark'); else if (e.type === 'slash') { if (this.tied) this.untie(); } else if (e.type === 'glance') { if (!this.lesson || this.lesson.step.id === 'neck') this.shout('Scratched', 'Let go of the hook to cut the neck', 'bad quiet'); } else if (e.type === 'noburst') { if (e.ground) this.tip('You can only burst in the air'); else this.flash('burst'); }
     if (e.type === 'burst' && ['up', 'down'].includes(e.key) && !this.quiet) { $('burst').classList.add('known'); try { localStorage.setItem('jotunheim.burst', 1); } catch { /* private mode */ } } // its keys show until you've used it
     if (e.type === 'kill' && !thumbs() && !this.quiet) { this.freed = true; if (this.remember) try { localStorage.setItem('jotunheim.freed', 1); } catch { /* private mode */ } } // killed one, so you know to let go of the hook
     if (this.lesson) return;
@@ -63,7 +69,7 @@ export class Hud {
     const l = this.lesson, s = l.step, more = l.note || (l.touch && l.slip && SLIPS[l.slip]) || (s.of ? `${l.count} of ${s.of} ${s.count}` : ''), id = [s.id, more, l.passed].join(); if (id === this.shown) return; this.shown = id;
     const e = $('hint'), words = document.createElement('div'), foot = document.createElement('small'), key = (name) => { const b = document.createElement('kbd'); b.textContent = name; return b; }; e.textContent = ''; e.classList.toggle('passed', l.passed); e.classList.toggle('on', !(l.passed && s.id === 'neck')); // the last kill has its own show
     if (l.passed) { words.textContent = '✓ Done'; e.append(words); if (s.fact) { const f = document.createElement('p'); f.textContent = s.fact; e.append(f); } return; }
-    let keys = null; for (const part of s.line) { if (!part.key) { keys = null; words.append(part); continue; } if (!keys) { keys = document.createElement('span'); keys.className = 'together'; words.append(keys); } keys.append(key(l.touch ? BUTTONS[part.key] : keyName(part.key))); } // keys side by side stay on one line
+    let keys = null; for (const part of s.line) { if (!part.key) { keys = null; words.append(part); continue; } if (!keys) { keys = document.createElement('span'); keys.className = 'together'; words.append(keys); } keys.append(key(l.touch ? part.says || BUTTONS[part.key] : keyName(part.key))); } // keys side by side stay on one line
     e.append(words); if (more) { const c = document.createElement('b'); c.textContent = more; e.append(c); }
     if (l.touch) document.querySelector('#touch .extra').textContent = `Skip Lesson ${l.number} of ${l.total}`; else { foot.append(`Lesson ${l.number} of ${l.total}. Press`, key('Enter'), 'to skip.'); e.append(foot); } // by thumb the button says it, to leave the view clear
   }
@@ -106,8 +112,8 @@ export class Hud {
     const reach = p.aim.some((a) => a.ok && a.inRange), ok = [true, !p.hooked && !p.grounded || reach && !p.hooked, p.hooked && p.speed > 2, !p.grounded && alive.length > 0][this.hint];
     const hint = HINTS[this.hint], spare = thumbs() && this.hint > 2 && !this.quiet && !p.grounded && !p.primed && !p.nearestGiant(); // nothing to cut, so there's time for the finer points, until you've done each once
     this.tethered = p.hooked && !p.grounded && !p.primed && p.hooks.some((h) => h.state === 'attached' && h.giant) ? (this.tethered || 0) + dt : 0; const stuck = thumbs() && !this.quiet && this.tethered > 3; // dangling from a giant, so the way off it shows again
-    const more = stuck ? 'stop' : thumbs() && !this.jumped && !this.quiet && p.grounded && this.hint > 0 && !p.primed ? 'jump' : !spare ? '' : !p.hooked && p.tank >= BURST.cost && !$('burst').classList.contains('known') ? 'burst' : '';
-    const want = game.over || p.grabbed ? '' : more || (hint && ok ? hint.id : ''); if (this.last.hint !== want) { this.last.hint = want; if (want) $('hint').innerHTML = thumbs() ? BY_THUMB[want] : hint.text(); $('hint').classList.toggle('on', !!want); }
+    const more = stuck ? 'stop' : thumbs() && !this.jumped && !this.quiet && p.grounded && this.hint > 0 && !p.primed ? 'jump' : !spare ? '' : !p.hooked && p.tank >= BURST.cost && !$('burst').classList.contains('known') && !p.wouldJump ? 'burst' : '';
+    const want = game.over || p.grabbed ? '' : more || (hint && ok ? hint.id : ''); if (this.last.hint !== want) { this.last.hint = want; if (want) $('hint').innerHTML = thumbs() ? byFinger() && HELD[want] || BY_THUMB[want] : hint.text(); $('hint').classList.toggle('on', !!want); }
   }
   // Points to the closest giant: above its head from a distance, at the edge of the screen when it's out of view.
   finder(alive, p, cam, w, h, game) {

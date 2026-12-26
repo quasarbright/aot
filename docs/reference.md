@@ -42,6 +42,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Reeling into a wall | stops you dead at the hook | W held carries your speed along or up it, and a hook you ran past lets go | Hitting a wall killed the flow. No key held still stops you |
 | Hooks near a giant | go exactly where you aim | snap to a neck within 4 degrees, or a body within 3, unless you turn it off | I asked for a little snap (2026-12-25). Lines in `SNAP` |
 | Climbing a wall | none | rising at 5 or more toward a wall runs you up it with that speed, a burst included. No key needed from 7 up | I wanted any upward speed into a wall to become a climb |
+| Giants as walls | no | every wall move works on their legs, back and chest, and moves with them. Not on hands or head | I wanted to be able to wall run on giants (2026-12-26) |
 | Knee slide | from 45 m/s down to 25 | from 19 m/s down to 11.5, whichever way you face, and you can steer it hard, brake it or stretch it | I wanted it on any fast landing, with more freedom in it |
 | Camera lag in the air | a tenth of the way to where you were 0.6 seconds ago | same, but never through a wall | Same note. Ours only lagged 0.2 seconds |
 

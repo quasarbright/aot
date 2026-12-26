@@ -131,3 +131,4 @@ mike-footer { font: 600 15px var(--font-ui) !important; padding: 4px 14px 5px !i
 @media (max-aspect-ratio: 105/100) { .for-menu .items { zoom: .78; margin-top: 4px; margin-left: 11px; } } /* a tall window: a tighter list, so you show under it */
 @media (max-aspect-ratio: 105/100) and (max-height: 580px) { body:not(.staged) .for-menu .goal { display: none; } .for-menu .items { zoom: .76; margin-top: 2px; } }
 .touch .item { pointer-events: none; } .touch .item::before { content: ''; position: absolute; inset: 0 104px 0 50px; pointer-events: auto; } /* thumbs press the words, not the empty space beside them */
+body:not(.touch) .thumb-only, body:not(.hold-hook) .by-finger, .hold-hook .auto { display: none !important; }

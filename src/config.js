@@ -38,6 +38,7 @@ export const RUNWALL = {
   rise: 5, // moving up this fast into a wall, you run up it with that speed
   hang: { reach: 2.2, speed: 3, leg: 1.3, feet: [-0.6, -0.85] }, // hanging at a hook: how near it, how slow, and how far a foot reaches
   lift: 0.45, hop: 7, climb: 18, climbGravity: 1.25, vault: 5, // up: your speed turned into height, then it runs out
+  body: { steep: 0.55, throw: 25, fling: 12, away: 0.05, again: 0.5 }, // on a giant: how far a part may lean and still be a wall, how fast (m/s) it can move before it throws you off, and the most of that speed you take along. You leave a leg as you come round it (`away`), and it can't catch you `again` for a moment
   topJump: 30, // a wall jump only adds speed up to here, so bouncing between two walls never beats the hooks
   touch: 0.4, towLift: 0.62, towClimb: 28, tow: 16, towTop: 34, // reeling into a wall: how close counts as touching it, how much speed turns upward, and how much the cable adds
   grace: 0.2, push: 2, off: 9, up: 7.5, hopUp: 8.5, hopOut: 2, leap: 14, leapMore: 4, leapOut: 4.5, flipOut: 14, flipNear: 7.5, flipUp: 8.5, flipTime: 0.7,
@@ -48,7 +49,9 @@ export const KNEE = { start: 19, end: 11.5, steer: 85, brake: 3, coast: 0.8 }; /
 export const HOOK = { speed: 250 };
 // Reeled all the way in you come to rest: feet on the wall, hips this far `out` from it and this far `down` from the hook and to the `side` of it, so it's never by her head. Where there's no wall for either foot she hangs under the hook by a straight arm instead (`free`), or this far `under` a beam.
 // `pull` is how firmly (1/s). It takes hold at the distance it needs to stop you, never further than `reach`, and with a key held or on a giant only when you're `slow` and `near`.
-export const REST = { out: 0.78, down: 0.86, side: 0.6, free: { out: 0.78, down: 1.12, side: 0.31 }, under: 1.69, pull: 14, reach: 4.5, near: 1.4, slow: 6, turn: 14 };
+// A hook in flat ground (its normal points up at least this much) lets go once you're standing this near (m) to it.
+export const FLAT_HOOK = { up: 0.7, near: 1.8 };
+export const REST = { out: 0.78, down: 0.86, side: 0.6, free: { out: 0.78, down: 1.12, side: 0.31 }, under: 1.69, pull: 14, reach: 4.5, near: 1.4, body: 0.9, slow: 6, turn: 14 };
 // Hooks snap a little: to the neck, or else to any part of a giant, when you aim this many degrees off it, and no more than this many meters. With a building in reach under the crosshair, the `wall` pair is used for the body. `keep` holds on a bit longer so it doesn't flicker.
 export const SNAP = { neck: 4, neckMost: 2.2, body: 3, bodyMost: 1.5, wall: 1.5, wallMost: 0.5, keep: 1.35 };
 
@@ -83,7 +86,9 @@ export const SLASH = {
 };
 // Chopping a pine, which takes one slash: how far from its bark a swing reaches. `low` is the lowest cut, just over the
 // drift round its foot, and `under` how far below you your arms get. It falls by `pull` / its height, from a first `push`. One lying across a street sinks after `lies` seconds.
-export const TREE = { reach: 2.1, low: 1.3, under: 1.3, push: 0.09, pull: 95, lies: 9, sinks: 2.5 };
+export const TREE = { reach: 2.1, low: 1.3, under: 1.3, push: 0.09, pull: 95, lies: 9, sinks: 2.5,
+  slide: { wait: 0.3, grip: 0.3, pull: 0.5, top: 0.22 }, // leaning on a slope steeper than `grip` it slides off after `wait` seconds, turning round its foot no faster than `top` (rad/s)
+  knock: { hit: 12, fall: 5, push: 0.45 } }; // how fast (m/s) a part of a giant has to go to knock one over, when it's striking or falling down dead, and how fast the tree starts to tip
 // Hit by a foot or a wild arm: thrown (out, up, in m/s) or flattened, then down for a while (s), a kick for as long as a stomp. `safe` is how long after it nothing can knock you down again.
 export const STUN = { out: 14, up: 6, kick: 2.6, stomp: 2.6, arm: 0.7, safe: 1.5, longest: 3 };
 
@@ -108,7 +113,7 @@ export const CAMERA = {
 };
 
 export const GIANT = {
-  reach: 7.1, chaseSpeed: 6, wanderSpeed: 5,
+  reach: 7.1, nearEnough: 5.5, chaseSpeed: 6, wanderSpeed: 5,
   pace: 0.75, turnTime: 1.16, // everything a giant does with its body runs at this much of the reference's speed: they're giants
   windup: 0.3, commit: 0.55, // an extra moment to see it coming; then the hand goes for one place, so a late dodge beats it
   attackCooldown: 1.5, turnCooldown: 2, walkCooldown: 2, lead: 0.85, // aims at where you'll be this long after the reach begins

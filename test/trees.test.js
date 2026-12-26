@@ -27,7 +27,7 @@ test('Flying past fast and low still cuts it, a moment late too', () => {
   for (const late of [-4, 2]) { const g = fresh(V(c.x + trunkRadius(c.h) + 1.2, 2.4, c.z + 9)), p = g.player; p.vel.set(0, 1.5, -40); const past = 9 / 40 * 50; assert.ok(has(run(g, 30, (k) => ({ slash: k < past + late })), 'treehit'), `${late}`); }
 });
 test('A giant in reach always comes first, and the tree is left alone', () => {
-  const s = beside(), { g, c, look } = s, p = g.player, t = g.addGiant(V(c.x, 0, c.z), 0); t.roam = () => {}; t.tryBite = t.tryAttack = () => false; t.contact = 0; const heel = t.point('calfL'); t.pos.add(V(p.pos.x - heel.x, 0, p.pos.z - heel.z - 0.6)); run(g, 1, () => ({ look })); const log = swing(s); assert.ok(has(log, 'knee'), log.map((e) => e.type).join()); assert.ok(!has(log, 'treehit'));
+  const s = beside(), { g, c, look } = s, p = g.player, t = g.addGiant(V(c.x, 0, c.z), 0); t.roam = () => {}; t.tryBite = t.tryAttack = () => false; t.contact = 0; const heel = t.point('calfL'); t.pos.add(V(p.pos.x - heel.x, 0, p.pos.z - heel.z - 0.6)); run(g, 1, () => ({ look })); const log = swing(s); assert.ok(has(log, 'knee'), log.map((e) => e.type).join()); assert.ok(!log.some((e) => e.type === 'treehit' && !e.by));
 });
 test('It falls away from you and toward the side the blades went, and lies flat', () => {
   const s = beside(), log = swing(s, 28, 240), t = s.of(), go = log.find((e) => e.type === 'treegoes'); assert.ok(go.dir.z < -0.3, 'away'); assert.ok(t.way.angleTo(V(-0.6, 0, -0.8)) < 1.4); assert.equal(count(log, 'treelands'), 1); const took = (log.find((e) => e.type === 'treelands').i - go.i) / 50; assert.ok(took > 1 && took < 3, `${took}`); assert.equal(t.state, 'down'); assert.ok(t.stop > 1.57 && lying(t).along.y < 0.01);
@@ -55,4 +55,16 @@ test('You can’t walk through a trunk, or through the stump it leaves', () => {
 test('You can stand on a stump, and on top of the fallen tree’s boughs', () => {
   const s = beside(), { g, c } = s, p = g.player; swing(s); run(g, 250, () => ({ look: s.look })); const t = s.of(), at = t.way.clone().multiplyScalar(0.25 * c.h).add(V(c.x, 9, c.z)); assert.equal(t.state, 'down');
   p.reset(V(c.x, 5, c.z)); run(g, 80); assert.ok(p.grounded && Math.abs(p.pos.y - 1.03 - t.cut) < 0.1, `stump ${p.pos.y}`); p.reset(at); run(g, 80); assert.ok(p.grounded && p.pos.y - 1.03 > 0.075 * c.h, `boughs ${p.pos.y}`);
+});
+test('One slash that sends a tree at a house leaves it leaning there, and on a slope it slides, down and never up', () => {
+  let leans = 0, slides = 0, off = 0; for (let i = 0; i < city.pines.length; i += 5) for (const from of [V(0, 0, 1), V(1, 0, 0)]) {
+    const c = city.pines[i], g = fresh(V(0, 60, 200)); g.player.pos.set(c.x + from.x * 2, 1.03, c.z + from.z * 2); g.trees.hit(g, { i, c, point: V(c.x, 1.3, c.z) }); g.player.pos.set(0, 60, 200); const t = g.trees.of(i); if (t.stop > 1.57) continue; leans++;
+    let slid = false, th = 0, falls = 0, way = t.way.clone(); for (let k = 0; k < 900; k++) { g.trees.tick(g); if (t.sliding) { slid = true; assert.ok(t.th >= th - 1e-3, `climbed ${i}`); assert.ok(t.way.angleTo(way) < 0.0045, 'slowly'); } way = t.way.clone(); th = t.th; falls += g.events.filter((e) => e.type === 'treelands').length; g.events.length = 0; }
+    assert.ok(!t.sliding && ['down', 'gone', 'sinking'].includes(t.state), `${i} ${t.state}`); if (slid) slides++; if (falls > 1) off++;
+  }
+  assert.ok(leans > 12 && slides > 5 && off > 3 && slides < leans, `${leans} ${slides} ${off}`);
+});
+test('A blind giant’s arm or a body falling dead knocks a tree over, the way it was going, and walking past doesn’t', () => {
+  const near = (set, ticks) => { let n = 0; const was = []; for (let i = 0; i < 24; i += 3) { const c = city.pines[i], g = fresh(V(0, 60, 200)), t = g.addGiant(V(c.x + 2.6, 0, c.z + 2), i); set(t); const log = run(g, ticks, () => { g.player.pos.set(0, 60, 200); g.player.vel.set(0, 0, 0); return {}; }), hit = log.find((e) => e.type === 'treehit' && e.by === t); if (hit) { n++; was.push(hit.tree); } } return { n, was }; };
+  assert.ok(near((t) => t.hurtEyes(), 200).n >= 5); assert.ok(near((t) => t.kill(), 150).n >= 3); assert.equal(near((t) => { t.roam = () => { t.speed = 5; t.pos.x -= 0.1; }; }, 60).n, 0);
 });

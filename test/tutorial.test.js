@@ -114,3 +114,13 @@ test('In an alley too tight to swing, the swinging lesson sends you to a roof, a
 test('Why a swing missed shows in the lesson, never over it', () => { const { g, t } = lesson('neck'), e = [{ type: 'miss', why: 'Too far away' }]; t.tick(g, input(g.player), e); assert.equal(e.length, 0); assert.match(t.note, /Too far away/); });
 test('The lessons say that giants bite, and where', () => { for (const touch of [false, true]) assert.ok(new Tutorial(new Game(city, { seed: 7, giants: false }), { touch }).steps.some((s) => /mouth.*bitten/.test(s.line.join(' ')))); });
 test('Standing where the giant can’t get to you says to go to it', () => { const { g, t, go } = lesson('cuthand'); t.giant.pos.copy(g.player.pos).add(V(0, 0, -30)); t.quiet = 9; t.step.tick(t, g, input(g.player), []); assert.match(t.note, /can’t get to you/); });
+test('With Auto-Hold Hook off, the lessons say to hold Hook, and letting go passes the lesson about it', () => {
+  const g = new Game(city, { seed: 7, giants: false }), t = new Tutorial(g, { touch: true, held: true }), words = t.steps.map((s) => s.line.filter((x) => typeof x === 'string').join(' ')).join(' '); assert.ok(!/until you slice/.test(words));
+  t.index = STEPS.findIndex((s) => s.id === 'stop'); t.enter(g); g.player.grounded = false; g.player.hooks[0].state = 'attached'; t.step.tick(t, g, input(g.player), []); assert.equal(t.ending, null); g.player.hooks[0].state = 'idle'; t.step.tick(t, g, input(g.player), []); assert.ok(t.ending !== null);
+});
+test('A hunting giant comes for you again and again while you wait by it, also right by a wall', () => {
+  for (const at of [V(66, 1.03, 125), V(-90, 1.03, -7), V(1, 1.03, 170), V(67, 1.03, 13), V(-15, 1.03, 163)]) {
+    const { g, t } = lesson('cuthand'); g.player.reset(at); t.enter(g); let last = 0, most = 0; for (let i = 0; i < 1500; i++) { const p = g.player, to = t.giant.pos.clone().sub(p.pos).setY(0), far = to.length(); g.tick(input(p, { look: to.normalize(), y: far > 6 ? 1 : 0 })); if (g.events.some((e) => e.type === 'attack')) { most = Math.max(most, i - last); last = i; } t.tick(g, p.input, g.events.splice(0)); }
+    assert.ok(Math.max(most, 1500 - last) < 600, `${at.toArray()} ${most / 50}`);
+  }
+});

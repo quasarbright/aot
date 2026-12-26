@@ -55,9 +55,9 @@ function boot() {
     for (const box of document.querySelectorAll('.settings')) { const l = document.createElement('label'), e = document.createElement('input'), o = document.createElement('output'); Object.assign(e, { type: 'range', min, max, value: settings[key], className: key, oninput: () => set(e.value) }); o.textContent = settings[key]; l.append(name, e, o); box.append(l); all.push([e, o]); }
   }
   // Yes or no settings, on the start and pause screens. Reduce Motion means no flashes, shake or stopping, and starts on when the computer asks for less motion.
-  for (const [key, name, note, d, use] of [['snap', 'Aim Assist', 'Hooks snap to giants', 1, (v) => { input.snap = v; }], ['calm', 'Reduce Motion', 'No shaking or flashing', matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0, (v) => { view.calm = chase.calm = hud.effects.calm = v; document.body.classList.toggle('calm', v); }]]) {
+  for (const [key, name, note, d, use] of [['snap', 'Aim Assist', 'Hooks snap to giants', 1, (v) => { input.snap = v; }], ['autohook', 'Auto-Hold Hook', 'One tap keeps you hooked', 1, (v) => touch.auto(v)], ['calm', 'Reduce Motion', 'No shaking or flashing', matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0, (v) => { view.calm = chase.calm = hud.effects.calm = v; document.body.classList.toggle('calm', v); }]]) {
     const boxes = [], set = (v) => { settings[key] = v ? 1 : 0; store.set(key, settings[key]); use(!!v); for (const b of boxes) b.checked = !!v; };
-    for (const box of document.querySelectorAll('.settings')) { const l = document.createElement('label'), b = document.createElement('input'), n = document.createElement('span'), more = document.createElement('small'); more.textContent = note; n.append(name, more); l.className = 'tick'; b.type = 'checkbox'; b.onchange = () => set(b.checked); l.append(n, b); box.append(l); boxes.push(b); }
+    for (const box of document.querySelectorAll('.settings')) { const l = document.createElement('label'), b = document.createElement('input'), n = document.createElement('span'), more = document.createElement('small'); more.textContent = note; n.append(name, more); l.className = key === 'autohook' ? 'tick thumb-only' : 'tick'; b.type = 'checkbox'; b.onchange = () => set(b.checked); l.append(n, b); box.append(l); boxes.push(b); }
     set(store.get(key, d));
   }
   if (scene && scene.feel) feelPanel();
@@ -112,7 +112,7 @@ function capture(then, orStay = false) {
 }
 function teach(l) { lesson = l; hud.teach(l); document.body.classList.toggle('teaching', !!l); }
 function taught() { input.clear(); sound.hush(); title($('taughtTitle'), lesson.skipped ? 'Time to|Play' : 'You’re|Ready'); if (!lesson.skipped) { store.set('taught', 1); hud.learned(); } teach(null); settle(); show('taught'); if (document.pointerLockElement) document.exitPointerLock(); }
-function begin(tutorial = false) { capture(() => { bestBefore = store.get('best3', 0); touch.start(); end.leave(); front.leave(view.camera); game = new Game(city); view.reset(); hud.reset(); teach(tutorial ? new Tutorial(game, { touch: touch.on }) : null); chase.reset(game.player.pos, tutorial ? 0.35 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
+function begin(tutorial = false) { capture(() => { bestBefore = store.get('best3', 0); touch.start(); end.leave(); front.leave(view.camera); game = new Game(city); view.reset(); hud.reset(); teach(tutorial ? new Tutorial(game, { touch: touch.on, held: !settings.autohook }) : null); chase.reset(game.player.pos, tutorial ? 0.35 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
 const LINGER = 3; // seconds you stay on the scene after you die, before the runestone
 let pausedAt = 0, bestBefore = 0, overAt = 0;
 // You may still be clicking when a run ends: clicks and keys only count a moment after its screen is up.
@@ -138,7 +138,7 @@ function happened(e) {
   if (size && !calm()) { steps.hold(RANK.hold[size]); chase.punch({ melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !calm()) { steps.hold(LAND.hold); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
   if (e.type === 'walljump' && !calm()) chase.punch(e.kind === 'flip' ? 5 : 3);
-  if (e.type === 'treehit') chase.jolt(e.big ? 0.7 : 0.4); else if (e.type === 'treelands' || e.type === 'treebreaks') chase.jolt(1.5 * Math.max(0, 1 - e.point.distanceTo(p.pos) / 60));
+  if (e.type === 'treehit') chase.jolt((e.big ? 0.7 : 0.4) * (e.by ? Math.max(0, 1 - e.point.distanceTo(p.pos) / 60) : 1)); else if (e.type === 'treelands' || e.type === 'treebreaks') chase.jolt(1.5 * Math.max(0, 1 - e.point.distanceTo(p.pos) / 60));
   if (e.type === 'step') { const d = e.giant.pos.distanceTo(p.pos); if (p.grounded && d < 70 && !quietFall(e)) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed' || e.type === 'stun') chase.jolt(1.4); else if (e.type === 'tug') chase.jolt(0.35);
 }
 // One screen frame: turn the view at once, then run the physics steps that have come due.

@@ -1,7 +1,7 @@
 // Playing by thumb: how taps, arrows and Slice turn into the same input as keys.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Tether, Pairs, arrows, aimGain, TOUCH } from '../src/touch-rules.js';
+import { Tether, Pairs, Label, arrows, aimGain, TOUCH } from '../src/touch-rules.js';
 import { Player } from '../src/player.js';
 import { TICK } from '../src/config.js';
 import { V, city, input } from './help.js';
@@ -47,3 +47,23 @@ test('a slow pair of taps still bursts, one held too long does not, and three ta
 test('a fast finger turns you further than a slow one', () => { assert.equal(aimGain(0), TOUCH.gain[0]); assert.equal(aimGain(9), TOUCH.gain[1]); assert.ok(aimGain(0.8) > aimGain(0.4)); });
 test('a pause keeps the hook you have', () => { const { p } = fly({ taps: [0.1], seconds: 1, each: (q, t, at) => { if (Math.abs(at - 0.6) < 0.005) t.pause(); } }); assert.equal(count(p), 1); });
 test('a press that catches nothing says so once', () => { let n = 0; fly({ taps: [0.1], look: V(0, 1, 0), each: (q, t) => { n += t.missed; } }); assert.equal(n, 1); });
+test('The jump button says Jump exactly when a press would jump, and Up when it would burst', () => {
+  const seen = { true: 0, false: 0 }; let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let run = 0; run < 60; run++) {
+    const p = new Player(city.world, V(-8 + 16 * rnd(), 1.03 + (run % 3) * 7, 40 + 100 * rnd()));
+    p.vel.set(rnd() * 40 - 20, rnd() * 12, rnd() * 40 - 20); const go = p.vel.clone().setY(0.1).normalize(), wait = 5 + Math.floor(rnd() * 60), hooks = run % 4 === 1, y = run % 5 ? 1 : 0; let said = null, did = null;
+    for (let n = 0; n <= wait; n++) { const last = n === wait; if (last) said = p.wouldJump; const crouching = p.jump && !p.jump.fired || p.landing || p.stun || p.hooked && p.grounded; p.events.length = 0; p.tick(input(p, { look: go, y, hooks: [hooks], reel: true, jumpPressed: last })); if (last && !crouching) did = p.events.some((e) => e.type === 'burst' && e.key === 'up') ? 'burst' : p.jumpUsed || p.jump || p.wallJump ? 'jump' : null; }
+    if (did) { assert.equal(did, said ? 'jump' : 'burst', `run ${run}`); seen[said]++; }
+  }
+  assert.ok(seen.true > 8 && seen.false > 8, JSON.stringify(seen));
+});
+test('Touching down for an instant doesn’t change the jump button', () => { const l = new Label(); l.on = false; assert.ok(!l.step(true, 1)); assert.ok(!l.step(true, 1.06)); assert.ok(!l.step(false, 1.08)); assert.ok(!l.step(true, 1.1)); assert.equal(l.on, false); assert.ok(l.step(true, 1.21)); assert.equal(l.on, true); });
+test('A hook in flat ground lets go once you stand over it, and you can walk off while still holding it', () => {
+  for (const look of [V(0, -1, -0.1), V(0, -1, -1.2), V(0, -1, -5)]) { const p = new Player(city.world, V(0, 1.03, 120)); let from = 0; for (let k = 0; k < 200; k++) { if (k === 90) { assert.ok(!p.hooked && p.speed < 1); from = p.pos.z; } p.tick(input(p, { look: look.clone().normalize(), hooks: [k > 5], reel: true, y: k > 90 ? -1 : 0 })); } assert.ok(!p.hooked); assert.ok(p.pos.z > from + 10, `${p.pos.z - from}`); }
+});
+test('With Auto-Hold Hook off, she is hooked only while a finger is on Hook, and a slice doesn’t unhook her', () => {
+  const p = new Player(city.world, V(0, 12, 120)), t = new Tether(); t.auto = false; p.vel.set(0, 0, -10); t.hold(true, 0.1); t.hold(false, 0.9); const on = [];
+  for (let n = 1; n < 70; n++) { const i = input(p, { reel: true, look: V(0.75, -0.1, -0.65).normalize() }); i.slash = n > 25 && n < 32; t.step(p, i, n * TICK, TICK); p.tick(i); on.push(p.hooked); }
+  assert.ok(!on[3]); assert.ok(on[24] && on[40]); assert.ok(!on[50]);
+  t.hold(true, 2); t.hold(false, 2.001); const i = input(p); t.step(p, i, 2.02, TICK); assert.ok(i.hooks[0]); t.step(p, i, 2.04, TICK); assert.ok(!i.hooks[0]);
+});

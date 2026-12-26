@@ -24,9 +24,10 @@ export class Timber {
       const { c } = t, th = lerp(t.was, t.th, alpha);
       if (!s.top) this.split(t, s);
       s.top.visible = t.state !== 'gone'; if (t.state === 'gone') continue;
-      const { foot, along } = lying(t, th), sunk = t.state === 'sinking' ? smooth(clamp01((t.t - (1 - alpha) * 0.02) / TREE.sinks)) * 0.17 * c.h : 0, down = t.stop < FLAT ? 0 : smooth(clamp01((th - 1.05) / (FLAT - 1.05)));
+      const { foot, along } = lying(t.sliding ? { ...t, way: t.wasWay.clone().lerp(t.way, alpha).normalize() } : t, th), sunk = t.state === 'sinking' ? smooth(clamp01((t.t - (1 - alpha) * 0.02) / TREE.sinks)) * 0.17 * c.h : 0, down = t.stop < FLAT ? 0 : smooth(clamp01((th - 1.05) / (FLAT - 1.05)));
       s.top.position.copy(foot).setY(foot.y - sunk); s.top.scale.y = 1 - 0.5 * down; s.tilt.quaternion.setFromUnitVectors(UP, along); // the boughs under it fold as it lands
       if (t.state === 'falling' && !t.landed) for (s.due += dt * 60 * (th / FLAT) * this.wounds.few; s.due > 1; s.due--) { const u = 0.2 + Math.random() * 0.75, at = foot.clone().addScaledVector(along, u * c.h - t.cut).add(jit(spread(u) * c.h * 1.6)); this.puffs.add(at, t.way.clone().multiplyScalar(2 * u).add(jit(2)), { size: 0.1, grow: 0.3, life: 0.7, color: Math.random() < 0.6 ? 0xffffff : 0xd3e2f4, alpha: 0.5, puff: true, drag: 1 }); }
+      if (t.sliding) for (s.due += dt * 26 * this.wounds.few; s.due > 1; s.due--) { const at = game.trees.touch(t).add(jit(2.4)), v = t.way.clone().cross(UP).multiplyScalar(-Math.sign(t.turn) * (1 + Math.random() * 3)); if (Math.random() < 0.5) this.lump(at, v.setY(0.5)); else this.puffs.add(at, v.setY(0.6), { size: 0.12, grow: 0.35, life: 0.7, color: 0xffffff, alpha: 0.5, puff: true, drag: 1.5 }); } // it scrapes the snow off with it
       if (t.state !== 'gone' && t.landed && t.stop >= FLAT) this.snow.stamp(foot, foot.clone().addScaledVector(along, c.h * 0.8), 0.1 * c.h, 0.8);
     }
   }
@@ -34,7 +35,7 @@ export class Timber {
   split(t, s) {
     const { c } = t, at = t.cut / c.h, turn = new THREE.Quaternion().setFromAxisAngle(UP, s.turn), local = t.way.clone().applyQuaternion(turn.clone().invert()), lean = [-local.x * 0.45, -local.z * 0.45]; // cut through a little higher on her side
     this.put(t.i, GONE);
-    const make = (stump) => { const m = new THREE.Mesh(pineGeometry({ at, lean, stump }), this.material); m.castShadow = m.receiveShadow = true; m.scale.setScalar(c.h); m.quaternion.copy(turn); return m; };
+    const make = (stump) => { const m = new THREE.Mesh(pineGeometry({ at, lean, stump, broken: !!t.by }), this.material); m.castShadow = m.receiveShadow = true; m.scale.setScalar(c.h); m.quaternion.copy(turn); return m; };
     const stump = make(true), top = make(false); stump.position.set(c.x, 0, c.z); top.position.y = -t.cut; s.tilt = new THREE.Group(); s.tilt.add(top); s.top = new THREE.Group(); s.top.add(s.tilt); this.scene.add(stump, s.top); s.parts.push(stump, s.top);
   }
   chips(at, way, n, speed, size = 0.16) { for (let i = 0; i < n * this.wounds.few; i++) { const k = size * (0.5 + Math.random()); this.wounds.chip(at.clone().add(jit(0.4)), way.clone().multiplyScalar(speed * (0.3 + Math.random())).add(jit(6)).add(V(0, 2 + Math.random() * 3, 0)), k, { color: any(WOOD), life: 1.2 + Math.random() }); } }
