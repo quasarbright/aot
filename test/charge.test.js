@@ -11,7 +11,7 @@ test('A tap always swings, after the whole wind-up and never before', () => { fo
 test('Once wound up, the swing starts the moment you let go', () => { const log = slashAt((i) => ({ slash: i >= 5 && i < 20 })); assert.equal(log.find((e) => e[0] === 'slash')[1], 20); });
 test('Tapping over and over swings again and again, each with its own wind-up', () => { const log = slashAt(() => ({ slashTap: true }), 150).filter((e) => e[0] === 'slash').map((e) => e[1]); assert.ok(log.length >= 4, log.join()); for (let i = 1; i < log.length; i++) assert.ok((log[i] - log[i - 1]) * TICK >= SLASH.windup + SLASH.releaseTime - 1e-6); });
 test('A full hold charges once, and the next cut starts from nothing', () => {
-  const log = slashAt((i) => ({ slash: i < 60 || i > 62 && i < 90 || i > 92 && i < 104 }), 140); assert.equal(log.filter((e) => e[0] === 'charged').length, 1, JSON.stringify(log)); assert.ok(Math.abs(log.find((e) => e[0] === 'charged')[1] * TICK - SLASH.charge) < 0.03);
+  const log = slashAt((i) => ({ slash: i < 60 || i > 62 && i < 78 || i > 92 && i < 104 }), 140); assert.equal(log.filter((e) => e[0] === 'charged').length, 1, JSON.stringify(log)); assert.ok(Math.abs(log.find((e) => e[0] === 'charged')[1] * TICK - SLASH.charge) < 0.03);
 });
 test('Being knocked down or caught loses the wind-up and the charge', () => { const g = air(), p = g.player, t = g.addGiant(V(0, 0, 85), 0); run(g, 40, () => ({ slash: true })); assert.ok(p.charged); g.knock('kick', t, V(1, 0, 1)); run(g, 2, () => ({ slash: true })); assert.ok(!p.charged && !p.primed); assert.equal(p.reach, 1); });
 test('The charge builds while the hooks are out', () => { const g = air(), p = g.player; for (const h of p.hooks) Object.assign(h, { state: 'attached', target: p.pos.clone().add(V(0, 25, -6)), giant: null, max: 60, length: 26 }); const log = run(g, 30, () => ({ slash: true, hooks: [true] })); assert.ok(has(log, 'charged')); });
@@ -49,4 +49,9 @@ test('After a kill the axes start at a full charge, and holding on can still tur
 test('A Supercharged kill pays 300 more for each giant, reaches no further, and never changes the rank', () => {
   const pay = (o) => gradeKill({ speed: 40, off: 0.5, ...o }), a = pay({}), b = pay({ charged: true }); assert.equal(b.points - a.points, SCORE.super); assert.equal(b.bonuses.super, 300); assert.equal(a.rank, b.rank); assert.equal(a.great, b.great); assert.equal(blueAt(() => {}).p.reach, SLASH.bigger);
   const full = beside('neckSpot', V(0, 0.2, 2.3), 32), blue = beside('neckSpot', V(0, 0.2, 2.3), 70), kill = (r) => r.log.find((e) => e.type === 'kill'); assert.ok(!kill(full).super && !kill(full).bonuses.super); assert.ok(kill(blue).super && kill(blue).bonuses.super === 300);
+});
+
+test('Slash pressed at any moment of hooking, reeling in, landing and sliding charges at once, and one pressed during a cut counts from the press', () => {
+  for (const drop of [0, 25]) for (let k = 0; k < 75; k += 3) { const g = fresh(V(0, 9, 120)), p = g.player, to = V(0, 1.5, 60); p.vel.set(0, -4 - drop, -28); let at = null; run(g, k + 27, (i) => { if (p.charged && at === null) at = i; return { look: i < 40 ? to.clone().sub(p.pos).normalize() : V(0, 0, -1), y: 1, reel: true, stop: false, hooks: [i > 1 && i < 40], slash: i >= k }; }); assert.ok(at !== null && at - k <= 26, `pressed at ${k}, falling at ${drop}: ${at}`); }
+  for (const late of [2, 8, 14]) { const g = fresh(V(0, 40, 120)), p = g.player; run(g, 12, (i) => ({ slash: i < 10 })); assert.ok(p.attacking); run(g, late); let n = 0; run(g, 40, () => { if (!p.charged) n++; return { slash: true }; }); assert.ok(n <= 27, `${late} into the cut: ${n}`); }
 });

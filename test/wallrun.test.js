@@ -8,7 +8,7 @@ import { THREE, dir } from '../src/math.js';
 import { PlayerArt } from '../src/art/player.js';
 import { SCENES } from '../src/scenes.js';
 import { Stage } from '../src/stage.js';
-import { World, prism } from '../src/world.js';
+import { World, prism, hull } from '../src/world.js';
 import { RUNWALL, RUNWALL as R, SPEED } from '../src/config.js';
 
 const w = plainWall(city), into = w.out.clone().negate(), flat = (v) => Math.hypot(v.x, v.z);
@@ -314,4 +314,15 @@ test('Hooked high up a wall she is flying at, she runs up it with most of her sp
 test('Hooked above something that sticks out of a wall, from under it, she gets out round its edge and on up', () => {
   const g = fresh(V(0, 6, 14)), p = g.player, hook = V(0, 34, 0); p.world = new World([prism({ kind: 'wall', x: 0, z: -10, w: 100, d: 20, y1: 60 }), prism({ kind: 'wall', x: 0, z: 1.4, w: 14, d: 2.8, y0: 17, y1: 21 })]); p.vel.set(0, 2, -15); let high = 0;
   run(g, 260, () => { high = Math.max(high, p.pos.y); return { look: dir(hook.clone().sub(p.pos)), reel: true, stop: false, hooks: [true, false] }; }); assert.ok(high > 30, `only ${high.toFixed(1)} m up`);
+});
+// Mike: "sometimes you wallrun around a tree or a corner or something accidentally for a moment and it sends you flying in a weird direction".
+test('Clipping a trunk, a post or the corner of a house, she goes on the way she was, at the speed she had', () => {
+  const trunk = (r, sides) => hull(Array.from({ length: sides }, (_, k) => [0, 14].map((y) => V(Math.cos(k / sides * 6.283) * r, y, Math.sin(k / sides * 6.283) * r))).flat(), { kind: 'pine' }), post = prism({ kind: 'pillar', x: 0, z: 0, yaw: 0.4, w: 1, d: 1, y1: 14 }), house = prism({ kind: 'hall', x: 0, z: 0, yaw: Math.PI / 4, w: 10, d: 10, y1: 14, roof: 0.1 });
+  for (const [name, solid, offs] of [['a trunk', trunk(0.5, 7), [-0.85, -0.6, -0.45, 0.45, 0.6, 0.85]], ['a post', post, [-1, -0.7, -0.5, 0.5, 0.7, 1]], ['a house corner', house, [-7.2, -6.8, -6.2, 6.2, 6.8, 7.2]]]) for (const x of offs) for (const speed of [24, 34, 46]) {
+    const g = fresh(V(x, 6, 16)), p = g.player; p.world = new World([solid]); p.vel.set(0, 4, -speed); for (let i = 0; i < 60 && p.pos.z > -12; i++) run(g, 1, () => ({ look: V(0, 0, -1), y: 1 }));
+    const off = Math.abs(Math.atan2(p.vel.x, -p.vel.z)) * 180 / Math.PI; assert.ok(p.pos.z < -8 && off < 4, `${name}, ${x} m off its middle at ${speed} m/s: ${off.toFixed(0)} degrees off`); assert.ok(p.speedXZ > speed * 0.88, `${name}, ${x} m: ${speed} became ${p.speedXZ.toFixed(1)}`);
+  }
+});
+test('A wall that goes on is still caught at every angle', () => {
+  for (const a of [35, 50, 65, 75]) for (const speed of [20, 32, 45]) { const g = meet(a, speed); let on = 0; run(g, 45, () => { on += g.player.wallRun ? 1 : 0; return { look: at(a), y: 1 }; }); assert.ok(on > 12, `${a} degrees at ${speed}: ${on}`); }
 });

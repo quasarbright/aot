@@ -40,3 +40,10 @@ test('Keys still held from the last run do nothing in a new one until they are p
   }
   send('keydown', { code: 'KeyW' }); input.clear(); input.resume(); assert.equal(ask().y, 1, 'back from a pause it still counts'); send('keydown', { code: 'MetaLeft' }); send('keyup', { code: 'MetaLeft' }); assert.equal(ask().y, 0, 'let go under Command'); input.held.clear();
 });
+
+// Mike: "when i grapple into a slide and charge, sometimes the charge doesn't go through".
+test('A slash press is never lost beside the hook button, even when the browser leaves it out of its list of buttons', () => {
+  const now = () => { const i = ask(); return [i.slash, i.hooks[0]]; }; send('mousedown', { button: 2, buttons: 2 }); assert.deepEqual(now(), [false, true]);
+  send('mousedown', { button: 0, buttons: 2 }); assert.deepEqual(now(), [true, true], 'its own press is missing from the list'); send('mouseup', { button: 2, buttons: 1 }); assert.deepEqual(now(), [true, false]);
+  send('mouseup', { button: 0, buttons: 1 }); assert.deepEqual(now(), [false, false], 'let go and already down again'); send('mousedown', { button: 0, buttons: 1 }); assert.deepEqual(now(), [true, false]); send('mouseup', { button: 0, buttons: 0 }); assert.deepEqual(now(), [false, false]);
+});

@@ -64,8 +64,8 @@ export class Player {
     this.axisX = 0; this.lowPass = 0; this.slidOff = -9; this.gasTime = this.reeled = 0;
     this.tank = BURST.tank; this.tankWait = 0; this.heldVertical = 0;
     this.burst = this.dash = this.chop = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
-    this.lip = this.leapt = this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slack = 0; this.whip = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
-    this.primed = this.charged = this.heavy = this.super = this.solo = false; this.superAt = 0; this.hot = 0; this.aimed = -9; this.spent = false; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
+    this.goOn = this.lip = this.leapt = this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slack = 0; this.whip = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
+    this.primed = this.charged = this.heavy = this.super = this.solo = false; this.superAt = 0; this.hot = 0; this.aimed = this.oneTap = -9; this.spent = false; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false]; this.form = 'axe'; this.heldSlash = false; this.cutHands = [false, false];
     this.wedged = 0; this.hopped = -9; this.stoodAt = V(0, -99, 0); this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
@@ -357,7 +357,8 @@ export class Player {
     let first = time, key = press > 0 ? 'up' : press < 0 ? 'down' : null;
     for (const k of input.taps || []) { // a capital letter is that key coming back up
       if (k !== k.toLowerCase()) { if (this.tap.key === k.toLowerCase()) this.tap.up = time - this.tap.at; continue; }
-      if (this.tap.key === k && this.tap.up <= BURST.quickTap + 0.01 && time - this.tap.at <= BURST.doubleTap + 0.01) { first = this.tap.at; this.tap = { key: null, at: -9 }; key ||= k; } else this.tap = { key: k, at: time, up: 9 };
+      if (this.tap.key === k && this.tap.up <= BURST.quickTap + 0.01 && time - this.tap.at <= BURST.doubleTap + 0.01) { first = this.tap.at; this.tap = { key: null, at: -9 }; key ||= k; } else if (k === 'w' && time <= this.oneTap + 1e-6 && this.tank >= BURST.cost - 0.01) { this.tap = { key: null, at: -9 }; key ||= k; } // in the slow motion after a kill one press is enough
+      else this.tap = { key: k, at: time, up: 9 };
     }
     if (!key || time < this.burstAt + LIMIT.burstCooldown - 1e-6 || this.wall === WALL.stop && !this.slammed) return;
     if (this.tank < BURST.cost - 0.01) this.emit('noburst', { ground: false }); else this.startBurst(key, first);
@@ -368,7 +369,7 @@ export class Player {
   startBurst(key, first = this.time) {
     this.endBurst();
     const look = dir(flat(this.input.look)), side = rightOf(look), d = { w: this.ahead(look), s: look.clone().negate(), d: side, a: side.clone().negate(), up: V(0, 1, 0), down: V(0, -1, 0) }[key].clone();
-    if (key === 'w' && first <= this.aimed + 1e-6) this.vel.copy(d.clone().multiplyScalar(this.speed)); else if (key === 'w') this.turnTo(d); this.aimed = -9;
+    if (key === 'w' && first <= this.aimed + 1e-6) this.vel.copy(d.clone().multiplyScalar(this.speed)); else if (key === 'w') this.turnTo(d); this.aimed = this.oneTap = -9;
     const along = this.vel.dot(d), out = BURST.out[key] ?? BURST.out.level;
     this.vel.addScaledVector(d, Math.max(0, along) + out - along); this.capSpeed();
     this.vel.addScaledVector(d, BURST.surge); this.burst = { key, d, t: 0, surge: BURST.surge };
@@ -410,14 +411,14 @@ export class Player {
   checkSlash() {
     const { input, dt } = this;
     if (!input.slash && this.time > this.freedAt + STRUGGLE.after) this.waitSlash = false; const can = this.wall !== WALL.stop && !this.stun && !this.waitSlash && !this.chop; // taps left over from breaking out of a giant's hand don't cut
-    this.heldSlash = input.slash; if (!this.primed) { this.wound = 0; this.charged = false; } // every cut earns its charge again
+    this.heldSlash = input.slash; this.slashFor = input.slash && !this.waitSlash ? (this.slashFor || 0) + dt : 0; if (!this.primed) { this.wound = 0; this.charged = false; } // every cut earns its charge again
     this.hot = Math.max(0, this.hot - dt); this.supercharge();
     if (this.slash >= 0) {
       this.slash += dt; if (this.slash > SLASH.releaseTime) { this.slash = -1; this.cutHands = [false, false]; this.heavy = false; } else { if (this.slash <= HANDS.late + 1e-6) for (const i of [0, 1]) if (this.free(i)) this.cutHands[i] = true; return; }
     }
     // Every cut has a wind-up, and one that's nearly charged gets there. Let go early, or press and let go between two ticks, and it still finishes, then swings.
     if (can && (input.slash || input.slashTap && !this.primed && !this.attacking || this.primed && (this.wound < SLASH.windup - 1e-6 || this.wound >= SLASH.charge - SLASH.nearly - 1e-6 && !this.charged))) {
-      const fresh = !this.primed; if (fresh) { this.primed = true; this.emit('ready'); if (this.hot) { this.hot = 0; this.charged = true; this.wound = SLASH.charge; this.emit('charged'); } } // still charged from the last kill
+      const fresh = !this.primed; if (fresh) { this.primed = true; this.wound = Math.min(SLASH.releaseTime, Math.max(0, this.slashFor - dt)); /* pressed while the last cut was still going, it has been charging since */ this.emit('ready'); if (this.hot) { this.hot = 0; this.charged = true; this.wound = SLASH.charge; this.emit('charged'); } } // still charged from the last kill
       this.wound += dt; this.waited = input.slash ? 0 : Math.min(this.wound, this.waited + dt); // a tap, and one let go a bit early, is judged from when you let go
       if (!this.charged && this.wound >= SLASH.charge - 1e-6) { this.charged = true; this.emit('charged'); }
       this.slashTarget = this.nearestGiant(); this.pickSide(fresh);
@@ -435,7 +436,7 @@ export class Player {
   }
   // A kill: your axes are charged for the next one, you can burst straight away, and a hook in what you killed comes loose, until you press again.
   // For the slow motion, a forward burst takes all her speed with it.
-  killed(t) { this.hot = CHAIN.hot; this.burstAt = -9; this.aimed = this.time + CHAIN.slow * CHAIN.rate + CHAIN.grace; if (this.hooks[0].giant === t) { this.releaseHook(0); this.spent = true; } }
+  killed(t) { this.hot = CHAIN.hot; this.burstAt = -9; this.oneTap = this.time + CHAIN.lasts - SLASH.lands; this.aimed = this.oneTap + CHAIN.grace; if (this.hooks[0].giant === t) { this.releaseHook(0); this.spent = true; } }
   // How much further a charged cut reaches, from the moment it's charged until the swing is over.
   get reach() { return this.primed && this.charged || this.heavy && this.attacking ? SLASH.bigger : 1; }
   // Which side the blades wind up on: 1 is your right, -1 your left. It's the side the target will be on

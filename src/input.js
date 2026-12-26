@@ -36,15 +36,17 @@ export class Input {
     addEventListener('blur', () => this.held.clear());
     // Which buttons are down, by the list that comes with each event. With Ctrl held on a Mac, some browsers call the
     // left button the right one, but the list still says left.
+    // On a Mac that list is what's down by the time the event is made, so a quick click, or one while another button changes, can be missing from it. Then the button it's about decides.
     const mouse = (e, on) => {
-      const was = this.buttons, is = e.buttons; this.buttons = is;
-      for (const [bit, code] of BUTTONS) { if (!on && was & bit && !(is & bit)) add(e, code, 'up'); if (on && this.active && is & bit && !(was & bit)) add(e, code, 'down'); }
+      const was = this.buttons, own = [1, 4, 2, 8, 16][e.button] || 0, seen = on ? e.buttons & ~was : was & ~e.buttons, bits = seen || (on || was & own ? own : 0); this.buttons = on ? was | bits : was & ~bits;
+      for (const [bit, code] of BUTTONS) if (bits & bit) { if (!on || was & bit) add(e, code, 'up'); if (on && this.active) add(e, code, 'down'); }
     };
     addEventListener('mousedown', (e) => { mouse(e, true); if (this.active) e.preventDefault(); });
     addEventListener('mouseup', (e) => { mouse(e, false); if (this.active && e.button > 2) e.preventDefault(); });
     addEventListener('contextmenu', (e) => { if (this.active || e.target === el) e.preventDefault(); });
     addEventListener('mousemove', (e) => {
       if (!this.active || !(this.drag || document.pointerLockElement === el)) return;
+      if (e.buttons & ~this.buttons) mouse({ timeStamp: e.timeStamp, buttons: e.buttons }, true); // a press nobody told us about
       if (Math.abs(e.movementX) > 500 || Math.abs(e.movementY) > 500) return; // some browsers report a jump when capture starts
       this.moves.push({ t: e.timeStamp / 1000, x: e.movementX, y: e.movementY });
     });

@@ -43,6 +43,7 @@ export const RUNWALL = {
   slide: { touch: 0.75, down: 5, fall: 0.6, ease: 2.2, steer: 22, drag: 1.2, tilt: 0.35 }, // against a wall in any other way you slide down it: how near counts, the speed it settles at, the gravity until then, how fast a faster fall eases off, how hard the keys push you along it, and how fast that dies. A slam coming down at more than `tilt` of its speed into the wall goes straight into this
   corner: { ahead: 0.9, lean: 0.2, free: 0.5 }, // running off an outside corner while leaning this much round it, you carry on along the next wall, and needn't look that way for `free` seconds
   next: { step: 1.2, gap: 1, time: 0.5, ahead: 0.24 }, // another wall further on that faces the same way, at most `step` m further in or out and `gap` m (or `time` seconds) beyond the end of this one: the run carries on along it. A step out starts `ahead` seconds before it
+  graze: { most: 1.1, ends: 3, soon: 0.25, straight: 0.94, short: 0.4, held: 0.9 }, // a trunk, a post or the end of a wall that a step aside of at most `most` m clears, and that's over within `ends` m or `soon` seconds, is no wall to run on: she passes it, going the way she was. Hit within 20 degrees of straight on it still counts. A run cut off sooner than `short` with the keys still pointing the way she came also ends that way
   above: 0.35, lip: { ahead: 0.2, most: 10, speed: 20, dive: 14 }, // a hook this far above her (the sine of the angle) pulls her up a wall she reaches, key or no key, and out round anything that sticks out of it by up to `most` m
   early: 0.12, // Space this long before you touch a wall still jumps off it
   kick: { speed: 13, out: [0.75, 0.88] }, // a jump off a side run: a burst gives 16. `out` is how much of it goes away from the wall, more the further you look away
@@ -126,7 +127,7 @@ export const STUN = { out: 14, up: 6, kick: 2.6, stomp: 2.6, arm: 0.7, safe: 1.5
 
 // Killing giants one after the other. After a neck kill the axes stay charged for `hot` seconds, so the next slash is a full one the moment you press it.
 // And time runs at `rate` for `slow` real seconds. A forward burst in it takes all her speed to where you look, and ends it. One started up to `grace` seconds after it still does, for slower hands.
-export const CHAIN = { hot: 1.5, slow: 0.35, rate: 0.4, grace: 0.3 };
+export const CHAIN = { hot: 1.5, slow: 0.55, ease: 0.18, rate: 0.4, grace: 0.3, get lasts() { return (this.slow - this.ease) * this.rate + this.ease * (1 + this.rate) / 2; } }; // `slow`: real seconds from the moment the blades are about to reach the neck, the last `ease` of them on the way back to full speed. `lasts`: that in the game's own time
 
 // What a neck kill is worth: (base + speed + accuracy + no hook) × leg × streak. The first three alone set the rank.
 export const SCORE = {
