@@ -283,3 +283,14 @@ test('A house corner she would only just clip never stops her, flying past or ru
   for (const x of [-0.25, 0, 0.2, 0.3]) { const g = fresh(V(x, 6, 14)), p = g.player; p.world = new World([box]); p.vel.set(0, 3, -26); let least = 99; for (let i = 0; i < 40 && p.pos.z > -4; i++) { run(g, 1); least = Math.min(least, p.speedXZ); } assert.ok(least > 24, `${x} m past the corner: slowest ${least.toFixed(1)}`); }
   const g = fresh(V(-3, 6, 14)), p = g.player; p.world = new World([box]); p.vel.set(0, 3, -26); run(g, 40); assert.ok(p.pos.z > 5 && p.speedXZ < 5);
 });
+test('Hooked high up a wall she is flying at, she runs up it with most of her speed, key held or not, and never slams', () => {
+  const wall = prism({ kind: 'hall', x: 0, z: -10, w: 100, d: 20, y1: 60, roof: 0.1 });
+  for (const y of [0, 1]) for (const d of [10, 30, 45]) for (const v of [15, 30, 45]) for (const up of [10, 30]) {
+    const g = fresh(V(0, 8, d + 0.5)), p = g.player, hook = V(0, 8 + up, 0); p.world = new World([wall]); p.vel.set(0, 2, -v); let least = 99, there = false;
+    const log = run(g, 160, () => { if (p.pos.y > hook.y - 3) there = true; else if (!there) least = Math.min(least, p.speed); return { y, look: dir(hook.clone().sub(p.pos)), reel: true, stop: false, hooks: [true, false] }; });
+    assert.ok(there && least > Math.min(v, 36) - 3, `from ${d} m at ${v}, hooked ${up} up, key ${y}: slowest ${least.toFixed(1)}`); assert.ok(!has(log, 'wallslam'));
+  }
+});
+test('Hooked above one of the ice caves from inside it, she gets out under its edge and on up the wall', () => {
+  const g = fresh(V(0, 8, -186)), p = g.player, hook = V(0, 34, -199); p.vel.set(0, 2, -15); let high = 0; run(g, 260, () => { high = Math.max(high, p.pos.y); return { look: dir(hook.clone().sub(p.pos)), reel: true, stop: false, hooks: [true, false] }; }); assert.ok(high > 30, `only ${high.toFixed(1)} m up`);
+});

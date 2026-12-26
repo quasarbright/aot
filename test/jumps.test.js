@@ -48,3 +48,8 @@ test('She holds on for most of a second after a slam, less after a grazing one, 
 test('Sliding and jumping over and over never gets you going faster than the hooks', () => {
   const g = slide(24), p = g.player; let top = 0; const log = run(g, 900, () => { top = Math.max(top, p.speedXZ); return { ...along, look: V(-p.pos.x * 0.02, 0, 0).add(p.vel.clone().setY(0).normalize()).normalize(), jumpPressed: p.sliding }; }); assert.ok(log.filter((e) => e.type === 'jump').length > 2); assert.ok(top < 24 + SLIDEJUMP.speed + 2, String(top));
 });
+test('Early in a slam a jump is the big flip, later it is the plain one, and the window says so on the exact step', () => {
+  const go = (at) => { const g = slam(), p = g.player; let t = null; const log = run(g, 90, () => { if (p.slammed && t === null) t = 0; else if (t !== null) t++; return { ...none, jumpPressed: t === at }; }); return { log, how: (log.find((e) => e.type === 'walljump') || {}).how }; };
+  for (const at of [0, 5, 16]) assert.equal(go(at).how, 'slam', `${at} steps in`); for (const at of [19, 30, 40]) assert.equal(go(at).how, 'flip', `${at} steps in`);
+  const quiet = go(-1).log, on = quiet.find((e) => e.type === 'slamready'), off = quiet.find((e) => e.type === 'slamlate'); assert.ok(on && off && !off.used); const n = off.i - on.i; assert.equal(go(n - 1).how, 'slam'); assert.equal(go(n + 1).how, 'flip'); assert.ok(go(5).log.some((e) => e.type === 'slamlate' && e.used));
+});
