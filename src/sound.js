@@ -9,20 +9,29 @@ export const quietFall = (e) => !!(e.heavy && e.giant.dead && e.giant.rank && e.
 const clampv = (x) => Math.max(0, Math.min(1, x));
 // The song for beating Ymir, played once from its start.
 const SONG = 'you-saved-the-kingdom';
+// The menus: `move` as the hook reaches another item, `choose` as you take it. Each is one short, dry hit cut from a recording, so nothing rings.
+export const MENUS = {
+  ice: { name: 'Ice', move: (s, r) => s.clip('icesnap', { gain: 0.5, rate: 0.62 * r, from: 0.055, low: 5200 }), choose: (s, r) => { s.clip('icebite', { gain: 1.1, rate: 0.85 * r, from: 0.062, time: 0.2, low: 6500 }); s.clip('thump', { gain: 0.4, rate: 0.95 * r, time: 0.12, low: 500 }); } },
+  wood: { name: 'Wood', move: (s, r) => s.clip('chop1', { gain: 0.3, rate: 1.9 * r, from: 0.018, time: 0.05, low: 3200 }), choose: (s, r) => s.clip('chop2', { gain: 0.85, rate: 1.02 * r, from: 0.016, time: 0.16, low: 4200 }) },
+  snow: { name: 'Snow', move: (s, r) => s.clip('icecrunch', { gain: 0.5, rate: 0.8 * r, from: 0.74, time: 0.06, attack: 0.006, low: 2400 }), choose: (s, r) => { s.clip('icecrunch', { gain: 1.1, rate: 0.62 * r, from: 0.74, time: 0.2, attack: 0.004, low: 2200 }); s.clip('thump', { gain: 0.7, rate: 0.8 * r, time: 0.16, low: 420 }); } },
+};
+const MENU = 'ice', MENU_CLIPS = ['icesnap', 'icebite', 'thump', 'chop1', 'chop2', 'icecrunch'];
 export class Sound {
-  constructor(volume = 0.7) { this.volume = volume; this.ctx = null; this.clips = {}; this.files = typeof fetch === 'function' && typeof window !== 'undefined' ? [...CLIPS.map((n) => [n, `${n}.wav`]), [SONG, `${SONG}.mp3`]].map(([n, file]) => [n, fetch(new URL(`../audio/${file}`, import.meta.url)).then((q) => (q.ok ? q.arrayBuffer() : null)).catch(() => null)]) : []; }
+  constructor(volume = 0.7, small = false) { this.volume = volume; this.small = small; this.ctx = null; this.clips = {}; this.files = typeof fetch === 'function' && typeof window !== 'undefined' ? (small ? MENU_CLIPS.map((n) => [n, `${n}.wav`]) : [...CLIPS.map((n) => [n, `${n}.wav`]), [SONG, `${SONG}.mp3`]]).map(([n, file]) => [n, fetch(new URL(`../audio/${file}`, import.meta.url)).then((q) => (q.ok ? q.arrayBuffer() : null)).catch(() => null)]) : []; }
   start() {
     if (this.ctx) { this.ctx.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     const c = this.ctx = new C(); this.out = c.createGain(); this.out.gain.value = this.volume; const comp = c.createDynamicsCompressor(); this.out.connect(comp).connect(c.destination);
     this.music = c.createGain(); this.music.gain.value = this.volume; this.music.connect(c.destination); // past the compressor, so a song sounds the way it was mixed
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const decode = () => Promise.all(this.files.map(async ([n, f]) => { const data = await f; if (data) try { this.clips[n] = await c.decodeAudioData(data.slice(0)); } catch { /* the made parts still play */ } }));
+    if (this.small) { this.ready = decode(); return; }
     const loop = (type, f, q) => { const s = c.createBufferSource(); s.buffer = this.noise; s.loop = true; const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = c.createGain(); g.gain.value = 0; s.connect(b).connect(g).connect(this.out); s.start(0, Math.random()); return { b, g }; };
     this.wind = loop('lowpass', 160, 0.6); this.scrape = loop('bandpass', 900, 0.7); // a hand along a wall, or knees through snow
     // Reeling: rushing air over the low rumble of the drum, and a real reel running, which speeds up with you.
     this.rush = loop('bandpass', 1500, 0.4); this.drum = loop('lowpass', 210, 0.8);
     this.reel = c.createGain(); this.reel.gain.value = 0; this.reelTone = c.createBiquadFilter(); this.reelTone.type = 'lowpass'; this.reelTone.frequency.value = 3200; this.reelTone.connect(this.reel).connect(this.out);
-    this.ready = Promise.all(this.files.map(async ([n, f]) => { const data = await f; if (data) try { this.clips[n] = await c.decodeAudioData(data.slice(0)); } catch { /* the made parts still play */ } })).then(() => { if (!this.clips.drag) return; const q = this.reelRun = c.createBufferSource(); q.buffer = this.clips.drag; q.loop = true; q.connect(this.reelTone); q.start(); });
+    this.ready = decode().then(() => { if (!this.clips.drag) return; const q = this.reelRun = c.createBufferSource(); q.buffer = this.clips.drag; q.loop = true; q.connect(this.reelTone); q.start(); });
     this.cable = [null, null]; this.voices = [];
     // An echo off the houses, for voices and the biggest breaks.
     this.echo = c.createGain(); this.echo.gain.value = 0.32; const soft = c.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 1500; for (const [d, v] of [[0.17, 1], [0.33, 0.55], [0.52, 0.28]]) { const l = c.createDelay(1), g = c.createGain(); l.delayTime.value = d; g.gain.value = v; this.echo.connect(l).connect(g).connect(soft); } soft.connect(this.out);
@@ -31,6 +40,11 @@ export class Sound {
   pause() { if (this.ctx) this.ctx.suspend(); }
   playSong(name) { const buf = this.clips[name], c = this.ctx; if (!buf) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.connect(g).connect(this.music); s.start(); this.song = { s, g }; }
   stopSong() { if (!this.song) return; const { s, g } = this.song, t = this.ctx.currentTime; g.gain.setTargetAtTime(0, t, 0.08); s.stop(t + 0.5); this.song = null; }
+  // A menu sound cuts off the one before it, so running down a list ticks along and never piles up.
+  menu(step, kind = MENU) {
+    const c = this.ctx, t = c.currentTime, all = this.out, g = c.createGain(); if (this.lastMenu) this.lastMenu.gain.setTargetAtTime(0, t, 0.006);
+    this.lastMenu = g; g.connect(all); this.out = g; try { MENUS[kind][step](this, step === 'move' ? 0.96 + 0.08 * Math.random() : 1); } finally { this.out = all; }
+  }
   hush() { this.stopSong(); if (this.ctx) for (const l of [this.wind, this.scrape, this.rush, this.drum, { g: this.reel }]) l.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05); }
   // A burst of filtered noise that sweeps from one pitch to another.
   puff({ from, to = from, time, gain, q = 1, type = 'bandpass', at = 0, attack = 0.004 }) {
@@ -122,6 +136,7 @@ export class Sound {
       // Snow breaking off a ledge: a soft crumple, then a dull patter as it lands. Several at once count as one.
       case 'shed': { const now = this.ctx.currentTime; if (now - (this.shedAt ?? -9) < 0.09) break; this.shedAt = now; const k = 0.7 + Math.min(0.6, (e.size || 0.3) * 0.8); this.clip('icecrunch', { gain: 0.7 * k, rate: 0.62 * r, time: 0.3, attack: 0.012, low: 1700 }); this.puff({ from: 300, to: 120, time: 0.2, gain: 0.7 * k, q: 0.7, at: 0.22, attack: 0.03 }); break; }
       case 'launch': this.puff({ from: 420, to: 1300, time: 0.4, gain: 0.8, q: 0.6, attack: 0.06 }); break; // off a roof's ridge
+      case 'menu': this.menu(e.step, e.kind); break;
       case 'wallslam': { const k = 0.75 + 0.4 * Math.min(1, e.speed / 40); this.tone({ from: 125 * r, to: 38, time: 0.36, gain: 1.05 * k }); this.clip('thump', { gain: 1 * k, rate: 0.8 * r }); this.boot(2.2 * k, 0.72 * r); this.clip(e.giant ? 'icecrack' : 'icecrunch', { gain: 0.35 * k, rate: 0.7 * r, at: 0.015, time: 0.4, low: 2200 }); this.puff({ from: 800, to: 170, time: 0.38, gain: 1 * k, q: 0.5 }); break; } // the hard landing, into timber: a deep thud and a wooden knock
       case 'walljump': this.boot(1.7, 0.85 * r); this.puff({ from: 480, to: 1500, time: e.kind === 'flip' ? 0.55 : 0.32, gain: 0.8, q: 0.6, attack: 0.09 }); break;
       case 'slide': this.puff({ from: 1500, to: 420, time: 0.4, gain: 1.2, q: 0.5, attack: 0.02 }); this.puff({ from: 260, to: 110, time: 0.18, gain: 1.6, q: 0.7 }); break;
@@ -167,13 +182,14 @@ const at = (x = 0, z = -8) => ({ pos: V(x, 0, z), forward: V(0, 0, -1) }), here 
 const hurt = { giant: at(), point: here() }, ice = [['Mix', 'mix'], ['Axe', 'axe'], ['Crush', 'crush']], voices = [['Beast', 'beast'], ['Bear', 'bear']], kill = (rank, k) => ({ type: 'kill', rank, speed: { melted: 22, iced: 36, shattered: 48 }[rank], ice: k, ...hurt });
 // The ones waiting on a pick.
 export const PICK = [
+  ...Object.entries(MENUS).map(([kind, m], i) => [`Menu ${i + 1}. ${m.name}`, [['Move', { type: 'menu', step: 'move', kind }], ['Choose', { type: 'menu', step: 'choose', kind }]]]),
   ...ice.map(([n, k], i) => [`${i + 1}. ${n} Ice`, [['Melted', kill('melted', k)], ['Sliced and Iced', kill('iced', k)], ['Shattered', kill('shattered', k)], ['Small Cut', { type: 'eyes', ice: k, voice: null, ...hurt }]]]),
   ...voices.map(([n, k], i) => [`${i + 4}. ${n} Growl`, [['Eyes', { type: 'eyes', voice: k, ...hurt }], ['Hand', { type: 'evade', voice: k, ...hurt }], ['Leg', { type: 'knee', voice: k, ...hurt }], ['Eyes, No Ice', { type: 'eyes', ice: null, voice: k, ...hurt }]]]),
 ];
 export const BOARD = [
-  ['Hook Fires', { type: 'fire', side: 0 }], ['Hook Bites a Wall', { type: 'attach', side: 0, point: here() }], ['Hook Bites a Giant', { type: 'attach', point: here(), giant: at() }], ['Hook Lets Go', { type: 'release' }], ['Arm Turns into a Hook', { type: 'reshape', form: 'hook' }], ['Arm Turns into an Axe', { type: 'reshape', form: 'axe' }], ['Hook Out of Reach', { type: 'nohook' }],
+  ['Menu: Move', { type: 'menu', step: 'move' }], ['Menu: Choose', { type: 'menu', step: 'choose' }], ['Hook Fires', { type: 'fire', side: 0 }], ['Hook Bites a Wall', { type: 'attach', side: 0, point: here() }], ['Hook Bites a Giant', { type: 'attach', point: here(), giant: at() }], ['Hook Lets Go', { type: 'release' }], ['Arm Turns into a Hook', { type: 'reshape', form: 'hook' }], ['Arm Turns into an Axe', { type: 'reshape', form: 'axe' }], ['Hook Out of Reach', { type: 'nohook' }],
   ['Burst', { type: 'burst' }], ['Hand Chopped Off', { type: 'sever', ...hurt }], ['Burst Is Empty', { type: 'noburst' }], ['Axes Ready', { type: 'ready' }], ['Slash Fully Charged', { type: 'charged' }], ['Slash', { type: 'slash' }], ['Kill: Melted', kill('melted')], ['Kill: Sliced and Iced', kill('iced')], ['Kill: Shattered', kill('shattered')], ['Heel Cut', { type: 'knee', ...hurt }], ['Eyes Cut', { type: 'eyes', ...hurt }], ['Hand Cut', { type: 'evade', ...hurt }], ['Break Free', { type: 'escape' }], ['Tug at the Hand', { type: 'tug' }], ['Kicked', { type: 'stun', kind: 'kick' }], ['Stomped', { type: 'stun', kind: 'stomp' }], ['Miss', { type: 'miss' }], ['One Axe Off a Neck', { type: 'glance' }],
   ['Jump', { type: 'jump' }], ['Off the Top of a Roof', { type: 'launch' }], ['Soft Landing', { type: 'land', fall: 4 }], ['Hard Landing', { type: 'land', fall: 30, hard: true }], ['Hit a Giant', { type: 'bump' }], ['Onto a Wall', { type: 'wallrun', kind: 'side' }], ['Snow Breaking Off', { type: 'shed', size: 0.4 }], ['Step on a Wall', { type: 'wallstep' }], ['Slam into a Wall', { type: 'wallslam', speed: 30, point: here() }], ['Wall Jump', { type: 'walljump', kind: 'side' }], ['Backflip off a Wall', { type: 'walljump', kind: 'flip' }], ['Knocked Out', { type: 'dazed', time: 2.6 }], ['Knee Slide', { type: 'slide', speed: 30 }],
   ['Giant Step, Near', { type: 'step', giant: at() }], ['Giant Step, Far', { type: 'step', giant: at(0, -45) }], ['Giant Falls to a Knee', { type: 'step', giant: at(), heavy: true }], ['Sliced Giant Lands', { type: 'step', giant: { ...at(), dead: true, rank: 'iced' }, heavy: true }], ['Giant Reaches', { type: 'attack', kind: 'grab', giant: at() }], ['Giant Reaches Behind It', { type: 'attack', kind: 'back', giant: { ...at(), point: () => here() } }], ['Giant Bites', { type: 'attack', kind: 'bite', giant: at() }], ['Grabbed', { type: 'grabbed' }], ['Death', { type: 'dead' }], ['Ymir Is Beaten (Song)', { type: 'won' }],
-  ['Snow Falling off a Tree', { type: 'treeshakes', point: here() }], ['Axe in a Tree', { type: 'treehit', point: here() }], ['Charged Axe in a Tree', { type: 'treehit', big: true, point: here() }], ['Tree Tips Over', { type: 'treegoes', point: here() }], ['Tree Slides off a Roof', { type: 'treeslides', point: here() }], ['Tree Lands', { type: 'treelands', point: here() }], ['Tree Breaks on a Giant', { type: 'treebreaks', point: here() }], ['Giant Step, Near', { type: 'step', giant: at() }], ['Giant Step, Far', { type: 'step', giant: at(0, -45) }], ['Giant Falls to a Knee', { type: 'step', giant: at(), heavy: true }], ['Sliced Giant Lands', { type: 'step', giant: { ...at(), dead: true, rank: 'iced' }, heavy: true }], ['Giant Reaches', { type: 'attack', kind: 'grab', giant: at() }], ['Giant Reaches Behind It', { type: 'attack', kind: 'back', giant: { ...at(), point: () => here() } }], ['Giant Bites', { type: 'attack', kind: 'bite', giant: at() }], ['Grabbed', { type: 'grabbed' }], ['Death', { type: 'dead' }],
+  ['Snow Falling off a Tree', { type: 'treeshakes', point: here() }], ['Axe in a Tree', { type: 'treehit', point: here() }], ['Charged Axe in a Tree', { type: 'treehit', big: true, point: here() }], ['Tree Tips Over', { type: 'treegoes', point: here() }], ['Tree Slides off a Roof', { type: 'treeslides', point: here() }], ['Tree Lands', { type: 'treelands', point: here() }], ['Tree Breaks on a Giant', { type: 'treebreaks', point: here() }],
 ];

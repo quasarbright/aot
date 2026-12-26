@@ -28,7 +28,10 @@ const tracks = () => { $$('.settings input[type=range]').forEach(track); rows();
 
 const current = () => $$('.screen').find(shown), choices = (s) => $$('button, input', s).filter((e) => shown(e) && !e.disabled);
 const ROW = '.item, .settings label, .key:not(.fixed), .plain';
-function pick(e) { const s = e.closest('.screen'), row = e.closest(ROW); if (s && row) for (const b of $$(ROW, s)) b.classList.toggle('on', b === row); }
+let moving = false; // by your own mouse or keys, not a screen that just opened
+function pick(e) { const s = e.closest('.screen'), row = e.closest(ROW); if (moving && s && row && !row.classList.contains('on')) tell('move'); if (s && row) for (const b of $$(ROW, s)) b.classList.toggle('on', b === row); }
+// Says what you did, for the sounds: 'move' onto another item, or 'choose' one.
+const tell = (step) => document.dispatchEvent(new CustomEvent('menu', { detail: step }));
 let from = null; // the button that opened Controls or Settings, to come back to
 function open(name, by) { from = by; body.dataset.panel = name; const s = current(), back = s && s.querySelector('.back'); if (back) back.focus({ preventScroll: true }); }
 function close() { delete body.dataset.panel; if (from && shown(from)) from.focus({ preventScroll: true }); from = null; }
@@ -55,6 +58,9 @@ export function startMenus() {
   $$('[data-carve]').forEach((e) => { if (e.textContent.trim()) title(e); }); $$('.item').forEach(item); hang(document.getElementById('resetKeys'), -12, 0.125, true);
   for (const s of $$('.screen')) { const first = s.querySelector('.item.go') || s.querySelector('.item'); if (first) first.classList.add('on'); }
   document.addEventListener('focusin', (e) => pick(e.target));
+  for (const type of ['mousemove', 'keydown']) addEventListener(type, (e) => { moving = body.dataset.screen !== 'play' && !body.classList.contains('touch') && (type === 'mousemove' || /^(Arrow|Tab)/.test(e.code)); if (moving) setTimeout(() => { moving = false; }); }, true);
+  document.addEventListener('click', (e) => { moving = false; const b = e.target.closest('button, input[type=checkbox]'); if (b && b.closest('.screen') && !b.disabled) tell('choose'); }, true);
+  document.addEventListener('change', (e) => { if (e.target.type === 'range') tell('move'); }); // a tick when you let go of a slider, so you hear a new volume
   // Only a mouse that moves chooses. One that was already resting there when a screen opened doesn't.
   let over = null, last = null;
   document.addEventListener('mousemove', (e) => {
@@ -62,7 +68,7 @@ export function startMenus() {
     const b = r && (r.matches('button') ? r : r.querySelector('input, button')); if (b && document.activeElement !== b && !body.dataset.asking) b.focus({ preventScroll: true });
   });
   document.addEventListener('mousedown', (e) => { if (body.dataset.screen !== 'play' && !e.target.closest('button, input, label, a')) e.preventDefault(); }); // a click on nothing keeps your place
-  document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.page) location.href = b.dataset.page; else if (b.dataset.open) open(b.dataset.open, b); else if (b.classList.contains('back')) close(); tracks(); });
+  document.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.page) setTimeout(() => { location.href = b.dataset.page; }, 140); /* long enough to hear the choice */ else if (b.dataset.open) open(b.dataset.open, b); else if (b.classList.contains('back')) close(); tracks(); });
   document.addEventListener('input', tracks);
   // Esc goes back one screen before it does anything else.
   addEventListener('keydown', (e) => {

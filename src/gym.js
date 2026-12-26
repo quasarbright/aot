@@ -7,6 +7,7 @@ import { buildCity } from './city.js';
 import { View } from './render.js';
 import { Clock } from './clock.js';
 import { Sound, quietFall } from './sound.js';
+import { MenuSound } from '../ui/menu-sound.js';
 import { Stage } from './stage.js';
 import { SCENES } from './scenes.js';
 import { ALSO, listed } from './moves.js';
@@ -132,7 +133,7 @@ function controls() {
     for (const s of list) { const e = own ? make('a', { href: `index.html?scene=${s.id}` }, s.name, icon('out')) : make('button', { type: 'button', textContent: s.name, onclick: () => { open(s); document.body.classList.remove('listing'); } }); box.append(e); if (!own) ui.items.push([s, e]); }
     const d = make('details', { name: 'groups' }, make('summary', {}, make('span', { textContent: group }), make('small', { textContent: list.length }), icon('on')), box); $('groups').append(d);
   }
-  const none = make('p', { id: 'none', textContent: 'No scene has those words.', hidden: true }); $('groups').append(none);
+  listSounds(); const none = make('p', { id: 'none', textContent: 'No scene has those words.', hidden: true }); $('groups').append(none);
   // Typing in the box narrows the list to the scenes with every word in their name or their group's.
   const box = $('find'), all = [...document.querySelectorAll('#groups details')]; box.oninput = () => {
     const words = box.value.toLowerCase().split(/\s+/).filter(Boolean); let found = 0;
@@ -147,6 +148,15 @@ function controls() {
   });
   addEventListener('keydown', (e) => { if (e.key === 'Tab') document.body.classList.add('tabbing'); }); addEventListener('pointerdown', () => document.body.classList.remove('tabbing'));
   setTimeout(() => $('tell').classList.add('gone'), 7000); hold($('view')); $('tell').textContent = touch ? 'Drag to look around, pinch to zoom' : 'Drag to look around, pinch or use the wheel to zoom';
+}
+// The list and links sound like the game's menus, unless the sound is off.
+function listSounds() {
+  const clicks = new MenuSound(0.7), row = (e) => e.target.closest && e.target.closest('#list :is(a, button, summary), #top a, #own'); let over = null;
+  addEventListener('pointerover', (e) => { const r = row(e); if (sound && r && r !== over && e.pointerType === 'mouse') clicks.play('move'); over = r; });
+  addEventListener('click', (e) => {
+    const r = row(e); if (!sound || !r) return; clicks.play('choose');
+    if (r.href && !r.target && !e.button && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); setTimeout(() => { location.href = r.href; }, 140); } // long enough to hear it
+  }, true);
 }
 // Drag to turn around the subject, scroll or pinch to come closer. From the game's camera, a drag takes over from where it is.
 function hold(el) {
