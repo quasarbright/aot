@@ -29,11 +29,11 @@ const slash = (part, killed) => ({
   },
 });
 // Says what to do when it hasn't reached for you in a while: you're behind it, or behind a house.
-const waiting = (t, g, time, words) => { t.quiet = t.giant.state === 'attack' || g.player.grabbed ? 0 : t.quiet + t.dt; if (t.quiet > time) { t.quiet = time - 5; t.tell(words, 4); } };
+const waiting = (t, g, time, words) => { t.quiet = t.giant.state === 'attack' || g.player.grabbed ? 0 : t.quiet + t.dt; if (t.quiet > time) { t.quiet = time - 5; t.tell(t.giant.pos.distanceTo(g.player.pos) > 12 ? `It can’t get to you there. ${g.player.hooked ? 'Let go of the hook, and follow' : 'Follow'} the arrow to it.` : words, 4); } };
 // Between walls too close together to swing.
 const tight = (g) => { const at = g.player.pos.clone().setY(3), far = (a) => g.city.world.raycast(at, V(Math.cos(a), 0, Math.sin(a)), 20, OBSTACLE)?.dist ?? 20; return [0, 1, 2, 3].some((i) => far(i * Math.PI / 4) + far((i + 4) * Math.PI / 4) < 9); };
 // Stuck to a wall by a hook, instead of running on it.
-const hanging = (t, p) => { t.hung = p.hooked && !p.grounded && !p.wallRun && p.speed < 1 ? t.hung + t.dt : 0; if (t.hung > 1) t.tell(`You’re hanging, not running. Let go, then hook a wall further away and hold ${t.touch ? 'the up arrow' : 'the forward key'} as you fly in.`, 4); };
+const hanging = (t, p) => { t.hung = p.hooked && !p.grounded && !p.wallRun && p.speed < 1 ? t.hung + t.dt : 0; if (t.hung > 1) t.tell(`${p.hooks.some((h) => h.state === 'attached' && h.target.y < 1.2) ? 'You hooked the ground' : 'You’re hanging, not running'}. Let go, then hook a wall well ahead of you and hold ${t.touch ? 'the up arrow' : 'the forward key'} as you fly in.`, 4); };
 
 export const BUTTONS = { hook: 'Hook', jump: 'Up', burstDown: 'Down', slash: 'Slice' }; // what the on-screen buttons say
 // `thumb` is how a lesson goes on a touch screen, where it's different.
@@ -55,7 +55,7 @@ export const STEPS = [
       else if (!p.perched && !p.wallRun && p.speed > 4) { t.still = 0; if ((t.coast += t.dt) > COAST) t.done(); }
       else if ((t.still += t.dt) > 0.6) t.tell('You’re hanging still. Hook a house ahead of you, and hold it while you’re flying.', 3);
     } },
-  { id: 'wallrun', thumb: { line: ['Hook a wall further away and keep holding the up arrow as you reach it to run on it'] }, line: ['Hook a wall further away and keep holding', k('forward'), 'as you reach it to run on it'],
+  { id: 'wallrun', thumb: { line: ['Hook a wall well ahead of you and keep holding the up arrow as you reach it to run on it'] }, line: ['Hook a wall well ahead of you and keep holding', k('forward'), 'as you reach it to run on it'],
     start(t) { t.ran = t.hung = 0; },
     tick(t, g) {
       const p = g.player; if (p.wallRun && g.time - t.since > READ && (t.ran += t.dt) > RUN) t.done(0.8);
@@ -96,7 +96,7 @@ export const STEPS = [
   { id: 'cuthand', giant: true, awake: true, line: ['You can also cut the hand. Stay in front of it, hold', k('slash'), 'and let go just before its hand reaches you.'], fact: 'That hand can’t grab for a while, but the other one can',
     start(t) { t.quiet = 0; t.swungAt = null; },
     tick(t, g, input, events) {
-      waiting(t, g, 8, g.player.hooked ? 'Let go, and get right in front of it' : 'Get right in front of it');
+      waiting(t, g, 8, g.player.hooked ? 'Let go of the hook, and get right in front of it' : 'Get right in front of it');
       if (events.some((e) => e.type === 'evade')) { t.done(CHEER); return; }
       if (events.some((e) => e.type === 'slash')) t.swungAt = g.time; if (g.player.grabbed) t.swungAt = null;
       if (t.swungAt !== null && g.time - t.swungAt > 0.6) { t.swungAt = null; t.tell('Too early. Let go when its hand is almost on you.', 3); }
@@ -105,12 +105,12 @@ export const STEPS = [
   { id: 'hand', giant: true, awake: true, line: ['Let it catch you this once, then tap', k('slash'), 'fast to break free'], fact: 'Breaking free cuts that hand too',
     start(t) { t.quiet = 0; t.giant.clock.attack = Math.min(t.giant.clock.attack, 0.3); },
     tick(t, g, input, events) {
-      waiting(t, g, 5, g.player.hooked ? 'Let go, and get right in front of it' : 'Get right in front of it');
+      waiting(t, g, 5, g.player.hooked ? 'Let go of the hook, and get right in front of it' : 'Get right in front of it');
       for (const e of events) if (e.type === 'evade' || e.type === 'sever') t.done(CHEER); else if (e.type === 'escape' && e.dropped) t.tell('In a real run, it would have eaten you. Tap faster.', 4);
     } },
   { id: 'legs', giant: true, line: ['Now it has lost you. Get behind its legs and hold', k('slash'), 'until your axes glow. Let go when the ring on a leg turns red.'], fact: 'It’s down on one knee for a few seconds', ...slash('knee', 'That killed it. Cut the back of a leg this time') },
   { id: 'eyes', giant: true, line: ['Now its eyes. Hook its head from the front, let the hook pull you in, and cut the same way.'], fact: 'It’s blind. In a real run it goes wild, so get clear.', ...slash('eyes', 'That killed it. Cut its eyes this time') },
-  { id: 'neck', giant: true, thumb: { line: ['A cut to the neck kills it. Any side works, but in front of its mouth you’d get bitten. Hook it, hold', k('slash'), 'as you fly in, and let go when the ring turns red.'] }, line: ['A cut to the neck kills it. Any side works, but in front of its mouth you’d get bitten. Hook it and hold', k('slash'), 'as you fly in. Near the neck, let go of', k('hook'), 'first, then', k('slash'), 'when the ring turns red.'], start() {}, tick(t, g, input, events) { for (const e of events) if (e.type === 'miss' && e.why) t.tell(`Missed. ${e.why}`, 4); if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
+  { id: 'neck', giant: true, thumb: { line: ['Cut its neck to kill it. In front of its mouth you get bitten. Hook it, hold', k('slash'), 'as you fly in, and let go when the ring turns red.'] }, line: ['Cut its neck to kill it. In front of its mouth you get bitten. Hook it and hold', k('slash'), 'as you fly in. Let go of', k('hook'), 'near the neck, then', k('slash'), 'when the ring turns red.'], start() {}, tick(t, g, input, events) { for (const e of events) if (e.type === 'miss' && e.why) t.tell(`Missed. ${e.why}`, 4); if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
 ];
 
 export class Tutorial {

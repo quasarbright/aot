@@ -42,7 +42,8 @@ test('A giant lesson never starts with the giant out of sight or across town, wh
 });
 test('Hanging in the wall jump lesson, or bursting instead of jumping, says why it did not count', () => {
   const { g, t } = lesson('walljump'), p = g.player; p.grounded = false; t.step.tick(t, g, input(p), [{ type: 'burst', key: 'up' }]); assert.match(t.note, /burst/); assert.equal(t.ending, null);
-  p.hooks[0].state = 'attached'; p.vel.set(0, 0, 0); for (let i = 0; i < 60; i++) t.step.tick(t, g, input(p), []); assert.match(t.note, /hanging/);
+  p.hooks[0].state = 'attached'; p.hooks[0].target = V(0, 9, 0); p.vel.set(0, 0, 0); for (let i = 0; i < 60; i++) t.step.tick(t, g, input(p), []); assert.match(t.note, /hanging/);
+  p.hooks[0].target = V(0, 0, 0); t.step.tick(t, g, input(p), []); assert.match(t.note, /hooked the ground/);
 });
 test('A giant you lost turns up on a street near you, facing you when it hunts and away when it does not', () => {
   for (const id of ['dodge', 'hand', 'legs', 'neck']) for (const at of [V(90, 1.03, -60), V(-80, 1.03, 150), V(0, 1.03, 190)]) {
@@ -112,3 +113,4 @@ test('In an alley too tight to swing, the swinging lesson sends you to a roof, a
 });
 test('Why a swing missed shows in the lesson, never over it', () => { const { g, t } = lesson('neck'), e = [{ type: 'miss', why: 'Too far away' }]; t.tick(g, input(g.player), e); assert.equal(e.length, 0); assert.match(t.note, /Too far away/); });
 test('The lessons say that giants bite, and where', () => { for (const touch of [false, true]) assert.ok(new Tutorial(new Game(city, { seed: 7, giants: false }), { touch }).steps.some((s) => /mouth.*bitten/.test(s.line.join(' ')))); });
+test('Standing where the giant can’t get to you says to go to it', () => { const { g, t, go } = lesson('cuthand'); t.giant.pos.copy(g.player.pos).add(V(0, 0, -30)); t.quiet = 9; t.step.tick(t, g, input(g.player), []); assert.match(t.note, /can’t get to you/); });

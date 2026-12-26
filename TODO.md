@@ -9,6 +9,8 @@
 - A practice giant that doesn't fight back.
 - Porch roofs that hold you up, and a longship deck you stand on instead of above.
 - Something to do while you hang fully reeled in on a wall.
+- A falling tree shoves you aside instead of passing through you.
+- The lesson about stopping the reel should last long enough to feel a swing.
 
 ## Maybe
 - An ice level where you skate for extra speed.
