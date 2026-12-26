@@ -7,7 +7,7 @@ import { SOLID, HOOKABLE, OBSTACLE, GIANT, closestOnSegment, rayCapsule, rayConv
 // The camera is a small ball on an arm behind her, like a spring arm in other games. It is never inside anything solid. Big things that stand still
 // shorten the arm once they've hidden her for a moment, so flying past a corner changes nothing. Things that move, and thin ones, may pass in between.
 // Where only its edge touches something, it moves over a little instead. Nothing ever turns see-through. How big something is goes by the middle one of its three sides: a post is thin, a wall or a house isn't. Boughs taper.
-const ARM = { ball: 0.3, least: 0.35, big: 3.6, wait: 0.25, ahead: [0.1, 0.2, 0.3], in: 0.28, out: 0.045, aside: 1.4, over: 0.35, lift: 0.3, short: 2, nudge: 0.35, open: [1.3, 0.6, 0.3], head: 0.62 };
+const ARM = { ball: 0.3, least: 0.35, big: 3.6, wait: 0.25, ahead: [0.1, 0.2, 0.3], in: 0.28, out: 0.045, aside: 1.4, over: 0.35, lift: 0.3, short: 2, nudge: 0.35, open: [1.3, 0.6, 0.3], head: 0.62, wide: 17 };
 const across = (c) => { const k = c.taper ? 0.33 : 1; return c.across ??= [(c.w ?? c.max.x - c.min.x) * k, (c.d ?? c.max.z - c.min.z) * k, c.max.y - c.min.y].sort((a, b) => a - b)[1]; };
 const slim = (c) => across(c) < ARM.big;
 
@@ -60,9 +60,9 @@ export class ChaseCamera {
     const lean = this.calm ? 0 : wallLean(player); now.roll = lerp(was.roll, lean * 0.12, lerpPerFrame(0.09, dt)); now.low = lerp(was.low, player.grounded && player.sliding && was.aside.y < 0.2 ? 0.45 : 0, lerpPerFrame(0.12, dt)); target.y -= now.low; if (!this.calm && (lean || player.sliding && player.grounded)) now.fov = Math.min(CAMERA.fov + CAMERA.fovExtra + 4, now.fov + 0.35);
     // Pulls in quickly and drifts back out, so it doesn't pump along a row of houses.
     const back = look.clone().negate(), wall2 = this.behind(target, back, d), graze = wall2 ? -back.dot(wall2.normal) : 1; // a wall she runs along: out from it instead of closer
-    const aside = V(), up2 = wall2 && wall2.normal.y > 0.3; // over a roof it goes up instead
-    if (wall2 && graze < 0.8 && wall2.normal.y > -0.3) { const n = up2 ? UP : wall2.normal, need = Math.min(up2 ? ARM.over : ARM.aside, (d - wall2.dist) * graze / (up2 ? n.dot(wall2.normal) : 1) + 0.4), hit = this.world.raycast(target, n, need + 0.4, mask); aside.copy(n).multiplyScalar(hit ? Math.max(0, hit.dist - 0.4) : need); }
-    now.aside = was.aside.clone().lerp(aside, lerpPerFrame(aside.lengthSq() > was.aside.lengthSq() ? 0.16 : 0.05, dt)); target.add(now.aside);
+    const aside = V(), up2 = wall2 && wall2.normal.y > 0.3, below = up2 && player.sliding && player.vel.y < -3; // over a roof it goes up instead. Sliding down the far side, with the roof right behind her, the picture opens up as well, or she'd be under its bottom edge
+    now.down = lerp(was.down || 0, below ? 1 : 0, lerpPerFrame(below ? 0.2 : 0.05, dt)); if (wall2 && graze < 0.8 && wall2.normal.y > -0.3) { const n = up2 ? UP : wall2.normal, need = Math.min(up2 ? ARM.over : ARM.aside, (d - wall2.dist) * graze / (up2 ? n.dot(wall2.normal) : 1) + 0.4), hit = this.world.raycast(target, n, need + 0.4, mask); aside.copy(n).multiplyScalar(hit ? Math.max(0, hit.dist - 0.4) : need); }
+    now.aside = was.aside.clone().lerp(aside, lerpPerFrame(aside.lengthSq() > was.aside.lengthSq() ? (below ? 0.45 : 0.16) : 0.05, dt)); target.add(now.aside);
     const hidden = this.behind(target, back, d); this.hid = hidden ? Math.min(ARM.wait + 0.1, this.hid + dt) : Math.max(0, this.hid - 2 * dt);
     let room = this.free(target, back, d); if (this.hid >= ARM.wait && hidden) room = Math.min(room, Math.max(ARM.least, hidden.dist - ARM.ball));
     let soon = room; if (!player.grabbed) for (const t of ARM.ahead) soon = Math.min(soon, lerp(this.free(target.clone().addScaledVector(player.vel, t), dir(back.clone().addScaledVector(turning, -t / TICK * 0.5)), d, false), d, t)); // starts in before it has to
@@ -106,7 +106,7 @@ export class ChaseCamera {
   draw(player, pos, part, dt) {
     const look = this.look, { right, base } = this.base(pos, look), { was, now } = this, mix = (k) => lerp(was[k], now[k], part); base.y -= mix('low'); this.roll = mix('roll');
     this.target.copy(base).addScaledVector(was.lag.clone().lerp(now.lag, part), 1).addScaledVector(right, -Math.min(mix('slide'), 0.75)).add(was.aside.clone().lerp(now.aside, part)).addScaledVector(right, lerp(was.over.x, now.over.x, part)).addScaledVector(UP, lerp(was.over.y, now.over.y, part));
-    this.fov = mix('fov'); this.dist = this.free(this.target, look.clone().negate(), mix('dist')); this.position.copy(this.place(player, this.target, look, this.dist, mix('lift'), pos));
+    this.fov = mix('fov') + ARM.wide * lerp(was.down || 0, now.down || 0, part); this.dist = this.free(this.target, look.clone().negate(), mix('dist')); this.position.copy(this.place(player, this.target, look, this.dist, mix('lift'), pos));
     this.kick *= Math.exp(-7 * dt); this.fov -= this.kick;
     const s = this.spring; if (s.wide > 0.001 || s.open > 0.001 || s.at.lengthSq() > 1e-6) { // each eases toward an impulse that is itself dying away
       const die = Math.exp(-9 * dt), go = 1 - Math.exp(-26 * dt); s.v.multiplyScalar(die); s.wide *= die; s.at.lerp(s.v, go); s.open = lerp(s.open, s.wide, go); this.fov += CAMERA.burst.fov * s.open; this.roll += CAMERA.burst.roll * s.at.dot(right);
