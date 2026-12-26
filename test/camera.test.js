@@ -35,3 +35,6 @@ test('beside a roof the camera never ends up inside it, where all you would see 
   }
   assert.ok(n > 60 && bad / n < 0.01, `${bad} of ${n}`);
 });
+test('Only the gym’s own camera says it is `free`, so the game’s one comes round when she’s grabbed or knocked down', () => {
+  assert.equal(ChaseCamera.prototype.free, undefined);
+});

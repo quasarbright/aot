@@ -46,7 +46,7 @@ export class RuneBelt {
     });
   }
   update({ p, dt }) {
-    const left = (p.tank ?? BURST.tank) / BURST.cost; if (p.burst && p.burst !== this.of) { const s = this.stones[Math.min(2, Math.round(left))]; if (s) s.flash = 1; } this.of = p.burst; this.t = (this.t || 0) + dt; this.warm = lerp(this.warm || 0, p.lifting ? 1 : 0, 1 - Math.exp(-(p.lifting ? 18 : 8) * dt)); // `lifting` is 1 or -1 while she holds up or down in the air: every stone glows a little
+    const left = (p.tank ?? BURST.tank) / BURST.cost; if (p.burst && p.burst !== this.of && p.burst.key !== 'flip') { const s = this.stones[Math.min(2, Math.round(left))]; if (s) s.flash = 1; } this.of = p.burst; this.t = (this.t || 0) + dt; this.warm = lerp(this.warm || 0, p.lifting ? 1 : 0, 1 - Math.exp(-(p.lifting ? 18 : 8) * dt)); // `lifting` is 1 or -1 while she holds up or down in the air: every stone glows a little
     this.stones.forEach((s, i) => {
       s.flash = Math.max(0, s.flash - dt / 0.4); const full = clamp01(left - i + 0.01), to = full >= 0.995 ? 1 : 0.42 * full; s.on = lerp(s.on, to, 1 - Math.exp(-(to > s.on ? 14 : 9) * dt)); // it warms up dimly, and lights when it's ready
       const k = Math.max(s.on, s.flash ** 0.5), c = s.mark.material.color.copy(DARK).lerp(LIT, k); if (s.flash) c.lerp(HOT, s.flash);
@@ -76,10 +76,10 @@ export class Kicks {
   caught(calm, size = 1) { this.spark.t = 0; this.spark.k = (calm ? 0.5 : 1) * (0.45 + 0.55 * size); this.spark.r = 0.5 + 0.5 * size; }
   // Off a wall: a white blast where her boots were, flat on the wall. It stays behind while she shoots away.
   shove(at, n, k, calm) { Object.assign(this.push, { t: 0, k: k * (calm ? 0.5 : 1) }); this.push.flash.position.copy(at); this.push.ring.position.copy(at); for (const m of [this.push.flash, this.push.ring]) m.quaternion.setFromUnitVectors(V(0, 0, 1), n); }
-  burst(p, d, calm) {
+  burst(p, d, calm, spent = true) {
     { const b = this.blast; b.t = 0; b.k = calm ? 0.5 : 1; b.d = d.clone(); b.ring.quaternion.setFromUnitVectors(V(0, 0, 1), d); }
     const [x, y] = across(d), few = calm ? 0.5 : 1, ring = (n, each) => { for (let i = 0; i < n * few; i++) { const a = (i + Math.random() * 0.8) / (n * few) * Math.PI * 2, out = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)); each(out, i); } };
-    const left = Math.min(2, Math.round(p.tank / BURST.cost)), m = this.marks[left]; if (m) { m.t = 0; m.d = d.clone(); m.g.position.copy(p.pos).addScaledVector(d, -0.9); const top = Math.abs(d.y) > 0.9 ? V(0, 0, -1).applyQuaternion(p.rot).setY(0).normalize() : V(0, 1, 0); m.g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(top.clone().cross(d.clone().negate()).normalize(), top, d.clone().negate())); }
+    const left = Math.min(2, Math.round(p.tank / BURST.cost)), m = this.marks[left]; if (m && spent) { m.t = 0; m.d = d.clone(); m.g.position.copy(p.pos).addScaledVector(d, -0.9); const top = Math.abs(d.y) > 0.9 ? V(0, 0, -1).applyQuaternion(p.rot).setY(0).normalize() : V(0, 1, 0); m.g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(top.clone().cross(d.clone().negate()).normalize(), top, d.clone().negate())); }
     ring(20, (out, i) => this.wounds.chip(p.pos.clone().addScaledVector(d, -0.7).addScaledVector(out, 0.9), out.clone().multiplyScalar(9 + Math.random() * 7).addScaledVector(d, -4 - Math.random() * 6), 0.07 + Math.random() * 0.12, { color: FROST[i % 3], life: 0.5 + Math.random() * 0.4 })); // splinters of frost, thrown wide
     ring(26, (out) => this.puffs.add(p.pos.clone().addScaledVector(d, -0.8).addScaledVector(out, 0.8), out.multiplyScalar(8 + Math.random() * 6).addScaledVector(d, -3 - Math.random() * 5), { size: 0.06, grow: 0.14 + Math.random() * 0.22, life: 0.25 + Math.random() * 0.25, color: Math.random() < 0.5 ? 0xffffff : 0xbfeaff, alpha: 0.85, puff: true, drag: 6 }));
   }

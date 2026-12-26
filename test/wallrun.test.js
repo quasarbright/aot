@@ -234,6 +234,13 @@ test('Flying straight into a wall you slam and hold on a moment, then drop, and 
   const flip = (after) => { let q = null; slam((p) => { if (p.flip && !q) q = { slam: p.flip.slam, v: p.speed }; return { jumpPressed: !!p.slammed && p.slammed.t > after }; }); return q; }, early = flip(0.2), late = flip(R.slam.window + 0.02); assert.ok(early.slam && !late.slam && early.v > late.v * 1.1, JSON.stringify([early, late])); // only a jump in time is the big flip
   const off = (y) => slam((p) => ({ jumpPressed: !!p.slammed && p.slammed.t > 0.2 }), y).log.find((e) => e.type === 'walljump').kind; assert.equal(off(0), 'flip'); assert.equal(off(1), 'flip'); assert.equal(off(-1), 'flip');
 });
+test('The big flip gives back the speed she came in with, up to its top, and a burst’s surge that is soon gone', () => {
+  for (const v of [18, 30, 60]) { const g = meet(0, v), p = g.player; let hit = p.speed, own = 0; for (let i = 0; i < 60 && !p.flip; i++) { if (!p.slammed) hit = p.speed; run(g, 1, () => ({ y: 0, look: into, jumpPressed: !!p.slammed })); } assert.ok(p.flip.slam); own = p.ownSpeed; assert.ok(Math.abs(own - Math.min(hit, R.slam.most)) < 1, `${v}: in at ${hit}, out at ${own}`); assert.ok(p.speed > own + 10); run(g, 12, () => ({ y: 0, look: into })); assert.ok(p.speed < own + 1 && p.flip, 'the surge is over, the flip goes on'); }
+});
+test('Drifting along a wall or steering along it, you run on along it instead of slamming', () => {
+  const kind = (turn, keys, look = into) => { const g = meet(turn, 30), p = g.player, log = run(g, 40, () => ({ look, ...keys })); return has(log, 'wallslam') ? 'slam' : log.find((e) => e.type === 'wallrun')?.kind; };
+  assert.equal(kind(0, { y: 1 }), 'slam'); assert.equal(kind(28, { y: 1 }), 'side'); assert.equal(kind(0, { y: 1, x: 1 }), 'side'); assert.equal(kind(0, { y: 1 }, at(45)), 'side');
+});
 test('Slow hits, hits at an angle, rising ones and ones on a cable never slam', () => {
   const slams = (g, keys) => has(run(g, 40, () => keys), 'wallslam'); assert.ok(!slams(meet(0, 12), upKeys)); assert.ok(!slams(meet(50, 30), { y: 1, look: at(50) })); assert.ok(!slams(meet(0, 22, 9), upKeys)); const { log } = reelInto(0, 0, {}); assert.ok(!has(log, 'wallslam'));
 });

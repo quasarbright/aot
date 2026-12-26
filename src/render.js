@@ -148,7 +148,7 @@ export class View {
       for (let i = 0; i < 24 * few; i++) { const a = Math.random() * 6.28, out = side.clone().multiplyScalar(Math.cos(a)).setY(Math.sin(a)); w.chip(at.clone().addScaledVector(out, 0.35), out.multiplyScalar(3 + Math.random() * 6).addScaledVector(n, 3 + Math.random() * 6).add(V(0, 1.5, 0)), 0.06 + Math.random() * 0.13, { color: tones[i % tones.length], life: 0.8 + Math.random() * 0.6 }); }
     }
     else if (e.type === 'treehit') this.timber.hit(e); else if (e.type === 'treeshakes') this.timber.shakes(e); else if (e.type === 'treegoes') this.timber.goes(e); else if (e.type === 'treelands') this.timber.lands(e); else if (e.type === 'treebreaks') this.timber.breaks(e);
-    if (e.type === 'burst') this.kicks.burst(p, e.dir, this.still);
+    if (e.type === 'burst') this.kicks.burst(p, e.dir, this.still); else if (e.type === 'walljump' && e.how === 'slam') this.kicks.burst(p, e.dir, this.still, false); // the big flip off a slam goes off like a burst, but no rune is spent
   }
 
   // Ymir, so far only in the gym. `y` is a YmirShow (art/ymirpose.js) or anything with the same fields.

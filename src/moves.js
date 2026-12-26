@@ -22,7 +22,7 @@ export function doing(her) {
   if (p.grabbed) out.push('grabbed'); if (p.dead) out.push('dead'); if (p.evade) out.push('evade'); if (p.primed) out.push(p.slashSide < 0 ? 'ready-left' : 'ready-right'); if (p.attacking) out.push(p.slashSide < 0 ? 'cut-left' : 'cut-right');
   const w = p.wallRun || p.skim; if (w) out.push(w.kind === 'up' ? 'climb' : w.side > 0 ? 'wall-right' : 'wall-left'); if (p.slammed) out.push('slam'); if (p.wallSlide) out.push('wall-slide', Math.abs(p.wallSlide.along || 0) > 4 ? 'wall-slide-side' : 'wall-slide-down'); if (p.flip) out.push('flip'); if (p.kick) out.push('kick-off'); if (p.perched) out.push('perch');
   if (p.vault) out.push('vault'); if (p.hooked) out.push('hook');
-  if (p.burst) out.push(`burst-${p.burst.key}`); if (p.chop || p.grabbed && p.grabbed.chop) out.push('chop'); if (p.stun) out.push('stunned'); if (p.landing) out.push(`land-${p.landing.kind}`); if (p.jump) out.push(p.jump.run ? 'jump-run' : 'jump-stand');
+  if (p.burst && p.burst.key !== 'flip') out.push(`burst-${p.burst.key}`); if (p.chop || p.grabbed && p.grabbed.chop) out.push('chop'); if (p.stun) out.push('stunned'); if (p.landing) out.push(`land-${p.landing.kind}`); if (p.jump) out.push(p.jump.run ? 'jump-run' : 'jump-stand');
   if (p.grounded) out.push(p.sliding ? `slide-${her.drag ? 'front' : p.slide}` : p.runSpeed > 1 ? 'run' : 'stand'); else if (!w) out.push(p.vel.y < 0 ? 'fall' : 'rise');
   return out;
 }

@@ -29,7 +29,7 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Hook reach grows with speed.** Half of your forward speed is added to the 70 meters.
 - **Run the wall.** Hold a key toward a wall as you skim it and you run along it, quick even if you came in slow. Look a little away and press Space for a kick nearly as strong as a burst, for no rune.
 - **Climb, then backflip.** Run or jump at a wall head-on with W held and you run up it. Pull back and press Space to flip away over whatever was behind you. A second climb of the same wall before you land or hook on only gets the speed you bring to it.
-- **Slam, then flip.** Fly straight into a wall and you stick to it. Space while the blue ghost is around you is the big flip, whatever you hold. Later it's a plain backflip, or a leap up the wall with W held.
+- **Slam, then flip.** Fly straight into a wall and you stick to it. Space while the blue ghost is around you is the big flip, whatever you hold: it gives back the speed you came in with, up to 40, with a burst's kick on top. Look or steer along the wall and you run along it instead. Later it's a plain backflip, or a leap up the wall with W held.
 - **Slide, then run.** Come down into a wall and you slide. Hold A or D to build speed along it until you're running.
 - **Round the corner.** Look round the end of a wall as you run off it and you carry on along the next one.
 - **Wall to wall.** In a narrow street, kick from one side to the other. Space just before you touch counts too.

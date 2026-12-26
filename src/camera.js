@@ -64,9 +64,9 @@ export class ChaseCamera {
     now.down = lerp(was.down || 0, below ? 1 : 0, lerpPerFrame(below ? 0.2 : 0.05, dt)); if (wall2 && graze < 0.8 && wall2.normal.y > -0.3) { const n = up2 ? UP : wall2.normal, need = Math.min(up2 ? ARM.over : ARM.aside, (d - wall2.dist) * graze / (up2 ? n.dot(wall2.normal) : 1) + 0.4), hit = this.world.raycast(target, n, need + 0.4, mask); aside.copy(n).multiplyScalar(hit ? Math.max(0, hit.dist - 0.4) : need); }
     now.aside = was.aside.clone().lerp(aside, lerpPerFrame(aside.lengthSq() > was.aside.lengthSq() ? (below ? 0.45 : 0.16) : 0.05, dt)); target.add(now.aside);
     const hidden = this.behind(target, back, d); this.hid = hidden ? Math.min(ARM.wait + 0.1, this.hid + dt) : Math.max(0, this.hid - 2 * dt);
-    let room = this.free(target, back, d); if (this.hid >= ARM.wait && hidden) room = Math.min(room, Math.max(ARM.least, hidden.dist - ARM.ball));
-    let soon = room; if (!player.grabbed) for (const t of ARM.ahead) soon = Math.min(soon, lerp(this.free(target.clone().addScaledVector(player.vel, t), dir(back.clone().addScaledVector(turning, -t / TICK * 0.5)), d, false), d, t)); // starts in before it has to
-    const eased = lerp(was.dist, soon, lerpPerFrame(soon < was.dist ? ARM.in : player.dash ? 0.035 : was.aside.y > 0.2 ? 0.14 : ARM.out, dt)); now.dist = this.free(target, back, eased);
+    let room = this.openTo(target, back, d); if (this.hid >= ARM.wait && hidden) room = Math.min(room, Math.max(ARM.least, hidden.dist - ARM.ball));
+    let soon = room; if (!player.grabbed) for (const t of ARM.ahead) soon = Math.min(soon, lerp(this.openTo(target.clone().addScaledVector(player.vel, t), dir(back.clone().addScaledVector(turning, -t / TICK * 0.5)), d, false), d, t)); // starts in before it has to
+    const eased = lerp(was.dist, soon, lerpPerFrame(soon < was.dist ? ARM.in : player.dash ? 0.035 : was.aside.y > 0.2 ? 0.14 : ARM.out, dt)); now.dist = this.openTo(target, back, eased);
     // Very close, it rises a little, so she stays low in the picture and off the crosshair.
     const up = clamp01((ARM.short - now.dist) / (ARM.short - ARM.least)) * Math.max(0, ARM.lift - now.aside.y), roof = up > 0.01 && this.world.raycast(target.clone().addScaledVector(back, now.dist), UP, up + ARM.ball, mask);
     now.lift = lerp(was.lift, roof ? Math.max(0, roof.dist - ARM.ball) : up, lerpPerFrame(0.12, dt)); if (roof) now.lift = Math.min(now.lift, Math.max(0, roof.dist - ARM.ball));
@@ -75,7 +75,7 @@ export class ChaseCamera {
   // The first big, still thing between her and the end of the arm.
   behind(target, back, dist) { return this.world.raycast(target, back, dist + ARM.ball, OBSTACLE, slim); }
   // The furthest the ball can sit, no further than `dist`, without being in anything. A thin thing it ends up in may leave it just behind instead.
-  free(target, back, dist, nudge = true) {
+  openTo(target, back, dist, nudge = true) {
     const r = ARM.ball - 0.01, touching = (d) => { const at = target.clone().addScaledVector(back, d), all = [];
       this.world.collideSphere(at, r, (n, deep, c) => { if (c && c.planes) all.push(c); });
       if (this.mask & GIANT) for (const g of this.world.giants) if (!g.dead && Math.hypot(g.pos.x - at.x, g.pos.z - at.z) < 14) for (const s of g.capsules()) if (at.distanceTo(closestOnSegment(at, s.a, s.b)) < s.r + r) all.push(s);
@@ -106,7 +106,7 @@ export class ChaseCamera {
   draw(player, pos, part, dt) {
     const look = this.look, { right, base } = this.base(pos, look), { was, now } = this, mix = (k) => lerp(was[k], now[k], part); base.y -= mix('low'); this.roll = mix('roll');
     this.target.copy(base).addScaledVector(was.lag.clone().lerp(now.lag, part), 1).addScaledVector(right, -Math.min(mix('slide'), 0.75)).add(was.aside.clone().lerp(now.aside, part)).addScaledVector(right, lerp(was.over.x, now.over.x, part)).addScaledVector(UP, lerp(was.over.y, now.over.y, part));
-    this.fov = mix('fov') + ARM.wide * lerp(was.down || 0, now.down || 0, part); this.dist = this.free(this.target, look.clone().negate(), mix('dist')); this.position.copy(this.place(player, this.target, look, this.dist, mix('lift'), pos));
+    this.fov = mix('fov') + ARM.wide * lerp(was.down || 0, now.down || 0, part); this.dist = this.openTo(this.target, look.clone().negate(), mix('dist')); this.position.copy(this.place(player, this.target, look, this.dist, mix('lift'), pos));
     this.kick *= Math.exp(-7 * dt); this.fov -= this.kick;
     const s = this.spring; if (s.wide > 0.001 || s.open > 0.001 || s.at.lengthSq() > 1e-6) { // each eases toward an impulse that is itself dying away
       const die = Math.exp(-9 * dt), go = 1 - Math.exp(-26 * dt); s.v.multiplyScalar(die); s.wide *= die; s.at.lerp(s.v, go); s.open = lerp(s.open, s.wide, go); this.fov += CAMERA.burst.fov * s.open; this.roll += CAMERA.burst.roll * s.at.dot(right);

@@ -38,8 +38,8 @@ test('The camera takes every punchy jump the same way: left behind and opened up
   for (const f of ['main', 'gym']) { const s = readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8'); assert.match(s, /if \(e\.punch && !calm(\(\))?\) chase\.leap\(e\.dir, e\.punch\)/); assert.doesNotMatch(s, /=== 'walljump' &&/); }
   const c = new ChaseCamera(city.world); c.reset(V(0, 30, 180)); c.leap(V(0, 0, -1), 0.5); assert.ok(Math.abs(c.spring.v.z - 0.5) < 1e-9 && c.spring.wide === 0.5 && c.shake === 0.5);
 });
-test('Off a slam the flip is the strongest jump there is, still under a burst, and the leap up a wall stays near it', () => {
-  const s = JUMPS.slam(), f = JUMPS.flip(); assert.ok(s.p.flip.slam); const out = (j) => j.now.dot(w.out); assert.ok(out(s) > out(f) + 3 && out(s) < 18); assert.ok(s.now.y > f.now.y);
+test('Off a slam the flip is the strongest jump there is, and the leap up a wall stays near it', () => {
+  const s = JUMPS.slam(), f = JUMPS.flip(); assert.ok(s.p.flip.slam); const out = (j) => j.now.dot(w.out); assert.ok(out(s) > out(f) + 3); assert.ok(s.now.y > f.now.y);
   const far = (j, keys) => { let m = 0; for (let i = 0; i < 60 && !(i > 3 && (j.p.wallRun || j.p.grounded)); i++) { run(j.g, 1, () => keys); m = Math.max(m, j.p.pos.clone().sub(w.foot).dot(w.out)); } return m; }, l = JUMPS.leap(), m = far(l, up); assert.ok(m > 1.7 && m < 2.8, String(m)); assert.ok(l.p.wallRun && l.p.vel.y > 8, `back on it at ${l.p.vel.y}`); assert.ok(far(f, none) > m * 2);
 });
 test('She holds on for most of a second after a slam, less after a grazing one, and Space, a slash or a burst gets her out of it at once', () => {
