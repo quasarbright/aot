@@ -1,0 +1,11 @@
+<!doctype html><title>w</title><body style="margin:0"><script type="module">
+import { THREE, V } from '/src/math.js'; import { MAKE, socket } from './models.js'; import { addLights, poly } from '/src/art/look.js'; import { PlayerArt } from '/src/art/player.js'; import { stowed } from '/src/art/hook.js';
+const W=1800,H=1100,r=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(W,H);document.body.append(r.domElement);
+const s=new THREE.Scene();s.background=new THREE.Color(0x8fa0c4);const{sun,fill}=addLights(s);fill.intensity=2.6;sun.position.set(-3,4,5);
+const cam=new THREE.OrthographicCamera(-1.8,1.8,1.1,-1.1,.1,20);cam.position.set(1.6,1.0,6);cam.lookAt(0,0,0);
+const put=(m,x,y,spin=0)=>{const g=new THREE.Group(),i=new THREE.Group();i.add(m);i.rotation.z=spin;g.add(i);i.position.z=0;g.rotation.set(Math.PI/2,0,0);const o=new THREE.Group();o.add(g);o.rotation.y=-Math.PI/2+.25;o.position.set(x,y,0);s.add(o)};
+const art=new PlayerArt(new THREE.Scene()),now=art.blades[1].clone(false);const q=new URLSearchParams(location.search).get('k');cam.position.set(1.2,.9,6);cam.lookAt(0,0,0);
+const F=q==='arm'||q==='fan'?(q==='fan'?[0,.45,1]:[0,.5,1]):[0];const zoom={arm:1.45}[q]||1.35;cam.zoom=zoom;cam.updateProjectionMatrix();
+if(q!=='arm')put(now,q==='fan'?-1.05:-.55,-.42);F.forEach((u,i)=>{const m=q==='now'?null:MAKE[q]();if(m.open)m.open(u);put(m,q==='arm'?-.75+i*.75:q==='fan'?-.35+i*.62:.35,q==='arm'?.02:-.42)});
+r.render(s,cam);document.title='ready';
+</script>
