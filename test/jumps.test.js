@@ -1,6 +1,7 @@
 // Mike: "like everything should be a punchy jump except regular ground run jump".
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Sound } from '../src/sound.js';
 import { readFileSync } from 'node:fs';
 import { V, fresh, run, city } from './help.js';
 import { plainWall } from '../src/wallrun.js';
@@ -19,7 +20,7 @@ const JUMPS = {
   flip: () => jump(beside(0, 15, { off: 3, rise: 8 }), up, (p) => p.wallRun && p.wallRun.t > 0.2, none),
   leap: () => jump(beside(0, 15, { off: 3, rise: 8 }), up, (p) => p.wallRun && p.wallRun.t > 0.2),
   slam: () => jump(slam(), none, (p) => p.slammed && p.slammed.t > 0.2),
-  slamup: () => jump(slam(), up, (p) => p.slammed && p.slammed.t > 0.2),
+  slamup: () => jump(slam(), up, (p) => p.slammed && p.slammed.t > 0.5),
   slidedown: () => jump(slam(), none, (p) => p.wallSlide && p.wallSlide.t > 0.1),
   giant: () => { const g = fresh(V(1.1, 3, 70)), t = g.addGiant(V(0, 0, 60), 0); t.roam = () => {}; g.player.vel.set(0, 8, -24); const n = { look: V(0, 0, -1) }; return jump(g, { ...n, y: 1 }, (p) => p.wallRun && p.wallRun.t > 0.2, n); },
   hooked: () => { const g = beside(14, 1, { off: 1.3 }), at = w.foot.clone().addScaledVector(w.along, 14).setY(11), keys = { get look() { return at.clone().sub(g.player.pos).normalize(); }, hooks: [true], reel: true }; return jump(g, keys, (p) => p.skim && p.skim.t > 0.05); },
@@ -50,6 +51,10 @@ test('Sliding and jumping over and over never gets you going faster than the hoo
 });
 test('Early in a slam a jump is the big flip, later it is the plain one, and the window says so on the exact step', () => {
   const go = (at) => { const g = slam(), p = g.player; let t = null; const log = run(g, 90, () => { if (p.slammed && t === null) t = 0; else if (t !== null) t++; return { ...none, jumpPressed: t === at }; }); return { log, how: (log.find((e) => e.type === 'walljump') || {}).how }; };
-  for (const at of [0, 5, 16]) assert.equal(go(at).how, 'slam', `${at} steps in`); for (const at of [19, 30, 40]) assert.equal(go(at).how, 'flip', `${at} steps in`);
+  for (const at of [0, 5, 16]) assert.equal(go(at).how, 'slam', `${at} steps in`); for (const at of [25, 32, 40]) assert.equal(go(at).how, 'flip', `${at} steps in`);
   const quiet = go(-1).log, on = quiet.find((e) => e.type === 'slamready'), off = quiet.find((e) => e.type === 'slamlate'); assert.ok(on && off && !off.used); const n = off.i - on.i; assert.equal(go(n - 1).how, 'slam'); assert.equal(go(n + 1).how, 'flip'); assert.ok(go(5).log.some((e) => e.type === 'slamlate' && e.used));
+});
+test('Early in a slam Space is the big flip with forward held too', () => { for (const keys of [none, up]) assert.equal(jump(slam(), keys, (p) => p.slammed && p.slammed.t > 0.1).e.how, 'slam'); });
+test('Every punchy jump makes its sound', () => {
+  for (const [name, go] of Object.entries(JUMPS)) { let heard = 0; const s = Object.assign(Object.create(Sound.prototype), { ctx: {}, shove: () => heard++, puff() {}, tone() {}, clip() {} }), { e, p } = go(); s.play(e, p || { pos: V(), wallNormal: null }); assert.equal(heard, 1, name); }
 });

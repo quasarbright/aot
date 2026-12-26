@@ -361,10 +361,11 @@ export class Player {
     if (this.tank < BURST.cost - 0.01) this.emit('noburst', { ground: false }); else this.startBurst(key);
   }
   // It only changes your speed along its own line: what you had that way is added to, what you had against it is gone,
-  // and everything across it is left alone. On top comes a short surge that's over in a moment.
+  // and everything across it is left alone, except that forward turns it along (see turnTo). On top comes a short surge that's over in a moment.
   startBurst(key) {
     this.endBurst();
     const look = dir(flat(this.input.look)), side = rightOf(look), d = { w: this.ahead(look), s: look.clone().negate(), d: side, a: side.clone().negate(), up: V(0, 1, 0), down: V(0, -1, 0) }[key].clone();
+    if (key === 'w') this.turnTo(d);
     const along = this.vel.dot(d), out = BURST.out[key] ?? BURST.out.level;
     this.vel.addScaledVector(d, Math.max(0, along) + out - along); this.capSpeed();
     this.vel.addScaledVector(d, BURST.surge); this.burst = { key, d, t: 0, surge: BURST.surge };
@@ -372,6 +373,8 @@ export class Player {
     this.burstAt = this.time; this.tank -= BURST.cost; this.tankWait = 0;
     this.emit('burst', { key, dir: d.clone() });
   }
+  // Forward turns the speed she has toward where you look, without losing any: by `turn` of the way, and to `near` degrees at the most.
+  turnTo(d) { const v = this.speed, off = angle(this.vel, d), k = ratio(v, 4, 12); if (k && off > 0.1) this.vel.copy(rotateTowards(this.vel, d, THREE.MathUtils.degToRad(k * Math.max(off * BURST.turn, off - BURST.near)))); }
   // Forward is where you look, up and down too: at whatever the crosshair is on, as the camera is a little behind and beside her. Aimed into the ground or a wall she's right at, it goes along it.
   ahead(level) {
     const { look, eye } = this.input, hit = eye && this.world.raycast(eye, look, 500, HOOKABLE), to = hit ? hit.point.clone().sub(this.pos) : null, d = to && to.length() > BURST.aim && dir(to).dot(look) > 0.7 ? dir(to) : dir(look);

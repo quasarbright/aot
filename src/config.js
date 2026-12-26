@@ -38,7 +38,7 @@ export const AIR = { push: 11, brake: 0.3, steer: 1, free: 0.5, bend: 45, top: 1
 export const RUNWALL = {
   start: 8, stop: 5, reach: 1, gap: 0.5, minHeight: 1.6, away: 0.35, hold: 0.77, // how fast to catch a wall, how far off it you may steer as you catch it (20 degrees), and how far once you're running along it (50)
   draw: { reach: 2.2, pull: 16, most: 3.5 }, // how near a wall draws you in (m), how hard (m/s each second), and the most speed toward it that gives you
-  slam: { speed: 16, straight: 0.82, time: 0.9, window: 0.35, gap: 0.6, hardest: 45 }, // hitting a wall this fast, within 35 degrees of straight on, you slam into it and hold on for `time`. A jump within `window` is the big flip, later it's the plain one
+  slam: { speed: 16, straight: 0.82, fall: 0.6, time: 0.9, window: 0.45, gap: 0.6, hardest: 45 }, // hitting a wall this fast, within 35 degrees of straight on and falling no steeper than `fall` of that speed, you slam into it and hold on for `time`. A jump within `window` is the big flip, later it's the plain one
   slide: { touch: 0.75, down: 5, fall: 0.6, ease: 2.2, steer: 22, drag: 1.2, tilt: 0.35 }, // against a wall in any other way you slide down it: how near counts, the speed it settles at, the gravity until then, how fast a faster fall eases off, how hard the keys push you along it, and how fast that dies. A slam coming down at more than `tilt` of its speed into the wall goes straight into this
   corner: { ahead: 0.9, lean: 0.2, free: 0.5 }, // running off an outside corner while leaning this much round it, you carry on along the next wall, and needn't look that way for `free` seconds
   next: { step: 1.2, gap: 7.6, time: 0.5, ahead: 0.24 }, // another wall further on that faces the same way, at most `step` m further in or out and `gap` m (or `time` seconds) beyond the end of this one: the run carries on along it. A step out starts `ahead` seconds before it
@@ -55,7 +55,7 @@ export const RUNWALL = {
   topJump: 42, // a wall jump only adds speed up to here, so bouncing between two walls never beats the hooks
   touch: 0.4, towLift: 0.8, towClimb: 36, tow: 16, towTop: 34, // reeling into a wall: how close counts as touching it, how much speed turns upward, and how much the cable adds
   stick: 0.28, // how long you stay on a wall you're climbing or sliding down after you let go of the key or pull back
-  grace: 0.3, up: 8, hopUp: 11, hopOut: 3, leap: 18, leapMore: 7, leapTop: 26, leapOut: 9, flipOut: 14, flipNear: 11, flipUp: 8.5, slamOut: 15, slamUp: 10.5, flipTime: 0.5,
+  grace: 0.3, up: 8, hopUp: 11, hopOut: 3, leap: 18, leapMore: 7, leapTop: 26, leapOut: 9, flipOut: 14, flipNear: 11, flipUp: 8.5, slamOut: 16, slamUp: 15, flipTime: 0.5,
   pace: { side: [4.8, 2.6, 3.8], up: [3.6, 2, 3.4] }, // steps: meters each, and the fewest and most a second
 };
 export const KNEE = { start: 19, end: 11.5, steer: 85, brake: 3, coast: 0.8, ramp: 18 }; // over a roof's ridge at `ramp` or more you fly on the way you were going, and slower you slide down the far side. landing this fast slides you on your knees down to a run. Keys turn it up to `steer` degrees a second, holding back brakes, holding on along it goes a little further
@@ -80,9 +80,9 @@ export const REST = { out: 0.78, down: 0.86, side: 0.6, free: { out: 0.78, down:
 // Hooks snap a little: to the neck, or else to any part of a giant, when you aim this many degrees off it, and no more than this many meters. With a building in reach under the crosshair, the `wall` pair is used for the body. `keep` holds on a bit longer so it doesn't flicker.
 export const SNAP = { neck: 4, neckMost: 2.2, body: 3, bodyMost: 1.5, wall: 1.5, wallMost: 0.5, keep: 1.35 };
 
-// A burst is one kick: `out` is the speed it leaves you with that way, on top of any you had. `surge` is more on top, gone again within `time` seconds.
+// A burst is one kick: `out` is the speed it leaves you with that way, on top of any you had. Forward first turns what you have by `turn` of the way to where you look, and to `near` degrees at the most. `surge` is more on top, gone again within `time` seconds.
 // The pose is held for `hold` seconds and over after `show`. LIMIT.burstCooldown is the gap before another one can cancel it, and before the first one after a jump.
-export const BURST = { tank: 100, cost: 100 / 3, refill: 75, refillDelay: 1.5, quickTap: 0.2, doubleTap: 0.28, out: { level: 16, up: 16, down: 18 }, surge: 16, aim: 5, time: 0.2, hold: 0.45, show: 0.65 };
+export const BURST = { tank: 100, cost: 100 / 3, refill: 75, refillDelay: 1.5, quickTap: 0.2, doubleTap: 0.28, out: { level: 16, up: 16, down: 18 }, surge: 16, aim: 5, turn: 0.75, near: 20, time: 0.2, hold: 0.45, show: 0.65 };
 // Breaking out of a hand: up onto its open palm in `rise` seconds, the axe through the wrist at `hit`, and away (out and up, m/s) at `leave`.
 // She stands `back` from the wrist and `over` it to swing. The swing is over `after` seconds past `hit`.
 export const CHOP = { rise: 0.22, hit: 0.36, leave: 0.44, after: 0.4, back: 0.8, over: 1.25, out: 13, up: 10 };

@@ -230,7 +230,7 @@ test('Looking up to 45 degrees away from the wall keeps you running and still le
 test('Flying straight into a wall you slam and hold on a moment, then drop, and Space gets you off it', () => {
   const slam = (keys, y = 0) => { const g = meet(0, 30), p = g.player; let held = 0; const log = run(g, 60, (i) => { if (p.slammed) held++; return { y, look: into, ...keys(p, i) }; }); return { p, log, held }; };
   for (const y of [0, 1]) { const { held, log, p } = slam(() => ({}), y); assert.ok(Math.abs(held / 50 - R.slam.time) < 0.1, String(held)); assert.equal(log.filter((e) => e.type === 'wallslam').length, 1); assert.ok(!p.slammed && p.vel.y < 0); }
-  const off = (y) => slam((p) => ({ jumpPressed: !!p.slammed && p.slammed.t > 0.2 }), y).log.find((e) => e.type === 'walljump').kind; assert.equal(off(0), 'flip'); assert.equal(off(1), 'hop'); assert.equal(off(-1), 'flip');
+  const off = (y) => slam((p) => ({ jumpPressed: !!p.slammed && p.slammed.t > 0.2 }), y).log.find((e) => e.type === 'walljump').kind; assert.equal(off(0), 'flip'); assert.equal(off(1), 'flip'); assert.equal(off(-1), 'flip');
 });
 test('Slow hits, hits at an angle, rising ones and ones on a cable never slam', () => {
   const slams = (g, keys) => has(run(g, 40, () => keys), 'wallslam'); assert.ok(!slams(meet(0, 12), upKeys)); assert.ok(!slams(meet(50, 30), { y: 1, look: at(50) })); assert.ok(!slams(meet(0, 22, 9), upKeys)); const { log } = reelInto(0, 0, {}); assert.ok(!has(log, 'wallslam'));

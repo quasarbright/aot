@@ -111,7 +111,7 @@ export class Sound {
   cutCable(side) { const g = this.cable[side || 0]; if (g) { g.setTargetAtTime(0, this.ctx.currentTime, 0.02); this.cable[side || 0] = null; } }
   play(e, player) {
     if (!this.ctx) return;
-    const far = (p, reach) => (p ? clampv(1 - p.distanceTo(player.pos) / reach) ** 2 : 1), r = 0.94 + Math.random() * 0.12;
+    const far = (p, reach) => (p ? clampv(1 - p.distanceTo(player.pos) / reach) ** 2 : 1), r = 0.94 + Math.random() * 0.12; if (e.punch > 0) this.shove(e, r, player); // every punchy jump, whatever its event
     switch (e.type) {
       // Hooks: a pop of air and a snap of metal, the cable running out until it bites, the bite, and the cable whipping back into its box.
       case 'fire': this.cutCable(e.side); this.shoot(e.side, r); break;
