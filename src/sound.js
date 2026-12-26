@@ -211,7 +211,7 @@ export class Sound {
   // The steady sounds follow what the player is doing.
   update(her, dead) {
     const p = onFoot(her);
-    if (!this.ctx) return; if (her.footfall && her.footfall !== this.heard) { this.heard = her.footfall; if (!dead) this.play({ type: 'footstep', ...her.footfall }, her); } const t = this.ctx.currentTime, set = (n, v, k = 0.06) => n.setTargetAtTime(v, t, k), s = dead ? 0 : clampv((p.speed - 9) / 42);
+    if (!this.ctx) return; if (her.footfall && her.footfall !== this.heard) { this.heard = her.footfall; if (!dead) this.footstep(her.footfall.on, her.footfall.k); } const t = this.ctx.currentTime, set = (n, v, k = 0.06) => n.setTargetAtTime(v, t, k), s = dead ? 0 : clampv((p.speed - 9) / 42);
     const fast = clampv((p.speed - 20) / 40), reel = !dead && p.reeling;
     set(this.wind.g.gain, 0.5 * s ** 1.3, 0.12); set(this.wind.b.frequency, 170 + 620 * fast, 0.12);
     set(this.ghost.g.gain, dead ? 0 : 0.14 * (her.haunted || 0), 0.015);
