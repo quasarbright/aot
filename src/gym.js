@@ -62,7 +62,7 @@ function windAnimations() { for (const a of animations()) { if (!started.has(a))
 function happened(e, quiet) {
   const g = stage.game, p = g.player, chase = stage.chase; view.react(e, g); hud.react(e, g); if (sound && !quiet) sound.play(e, p);
   const size = e.type === 'kill' ? e.rank : ['eyes', 'knee', 'evade', 'sever'].includes(e.type) ? 'cut' : null;
-  if (size && !calm) { if (!quiet) clock.hold(RANK.hold[size] * Math.min(1, speed), e.type === 'kill'); /* no longer to the eye in slow motion, where it would look stuck */ chase.punch({ melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }
+  if (size && !calm) { if (!quiet) clock.hold((RANK.hold[size] + (e.hooked ? RANK.hold.hooked : 0)) * Math.min(1, speed), e.type === 'kill'); /* no longer to the eye in slow motion, where it would look stuck */ chase.punch({ melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size] + (e.hooked ? 9 : 0)); }
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !calm) { if (!quiet) clock.hold(LAND.hold * Math.min(1, speed)); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
   if (e.type === 'wallslam' && !calm) { if (!quiet) clock.hold(LAND.hold * Math.min(1, speed)); chase.slam(0.8 + Math.min(0.5, e.speed / 80)); }
   if (e.type === 'walljump' && !calm) { chase.punch(e.kind === 'hop' ? 3 : 5); if (e.kind === 'side') chase.jolt(0.6); }

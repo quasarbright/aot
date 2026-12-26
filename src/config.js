@@ -107,7 +107,7 @@ export const SCORE = {
   cut: 30, // eyes, a leg and each hand, once each per giant
   show: 100, great: 900, // a bonus this big is named on screen, and a total this big, without the streak and `giant`, turns the number gold
 };
-export const RANK = { iced: 500, shattered: 900, hold: { melted: 0.06, iced: 0.1, shattered: 0.14, cut: 0.025 } };
+export const RANK = { iced: 500, shattered: 900, hold: { melted: 0.06, iced: 0.1, shattered: 0.14, cut: 0.025, hooked: 0.05 } };
 // Breaking out of a hand: taps of the slash key, more with each time you've done it. That fades a level in `fade` seconds.
 export const STRUGGLE = { after: 0.5, taps: (level) => 8 + 12 * level + 2 * level * level, fade: 60 };
 

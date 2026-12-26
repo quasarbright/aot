@@ -151,7 +151,7 @@ function happened(e) {
   view.react(e, game); sound.play(e, p); hud.react(e, game);
   // A hit stops time for an instant and nudges the zoom. Your keys, speed and steering are left alone.
   const size = e.type === 'kill' ? e.rank : ['eyes', 'knee', 'evade', 'sever'].includes(e.type) ? 'cut' : null;
-  if (size && !calm()) { steps.hold(RANK.hold[size], e.type === 'kill'); chase.punch({ melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }
+  if (size && !calm()) { steps.hold(RANK.hold[size] + (e.hooked ? RANK.hold.hooked : 0), e.type === 'kill'); chase.punch({ melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size] + (e.hooked ? 9 : 0)); }
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !calm()) { steps.hold(LAND.hold); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
   if (e.type === 'wallslam' && !calm()) { steps.hold(LAND.hold); chase.slam(0.8 + Math.min(0.5, e.speed / 80)); }
   if (e.type === 'walljump' && !calm()) { chase.punch(e.kind === 'hop' ? 3 : 5); if (e.kind === 'side') chase.jolt(0.6); }
