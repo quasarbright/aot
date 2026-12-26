@@ -222,7 +222,7 @@ function hatchet() {
 const AXE_ENDS = [[V(0, 0, -1), V(0, -0.235, -0.98), V(0, -0.235, -0.585)], BLADE.map(([y, z]) => V(0, y, z))]; // the corners of each axe that could touch the ground
 // One pulse of light through both axes when a slash is fully charged: the steel lights up and a soft halo swells and fades.
 // Supercharged, it happens again bigger and in blue: the steel goes nearly white, a deep blue halo stays round it, and small arcs jump off it. That's brighter and harder than the blue fire on her, so the two never look alike.
-const HEAT = { lit: new THREE.Color(0xffa63d), halo: new THREE.Color(0xff9a2e) }, COLD = { lit: new THREE.Color(0xa9dcff), halo: new THREE.Color(0x1f7dff) };
+const HEAT = { lit: new THREE.Color(0xffa63d), halo: new THREE.Color(0xff9a2e) }, COLD = { lit: new THREE.Color(0x3d9dff), halo: new THREE.Color(0x0f5dff) };
 class Arcs {
   constructor() {
     this.n = 5; this.steps = 5; this.geo = new THREE.BufferGeometry(); const N = this.n * this.steps * 4, idx = []; for (let i = 0; i < N; i += 4) idx.push(i, i + 1, i + 2, i + 1, i + 3, i + 2);
@@ -246,9 +246,9 @@ class Glow {
   // A bright pulse the moment she's fully charged, then a small steady warmth for as long as the next cut is a full one: while she holds it, through the swing, and for a while after a kill.
   // `more` runs from 0 to 1 as she holds on past a full charge, and `blue` is when she gets there.
   update(dt, on, warm, free, face, blue = false, more = 0) {
-    if (on && !this.on || blue && !this.blue) this.t = 0; this.on = on; this.blue = blue; this.cold = blue ? 1 : this.cold * Math.exp(-9 * dt); const cold = Math.max(this.cold, more * more * 0.45); this.t += dt; const t = this.t, k = t < 0.07 ? smooth(t / 0.07) : (1 - clamp01((t - 0.07) / 0.38)) ** 2; this.k = k;
+    if (on && !this.on || blue && !this.blue) this.t = 0; this.on = on; this.blue = blue; this.cold = blue ? 1 : this.cold * Math.exp(-9 * dt); const cold = Math.max(this.cold, more ** 5 * 0.4); this.t += dt; const t = this.t, k = t < 0.07 ? smooth(t / 0.07) : (1 - clamp01((t - 0.07) / 0.38)) ** 2; this.k = k;
     this.w = lerp(this.w, warm, 1 - Math.exp(-(warm > this.w ? 16 : 7) * dt)); this.age = (this.age || 0) + dt; const low = this.w * (0.92 + 0.08 * Math.sin(this.age * 9));
-    this.parts.forEach(({ b, lit, halo, arcs }, i) => { const at = Math.max(k, low * lerp(0.32, 0.95, this.cold)), shown = at > 0.003 && free[i]; lit.visible = halo.visible = shown; arcs.update(dt, shown ? Math.max(this.cold * this.w, blue ? k : 0, more > 0.6 ? (more - 0.5) * 0.5 : 0) : 0); if (!shown) return; lit.material.color.copy(HEAT.lit).lerp(COLD.lit, cold); halo.material.color.copy(HEAT.halo).lerp(COLD.halo, cold); lit.material.opacity = 0.95 * at; halo.material.opacity = lerp(0.8, 1, this.cold) * Math.max(k, low * lerp(0.3, 0.8, this.cold)); halo.scale.setScalar(lerp(0.52, 0.4 + 0.4 * Math.sqrt(clamp01(t / 0.3)), clamp01(k * 4)) * lerp(1, 1.45, this.cold)); halo.quaternion.copy(b.quaternion).invert().multiply(face); arcs.mesh.quaternion.copy(halo.quaternion); });
+    this.parts.forEach(({ b, lit, halo, arcs }, i) => { const at = Math.max(k, low * lerp(0.5, 0.9, this.cold)), shown = at > 0.003 && free[i]; lit.visible = halo.visible = shown; arcs.update(dt, shown ? Math.max(this.cold * this.w, blue ? k : 0, more > 0.6 ? (more - 0.5) * 0.5 : 0) : 0); if (!shown) return; lit.material.color.copy(HEAT.lit).lerp(COLD.lit, cold); halo.material.color.copy(HEAT.halo).lerp(COLD.halo, cold); lit.material.opacity = 0.95 * at; halo.material.opacity = lerp(0.8, 1, this.cold) * Math.max(k, low * lerp(0.42, 0.62, this.cold)); halo.scale.setScalar(lerp(0.52, 0.4 + 0.4 * Math.sqrt(clamp01(t / 0.3)), clamp01(k * 4)) * lerp(1, 1.25, this.cold)); halo.quaternion.copy(b.quaternion).invert().multiply(face); arcs.mesh.quaternion.copy(halo.quaternion); });
   }
 }
 // A smooth path through evenly spaced points, from 0 to 1.
