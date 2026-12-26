@@ -2,6 +2,7 @@
 import { V, UP, clamp, clamp01, lerp, ratio, dir, flat, rightOf, perFrame, lerpPerFrame } from './math.js';
 import { TICK, GRAVITY, RUNWALL as R } from './config.js';
 import { OBSTACLE, GIANT, closestOnSegment } from './world.js';
+const smooth = (x) => { const u = clamp01(x); return u * u * (3 - 2 * u); };
 
 // A giant's body is a wall too, on whatever part of it is upright. Its hands aren't: they're what grabs you.
 const WALLS = OBSTACLE | GIANT, HANDS = /hand|fingers/i, HEAD = /neck|head|jaw/i;
@@ -78,16 +79,18 @@ function edgeOver(p, w) {
   const edge = probe(0.12), land = probe(R.mantle.in); if (!edge || !land || Math.abs(land.point.y - edge.point.y) > 2.2 || p.world.raycast(land.point.clone().addScaledVector(UP, 0.2), UP, 1.9, OBSTACLE)) return null;
   return { at: edge.point.clone(), to: land.point.clone().addScaledVector(UP, 1.03), roof: land.normal.clone() };
 }
-function mantle(p, w) {
-  const want = wish(p); if (w.on || p.hooked || p.vel.y > R.mantle.over || want && want.dot(w.n) > R.away) return false; const e = edgeOver(p, w); if (!e) return false;
-  used(p, w); p.wallRun = p.leftWall = p.early = null; p.burst = p.dash = p.flip = p.kick = null; p.vault = { ...e, flip: true, t: 0, time: R.mantle.time, n: w.n.clone(), from: p.pos.clone(), side: 1 }; p.emit('vault', { point: e.at.clone(), n: w.n.clone(), speed: p.speed, flip: true }); return true;
+function mantle(p, w, near = Infinity) {
+  const want = wish(p); if (w.on || p.hooked || p.vel.y > R.mantle.over || want && want.dot(w.n) > R.away) return false; const e = edgeOver(p, w); if (!e || e.at.y - p.pos.y > near) return false;
+  used(p, w); p.wallRun = p.leftWall = p.early = null; p.burst = p.dash = p.flip = p.kick = null; p.vault = { ...e, flip: true, t: 0, time: R.mantle.time, n: w.n.clone(), from: p.pos.clone(), side: 1, turn: 0, was: 0 }; p.vault.at.addScaledVector(rightOf(w.n.clone().negate()), 0.18); p.emit('vault', { point: e.at.clone(), n: w.n.clone(), speed: p.speed, flip: true }); return true;
 }
 // Over the edge on one hand, along a curve round it.
 function tickMantle(p) {
   const m = p.vault, u0 = m.t / m.time; m.t += TICK; const u = clamp(m.t / m.time, 0, 1), into = m.n.clone().negate(); p.launched = p.time; p.face(into, 20);
   if (p.hooked || p.input.jumpPressed && u > R.mantle.off || u0 >= 1) { p.vault = null; p.launched = -9; const go = dir(into.clone().addScaledVector(m.roof, -into.dot(m.roof))); p.vel.copy(go).multiplyScalar(R.mantle.out); return false; }
-  const a = m.from, b = m.at.clone().addScaledVector(m.n, 0.55).addScaledVector(UP, 0.75), c = m.at.clone().lerp(m.to, 0.42).addScaledVector(m.roof, 1.45), d = m.to, k = u ** 1.25, i = 1 - k; // out from the wall, round the top, and down onto the roof with speed
-  p.vel.copy(a.clone().multiplyScalar(i ** 3).addScaledVector(b, 3 * i * i * k).addScaledVector(c, 3 * i * k * k).addScaledVector(d, k ** 3).sub(p.pos).divideScalar(TICK));
+  // Till she lets go she swings round her hand like a gymnast round a bar, on one straight arm: out from the wall, up, and over the top upside down. `turn` is how far over she is.
+  const { off, arm, round: over } = R.mantle, rel = m.from.clone().sub(m.at), a0 = Math.atan2(rel.dot(m.n), -rel.y), r0 = Math.hypot(rel.dot(m.n), rel.y), round = (v) => { const a = lerp(a0, over, 1 - (1 - v) ** 1.35), r = lerp(r0, arm, smooth(v / 0.3)); return m.at.clone().addScaledVector(m.n, r * Math.sin(a)).setY(m.at.y - r * Math.cos(a)); };
+  let to; m.was = m.turn; if (u <= off) { const v = u / off; to = round(v); m.turn = lerp(0, over, 1 - (1 - v) ** 1.35); } else { const v = (u - off) / (1 - off), a = round(1), i = 1 - v, top = a.clone().lerp(m.to, 0.3).setY(Math.max(a.y, m.to.y) + 0.4); to = a.multiplyScalar(i * i).addScaledVector(top, 2 * i * v).addScaledVector(m.to, v * v); m.turn = lerp(over, Math.PI * 2, v); } // pushed off her hand, she comes round onto the roof
+  p.vel.copy(to.sub(p.pos).divideScalar(TICK));
   if (u0 < R.mantle.off && u >= R.mantle.off) p.emit('vaultoff', { point: m.at.clone(), n: m.n.clone(), dir: into }); return true;
 }
 // One tick of it. Returns true while you're on the wall.
@@ -158,7 +161,7 @@ export function tickWallRun(p) {
     if (p.speedXZ >= w.more) w.more = 0; const s = w.more ? Math.min(w.more, p.speedXZ + R.gain * TICK) : p.speedXZ * perFrame(p.speedXZ > R.least ? R.drag : 1, TICK) + (p.speedXZ < R.towTop ? pull * TICK : 0); if (s < R.stop || want && want.dot(w.heading) < -0.5) { leave(p); return false; }
     p.vel.set(w.heading.x * s, p.vel.y > 0 ? p.vel.y - GRAVITY * R.rise * TICK : p.vel.y * Math.exp(-R.even * TICK) - GRAVITY * R.sink * TICK, w.heading.z * s);
   } else {
-    w.n = n; w.heading = n.clone().negate(); p.vel.set(0, p.vel.y + (p.vel.y < R.towClimb ? pull * TICK : 0) - GRAVITY * R.climbGravity * TICK, 0); if (p.vel.y < 0.5) { if (mantle(p, w)) return tickMantle(p); leave(p); return false; }
+    w.n = n; w.heading = n.clone().negate(); p.vel.set(0, p.vel.y + (p.vel.y < R.towClimb ? pull * TICK : 0) - GRAVITY * R.climbGravity * TICK, 0); if (mantle(p, w, R.mantle.reach)) return tickMantle(p); if (p.vel.y < 0.5) { if (mantle(p, w)) return tickMantle(p); leave(p); return false; }
     if (hit.normal.y < 0 && !w.on) p.vel.addScaledVector(n, -hit.normal.y / Math.sqrt(1 - hit.normal.y ** 2) * p.vel.y); // a wall that leans out over her doesn't wear her down
   }
   const at = hit.point.clone().addScaledVector(n, R.gap), k = lerpPerFrame(0.25, TICK); p.pos.x = lerp(p.pos.x, at.x, k); p.pos.z = lerp(p.pos.z, at.z, k); ride(p, w, hit);
