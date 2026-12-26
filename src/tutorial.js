@@ -182,7 +182,7 @@ export class Tutorial {
     if (this.step.giant && this.ending === null) this.find(g);
     if (this.ending === null) this.step.tick(this, g, input, events);
     for (let i = events.length - 1; i >= 0; i--) if (events[i].type === 'miss') events.splice(i, 1); // the lesson says it, in its own place
-    if (this.step.awake && this.ending === null) { for (const s of ['L', 'R']) if (!this.giant.severed[s]) this.giant.injured[s] = 0; g.grip = 0; } // both hands stay good for another try, and breaking out stays easy
+    if (this.step.awake && this.ending === null) { for (const s of ['L', 'R']) if (this.giant.severed[s] !== 'held') this.giant.injured[s] = 0; g.grip = 0; } // both hands stay good for another try, and breaking out stays easy
     if (this.ending === null || g.time < this.ending) return;
     if (this.index === STEPS.length - 1) this.finished = true; else { this.index++; if (this.step.id === 'hand' && this.broke && !this.jumped) this.index++; this.enter(g); }
   }
