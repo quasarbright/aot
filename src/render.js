@@ -12,7 +12,7 @@ import { EAT } from './giant.js';
 import { CHOP, TICK, HANDS, HOOK } from './config.js';
 import { closestOnSegment } from './world.js';
 import { Snow, LooseSnow, DEEP, ROOF_DEEP } from './art/snow.js';
-import { setBeat, SEE, SUN, LIGHT, addLights } from './art/look.js';
+import { setBeat, SUN, LIGHT, addLights } from './art/look.js';
 import { Kicks } from './art/runes.js';
 
 const SKY = LIGHT.haze;
@@ -185,8 +185,8 @@ export class View {
       const edge = Math.max(far + 0.12, game.cutReach), from = heavy && far > 0.5 && out.dot(ahead) > 0; this.air[i].update(dt, from ? spot.clone().addScaledVector(out, Math.max(far + 0.06, edge * 0.7)) : null, spot.clone().addScaledVector(out, edge), carry); });
     this.cables.forEach((c, i) => this.cable(c, p.hooks[i], this.player.reelPoint[i], p, dead, dt));
     chase.apply(this.camera); if (!chase.free) { this.stage(game, chase, dt); this.floor(game, chase, dt); } /* the gym's own camera stays where you put it */ { const a = this.player; this.dizzy.update(game.player.grabbed || game.player.dead ? null : game.player.stun, a.joints && a.group.localToWorld(a.joints.headTop.clone()), this.camera, dt); } this.camera.position.y = Math.max(this.camera.position.y, DEEP + 0.3); // never under the snow
-    this.camera.updateMatrixWorld(); if (chase.free || dead || p.grabbed) SEE.value.set(0, 0, 0); else SEE.value.copy(spot).applyMatrix4(this.camera.matrixWorldInverse); // trees and posts open up where they'd hide you
-    if (this.ymir) this.ymir.art.halos.tall(this.renderer.domElement.height / 2); for (const [t, a] of this.giants) { a.halos.points.visible = a.group.visible = !a.broken && !(a.melt > 0.995); a.halos.tall(this.renderer.domElement.height / 2); a.material.userData.near.value = chase.free || t.holding ? 0.3 : a.rank === 'shattered' ? 1.7 : 1.7 + (t.dead ? 7 * clamp01(t.deadFor / 0.3) : 0); } // near the lens a giant dissolves, so it never blocks the view
+    this.camera.updateMatrixWorld();
+    if (this.ymir) this.ymir.art.halos.tall(this.renderer.domElement.height / 2); for (const [t, a] of this.giants) { a.halos.points.visible = a.group.visible = !a.broken && !(a.melt > 0.995); a.halos.tall(this.renderer.domElement.height / 2); a.material.userData.near.value = t.dead && !chase.free && a.rank !== 'shattered' ? 8.7 * clamp01(t.deadFor / 0.3) : 0; } // only a dying one, which the camera flies through, dissolves at the lens
     this.wounds.update(dt, this.camera.position); this.sparks.update(dt); this.puffs.update(dt, this.camera.position); this.wisps.update(dt); this.snowfall.update(this.camera.position, dt);
     const f = this.camera.position, snap = 150 / 2048 * 8, x = Math.round((f.x + chase.look.x * 32) / snap) * snap, z = Math.round((f.z + chase.look.z * 32) / snap) * snap;
     this.sun.target.position.set(x, 0, z); this.sun.position.set(x, 0, z).addScaledVector(SUN, 170);

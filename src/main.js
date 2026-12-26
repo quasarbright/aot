@@ -137,7 +137,7 @@ function happened(e) {
   const size = e.type === 'kill' ? e.rank : ['eyes', 'knee', 'evade', 'sever'].includes(e.type) ? 'cut' : null;
   if (size && !calm()) { steps.hold(RANK.hold[size]); chase.punch({ melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !calm()) { steps.hold(LAND.hold); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
-  if (e.type === 'walljump' && !calm()) chase.punch(e.kind === 'flip' ? 5 : 3);
+  if (e.type === 'walljump' && !calm()) { chase.punch(e.kind === 'hop' ? 3 : 5); if (e.kind === 'side') chase.jolt(0.6); }
   if (e.type === 'treehit') chase.jolt((e.big ? 0.7 : 0.4) * (e.by ? Math.max(0, 1 - e.point.distanceTo(p.pos) / 60) : 1)); else if (e.type === 'treelands' || e.type === 'treebreaks') chase.jolt(1.5 * Math.max(0, 1 - e.point.distanceTo(p.pos) / 60));
   if (e.type === 'step') { const d = e.giant.pos.distanceTo(p.pos); if (p.grounded && d < 70 && !quietFall(e)) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed' || e.type === 'stun') chase.jolt(1.4); else if (e.type === 'tug') chase.jolt(0.35);
 }

@@ -30,17 +30,20 @@ export const AIR = { push: 11, brake: 0.3, steer: 1, free: 0.5, bend: 45, top: 1
 
 // Wall running, wall jumps and the knee slide. These are ours: the reference has only a plain wall slide.
 export const RUNWALL = {
-  start: 8, stop: 5, reach: 1, gap: 0.5, minHeight: 1.6, away: 0.35, // how fast to catch a wall, and `away` is how far off it you may steer
+  start: 8, stop: 5, reach: 1, gap: 0.5, minHeight: 1.6, away: 0.35, hold: 0.77, // how fast to catch a wall, how far off it you may steer as you catch it (20 degrees), and how far once you're running along it (50)
+  draw: { reach: 2.2, pull: 16, most: 3.5 }, // how near a wall draws you in (m), how hard (m/s each second), and the most speed toward it that gives you
+  slam: { speed: 16, straight: 0.82, time: 0.45, gap: 0.6, hardest: 45 }, // hitting a wall this fast, within 35 degrees of straight on, you slam into it and hold on for `time`
+  kick: { speed: 13, out: [0.7, 0.85] }, // a jump off a side run: a burst gives 18. `out` is how much of it goes away from the wall, more the further you look away
   steep: 1.2, // you run up when you hit it more head-on than this, along it otherwise
-  keep: 0.97, drag: 0.996, cruise: 12, pop: 2.5, light: 0.1, heavy: 0.9, time: 1.8, // along: most of your speed kept, gravity light at first
+  keep: 0.97, fall: 0.6, drag: 0.996, least: 16, boost: 4, fades: [14, 28], gain: 30, pop: 2.5, light: 0.1, heavy: 0.9, time: 1.8, // along: most of your speed kept, falling speed partly too (`fall`), and you're brought up to at least `least`, or `boost` more than you had, less of it the faster you are (none past the second of `fades`), `gain` m/s each second. Gravity light at first
   rise: 5, // moving up this fast into a wall, you run up it with that speed
   hang: { reach: 2.2, speed: 3, leg: 1.3, feet: [-0.6, -0.85] }, // hanging at a hook: how near it, how slow, and how far a foot reaches
   lift: 0.45, hop: 7, climb: 18, climbGravity: 1.25, vault: 5, // up: your speed turned into height, then it runs out
-  body: { steep: 0.55, throw: 25, fling: 12, away: 0.05, again: 0.5 }, // on a giant: how far a part may lean and still be a wall, how fast (m/s) it can move before it throws you off, and the most of that speed you take along. You leave a leg as you come round it (`away`), and it can't catch you `again` for a moment
+  body: { steep: 0.55, throw: 25, fling: 12, away: 0.4, again: 0.5 }, // on a giant: how far a part may lean and still be a wall, how fast (m/s) it can move before it throws you off, and the most of that speed you take along. You leave a leg as you come round it (`away`), and it can't catch you `again` for a moment
   skim: { reach: 0.62, keep: 0.85, slow: 4 }, // hooked and up against a wall: how near it you start and stop running on it, and how slow is too slow
-  topJump: 30, // a wall jump only adds speed up to here, so bouncing between two walls never beats the hooks
+  topJump: 34, // a wall jump only adds speed up to here, so bouncing between two walls never beats the hooks
   touch: 0.4, towLift: 0.62, towClimb: 28, tow: 16, towTop: 34, // reeling into a wall: how close counts as touching it, how much speed turns upward, and how much the cable adds
-  grace: 0.2, push: 2, off: 9, up: 7.5, hopUp: 8.5, hopOut: 2, leap: 14, leapMore: 4, leapOut: 4.5, flipOut: 14, flipNear: 7.5, flipUp: 8.5, flipTime: 0.7,
+  grace: 0.2, up: 8, hopUp: 8.5, hopOut: 2, leap: 14, leapMore: 4, leapOut: 4.5, flipOut: 14, flipNear: 7.5, flipUp: 8.5, flipTime: 0.7,
   pace: { side: [4.8, 2.6, 3.8], up: [3.6, 2, 3.4] }, // steps: meters each, and the fewest and most a second
 };
 export const KNEE = { start: 19, end: 11.5, steer: 85, brake: 3, coast: 0.8, ramp: 18 }; // over a roof's ridge at `ramp` or more you fly on the way you were going, and slower you slide down the far side. landing this fast slides you on your knees down to a run. Keys turn it up to `steer` degrees a second, holding back brakes, holding on along it goes a little further

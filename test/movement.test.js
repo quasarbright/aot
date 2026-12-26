@@ -61,7 +61,7 @@ test('On a hook, A and D push you to that side, with W, with S or alone', () => 
   }
 });
 test('The camera hangs back when you gas hard, and catches up on the ground', () => {
-  const gap = (speed, grounded) => { const c = new ChaseCamera({ raycast: () => null }), v = V(0, 0, -speed), pos = V(0, 40, 0); c.reset(pos.clone(), 0, 0); for (let i = 0; i < 180; i++) { pos.addScaledVector(v, 1 / 50); c.tick({ pos, speed, speedXZ: speed, vel: v, grounded, grabbed: null }); } c.draw({ grabbed: null }, pos, 1, 0); return pos.distanceTo(c.position); };
+  const gap = (speed, grounded) => { const c = new ChaseCamera({ raycast: () => null, collideSphere() {}, giants: [] }), v = V(0, 0, -speed), pos = V(0, 40, 0); c.reset(pos.clone(), 0, 0); for (let i = 0; i < 180; i++) { pos.addScaledVector(v, 1 / 50); c.tick({ pos, speed, speedXZ: speed, vel: v, grounded, grabbed: null }); } c.draw({ grabbed: null }, pos, 1, 0); return pos.distanceTo(c.position); };
   assert.ok(gap(45) > 11.4 && gap(45) < 12.4, String(gap(45))); assert.ok(gap(15) < 6); assert.ok(gap(45, true) < gap(45) - 1.5);
 });
 test('Space in the air bursts up once, and a press that jumps or leaves the ground does not', () => {

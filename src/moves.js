@@ -9,7 +9,7 @@
 //   cam    where the camera starts: [turned this far round from the front, looking down by this much (radians), meters away]
 //   shows  the hero's moves that the scene promises to reach (see `doing` below), which a test checks
 import { plainWall } from './wallrun.js';
-import { V, dir, rightOf } from './math.js';
+import { V, clamp01, dir, rightOf } from './math.js';
 import { joint, INWARD, WALL_THICK } from './layout.js';
 
 export const GROUPS = ['New', 'Running and Jumping', 'Hooks and Flying', 'Bursts', 'Walls', 'Slices', 'Kills and Cuts', 'Trees', 'Getting Caught', 'Giants Moving', 'Giants Attacking', 'Hurt and Dying Giants', 'Ymir, Not in the Game Yet', 'Tracks in the Snow', 'Play It Yourself'];
@@ -19,7 +19,7 @@ const NORTH = V(0, 0, -1), TURN = Math.PI, facing = (d) => Math.atan2(-d.x, -d.z
 export function doing(p) {
   const out = [];
   if (p.grabbed) out.push('grabbed'); if (p.dead) out.push('dead'); if (p.evade) out.push('evade'); if (p.primed) out.push(p.slashSide < 0 ? 'ready-left' : 'ready-right'); if (p.attacking) out.push(p.slashSide < 0 ? 'cut-left' : 'cut-right');
-  const w = p.wallRun || p.skim; if (w) out.push(w.kind === 'up' ? 'climb' : w.side > 0 ? 'wall-right' : 'wall-left'); if (p.wallStop) out.push('thump'); if (p.flip) out.push('flip'); if (p.kick) out.push('kick-off'); if (p.perched) out.push('perch');
+  const w = p.wallRun || p.skim; if (w) out.push(w.kind === 'up' ? 'climb' : w.side > 0 ? 'wall-right' : 'wall-left'); if (p.slammed) out.push('thump'); if (p.flip) out.push('flip'); if (p.kick) out.push('kick-off'); if (p.perched) out.push('perch');
   if (p.hooked) out.push('hook');
   if (p.burst) out.push(`burst-${p.burst.key}`); if (p.chop || p.grabbed && p.grabbed.chop) out.push('chop'); if (p.stun) out.push('stunned'); if (p.landing) out.push(`land-${p.landing.kind}`); if (p.jump) out.push(p.jump.run ? 'jump-run' : 'jump-stand');
   if (p.grounded) out.push(p.sliding ? `slide-${p.slide}` : p.runSpeed > 1 ? 'run' : 'stand'); else if (!w) out.push(p.vel.y < 0 ? 'fall' : 'rise');
@@ -114,9 +114,10 @@ export const MOVES = [
   { id: 'wallright', name: 'Wall run, the wall on your right', group: 'Walls', time: 1.8, on: 'hero', cam: [0.3, 0.05, 4], shows: ['wall-right'], events: ['wallrun', 'wallstep'], set(g, c) { byWall(g, c, { off: 2.4, up: 4, back: 9, on: 19, into: 5, rise: 4 }); }, act: (g) => keys(dir(plain(g).along.clone().addScaledVector(plain(g).out, -0.2)), { y: 1 }) },
   { id: 'wallover', name: 'Up a wall and over the top', group: 'Walls', time: 2, on: 'hero', cam: [2.3, 0.3, 7], shows: ['climb'], events: ['wallrun'], set(g, c) { byWall(g, c, { off: 5, up: 15, into: 24, rise: 12 }); }, act: (g) => keys(inward(g), { y: 1 }) },
   { id: 'wallleaps', name: 'Up the town wall in leaps, holding W', group: 'Walls', time: 4.4, on: 'hero', cam: [2.4, 0.1, 7], shows: ['climb', 'kick-off'], events: ['wallrun', 'walljump'], set(g, c) { const n = INWARD[1], a = joint(1, WALL_THICK / 2), b = joint(2, WALL_THICK / 2); g.upWall = 0; hero(g, c, a.clone().addScaledVector(dir(b.sub(a)), 45).addScaledVector(n, 8).setY(3), n.clone().negate(), n.clone().multiplyScalar(-15).setY(4)); }, act(g) { g.upWall = g.player.wallRun ? (g.upWall || 0) + 1 : 0; return keys(INWARD[1].clone().negate(), { y: 1, jump: g.upWall === 18 }); } },
+  { id: 'wallkick', name: 'Slow into a wall run, look away, kick off', group: 'Walls', time: 2, on: 'hero', cam: [0.5, 0.1, 6], shows: ['wall-right', 'kick-off'], events: ['wallrun', 'wallstep', 'walljump'], set(g, c) { byWall(g, c, { off: 1.8, up: 4, back: 9, on: 9, into: 1, rise: 4 }); }, act: (g) => { const w = plain(g), off = 0.8 * clamp01((g.time - 0.6) / 0.35), run = g.player.wallRun; return keys(dir(w.along.clone().addScaledVector(w.out, off - 0.1)), { y: 1, jump: !!run && g.time > 1.05 }); } },
   { id: 'wallhooked', name: 'Hooked along a wall, then a jump off', group: 'Walls', time: 2, on: 'hero', cam: [0.6, 0.05, 5], shows: ['hook'], events: ['attach', 'wallrun', 'wallstep', 'walljump'], set(g, c) { const p = byWall(g, c, { off: 0.7, up: 4, back: 11, on: 14, into: 2, rise: 2 }); g.skimmed = 0; return p; }, act: (g) => { const w = plain(g), p = g.player; if (p.skim) g.skimmed++; return keys(p.hooked || g.time < 0.3 ? dir(w.foot.clone().addScaledVector(w.along, 16).setY(10).sub(p.pos)) : w.along, { hooks: [g.time > 0.05 && g.skimmed < 25], pull: true, jump: g.skimmed === 25 && !!p.skim }); } },
   { id: 'wallreel', name: 'Pulled to a wall, then running up it', group: 'Walls', time: 3, on: 'hero', cam: [1.6, -0.2, 5], shows: ['climb', 'hook'], events: ['attach', 'wallrun'], set(g, c) { byWall(g, c, { off: 13, up: 3, into: 6, rise: 5 }); }, act: (g) => keys(dir(inward(g).setY(0.55)), { y: 1, hooks: [g.time > 0.1], pull: true }) },
-  { id: 'wallthump', name: 'Flying straight into a wall', group: 'Walls', time: 2.6, on: 'hero', cam: [1.5, 0, 5], shows: ['thump'], events: ['land'], set(g, c) { byWall(g, c, { off: 9, up: 7, into: 30, rise: 5 }); }, act: (g) => keys(inward(g)) },
+  { id: 'wallthump', name: 'Flying straight into a wall', group: 'Walls', time: 2.6, on: 'hero', cam: [1.5, 0, 5], shows: ['thump'], events: ['wallslam'], set(g, c) { byWall(g, c, { off: 9, up: 7, into: 30, rise: 5 }); }, act: (g) => keys(inward(g)) },
   bracing('perch-edge', 'Hanging by a corner, one foot on the wall', () => [V(13.2, 14, 69.46), V(-1, 0, 0)]),
   bracing('perch-beam', 'Hanging from a beam, legs in the air', () => [V(-2.5, 31, 70.9), V(0, 0, 1)]),
   bracing('perch-slice', 'Hanging on a wall and slicing with the free hand', PLAIN, (t) => between(t, 1.4, 2.3)),
