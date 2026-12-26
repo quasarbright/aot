@@ -61,7 +61,8 @@ const END = '#include <opaque_fragment>', flame = (m) => m.isMeshBasicMaterial &
 function paint(m) {
   if (done.has(m)) return; done.add(m);
   if (m.userData.shine) { // runes: the brighter they are, the more they glow
-    if (m.transparent) { const add = m.blending === THREE.AdditiveBlending; Object.assign(m, { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: add ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }); }
+    if (m.transparent) { const add = m.blending === THREE.AdditiveBlending; Object.assign(m, { blending: THREE.CustomBlending, blendSrc: add ? THREE.OneFactor : THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor });
+      if (add) change(m, 'add', (s) => { s.fragmentShader = s.fragmentShader.replace(END, END + '\n { float most = max(max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b)), 1e-4), k = smoothstep(0.0, 0.7, most * gl_FragColor.a); gl_FragColor = vec4(gl_FragColor.rgb / most * k, k); }'); }); } // light laid over things glows only as much as it lights them, or a halo that fades to nothing makes what's behind it glow in a disc. It covers what it lights, so orange light on blue snow is orange and not white
     else change(m, 'shine', (s) => { s.fragmentShader = s.fragmentShader.replace(END, END + '\n gl_FragColor.a = 1.0 - 0.3 * smoothstep(0.2, 0.9, diffuse.b);'); }); return;
   }
   if (flame(m)) return change(m, 'flame', (s) => { s.fragmentShader = s.fragmentShader.replace(END, END + '\n gl_FragColor.a = 0.0;'); });
