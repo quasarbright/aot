@@ -3,6 +3,7 @@
 import { THREE, V, rng, dir } from '../math.js';
 import { WALL_HEIGHT, WALL_THICK, POST, RELIEF, INWARD, RING, SHORE, RINGSTONES, CRAGS, SEAGATE, offIce, joint, bends, face, crags } from '../layout.js';
 import { poly, NEW } from './look.js';
+import { SIMPLE, simpleHouse, simpleBeast, simplePillar, simpleTower, THINGS } from './simple.js';
 import { pineTrees } from './pine.js';
 import { RoofSnow, ROOF_DEEP, DEEP } from './snow.js';
 
@@ -69,6 +70,7 @@ export function buildTown(city) {
 
   // A carved beast's head on a curved neck, rising from `o` and looking along `f`.
   const beast = (o, f, s, col = TRIM, pile = p) => {
+    if (SIMPLE) return simpleBeast(pile, o, f, s);
     const P = (a, y, side = 0) => o.clone().addScaledVector(f, a * s).add(V(-f.z * side * s, y * s, f.x * side * s)), a = P(0.42, 0.85), b = P(0.36, 1.75);
     beam(P(0, -0.2), a, 0.3 * s, col, pile, 0.25 * s); beam(P(0.42, 0.75), b, 0.25 * s, col, pile, 0.23 * s, 1.05); beam(P(0.1, 1.72), P(1.5, 1.66), 0.27 * s, col, pile, 0.15 * s, 1.1); beam(P(1.4, 1.62), P(1.62, 1.86), 0.15 * s, col, pile, 0.07 * s); // neck, skull, curled nose
     beam(P(0.35, 1.4), P(1.3, 1.16), 0.15 * s, col, pile, 0.07 * s, 0.9); for (const k of [-1, 1]) { beam(P(0.2, 1.95, k * 0.16), P(-0.5, 2.4, k * 0.22), 0.1 * s, OCHRE, pile, 0.02 * s); beam(P(0.62, 1.83, k * 0.24), P(0.84, 1.8, k * 0.22), 0.07 * s, GOLD, pile); } // jaw, ears, eyes
@@ -112,6 +114,7 @@ export function buildTown(city) {
   const staves = (c, y0, y1, col, w = 1.1) => { for (const q of sides(c)) { const n = Math.max(3, Math.round(q.w / w)); for (let i = 0; i < n; i++) rect(q, q.w * i / n, q.w * (i + 1) / n, y0, y1, 0, col, i % 2 ? 0.87 : 1.06); } }; // upright planks
 
   const hall = (c) => { // a longhouse of logs, or of upright planks over a low side roof when it is a tall one
+    if (SIMPLE) return simpleHouse(c, { p, fine, frame, sides, at, beam, beast, icicles, edge, deep, LIT });
     const col = LOG[Math.floor(c.tint * LOG.length)], tile = ROOF[Math.floor(c.tint * 97 % ROOF.length)], f = frame(c), s = sides(c), store = c.kind === 'store', tall = c.y1 > 12.5, brow = tall ? Math.min(8.6, c.y1 * 0.5) : 0;
     block(c, 0.18, 0, 1.3, STONE, 0.95, false, SNOW); logs(c, 1.3, tall ? brow : c.y1, col); if (tall) staves(c, brow, c.y1, col);
     for (const u of [-1, 1]) for (const v of [-1, 1]) bit(c, f(u * (c.w / 2 - 0.1), 0, v * (c.d / 2 - 0.1)), 0.85, 0.85, 0, c.y1 - 0.1, TRIM, 0.82);
@@ -136,7 +139,11 @@ export function buildTown(city) {
     gable(c, tile, 0.9, store ? 2.2 : c.tint < 0.55 ? 1.35 : 0);
   };
 
+  // The new look puts a few things people use against the foot of the towers, pillars and ships, where nobody runs.
+  const stuff = rng(41), leave = (c, kinds) => { const S = sides(c), k = Math.floor(stuff() * 4); for (const [i, kind] of kinds.entries()) { const q = S[(k + i) % 4], o = at(q, 0.5, 0, kind === 'casks' ? 0.85 : 1.05), ax = dir(q.b.clone().sub(q.a)); THINGS[kind]({ p: fine, beam: (a, b, r, col, pile, r2, m) => beam(a, b, r, col, fine, r2, m) }, o, ax, q.n, stuff); } };
   const beacon = (c) => { // a log watchtower with a fire burning on top
+    if (SIMPLE) leave(c, stuff() < 0.5 ? ['wood', 'casks'] : ['sledge', 'wood']);
+    if (SIMPLE) return simpleTower(c, { p, fine, frame, sides, at, beam, block, brazier, icicles, LIT });
     const col = LOG[Math.floor(c.tint * 6)], f = frame(c), y = c.y1, w = c.w / 2, near = Math.hypot(c.x, c.z) < 90;
     block(c, 0.3, 0, 2.2, STONE, 1, false, SNOW); logs(c, 2.2, y - 1.4, col, 1.2); for (const h of [11, 20]) block(c, 0.15, h, h + 0.5, TRIM, 0.85, true, SNOW);
     for (const q of sides(c)) { for (const h of [6.5, 15, 24]) hatch(q, q.w / 2, h, 0.8, 1.5); if (near) shield(at(q, 0.5, 19.3), q.n, 1.2); }
@@ -176,6 +183,7 @@ export function buildTown(city) {
     }
   };
   const ship = (c) => { // a longship on rollers, shields along her sides, a beast's head fore and aft
+    if (SIMPLE && !(c.x > 100 && c.z > -100)) leave(c, ['fish', 'casks']);
     const f = frame(c), col = LOG[Math.floor(c.tint * 5)], N = 12, L = c.w / 2 + 1.2, rib = (i) => { const t = i / N * 2 - 1, a = Math.abs(t), half = 3.1 * (1 - a ** 2.6) + 0.12, keel = 1 + 2.6 * a ** 5, rail = 3.9 + 3.2 * a ** 3.2; return [[0, keel], [0.55, keel + (rail - keel) * 0.16], [0.84, keel + (rail - keel) * 0.42], [0.97, keel + (rail - keel) * 0.7], [1, rail]].map(([k, y]) => [t * L, y, half * k]); };
     for (let i = 0; i < N; i++) { const A = rib(i), B = rib(i + 1); for (const s of [-1, 1]) { const q = (r) => f(r[0], r[1], r[2] * s); for (let k = 0; k < 4; k++) { p.off([q(A[k]), q(B[k]), q(B[k + 1]), q(A[k + 1])], f(A[4][0] * 0.96, 4.4, 0), k === 3 ? OCHRE : col, k % 2 ? 0.92 : 1.1); if (k > 0) p.off([q(A[k]), q(B[k]), q(B[k + 1]), q(A[k + 1])].map((v) => v.clone().lerp(V(c.x, v.y, c.z), 0.03)), f(A[4][0] * 0.96, 4.4, 0), DARK, 1.5, false, -1); } beam(q(A[4]), q(B[4]), 0.13, TRIM); if (i > 2 && i < N - 3 || i === 2 || i === N - 3) shield(q(A[4]).lerp(q(B[4]), 0.5).setY(A[4][1] - 0.5), c.az.clone().multiplyScalar(s), 0.95, PAINT[i % 3]); } p.off([f(A[2][0], 3, A[2][2]), f(B[2][0], 3, B[2][2]), f(B[2][0], 3, -B[2][2]), f(A[2][0], 3, -A[2][2])], V(c.x, 0, c.z), SNOW, i % 2 ? 0.97 : 1, true); }
     for (const e of [-1, 1]) { beam(f(e * (L - 0.3), 3.2, 0), f(e * (L + 0.5), 6.8, 0), 0.26, TRIM); beast(f(e * (L + 0.3), 6.6, 0), c.ax.clone().multiplyScalar(e), 1.9); }
@@ -188,6 +196,8 @@ export function buildTown(city) {
     for (const s of [-1, 1]) { const n = c.az.clone().multiplyScalar(s); for (let i = -5; i <= 5; i++) { const u = i * 2.35, o = f(u, c.y0 + 1, s * 0.98); p.off([o.clone().addScaledVector(c.ax, -0.9), o.clone().setY(o.y - 0.62), o.clone().addScaledVector(c.ax, 0.9), o.clone().setY(o.y + 0.62)], f(u, c.y0 + 1, 0), i % 2 ? OCHRE : GOLD, 1); } shield(f(0, c.y0 + 1, s * 1), n, 1.9, PAINT[1], PAINT[3], p); }
   };
   const pillar = (c) => { // one great carved trunk with painted bands and a beast on top
+    if (SIMPLE && c.y1 > 14) leave(c, [['casks'], ['wood'], ['sledge'], ['fish']][Math.floor(stuff() * 4)]);
+    if (SIMPLE) return simplePillar(c, { p, frame, sides, at, beam, block, beast, lantern, brazier });
     const f = frame(c), w = c.w / 2, n = Math.round(c.y1 / 4.4), h = (c.y1 - 1) / n; bit(c, V(c.x, 0, c.z), c.w + 0.9, c.w + 0.9, 0, 1, STONE, 1, false, SNOW);
     for (let i = 0; i < n; i++) { const y = 1 + i * h; block(c, i % 2 ? -0.1 : 0, y, y + h, LOG[i % 2 ? 1 : 5], 1); block(c, 0.16, y + h - 0.6, y + h, i % 2 ? TRIM : IRON, 1, true, SNOW); for (const s of sides(c, 0)) { const m = s.w / 2, q = (u, v, out = 0.03) => at(s, (m + u * w * 0.62) / s.w, y + 0.5 + v * (h - 1.6), out), strip = (a, b, k) => { const d = V(0, 0.34, 0); p.face([a, b, b.clone().add(d), a.clone().add(d)], s.n, k, 1.05); }; for (let j = 0; j < 3; j++) { strip(q(-1, j / 3), q(1, (j + 1) / 3), OCHRE); strip(q(-1, (j + 1) / 3, 0.08), q(1, j / 3, 0.08), GOLD); } } } // crossing bands, like braided snakes, one lying over the other so they don't flicker where they cross
     if (c.y1 < 30) { beast(f(0, c.y1 - 0.4, 0), c.az, 2); for (const k of [-1, 1]) { beam(f(k * w, 9, 0), f(k * (w + 1.3), 9.5, 0), 0.12, IRON); lantern(f(k * (w + 1.2), 9.5, 0), 1.7, p); } } else for (const s of sides(c)) if (Math.abs(s.n.x) < 0.5) brazier(at(s, 0.5, 0, 1.9), 1.35);
