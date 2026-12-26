@@ -41,7 +41,7 @@ const SIT = (k, a) => {
   const ends = { pelvisX: at.x, pelvisZ: at.z, twist: a, turn: a }, up = { toesL: 1, toesR: 1 }, flat = { flatL: 1, flatR: 1 }, knee = { [s]: V(k * 1.6, 0, -2.3), [o]: V(-k * 1.35, 0, 3.1) };
   return {
     fall: [
-      frame(0.36, 'drop', { pelvisX: k * 1.1, pelvisY: 4.0, pelvisZ: 0.5, roll: -k * 0.34, pitch: 0.15, twist: a * 0.1, turn: a * 0.1, headRoll: k * 0.2, jaw: 0.9 }, { [s]: V(k * 4.6, 2.9, 0.9), [o]: V(-k * 3.0, 6.6, -2.6) }, { ...knee, [s]: V(k * 1.2, 0.15, -3) }), // the leg shoots out from under it
+      frame(0.36, 'drop', { pelvisX: k * 1.1, pelvisY: 4.0, pelvisZ: 0.5, roll: -k * 0.34, pitch: 0.15, twist: a * 0.1, turn: a * 0.1, headRoll: k * 0.2, jaw: 0.9 }, { [s]: V(k * 3.6, 3.4, 0.9), [o]: V(-k * 3.0, 6.6, -2.6) }, { ...knee, [s]: V(k * 1.2, 0.15, -3) }), // the leg shoots out from under it
       frame(0.68, 'drop', { ...ends, pelvisY: 1.42, roll: -k * 0.3, pitch: 0.12, twist: a * 0.75, turn: a * 0.7, headRoll: k * 0.25, jaw: 0.9, ['flat' + s]: 1, ['toes' + s]: 0.7, ['toes' + o]: 0.3 }, { ...near, [o]: put(-k * 3.6, 4.9, -2.2) }, { [s]: put(k * 1.9, 1.4, -6.9), [o]: put(-k * 2.1, 1.5, -5.6) }, { hit: ['pelvis', 'wrist' + s], k: 1.3 }),
       frame(0.98, 'drop', { ...ends, pelvisY: 1.3, roll: -k * 0.12, pitch: -0.58, headPitch: 0.35, jaw: 0.5, ...flat, ...up }, palms, legs, { hit: ['heelL', 'heelR', 'wrist' + o], k: 0.8 }),
       frame(1.16, 'settle', { ...ends, pelvisY: 1.26, roll: -k * 0.04, pitch: -0.7, headPitch: 0.6, jaw: 0.3, ...flat, ...up }, palms, legs),
