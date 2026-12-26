@@ -173,6 +173,13 @@ test('Running into the big wall, she pulls up in front of it instead of putting 
     for (let i = 0; i < 70; i++) { g.tick(inputFor(g.player, { y: 1, look: look.clone() })); art.update(g.player, 1, 0.02); art.group.updateMatrixWorld(true); const head = art.group.localToWorld(art.joints.skullAt.clone()); let deep = -9; g.city.world.collideSphere(head, 0.2, (m, d) => { deep = Math.max(deep, d); }); assert.ok(deep < 0.13, `${u} m along, turned ${turn}, step ${i}: ${deep.toFixed(2)}`); }
   }
 });
+// Mike: "make backflip snappier".
+test('A backflip takes half a second, ends upright, and a slash cuts it short', () => {
+  const go = (slashAt) => { const s = new Stage(city, SCENES.find((x) => x.id === 'wallslam')), p = s.game.player, art = new PlayerArt(new THREE.Scene()), act = s.scene.act; let on = 0, worst = 0;
+    s.scene = { ...s.scene, act: (g, i) => ({ ...act(g, i), slash: slashAt !== undefined && on >= slashAt }) };
+    for (let n = 0; n < 120; n++) { s.tick(); art.update(p, 1, 1 / 50); if (p.flip) on++; else if (on) { for (let j = 0; j < (slashAt === undefined ? 0 : 12); j++) { s.tick(); art.update(p, 1, 1 / 50); } worst = V(0, 1, 0).applyQuaternion(art.group.quaternion).y; break; } } return { on, up: worst }; };
+  const whole = go(), cut = go(8); assert.ok(whole.on >= 20 && whole.on <= 26, `took ${whole.on} ticks`); assert.ok(whole.up > 0.9, `ends leaning, ${whole.up.toFixed(2)}`); assert.ok(cut.on <= 10, `the slash waited ${cut.on} ticks`); assert.ok(cut.up > 0.6, `still turning after the slash, ${cut.up.toFixed(2)}`);
+});
 // Mike's most repeated complaint: limbs and axes going through things.
 test('Climbing, flipping off and dropping beside a wall, neither she nor her axes go into it', () => {
   const V0 = V(), inside = (at) => Math.max(0, ...city.world.convexes.filter((c) => at.x > c.min.x && at.x < c.max.x && at.z > c.min.z && at.z < c.max.z && at.y < c.max.y).map((c) => Math.min(...c.planes.map((f) => f.d - f.n.dot(at)))));

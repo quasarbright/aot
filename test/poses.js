@@ -13,6 +13,7 @@ export const POSES = {
   'wound up': { ...air, primed: true }, 'wound up standing': { heldSlash: true }, 'wound up running': { heldSlash: true, runSpeed: 10 },
   'running along a wall on the right': { ...air, wall: 1, wallRun: { kind: 'side', side: 1, t: 0.5, steps: 0.5, n: V(-1, 0, 0) }, wallNormal: V(-1, 0, 0) }, 'running along a wall on the left': { ...air, wall: 1, wallRun: { kind: 'side', side: -1, t: 0.5, steps: 0.5, n: V(1, 0, 0) }, wallNormal: V(1, 0, 0) }, 'running up a wall': { ...air, speed: 12, wall: 1, wallRun: { kind: 'up', side: 1, t: 0.5, steps: 0.5, n: V(0, 0, 1) }, wallNormal: V(0, 0, 1) },
   'wound up in a slide': { sliding: true, speed: 24, runSpeed: 24, primed: true, slice: { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 1 } }, 'wound up to the side in a slide': { sliding: true, speed: 24, runSpeed: 24, primed: true, slice: { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 } },
+  'slammed into a wall': { ...air, vel: V(), speed: 0, wall: 2, wallNormal: V(0, 0, 1), slammed: { n: V(0, 0, 1), t: 0.2, time: 0.45, k: 1 } },
   'sliding on the knees': { sliding: true, speed: 18, runSpeed: 18 }, 'rising from the slide': { slideRise: 0.2, runSpeed: 11 },
 };
 export const tick = (p) => { p.time += 1 / 60; if (p.wallRun) p.wallRun.steps += pace(p.wallRun, p.speed) / 60; };
