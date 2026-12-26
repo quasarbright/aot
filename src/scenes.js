@@ -1,4 +1,4 @@
-// Small staged moments in the real game, one link each. gym.html lists them, and a test opens every one.
+// Small staged moments in the real game, one link each. gallery.html lists them, and a test opens every one.
 import { Giant } from './giant.js';
 import { plainWall } from './wallrun.js';
 import { V } from './math.js';
