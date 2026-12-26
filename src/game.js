@@ -1,6 +1,6 @@
 // The rules of a run: giants arriving, cuts, grabs, score, streak and the end. No drawing here.
 import { V, UP, clamp, clamp01, lookRotation, ratio, dir, flat, rng } from './math.js';
-import { TICK, SLASH, HANDS, GIANT, SPAWN, RANK, SCORE, STRUGGLE, CHOP, BUMP } from './config.js';
+import { TICK, SLASH, HANDS, GIANT, SPAWN, RANK, SCORE, STRUGGLE, CHOP, BUMP, CHAIN } from './config.js';
 import { Player } from './player.js';
 import { Giant, EAT, sweepDistance } from './giant.js';
 import { closestOnSegment } from './world.js';
@@ -197,10 +197,13 @@ export class Game {
     const frenzy = t.blind > 0, { rank, great, bonuses, points: worth } = gradeKill({ speed, off, knee: t.down, free: this.hookless(t), frenzy, air: this.air });
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const times = this.streak, points = Math.max(10, Math.round(worth / 10) * 10) * times; // two kills within `SCORE.streak` seconds pay double, three triple, and so on
-    this.score += points; this.streakLeft = SCORE.streak; this.player.earnRunes(3);
+    this.score += points; this.streakLeft = SCORE.streak; this.player.earnRunes(3); this.player.killed();
     t.kill(); t.rank = rank; { const p = this.player, v = p.speed; if (v > 1) p.vel.setLength(Math.max(v, Math.min(v + SCORE.shove.speed, SCORE.shove.top))); } // on to the next one
-    this.emit('kill', { giant: t, points, rank, great, bonuses, frenzy, streak: this.streak, times, point: t.point('neckSpot', this.player.pos), dir: dir(this.player.vel), speed });
+    this.emit('kill', { giant: t, points, rank, great, bonuses, frenzy, streak: this.streak, times, next: this.nextUp(), point: t.point('neckSpot', this.player.pos), dir: dir(this.player.vel), speed });
   }
+
+  // Another living giant near enough to burst at from here, whose neck she can see.
+  nextUp() { const p = this.player.pos; return this.giants.some((t) => { if (t.dead) return false; const at = t.point('neckSpot', p); return at.distanceTo(p) < CHAIN.reach && !this.world.blocked(p, at); }); }
 
   // --- being hit -------------------------------------------------------------------------------------
   checkGiantHits() {

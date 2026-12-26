@@ -1,7 +1,7 @@
 // What the town looks like: a Viking town of longhouses, longships and watch fires under deep snow, inside a
 // ring of tree trunks. It is built from the same shapes the rules use, so nothing you can see is missing from the world.
 import { THREE, V, rng, dir } from '../math.js';
-import { WALL_HEIGHT, WALL_THICK, INWARD, RING, SHORE, RINGSTONES, CAVE, CRAGS, SEAGATE, offIce, joint, crags, mouth, arch } from '../layout.js';
+import { WALL_HEIGHT, WALL_THICK, POSTS, FLANK, INWARD, RING, SHORE, RINGSTONES, CAVE, CRAGS, SEAGATE, offIce, joint, crags, mouth, arch } from '../layout.js';
 import { poly, NEW } from './look.js';
 import { pineTrees } from './pine.js';
 import { RoofSnow, ROOF_DEEP, DEEP } from './snow.js';
@@ -223,7 +223,7 @@ export function buildTown(city) {
   const mid0 = (a, b) => a[0].clone().add(a[1]).add(b[0]).add(b[1]).multiplyScalar(0.25);
   const caves = city.giantSpawns.map((v) => { const side = RING.map(([ax, az], i) => (v.x - ax) * inward[i].x + (v.z - az) * inward[i].z).reduce((b, d, i, l) => (d < l[b] ? i : b), 0); return { side, n: inward[side], o: v.clone().addScaledVector(inward[side], 3) }; });
   RING.forEach((_, i) => { // one thick post at every corner, so the two sides meet without a gap
-    for (const [o, r] of [[T - 1.6, 3.6], [-T + 1.2, 3.8]]) { const c = joint(i, o), P = (k, y, q) => V(c.x + Math.cos(k / 9 * 6.283) * r * q, y, c.z - Math.sin(k / 9 * 6.283) * r * q); for (let k = 0; k < 9; k++) { p.auto([P(k, 0, 1.05), P(k + 1, 0, 1.05), P(k + 1, H - 0.5, 0.96), P(k, H - 0.5, 0.96)], STAKE[i % 5], k % 2 ? 0.88 : 1.02); p.auto([P(k, H - 0.5, 1.02), P(k + 1, H - 0.5, 1.02), V(c.x, H + (o < 0 ? 6 : 0.45), c.z)], o < 0 ? TRIM : SNOW, k % 2 ? 0.9 : 1, o > 0); for (const y of [13, 45.4]) p.auto([P(k, y - 0.6, 1.08), P(k + 1, y - 0.6, 1.08), P(k + 1, y + 0.6, 1.08), P(k, y + 0.6, 1.08)], IRON, 1.1); } }
+    for (const [o, r] of POSTS) { const c = joint(i, o), P = (k, y, q) => V(c.x + Math.cos(k / 9 * 6.283) * r * q, y, c.z - Math.sin(k / 9 * 6.283) * r * q); for (let k = 0; k < 9; k++) { p.auto([P(k, 0, 1.05), P(k + 1, 0, 1.05), P(k + 1, H - 0.5, 0.96), P(k, H - 0.5, 0.96)], STAKE[i % 5], k % 2 ? 0.88 : 1.02); p.auto([P(k, H - 0.5, 1.02), P(k + 1, H - 0.5, 1.02), V(c.x, H + (o < 0 ? 6 : 0.45), c.z)], o < 0 ? TRIM : SNOW, k % 2 ? 0.9 : 1, o > 0); for (const y of [13, 45.4]) p.auto([P(k, y - 0.6, 1.08), P(k + 1, y - 0.6, 1.08), P(k + 1, y + 0.6, 1.08), P(k, y + 0.6, 1.08)], IRON, 1.1); } }
   });
   for (let i = 0; i < N; i++) {
     const n = inward[i], out = n.clone().negate(), a = joint(i, T), b = joint(i + 1, T), l = a.distanceTo(b), ax = dir(b.clone().sub(a)), south = Math.abs(n.z + 1) < 0.01; let u = 0;
@@ -261,6 +261,7 @@ export function buildTown(city) {
       box(X, 9.6, 0.5, T * 2 + 1.4, H + 7, H + 9, TRIM, 1); cover(X - 4.8, X + 4.8, -T - 0.2, T + 1.2, H + 9); basket(P(X, H + 9.4, 1), 2.4, p); for (const x of [-3, 0, 3]) icicles(P(X + x - 1.4, H + 7, F + 1.7), P(X + x + 1.4, H + 7, F + 1.7), 3, 1.8);
       shield(P(X, 33, F + 1.6), n, 2.7, PAINT[e > 0 ? 0 : 1], PAINT[3]); beast(P(e * 10.2, 41.6, F + 0.8), n, 2.6);
     }
+    for (const e of [-1, 1]) { for (let y = 0.8, k = 0; y < FLANK; y += 1.55, k++) beam(P(e * 19.8, y, F + 0.45), P(e * 27.4, y, F - 1), 0.82, LOG[(k * 2) % 5]); p.off([P(e * 19.6, FLANK + 0.2, F + 1.2), P(e * 26.4, FLANK + 0.2, F - 0.2), P(e * 19.6, FLANK + 0.9, F - 0.1)], P(e * 22, 0, F), SNOW, 1, true); } // logs banked up against the towers
     box(0, 23, 0, T * 2 + 0.6, 40, 42.6, LOG[1]); box(0, 23, 0, T * 2 + 0.8, 42.6, 43.1, SNOW, 1, SNOW, false); for (let i = 0; i < 12; i++) for (const s of [-1, 1]) beam(P(-10.2 + i * 1.86, 43, s * (T - 0.9)), P(-10.2 + i * 1.86, H + (s > 0 ? 1.2 : i % 2 ? 2.6 : 3.2), s * (T - 0.9)), 0.94, STAKE[(i * 3 + 1) % 5]); box(0, 22.5, 0, T * 2 - 2, 43, H + 1.6, DARK, 0.8, SNOW, false); cover(-11, 11, -T - 0.3, T, H + 1.6); // the walk over the gate
     // The grating: panes of ice, darker low down, with the timbers standing out of them.
     const nx = 8, ny = 10, K = Array.from({ length: ny + 1 }, (_, j) => Array.from({ length: nx + 1 }, (_, i) => P(-11 + i * 22 / nx + (i % nx ? pick(-0.7, 0.7) : 0), j * 4 + (j % ny ? pick(-1, 1) : 0), F - 1.5 + pick(0, 0.9) + 1.6 * Math.max(0, 1 - j / 3)))), core = P(0, 20, -20), back = P(0, 20, 20);
@@ -288,6 +289,9 @@ export function buildTown(city) {
       log(G(e * 14.6, 33.6, 3.4), G(-e * 2.4, 47.5, 3.4), 0.75, TRIM); // gable boards that cross at the top
       piece(true, () => { const q = [G(e * 15, 33.9, 1), G(e * 15, 33.9, 5), G(0, 45.8, 5), G(0, 45.8, 1)]; pile.auto(e > 0 ? q : q.reverse(), SNOW, 1, true); const o = q.map((v) => v.clone().add(V(0, -0.9, 0))).reverse(); pile.auto(o, DARK, 1); pile.auto([q[1], q[2], o[1], o[2]].map((v, k, l) => l[[0, 1, 2, 3][k]]), BANK, 0.95, true); });
     }
+    for (const e of [-1, 1]) { // logs banked up on each side of it, out to the wall
+      for (let y = 0.8, k = 0; y < FLANK; y += 1.55, k++) log(V(e * 13, y, 202), V(e * 28.4, y, 206.2), 0.82, LOG[(k * 2) % 5]); for (const x of [17, 22]) log(V(e * x, 0, 201.95 + (x - 13.4) * 0.274), V(e * x, FLANK, 201.95 + (x - 13.4) * 0.274), 0.6, TRIM);
+      piece(true, () => pile.off([V(e * 13, FLANK + 0.3, 200.9), V(e * 28, FLANK + 0.3, 205.2), V(e * 13, FLANK + 1.2, 205.4)], V(e * 17, 0, 204), SNOW, 1, true)); }
     log(G(-13.6, 34.2, 2), G(13.6, 34.2, 2), 1.25, LOG[1]); log(G(-6, 38.4, 2), G(6, 38.4, 2), 0.7, TRIM); log(G(0, 34, 2), G(0, 45, 2), 0.7, TRIM); log(G(-8.2, 9.2, 2.7), G(8.2, 9.2, 2.7), 0.75, LOG[0]); for (const x of [-6, 6]) { log(G(x, 8.1, 2.3), G(x, 10.3, 2.3), 0.5, IRON); }
     piece(true, () => shield(G(0, 38.6, 2.9), V(0, 0, -1), 3, PAINT[0], PAINT[3], pile));
     for (let k = 0; k < 13; k++) { const x = -12 + k * 2, len = pick(1, 3.4); piece(true, () => { for (let m = 0; m < 3; m++) { const A = m * 2.094, B = A + 2.094; pile.auto([G(x + Math.cos(A) * 0.3, 33, 3.1 + Math.sin(A) * 0.3), G(x + Math.cos(B) * 0.3, 33, 3.1 + Math.sin(B) * 0.3), G(x, 33 - len, 3.1)].reverse(), ICE, 1.1, true); } }); }

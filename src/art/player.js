@@ -227,8 +227,8 @@ class Glow {
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); this.t = 9;
     this.parts = blades.map((b) => { const add = (o) => new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, ...o }), lit = new THREE.Mesh(b.geometry, add({ color: 0xffa63d })), halo = new THREE.Mesh(g, add({ color: 0xff9a2e, vertexColors: true, side: THREE.DoubleSide })); lit.scale.setScalar(1.004); halo.position.set(0, -0.08, -0.79); b.add(lit, halo); return { b, lit, halo }; });
   }
-  update(dt, on, free, face) {
-    if (on && !this.on) this.t = 0; this.on = on; this.t += dt; const t = this.t, k = t < 0.07 ? smooth(t / 0.07) : (1 - clamp01((t - 0.07) / 0.38)) ** 2; this.k = k;
+  update(dt, on, hot, free, face) { // `hot`: seconds the charge from a kill has left. They glow for all of it
+    if (on && !this.on) this.t = 0; this.on = on; this.t += dt; const t = this.t; let k = t < 0.07 ? smooth(t / 0.07) : (1 - clamp01((t - 0.07) / 0.38)) ** 2, warm = 0.6 * clamp01(hot / 0.3); this.k = k = Math.max(k, warm);
     this.parts.forEach(({ b, lit, halo }, i) => { const shown = k > 0.003 && free[i]; lit.visible = halo.visible = shown; if (!shown) return; lit.material.opacity = 0.95 * k; halo.material.opacity = 0.8 * k; halo.scale.setScalar(0.4 + 0.4 * Math.sqrt(clamp01(t / 0.3))); halo.quaternion.copy(b.quaternion).invert().multiply(face); });
   }
 }
@@ -648,7 +648,7 @@ export class PlayerArt {
       }
       const out = V(0, 0, -1).applyQuaternion(g.quaternion); this.tips[i].copy(g.position).addScaledVector(out, 0.98).applyQuaternion(rot).add(pos); this.hands[i].copy(g.position).addScaledVector(out, 0.35).applyQuaternion(rot).add(pos);
     });
-    this.glow.update(dt, !!p.primed && !!p.charged, p.free ? [p.free(0), p.free(1)] : [true, true], rot.clone().invert().multiply(this.eye || rot)); // the halo faces the camera
+    this.glow.update(dt, !!p.primed && !!p.charged || p.hot > 0, p.hot || 0, p.free ? [p.free(0), p.free(1)] : [true, true], rot.clone().invert().multiply(this.eye || rot)); // the halo faces the camera
     this.strands.update(p, dt);
     this.belt.update({ p, dt }); this.ghost.update({ slammed: p.slammed, big: !!(p.flip && p.flip.slam), dead: p.dead || !this.group.visible }, dt, this.still); p.haunted = this.ghost.k;
     this.world = (v) => v.clone().applyQuaternion(rot).add(pos);
