@@ -8,6 +8,7 @@ import { pace } from '../wallrun.js';
 import { Skin, Body, mirror, around } from './body.js';
 import { poly } from './look.js';
 import { closedAxe, foldingAxe, forearm, HUB, ringAt as ropeRing, POINT, BLADE } from './hook.js';
+import { STRANDS, STRAND_PARTS, Strands, hangs, along } from './strands.js';
 import { RuneBelt } from './runes.js';
 import { nearest, offLegs, part as untangle } from './apart.js';
 import { hang, pointing, clear, miss, strain, ARM } from './ropes.js';
@@ -16,7 +17,7 @@ import { hang, pointing, clear, miss, strain, ARM } from './ropes.js';
 // hatchet in her left hand, a wooden right arm that ends in a three-bladed axe, which is also her hook, and a belt of three runes that drive her bursts.
 const B = { pelvis: -0.09, thigh: 0.41, shin: 0.41, upperArm: 0.285, foreArm: 0.262, spine: 0.44, neck: 0.075, head: 0.24, hip: 0.08, shoulder: 0.158 };
 export const PLAYER_PARTS = [['pelvis', 'pelvis', 'waist'], ['chest', 'waist', 'chest'], ['head', 'neck', 'headTop'],
-  ...['L', 'R'].flatMap((s) => [['collar' + s, 'collar' + s, 'shoulder' + s], ['upperArm' + s, 'shoulder' + s, 'elbow' + s], ['foreArm' + s, 'elbow' + s, 'wrist' + s], ['hand' + s, 'wrist' + s, 'knuckle' + s], ['thigh' + s, 'hip' + s, 'knee' + s], ['shin' + s, 'knee' + s, 'ankle' + s], ['foot' + s, 'ankle' + s, 'toe' + s]])];
+  ...['L', 'R'].flatMap((s) => [['collar' + s, 'collar' + s, 'shoulder' + s], ['upperArm' + s, 'shoulder' + s, 'elbow' + s], ['foreArm' + s, 'elbow' + s, 'wrist' + s], ['hand' + s, 'wrist' + s, 'knuckle' + s], ['thigh' + s, 'hip' + s, 'knee' + s], ['shin' + s, 'knee' + s, 'ankle' + s], ['foot' + s, 'ankle' + s, 'toe' + s]]), ...STRAND_PARTS];
 const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); };
 const spin = (v, x, y = 0, z = 0) => v.clone().applyEuler(new THREE.Euler(x, y, z, 'YXZ'));
 export const rest = () => ({ sole: 0, tuck: 0, y: -0.025, pitch: 0.04, twist: 0.16, roll: 0, head: 0, look: 0, cock: 0, hips: 0.3, handL: V(-0.34, -0.07, 0.03), handR: V(0.35, -0.07, -0.02), footL: V(-0.13, -1, 0.1), footR: V(0.17, -1, -0.09), toe: 0, bladeL: V(-0.42, -0.36, -0.83), bladeR: V(0.5, -0.36, -0.79), edgeL: V(0, -1, 0), edgeR: V(0, -1, 0), elbowL: V(), elbowR: V() });
@@ -184,7 +185,12 @@ function build() {
     for (const k of [-1, 1]) { const line = new THREE.CatmullRomCurve3(HORN.map(([x, y, z]) => V(x * k, y, z))), wide = [0.036, 0.034, 0.03, 0.0245, 0.0175, 0.003];
       const horn = (u, r) => { const c = line.getPoint(u), d = line.getTangent(u), a = V(0, 0, 1), b = d.clone().cross(a).normalize(); return { w: W, pts: ngon(6, r, r).map(([x, y]) => { const v = c.clone().addScaledVector(b, x * k).addScaledVector(a, y); return h(v.x, v.y, v.z); }) }; };
       skin.loft(wide.map((r, i) => horn(i / 5, r)), (i) => vary(C.horn, 1.06 - i * 0.1)); skin.loft([horn(0.1, 0.042), horn(0.2, 0.041)], () => C.edge); }
-    const knot = (t) => ({ w: t < 0.3 ? W : { head: 0.35, chest: 0.65 }, pts: ngon(6, t > 0.95 ? 0.014 : 0.034 - t * 0.008, t > 0.95 ? 0.012 : 0.026 - t * 0.006).map(([x, z]) => h(x, 0.13 - t * 0.3, 0.105 + 0.045 * Math.sin(t * 2.4) + z)) }); skin.loft([0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].map((t, i) => { const r = knot(t); if (i % 2) r.pts.forEach((v) => v.lerp(h(0, 0.13 - t * 0.3, 0.105 + 0.045 * Math.sin(t * 2.4)), 0.32)); return r; }), () => vary(C.hair, 1.05)); skin.loft([knot(0.7), knot(0.76)], () => C.scarf); skin.loft([knot(0.76), knot(0.86), knot(1)], () => vary(C.hair, 1.15));
+    const root = h(0, 0.13, 0.112); Object.assign(j, hangs(j, root)); const L = STRANDS.braid.n, knot = (t, k = 1) => ({ w: along('braid', t * L), pts: ngon(6, (t > 0.95 ? 0.014 : 0.034 - t * 0.008) * k, (t > 0.95 ? 0.012 : 0.028 - t * 0.006) * k).map(([x, z]) => root.clone().add(V(x * SKULL, -t * L * STRANDS.braid.link, z * SKULL))) });
+    skin.loft([0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7].map((t, i) => knot(t, i % 2 ? 0.68 : 1)), () => vary(C.hair, 1.05)); skin.loft([knot(0.7), knot(0.76)], () => C.scarf); skin.loft([knot(0.76), knot(0.86), knot(1)], () => vary(C.hair, 1.15));
+  }
+  for (const name of ['scarfL', 'scarfR']) { // the scarf's two ends, one longer than the other
+    const { n } = STRANDS[name], end = (t, a, b = 0.007) => { const i = Math.min(n - 1, Math.floor(t)), c = j[name + i].clone().lerp(j[name + (i + 1)], t - i); return { w: along(name, t), pts: [[-a, -b], [a, -b], [a, b], [-a, b]].map(([x, z]) => c.clone().add(V(x, 0, z))) }; };
+    skin.loft(Array.from({ length: n * 2 }, (_, i) => end(i / 2, 0.034 + i * 0.0016)), (i) => C.scarf.clone().multiplyScalar(i >> 1 & 1 ? 0.92 : 1)); skin.loft([end(n - 0.5, 0.044), end(n, 0.046)], () => C.scarf.clone().multiplyScalar(1.25));
   }
   for (const s of ['L', 'R']) {
     const k = s === 'L' ? -1 : 1, J = (q) => j[q + s], limb = (a, b, t, pts, w) => around(a.clone().lerp(b, t), b.clone().sub(a).normalize(), k, pts, w), Q = 'collar' + s, U = 'upperArm' + s, F = 'foreArm' + s, H = 'hand' + s, T = 'thigh' + s, S = 'shin' + s, X = 'foot' + s, sh = J('shoulder'), el = J('elbow'), wr = J('wrist'), hip = J('hip'), kn = J('knee'), an = J('ankle');
@@ -361,10 +367,7 @@ export class PlayerArt {
     this.belt = new RuneBelt(this, c.pelvis.clone());
     { const s = 'LR'[HANDS.hook], a = c['elbow' + s], out = c['wrist' + s].clone().sub(a), long = out.length() + 0.05, m = forearm(long); out.normalize(); m.quaternion.setFromUnitVectors(V(0, 0, -1), out); this.body.attach('foreArm' + s, m, a.clone().addScaledVector(out, long)); }
     this.ropes = [0, 1].map(() => ({ on: 0, way: null, out: false })); this.brace = { k: 0, t: 0, on: 0, sway: 0, phase: 0, foot: [0, 0], hit: [null, null], far: [0.78, 0.78], n: V(0, 0, 1), was: 0.72 }; this.hang = new THREE.Quaternion(); this.hung = null; this.shove = [V(), V()]; this.sides = [0, 0];
-    this.tails = [-1, 1].map((k) => { // the loose ends of the scarf
-      const g = new THREE.Group(), n = 3; let on = g; const links = Array.from({ length: n }, (_, i) => { const m = solid((s, w) => { const a = 0.036 + i * 0.004, end = [[-a, -0.008], [a, -0.008], [a, 0.008], [-a, 0.008]]; s.loft([ringAt(0, end, w), ringAt(0.115, end.map(([x, y]) => [x * 1.1, y]), w)], () => C.scarf.clone().multiplyScalar(i === n - 1 ? 1.25 : i % 2 ? 0.92 : 1)); }); m.position.z = i ? 0.112 : 0; on.add(m); on = m; return m; });
-      this.body.attach('chest', g, c.pelvis.clone().add(V(k * 0.045, 0.47, 0.105))); return { g, links, k };
-    });
+    this.strands = new Strands(this.body); // the ends of her scarf, and her braid
     this.lean = V(); this.tip = V(); this.tips = [V(), V()]; this.hands = [V(), V()]; this.apart = [V(), V()];
   }
 
@@ -589,11 +592,7 @@ export class PlayerArt {
       const out = V(0, 0, -1).applyQuaternion(g.quaternion); this.tips[i].copy(g.position).addScaledVector(out, 0.98).applyQuaternion(rot).add(pos); this.hands[i].copy(g.position).addScaledVector(out, 0.35).applyQuaternion(rot).add(pos);
     });
     this.glow.update(dt, !!p.primed && !!p.charged, p.free ? [p.free(0), p.free(1)] : [true, true], rot.clone().invert().multiply(this.eye || rot)); // the halo faces the camera
-    { // The scarf's ends stream out behind you, and hang when you stand still.
-      const back = this.body.bones.chest.matrix, turn = new THREE.Quaternion().setFromRotationMatrix(back), air = p.vel.clone().multiplyScalar(-1).add(V(0, -5, 0)).applyQuaternion(rot.clone().multiply(turn).invert()), speed = clamp01(p.vel.length() / 30);
-      this.wind = (this.wind || V(0, -1, 0.3)).lerp(dir(air), k(9)); const d = this.wind.clone(), from = clamp01(-d.z * 1.5); d.z = Math.max(d.z, d.y * 1.1, 0.3); d.y = lerp(d.y, -0.9, from); d.normalize(); /* with the wind at her back they lie down it, not up over her helmet */ const part = 0.12 + 0.45 * Math.max(0, d.y); // blown upward they part, and stay off the helmet
-      for (const t of this.tails) { t.g.rotation.set(-Math.asin(d.y), Math.atan2(d.x, d.z) + t.k * part, 0, 'YXZ'); t.links.forEach((m, i) => { const a = p.time * (5 + 13 * speed) - i * 1.1 + t.k; m.rotation.set(Math.sin(a) * (0.05 + 0.24 * speed), Math.sin(a * 0.7) * 0.16 * speed, 0); }); }
-    }
+    this.strands.update(p, dt);
     this.belt.update({ p, dt });
     this.world = (v) => v.clone().applyQuaternion(rot).add(pos);
     // The end of her wooden arm, where the rope comes out.
