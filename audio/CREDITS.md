@@ -31,6 +31,9 @@ domain, https://creativecommons.org/publicdomain/zero/1.0/), checked on its page
 | treecreak.wav | Tree Creaking | AntumDeluge | https://opengameart.org/node/132362 |
 | treecrack.wav | R22-44-Tree Falls and Hits Ground (the cracks before it goes) | craigsmith | https://freesound.org/s/486263/ |
 | treecrash.wav | R22-44-Tree Falls and Hits Ground (the crash) | craigsmith | https://freesound.org/s/486263/ |
+| whizz.wav | S27-05 Five arrows whoosh by (the second one) | craigsmith | https://freesound.org/s/675821/ |
+| whizz2.wav | S27-05 Five arrows whoosh by (the first one) | craigsmith | https://freesound.org/s/675821/ |
+| whizz3.wav | Whizzby | Daleonfire | https://freesound.org/s/505238/ |
 
 # Music
 
