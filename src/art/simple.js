@@ -4,7 +4,7 @@ import { THREE, V, dir, rng } from '../math.js';
 import { HANDS } from '../config.js';
 
 const has = typeof location !== 'undefined' && new URLSearchParams(location.search).get('simple');
-export const SIMPLE = { house: has && /all|house/.test(has), pine: has && /all|pine/.test(has), hero: has && /all|hero/.test(has), giant: has && /all|giant/.test(has) };
+export const SIMPLE = { house: has && /all|house/.test(has), pine: has && /all|pine/.test(has), hero: has && /all|hero/.test(has), giant: has && /all|giant/.test(has), carve: has && /all|carve/.test(has) };
 const C = (h) => new THREE.Color(h);
 
 // --- pine: three long skirts with their points kicked out, and a hood of snow on each -----------------------------
@@ -61,6 +61,32 @@ export function simpleHouse(c, { p, fine, frame, sides, at, beam, beast, LIT }) 
 }
 const clampTo = (t, e) => Math.min(1 - e, Math.max(e, t));
 
+// --- carvings: a dragon head as one sweep of wood, and a pillar with one painted snake climbing it ---------------
+const RED = C(0xa8432f), EYE = C(0xf3c75a);
+// Rings of four corners down a line that share their edges, so the wood reads as one carved piece. rows: [ahead, up, half height, half width].
+export function simpleBeast(pile, o, f, s, col = OAK) {
+  const P = (a, y, side = 0) => o.clone().addScaledVector(f, a * s).add(V(-f.z * side * s, y * s, f.x * side * s));
+  const carve = (rows, c, tip = true) => { const R = rows.map(([a, y, h, w], i) => { const A = rows[Math.max(0, i - 1)], B = rows[Math.min(rows.length - 1, i + 1)], l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, nx = -(B[1] - A[1]) / l, ny = (B[0] - A[0]) / l; return { mid: P(a, y), pts: [P(a + nx * h, y + ny * h, w * 0.55), P(a - nx * h * 0.6, y - ny * h * 0.6, w), P(a - nx * h, y - ny * h, 0), P(a - nx * h * 0.6, y - ny * h * 0.6, -w), P(a + nx * h, y + ny * h, -w * 0.55)] }; });
+    for (let i = 1; i < R.length; i++) { const hub = R[i - 1].mid.clone().lerp(R[i].mid, 0.5); for (let k = 0; k < 5; k++) { const m = (k + 1) % 5; pile.off([R[i - 1].pts[k], R[i - 1].pts[m], R[i].pts[m], R[i].pts[k]], hub, c, k === 4 ? 1.12 : k === 1 || k === 2 ? 0.86 : 1); } } if (tip) for (const [e, n] of [[0, 1], [R.length - 1, R.length - 2]]) pile.off(R[e].pts, R[n].mid, c, 1); };
+  carve([[-0.05, -0.35, 0.3, 0.26], [0.2, 0.25, 0.32, 0.27], [0.28, 0.95, 0.3, 0.25], [0.1, 1.6, 0.31, 0.25], [0.3, 2.12, 0.34, 0.28], [0.8, 2.22, 0.25, 0.25], [1.35, 2.06, 0.17, 0.17], [1.72, 2.16, 0.13, 0.11], [1.84, 2.42, 0.05, 0.05]], col); // neck, skull and a nose that curls up, in one line
+  carve([[0.3, 1.78, 0.14, 0.2], [0.85, 1.62, 0.12, 0.16], [1.35, 1.62, 0.08, 0.1], [1.5, 1.74, 0.02, 0.03]], col); // the jaw, open
+  for (const k of [-1, 1]) { const E = (a, y, w) => P(a, y, k * w); pile.off([E(0.52, 2.38, 0.25), E(0.86, 2.3, 0.262), E(0.8, 2.16, 0.28), E(0.55, 2.2, 0.31)], P(0.65, 2.2), EYE, 1.2); // an eye
+    const h = [E(0.38, 2.36, 0.12), E(0.1, 2.3, 0.3), E(0.02, 2.44, 0.12)], t = E(-0.55, 3.0, 0.34), mid = P(0.1, 2.5, k * 0.2); for (let i = 0; i < 3; i++) pile.off([h[i], h[(i + 1) % 3], t], mid, RED, 1); } // a swept-back horn each side
+  const back = [[-0.02, 2.0], [-0.24, 1.5], [-0.05, 0.85], [-0.12, 0.3]], out = [[-0.5, 2.1], [-0.72, 1.45], [-0.5, 0.75]]; for (let i = 0; i < 3; i++) { const [a, b] = [back[i], back[i + 1]], m = P((a[0] + b[0]) / 2 + 0.2, (a[1] + b[1]) / 2), t = P(...out[i]); for (const k of [-1, 1]) pile.off([P(a[0] + 0.1, a[1], 0), P(a[0] + 0.16, (a[1] + b[1]) / 2, k * 0.13), t], m, RED, 1); for (const k of [-1, 1]) pile.off([P(b[0] + 0.1, b[1] + 0.12, 0), P(a[0] + 0.16, (a[1] + b[1]) / 2, k * 0.13), t], m, RED, 0.9); } // three big flames of mane
+}
+export function simplePillar(c, { p, frame, sides, at, beam, block, beast, lantern, brazier }) {
+  const f = frame(c), w = c.w / 2, top = c.y1, tall = top > 30, wood = C(0x8a4f3c), cut = 0.3, thin = (y) => 1 - 0.1 * y / top;
+  block(c, 0.45, 0, 1, STONE, 1, false, SNOW);
+  const ring = (y, g = 0) => { const k = w * thin(y) + g, q = cut * k; return [[k - q, k], [k, k - q], [k, q - k], [k - q, -k], [q - k, -k], [-k, q - k], [-k, k - q], [q - k, k]].map(([x, z]) => f(x, y, z)); }, wrap = (y0, y1, g, col, k = 1) => { const A = ring(y0, g), B = ring(y1, g), m = V(c.x, (y0 + y1) / 2, c.z); for (let i = 0; i < 8; i++) { const j = (i + 1) % 8; p.off([A[i], A[j], B[j], B[i]], m, col, k * (i % 2 ? 0.97 : 1.02)); } if (g) for (const [R, y] of [[A, y0], [B, y1]]) p.off(R, m, y === y1 && col !== IRON ? SNOW : col, 1); };
+  wrap(1, top, 0, wood); p.off(ring(top), V(c.x, 0, c.z), SNOW, 1, true); for (const y of [2.2, top - 1.7]) wrap(y, y + 0.7, 0.14, IRON, 1.2); // two iron bands, foot and head
+  // One snake, winding up the trunk. Eight flat sides, so it climbs in eight straight steps a turn.
+  const y0 = 3.6, y1 = top - 2.6, turns = Math.max(1.5, (y1 - y0) / 6.5), n = Math.round(turns * 8), at8 = (i, y, g) => ring(y, g)[((i % 8) + 8) % 8], Y = (i) => y0 + (y1 - y0) * i / n, fat = (i) => (i === n ? 0.22 : i === n - 1 ? 0.98 : i === n - 2 ? 0.92 : i === n - 3 ? 0.46 : 0.56 * Math.min(1, 0.12 + i / 6)), g = 0.2; // a thin tail, a long body, a neck and a broad flat head
+  for (let i = 0; i < n; i++) { const a = Y(i), b = Y(i + 1), u = fat(i), v = fat(i + 1), m = V(c.x, (a + b) / 2, c.z), col = GOLDEN, A = [at8(i, a - u, g), at8(i + 1, b - v, g), at8(i + 1, b + v, g), at8(i, a + u, g)]; p.off(A, m, col, i % 2 ? 1 : 1.05); p.off([A[3], A[2], at8(i + 1, b + v, 0), at8(i, a + u, 0)], m.clone().setY(0), col, 1.1); p.off([A[0], A[1], at8(i + 1, b - v, 0), at8(i, a - u, 0)], m.clone().setY(99), RED, 0.9); const on = (t, v) => at8(i, a, g + 0.02).lerp(at8(i + 1, b, g + 0.02), t).add(V(0, v, 0)); if (i % 2 && i > 3 && i < n - 3) p.off([on(0.5, -0.3), on(0.82, 0), on(0.5, 0.3), on(0.18, 0)], m, RED, 1.05); if (i === n - 2) p.off([on(0.35, 0.3), on(0.8, 0.42), on(0.75, 0.62), on(0.4, 0.55)], m, C(0x2a1c22), 1); // painted diamonds down its back, and an eye
+    if (i === n - 1) p.off([A[1], A[2], at8(i + 1, b + v, 0), at8(i + 1, b - v, 0)], A[0].clone(), col, 0.9); }
+  if (!tall) { beast(f(0, top - 0.3, 0), c.az, 2); for (const k of [-1, 1]) { beam(f(k * w * 0.9, 9, 0), f(k * (w + 1.3), 9.5, 0), 0.16, IRON); lantern(f(k * (w + 1.2), 9.5, 0), 1.7, p); } } else for (const s of sides(c)) if (Math.abs(s.n.x) < 0.5) brazier(at(s, 0.5, 0, 1.9), 1.35);
+}
+const GOLDEN = C(0xd59a3e);
+
 // --- hero: the same joints under a bigger head and helmet, one bell of a coat, mitts and big boots -----------------
 export function simpleHero({ skin, j, mirror, limb: around, C: K, hex, ngon, HORN, HEAD, SKULL }) {
   const P = (x, y, z) => j.pelvis.clone().add(V(x, y, z)), S = SKULL, N = j.neck, h = (x, y, z) => N.clone().add(V(x, y, z).multiplyScalar(S)), W = { head: 1 }, chest = { chest: 1 };
@@ -99,7 +125,7 @@ export function simpleHero({ skin, j, mirror, limb: around, C: K, hex, ngon, HOR
     const k = s === 'L' ? -1 : 1, J = (q) => j[q + s], limb = (a, b, t, x, y, w, df = 0) => around(a.clone().lerp(b, t), b.clone().sub(a).normalize(), k, hex(x, y, df), w), U = 'upperArm' + s, F = 'foreArm' + s, H = 'hand' + s, T = 'thigh' + s, Q = 'shin' + s, X = 'foot' + s, sh = J('shoulder'), el = J('elbow'), wr = J('wrist'), hip = J('hip'), kn = J('knee'), an = J('ankle'), wood = s === 'LR'[HANDS.hook]; // her right arm is wood from below the elbow
     skin.loft([limb(sh, el, -0.3, 0.05, 0.06, { chest: 0.7, ['collar' + s]: 0.3 }), limb(sh, el, 0.02, 0.08, 0.084, { ['collar' + s]: 0.6, [U]: 0.4 }), limb(sh, el, 0.97, 0.056, 0.058, { [U]: 0.5, [F]: 0.5 }), limb(el, wr, wood ? 0.16 : 0.7, 0.056, 0.058, { [F]: 1 })], () => PLUM); if (!wood) skin.loft([limb(el, wr, 0.62, 0.075, 0.077, { [F]: 1 }), limb(el, wr, 0.95, 0.078, 0.08, { [F]: 1 })], () => FUR);
     if (!wood) { const d = dir(wr.clone().sub(el)), fist = (t, a, b) => around(wr.clone().addScaledVector(d, t), d, k, ngon(6, a, b, 0, 0, 0.5), { [H]: 1 }); skin.loft([fist(-0.03, 0.04, 0.045), fist(0.03, 0.056, 0.066), fist(0.1, 0.04, 0.05)], () => HIDE); }
-    skin.loft([limb(hip, kn, -0.05, 0.09, 0.095, { pelvis: 0.6, [T]: 0.4 }), limb(hip, kn, 0.3, 0.092, 0.098, { [T]: 1 }), limb(hip, kn, 0.98, 0.064, 0.068, { [T]: 0.5, [Q]: 0.5 }), limb(kn, an, 0.2, 0.06, 0.064, { [Q]: 1 })], () => PANTS);
+    skin.loft([limb(hip, kn, -0.05, 0.06, 0.07, { pelvis: 0.6, [T]: 0.4 }), limb(hip, kn, 0.32, 0.088, 0.094, { [T]: 1 }), limb(hip, kn, 0.98, 0.064, 0.068, { [T]: 0.5, [Q]: 0.5 }), limb(kn, an, 0.2, 0.06, 0.064, { [Q]: 1 })], () => PANTS);
     skin.loft([limb(kn, an, 0.1, 0.088, 0.094, { [Q]: 1 }), limb(kn, an, 0.32, 0.09, 0.096, { [Q]: 1 })], () => FUR); skin.loft([limb(kn, an, 0.3, 0.074, 0.078, { [Q]: 1 }), limb(kn, an, 1.0, 0.06, 0.066, { [Q]: 0.5, [X]: 0.5 })], () => LEATHER); skin.loft([limb(kn, an, 0.6, 0.077, 0.081, { [Q]: 1 }), limb(kn, an, 0.72, 0.075, 0.079, { [Q]: 1 })], () => HIDE);
     const foot = (z, w, t) => ({ w: { [X]: 1 }, pts: [[-w, -0.08], [-w * 0.75, t - 0.08], [w * 0.75, t - 0.08], [w, -0.08]].map(([x, y]) => an.clone().add(V(x * k, y, z))) }); skin.loft([foot(0.09, 0.055, 0.11), foot(-0.04, 0.066, 0.14), foot(-0.2, 0.066, 0.085), foot(-0.24, 0.04, 0.04)], () => LEATHER);
   }

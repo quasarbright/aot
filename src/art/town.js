@@ -3,7 +3,7 @@
 import { THREE, V, rng, dir } from '../math.js';
 import { WALL_HEIGHT, WALL_THICK, INWARD, RING, SHORE, RINGSTONES, CAVE, CRAGS, SEAGATE, offIce, joint, crags, mouth, arch } from '../layout.js';
 import { poly } from './look.js';
-import { SIMPLE, simpleHouse } from './simple.js'; // mock
+import { SIMPLE, simpleHouse, simpleBeast, simplePillar } from './simple.js'; // mock
 import { pineTrees } from './pine.js';
 import { RoofSnow, ROOF_DEEP, DEEP } from './snow.js';
 
@@ -69,6 +69,7 @@ export function buildTown(city) {
 
   // A carved beast's head on a curved neck, rising from `o` and looking along `f`.
   const beast = (o, f, s, col = TRIM, pile = p) => {
+    if (SIMPLE.carve) return simpleBeast(pile, o, f, s);
     const P = (a, y, side = 0) => o.clone().addScaledVector(f, a * s).add(V(-f.z * side * s, y * s, f.x * side * s)), a = P(0.42, 0.85), b = P(0.36, 1.75);
     beam(P(0, -0.2), a, 0.3 * s, col, pile, 0.25 * s); beam(P(0.42, 0.75), b, 0.25 * s, col, pile, 0.23 * s, 1.05); beam(P(0.1, 1.72), P(1.5, 1.66), 0.27 * s, col, pile, 0.15 * s, 1.1); beam(P(1.4, 1.62), P(1.62, 1.86), 0.15 * s, col, pile, 0.07 * s); // neck, skull, curled nose
     beam(P(0.35, 1.4), P(1.3, 1.16), 0.15 * s, col, pile, 0.07 * s, 0.9); for (const k of [-1, 1]) { beam(P(0.2, 1.95, k * 0.16), P(-0.5, 2.4, k * 0.22), 0.1 * s, OCHRE, pile, 0.02 * s); beam(P(0.62, 1.83, k * 0.24), P(0.84, 1.8, k * 0.22), 0.07 * s, GOLD, pile); } // jaw, ears, eyes
@@ -189,6 +190,7 @@ export function buildTown(city) {
     for (const s of [-1, 1]) { const n = c.az.clone().multiplyScalar(s); for (let i = -5; i <= 5; i++) { const u = i * 2.35, o = f(u, c.y0 + 1, s * 0.98); p.off([o.clone().addScaledVector(c.ax, -0.9), o.clone().setY(o.y - 0.62), o.clone().addScaledVector(c.ax, 0.9), o.clone().setY(o.y + 0.62)], f(u, c.y0 + 1, 0), i % 2 ? OCHRE : GOLD, 1); } shield(f(0, c.y0 + 1, s * 1), n, 1.9, PAINT[1], PAINT[3], p); }
   };
   const pillar = (c) => { // one great carved trunk with painted bands and a beast on top
+    if (SIMPLE.carve) { simplePillar(c, { p, frame, sides, at, beam, block, beast, lantern, brazier }); return; }
     const f = frame(c), w = c.w / 2, n = Math.round(c.y1 / 4.4), h = (c.y1 - 1) / n; bit(c, V(c.x, 0, c.z), c.w + 0.9, c.w + 0.9, 0, 1, STONE, 1, false, SNOW);
     for (let i = 0; i < n; i++) { const y = 1 + i * h; block(c, i % 2 ? -0.1 : 0, y, y + h, LOG[i % 2 ? 1 : 5], 1); block(c, 0.16, y + h - 0.6, y + h, i % 2 ? TRIM : IRON, 1, true, SNOW); for (const s of sides(c, 0)) { const m = s.w / 2, q = (u, v, out = 0.03) => at(s, (m + u * w * 0.62) / s.w, y + 0.5 + v * (h - 1.6), out), strip = (a, b, k) => { const d = V(0, 0.34, 0); p.face([a, b, b.clone().add(d), a.clone().add(d)], s.n, k, 1.05); }; for (let j = 0; j < 3; j++) { strip(q(-1, j / 3), q(1, (j + 1) / 3), OCHRE); strip(q(-1, (j + 1) / 3, 0.08), q(1, j / 3, 0.08), GOLD); } } } // crossing bands, like braided snakes, one lying over the other so they don't flicker where they cross
     if (c.y1 < 30) { beast(f(0, c.y1 - 0.4, 0), c.az, 2); for (const k of [-1, 1]) { beam(f(k * w, 9, 0), f(k * (w + 1.3), 9.5, 0), 0.12, IRON); lantern(f(k * (w + 1.2), 9.5, 0), 1.7, p); } } else for (const s of sides(c)) if (Math.abs(s.n.x) < 0.5) brazier(at(s, 0.5, 0, 1.9), 1.35);
