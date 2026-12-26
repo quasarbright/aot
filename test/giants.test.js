@@ -57,3 +57,11 @@ test('Giants walk and turn like giants, slower than the reference', () => { cons
 test('The first giant is close by with its back to you', () => { for (let seed = 1; seed < 9; seed++) { const g = new Game(city, { seed }); run(g, 2); const t = g.giants[0], d = t.pos.clone().sub(g.player.pos).setY(0); assert.ok(d.length() > 110 && d.length() < 200, String(d.length())); assert.ok(d.normalize().dot(t.forward) > 0.9); } });
 // A clumsy player: lets go of slash anywhere from much too early to a bit late, off to one side, at any frame.
 test('A sloppy player with the right idea still gets most kills', () => { let kills = 0, n = 0; for (const speed of [24, 32, 42, 52]) for (const off of [-1.1, 0, 1.1]) for (const early of [1, 3, 5, 8, 11]) { n++; if (has(pass({ speed, dx: off, dy: off / 2, frames: early }).log, 'kill')) kills++; } assert.ok(kills / n > 0.85, `${kills} of ${n}`); });
+
+// Mike: "they should do it occasionally randomly, and also when they're angry at you or something".
+test('A giant roars once when it notices you, groans now and then by itself, and none of it changes what it does', async () => {
+  const { Giant } = await import('../src/giant.js'), { GIANT } = await import('../src/config.js'), roars = (g, n, keys = () => ({})) => run(g, n, keys).filter((e) => e.type === 'roar');
+  const g = fresh(V(0, 60, 0)), t = g.addGiant(V(0, 0, 120), 0); t.notice = () => {}; const calm = roars(g, 6000); assert.ok(calm.length >= 3 && calm.length <= 9, `${calm.length} groans in 2 minutes`); assert.ok(calm.every((e) => e.mood === 'idle'));
+  t.alert = 100; const mad = roars(g, 200); assert.equal(mad.filter((e) => e.mood === 'angry').length, 1); t.alert = 0; roars(g, 2); t.alert = 100; assert.equal(roars(g, 20).length, 0); // not twice in a row
+  const where = (quiet) => { const h = fresh(V(0, 20, 60)), q = h.addGiant(V(0, 0, 85), 0); if (quiet) q.speakUp = () => {}; run(h, 400); return q.pos.toArray().concat(q.yaw, q.alert).join(); }; assert.equal(where(true), where(false)); assert.ok(GIANT.roarGap > 3 && Giant);
+});

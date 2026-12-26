@@ -103,7 +103,7 @@ export class Giant {
     this.clock = { attack: 0, bite: 0, turn: 0, walk: 0.5 }; this.alert = 0; this.hiddenFor = 0; this.blockedFor = 0;
     this.injured = { L: 0, R: 0, knee: 0 }; this.severed = { L: false, R: false }; this.footless = { L: false, R: false }; this.blind = 0; this.down = false; this.chipped = null; this.downAs = null; this.cutLegs = { L: false, R: false }; this.swipe = null; this.felt = 0; this.only = null; this.eatAt = GIANT.eatTime; this.dead = false; this.gone = false; this.deadFor = 0;
     this.attack = null; this.path = null; this.holding = null; this.bump = 0; this.contact = 0;
-    this.events = []; this.sway = rand() * 9; this.refresh();
+    this.events = []; this.sway = rand() * 9; this.pitch = 0.88 + 0.22 * (this.sway * 7.31 % 1); this.voiceIn = GIANT.groan[1] * (0.2 + 0.8 * (this.sway * 3.77 % 1)); this.roarIn = 0; this.angry = false; this.refresh(); // each has a voice of its own
   }
 
   // --- shape --------------------------------------------------------------------------------
@@ -154,6 +154,7 @@ export class Giant {
     for (const k of ['L', 'R']) { this.injured[k] = Math.max(0, this.injured[k] - dt); if (!this.injured[k]) this.severed[k] = false; if (this.injured.knee <= GIANT.footGrows) this.footless[k] = false; } // hands grow back as they heal, feet in time to stand on
     if (this.dead) this.tickDead(dt);
     else {
+      this.speakUp(dt);
       const alive = player && !player.dead;
       if (this.state !== 'fall') this.injured.knee = Math.max(0, this.injured.knee - dt);
       this.blind = Math.max(0, this.blind - dt);
@@ -179,6 +180,13 @@ export class Giant {
 
   facing(p) { const v = this.in(p); return Math.atan2(-v.x, -v.z); } // signed, + is to its left
 
+  // Its voice, on its own clock, so nothing it does ever depends on it. It roars the moment it notices you, and groans now and then the rest of the time.
+  speakUp(dt) {
+    this.roarIn = Math.max(0, this.roarIn - dt); this.voiceIn -= dt; if (this.aggro !== this.angry) { this.angry = this.aggro; if (this.angry && !this.holding) this.roar(); }
+    if (this.voiceIn <= 0) { if (['idle', 'turn'].includes(this.state)) this.emit('roar', { mood: 'idle' }); this.rest(); }
+  }
+  rest() { const [a, b] = GIANT.groan; this.voiceIn = a + (b - a) * (Math.abs(this.sway * 5.13 + this.yaw) % 1); }
+  roar() { if (this.roarIn > 0 || this.dead) return; this.roarIn = GIANT.roarGap; this.rest(); this.emit('roar', { mood: 'angry' }); }
   get aggro() { return this.alert >= GIANT.alertLimit; }
   // It takes a giant a few seconds to notice you: sooner when you are close, in front of it or hooked
   // to it, and hardly ever from behind. Losing sight of you for a while makes it forget.
@@ -399,7 +407,7 @@ export class Giant {
     } else if (a.spot) a.aim.copy(this.in(a.spot)); // then goes for that place, even while the body still slides
     if (a.kind === 'bite') { if (this.t > 1.4) { this.clock.bite = GIANT.biteCooldown; this.clock.attack = Math.max(this.clock.attack, 0.5); this.settle(); } return; }
     if (a.kind === 'stomp' && this.swingTime >= 0.6 && !a.hit) { a.hit = true; this.emit('step', { heavy: true }); }
-    if (this.swingTime >= end) { this.clock.attack = GIANT.attackCooldown; this.settle(); }
+    if (this.swingTime >= end) { if (a.kind === 'grab' && !a.hit) this.roar(); this.clock.attack = GIANT.attackCooldown; this.settle(); }
   }
   hold(player, side) { this.eatAt = GIANT.eatTime; this.holding = { player, side }; this.ate = side; this.attack = null; this.swipe = null; this.go('eat'); }
   letGo() { this.holding = null; }

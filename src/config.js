@@ -163,6 +163,7 @@ export const GIANT = {
   eatTime: 5.417 * 0.85,
   biteWindup: 0.5, biteCooldown: 1.5, bitePath: 2, biteSees: 24, biteFeels: 16, throat: 2.5, biteLunge: 4.5, biteLow: 3.2, // head back and mouth open, then it snaps
   swipeBack: 0.32, swipeEnd: 0.72, swipeGap: 0.1, bothArms: 0.45, // a blind swing draws back this long, then hits until here
+  roarGap: 6, groan: [14, 32], // it roars when it notices you or you slip out of a grab, never again within this long, and groans now and then in between, this many seconds apart
   chipGap: 0.3, stiff: 0.45, // after a chip this long before the neck can be hit again. A chipped giant bites no further off straight ahead than this (radians), since its head can't turn
   clutch: 0.8, flail: 5, // after an eye cut: holding its face, then going wild
   kickWindup: 0.95, kickEnd: 1.19, grabInstead: 0.35, // the foot drawn back, the kick, and how often it reaches down for you instead of kicking or stomping

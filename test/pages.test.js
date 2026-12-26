@@ -39,3 +39,8 @@ test('A boot sounds each time it comes down: every step on snow and on a roof, n
   const roof = steps(V(-25.5, 27.2, 80), { y: 1, look: V(0, 0, 1) }); assert.ok(roof.length >= 8 && roof.every((on) => on === 'roof'), roof.join(' ')); assert.equal(steps(V(0, 1.1, 150), {}).length, 0);
   const s = new Sound(), cuts = []; s.clip = (n, o) => cuts.push([n, o.from]); for (let i = 0; i < 60; i++) s.footstep('snow'); cuts.slice(1).forEach(([, from], i) => assert.notEqual(from, cuts[i][1])); assert.equal(new Set(cuts.map((c) => c[1])).size, 6);
 });
+test('Two giants never roar over each other, and a killed one falls silent', async () => {
+  const { Sound } = await import('../src/sound.js'), { V } = await import('../src/math.js'), s = new Sound(), node = () => ({ connect: (n) => n, start() {}, stop() {}, frequency: {}, gain: { value: 1, cancelScheduledValues() {}, setTargetAtTime() {} } }); let said = 0;
+  s.ctx = { currentTime: 1, createGain: node, createOscillator: node }; s.voices = []; s.place = node; s.tone = () => {}; s.clip = (n) => { said += n === 'beast'; }; const her = { pos: V() }, t = () => ({ pitch: 1 }), a = t(), b = t(), at = V(0, 14, -30);
+  s.growl('beast', 'angry', 1, a, at, her); s.growl('beast', 'angry', 1, b, at, her); s.growl('beast', 'idle', 1, b, at, her); assert.equal(said, 1); s.ctx.currentTime = 9; s.growl('beast', 'idle', 1, b, at, her); assert.equal(said, 2); s.ctx.currentTime = 11; s.growl('beast', 'idle', 1, a, at, her); assert.equal(said, 2); s.growl('beast', 'knee', 1, a, at, her); assert.equal(said, 3);
+});

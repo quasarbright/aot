@@ -6,7 +6,7 @@ const FPS = 60, RATE = 48000, { play, update } = Sound.prototype;
 const frames = [], shells = new Map(); let now = null;
 // What the sounds read off the player, a giant or an event, as it was at that moment.
 const you = (p) => ({ footfall: p.footfall, pos: p.pos.clone(), speed: p.speed, gas: p.gas, reeling: p.reeling, grounded: p.grounded, sliding: p.sliding, wallRun: p.wallRun && { kind: p.wallRun.kind, on: p.wallRun.on }, lifting: p.lifting, skim: p.skim && { kind: p.skim.kind, giant: p.skim.giant }, wallSlide: p.wallSlide && { speed: p.wallSlide.speed, along: p.wallSlide.along }, input: p.input && p.input.look ? { look: p.input.look.clone() } : null });
-const giant = (t) => { if (!shells.has(t)) shells.set(t, {}); const mouth = t.point && t.point('mouth').clone(); return { shell: shells.get(t), was: { pos: t.pos.clone(), dead: t.dead, rank: t.rank, point: () => mouth } }; };
+const giant = (t) => { if (!shells.has(t)) shells.set(t, {}); const mouth = t.point && t.point('mouth').clone(); return { shell: shells.get(t), was: { pos: t.pos.clone(), dead: t.dead, rank: t.rank, pitch: t.pitch, point: () => mouth } }; };
 const copy = (e) => Object.fromEntries(Object.entries(e).map(([k, v]) => [k, v && v.isVector3 ? v.clone() : v]));
 
 // In slow motion a sound still starts on the frame that shows it. It runs longer and lower, up to an octave, and what comes later in it waits as long as the picture does. The layers of one hit, a few hundredths apart, stay together.
