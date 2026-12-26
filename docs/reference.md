@@ -30,7 +30,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Letting go of a hook | keeps your speed | keeps your speed | |
 | Free air push | 25, uses gas | 25, but only adds speed up to 16 m/s after 1 second off a hook. No gas | Air movement is free, and it shouldn't be faster than hooking |
 | Main gas tank | 1,000 units, no gauge, running out does nothing | none | It never mattered in play |
-| Burst | a push of 35 over 0.3 s, turned toward the way you fly, that slows your other speed | one kick: 16 (18 down), forward goes where you look, up and down too, on top of the speed you had that way, cancels speed the other way, leaves the rest alone. 16 more for 0.2 s | Mike's ask: instant and punchy |
+| Burst | a push of 35 over 0.3 s, turned toward the way you fly, that slows your other speed | one kick: 16 (18 down), forward goes where you look, up and down too, and turns the speed you have most of the way there (75%, 20 degrees off at the most) without losing any. The others go on top of the speed you had that way, cancels speed the other way, leaves the rest alone. 16 more for 0.2 s | Mike's ask: instant and punchy |
 | Burst up and down | rises for as long as you hold | one press, one kick | Mike's ask |
 | Burst tank, use, refill, wait | 100, 110 a second, 75, 1.5 | 100, a third at once, 75, 1.5, and only on the ground or a wall. A cut gives a third, a kill all of it | Refilling in free air let up bursts fly forever |
 | Time between bursts | 0.75 | 0.25, and as long after a jump before the first | One burst can cancel another, but not by accident (2026-12-26) |
