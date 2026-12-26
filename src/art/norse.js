@@ -173,18 +173,20 @@ function finish(skin, look, rand, neck, clear) {
 // A man's lower face: a small set mouth close under the guard, a heavy jaw that narrows to a firm chin. It opens to a snarl.
 const SHADE = C(0x3d6d9c);
 function sternJaw(look) {
-  const [fw, fd] = look.head, w = { a: 1 }, face = ringer(rng(2), 0), low = new Skin(['a']), up = new Skin(['a']), hole = new Skin(['a']), back = [[0.6, 0.3], [0.3, 0.45], [0, 0.45]];
+  const [fw, fd] = look.head, w = { a: 1 }, face = ringer(rng(2), 0), low = new Skin(['a']), up = new Skin(['a']), hole = new Skin(['a']), fangs = new Skin(['a']), back = [[0.6, 0.3], [0.3, 0.45], [0, 0.45]];
   const rows = [[-0.09, [[0, -0.86], [0.3, -0.84], [0.48, -0.58], [0.58, 0]]], [-0.02, [[0, -1.03], [0.35, -1.0], [0.58, -0.68], [0.7, 0]]], [0.15, [[0, -0.97], [0.34, -0.93], [0.66, -0.68], [0.78, -0.02]]], [0.28, [[0, -1.01], [0.32, -0.96], [0.68, -0.68], [0.8, -0.04]]], [0.37, LIP]];
   low.loft(rows.map(([y, half]) => face([...half, ...back].map(([x, z]) => [x * fw, z * fd]), y, w)), (i) => (i === 0 ? DEEP : ICE));
   const z = (x) => -(1.0 - Math.min(x, 0.3) * 0.15 - Math.max(0, x - 0.3) * 0.95), line = new Skin(['a']), put = (s, pts, col) => { for (const k of [-1, 1]) s.patch(pts.map(([x, y]) => V(k * x * fw, y, (z(x) - 0.016) * fd)), w, col, V(0, 0.3, 0)); };
   put(line, [[0, 0.345], [0.19, 0.34], [0.31, 0.305], [0.3, 0.288], [0.18, 0.315], [0, 0.32]], DARK); put(low, [[0, 0.2], [0.14, 0.205], [0.1, 0.165], [0, 0.16]], SHADE); // the mouth, its corners set down, and the shadow under the lip
-  const fang = (s, x, y, r, len, out = 0) => { const p = (a, b, c = 0) => V((x + a) * fw, y + b, (z(Math.abs(x)) - out + c) * fd); s.loft([{ w, pts: [p(-r, 0, 0), p(r, 0, 0), p(r * 0.6, 0, r), p(-r * 0.6, 0, r)] }, { w, pts: [p(-0.008, len, 0.02), p(0.008, len, 0.02), p(0.008, len, 0.03), p(-0.008, len, 0.03)] }], () => TOOTH); };
-  for (const k of [-1, 1]) { // the lip pulls up off the fangs, higher on one side, and hangs at the corners
-    const lift = k > 0 ? 0.03 : 0; up.patch([[0, 0.36], [0.03, 0.4], [0.14, 0.45 + lift], [0.25, 0.445 + lift], [0.29, 0.365]].map(([x, y]) => V(k * x * fw, y, (z(x) - 0.03) * fd)), w, DARK, V(0, 0.3, 0));
-    fang(up, k * 0.21, 0.42 + lift, 0.055, -0.2, 0.045); fang(up, k * 0.095, 0.4 + lift, 0.04, -0.1, 0.045); fang(low, k * 0.17, 0.3, 0.05, 0.13, -0.17); }
-  const half = [[0.25, -0.78], [0.31, -0.93], [0.655, -0.655], [0.77, -0.05], [0.6, 0.36], [0.25, 0.42]], ring = [...half, ...[...half].reverse().map(([x, q]) => [-x, q])]; // dark in the middle, cheeks at the sides flush with the face, so an open mouth stays part of it
-  hole.loft([0, 1].map((y) => ({ w, pts: ring.map(([x, q]) => V(x * fw, y, q * fd)) })), (i, k) => (k === 0 || k === 10 || k === 11 ? DARK.clone().multiplyScalar(0.7) : ICE));
-  return { low: low.geometry(), up: up.geometry(), hole: hole.geometry(), line: line.geometry() };
+  // A jagged row of ice teeth along each lip, all the way round to the back of the jaw, tucked behind the lip while the mouth is shut.
+  const path = [[0, -1.0], [0.32, -0.955], [0.68, -0.675], [0.75, -0.3]], along = (d) => { for (let i = 0; i < 3; i++) { const [a, b] = path[i], [c, e] = path[i + 1], l = Math.hypot(c - a, e - b); if (d <= l || i === 2) return { x: a + (c - a) * d / l, z: b + (e - b) * d / l, tx: (c - a) / l, tz: (e - b) / l }; d -= l; } };
+  const teeth = (s, y, n, sign, sizes) => { for (const k of [-1, 1]) for (let i = 0; i < n; i++) { const wide = 1.14 / n, r = wide * 0.52, q = along((i + 0.5) * wide), len = sign * sizes[(i + (k > 0 ? 0 : 3)) % sizes.length], p = (a, deep, up) => V(k * (q.x + q.tx * a - q.tz * -deep * -1) * fw, y + up, (q.z + q.tz * a + q.tx * deep) * fd);
+    s.loft([{ w, pts: [p(-r, 0.045, 0), p(r, 0.045, 0), p(r * 0.6, 0.1, 0), p(-r * 0.6, 0.1, 0)] }, { w, pts: [p(-0.008, 0.06, len), p(0.008, 0.06, len), p(0.008, 0.07, len), p(-0.008, 0.07, len)] }], () => TOOTH); } };
+  teeth(up, 0.42, 7, -1, [0.21, 0.34, 0.22, 0.28, 0.18, 0.26, 0.2]); teeth(fangs, 0.32, 6, 1, [0.18, 0.15, 0.27, 0.17, 0.22, 0.16]);
+  // The inside of the mouth hangs between the two lips: its top edge stays with the head and its lower edge goes with the jaw. Black from ear to ear, with the stretched cheeks behind.
+  const half = [[0.3, -0.865], [0.6, -0.625], [0.68, -0.24], [0.75, -0.2], [0.75, 0.05], [0.4, 0.42]], ring = [...half, ...[...half].reverse().map(([x, q]) => [-x, q])];
+  hole.loft([0, 0.5, 1].map((y) => ({ w, pts: ring.map(([x, q]) => V(x * fw, y, q * fd)) })), (i, k) => (k < 2 || k > 8 ? new THREE.Color(-0.12, -0.12, -0.12) : SHADE));
+  return { low: low.geometry(), up: up.geometry(), hole: hole.geometry(), line: line.geometry(), fangs: fangs.geometry() };
 }
 export function norseJaw(look) {
   if (eyeGuarded()) return sternJaw(look);

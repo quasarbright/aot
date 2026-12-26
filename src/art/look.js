@@ -41,7 +41,7 @@ float cracked(vec3 p) { float on = 0.0; for (int i = 0; i < 5; i++) { float r = 
 // on a giant shines as bright. A face's blue says which spot it belongs to (8 and up), its green how strong it is.
 export const SPOTS = ['neckSpot', 'eyes', 'calfL', 'calfR', 'handL', 'handR'];
 export const spotColor = (name, strength = 1) => new THREE.Color(0, strength, 8 + SPOTS.indexOf(name));
-export const BEAT = { every: 1.15, low: [0.05, 0.6, 0.86], high: [0.6, 0.97, 1] }; // seconds a beat, and the two colors it goes between
+export const BEAT = { every: 2.5, low: [0.05, 0.6, 0.86], high: [0.6, 0.97, 1] }; // seconds a beat, and the two colors it goes between
 const beat = { value: 0.5 };
 export const beatNow = () => beat.value;
 export function setBeat(time, calm) { const s = 0.5 - 0.5 * Math.cos(time / BEAT.every * 2 * Math.PI); beat.value = calm ? 0.6 : s * s * (3 - 2 * s); }
