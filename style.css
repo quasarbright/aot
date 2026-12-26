@@ -29,9 +29,10 @@ kbd { display: inline-block; min-width: 32px; padding: 2px 9px 3px; background: 
 /* Three stones like the ones on her belt. Each rune fills from the bottom, and lights up once it's ready. */
 .rune { position: relative; width: 50px; height: 50px; } .rune svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; } .rune path { stroke-linejoin: miter; stroke-linecap: square; }
 .rune .rim { fill: none; stroke: var(--navy); stroke-width: 9; } .rune .well { fill: #4d5a70; stroke: #d99a45; stroke-width: 4; } .rune .sign { fill: none; stroke: #25324a; stroke-width: 5; }
-.rune .lit { clip-path: inset(calc(80% - 60% * var(--full, 1)) 0 0 0); } .rune .lit .sign { stroke: #3f94b5; } .rune.on .lit .sign { stroke: #8ff0ff; }
-.rune::after { content: ''; position: absolute; inset: -14px; border-radius: 50%; background: radial-gradient(#35cfff 0, #35cfff66 34%, transparent 68%); mix-blend-mode: screen; opacity: 0; transition: opacity .15s; pointer-events: none; } .rune.on::after { opacity: .75; }
-.rune.spent::after { animation: spent .4s; } @keyframes spent { 0% { opacity: 1; transform: scale(1); background: radial-gradient(#fff 0, #9cf0ff 30%, transparent 68%); } 100% { opacity: 0; transform: scale(1.8); } }
+.rune .lit { clip-path: inset(calc(80% - 60% * var(--full, 1)) 0 0 0); } .rune .lit .sign { stroke: #34799a; } .rune.on .lit { clip-path: none; filter: drop-shadow(0 0 1.5px #35cfff) drop-shadow(0 0 5px #35cfff) drop-shadow(0 0 11px #1fb4ff); } .rune.on .lit .sign { stroke: #d9fbff; stroke-width: 4.4; }
+/* The light a full stone throws round itself. It's behind the stone and laid on plainly, so it shows over snow too. */
+#burst { isolation: isolate; } .rune::after { content: ''; position: absolute; z-index: -1; inset: -20px; border-radius: 50%; background: radial-gradient(#27bdff 0, #27bdffd0 42%, #27bdff55 56%, transparent 70%); opacity: 0; transition: opacity .15s; pointer-events: none; } .rune.on::after { opacity: .85; }
+.rune.spent::after { z-index: 1; animation: spent .4s; } @keyframes spent { 0% { opacity: 1; transform: scale(1); background: radial-gradient(#fff 0, #9cf0ff 30%, transparent 68%); } 100% { opacity: 0; transform: scale(1.8); } }
 #burst.flash .well { animation: empty .5s; } @keyframes empty { 0%, 60% { stroke: #ff5a2e; } }
 /* the tutorial's double-tap prompt: data-state is waiting, one, done or late, and hud.js plays the demo with it */
 #taps { position: absolute; left: 50%; bottom: 66px; width: max-content; max-width: 92vw; transform: translateX(-50%); text-align: center; font-size: 21px; font-weight: 700; } #taps span { display: block; margin-top: 10px; paint-order: stroke; -webkit-text-stroke: 6px var(--navy); }

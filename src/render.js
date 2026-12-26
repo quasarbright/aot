@@ -127,9 +127,14 @@ export class View {
       for (let i = 0; i < 11 * w.few; i++) w.chip(e.point.clone().addScaledVector(n, 0.1), n.clone().multiplyScalar(3 + Math.random() * 5).addScaledVector(rand(), 7).add(V(0, 2, 0)), 0.07 + Math.random() * 0.13, { color: tones[i % tones.length], life: 0.7 + Math.random() * 0.6 });
       for (let i = 0; i < (n.y > 0.4 ? 9 : 4); i++) this.puffs.add(e.point, n.clone().multiplyScalar(2 + Math.random() * 2).addScaledVector(rand(), 4), { size: 0.08, grow: 0.3, life: 0.45, color: n.y > 0.4 || e.giant ? 0xffffff : 0xe2d3c0, alpha: 0.8, puff: true });
     }
-    else if (e.type === 'wallstep' || e.type === 'walljump' || e.type === 'wallrun') { // a boot against timber
+    else if (e.type === 'wallstep' || e.type === 'wallrun') { // a boot against timber
       const n = p.wallNormal || UP, hard = e.type === 'wallstep' ? 1 : 3, at = p.pos.clone().addScaledVector(n, -0.42).add(V(0, -0.85, 0));
       for (let i = 0; i < 3 * hard * w.few; i++) w.chip(at, n.clone().multiplyScalar(1.5 + Math.random() * 3).addScaledVector(rand(), 4), 0.04 + Math.random() * 0.06, { color: WOOD[i % 3], life: 0.6 }); for (let i = 0; i < hard; i++) this.puffs.add(at, n.clone().multiplyScalar(1.2).addScaledVector(rand(), 2), { size: 0.03, grow: 0.09, life: 0.4, color: 0xffffff, alpha: 0.8, puff: true });
+    }
+    else if (e.type === 'walljump') { // her boots drive off the wall: dust and snow burst out round them, and splinters are kicked back the other way
+      const n = p.wallNormal || UP, k = e.kind === 'hop' ? 0.75 : 1, back = p.vel.clone().addScaledVector(n, -p.vel.dot(n)).multiplyScalar(-1 / Math.max(1, p.vel.length())), at = p.pos.clone().addScaledVector(n, -0.45).add(V(0, -0.8, 0)), side = V(0, 1, 0).cross(n).normalize(), few = w.few ?? 1;
+      for (let i = 0, N = 22 * k * few; i < N; i++) { const a = (i + Math.random() * 0.7) / N * Math.PI * 2, out = side.clone().multiplyScalar(Math.cos(a)).setY(Math.sin(a)); this.puffs.add(at.clone().addScaledVector(out, 0.2), out.multiplyScalar((4.5 + Math.random() * 4.5) * k).addScaledVector(back, 3).addScaledVector(n, 0.8 + Math.random() * 1.5), { size: 0.06, grow: 0.12 + Math.random() * 0.2, life: 0.28 + Math.random() * 0.26, color: i % 3 ? 0xffffff : 0xe2d3c0, alpha: 0.75, puff: true, drag: 5 }); }
+      for (let i = 0; i < 20 * k * few; i++) w.chip(at, back.clone().multiplyScalar(4 + Math.random() * 9).addScaledVector(n, 2 + Math.random() * 5).addScaledVector(rand(), 4).add(V(0, 1.5, 0)), 0.05 + Math.random() * 0.12, { color: WOOD[i % 3], life: 0.6 + Math.random() * 0.5 });
     }
     else if (e.type === 'wallslam') { // her whole weight into a wall: a ring of dust and snow runs out along it, and splinters fly
       const n = e.n, k = 0.7 + 0.5 * clamp01((e.speed - 15) / 25), at = e.point.clone().addScaledVector(n, 0.08), side = V(0, 1, 0).cross(n).normalize(), tones = e.giant ? [0x8fd0ea, 0xdff2fb, 0x4c9bcd] : WOOD, few = w.few ?? 1;
@@ -180,7 +185,7 @@ export class View {
     this.king(game.boss, alpha, dt);
     this.shades(game); this.timber.update(game, alpha, dt);
     this.kicks.update(p, dead, dt, this.camera.position);
-    if (!dead) this.scuff(p, dt);
+    if (!dead) this.scuff(p, dt); if (!dead && p.wallSlide) this.carve(p, dt);
     this.tread(game, p, dead);
     const spot = this.player.group.position, carry = spot.clone().sub(this.spot || spot); this.spot = spot.clone(); if (carry.length() > 5) carry.set(0, 0, 0);
     const chop = p.chop || p.grabbed && p.grabbed.chop; this.trails.forEach((t, i) => { const on = !dead && !this.player.ropes[i].out && (this.player.cutting && !(p.attacking && p.slash > 0.2) || p.evade || chop && i === (chop.arm > 0 ? 1 : 0) && chop.t > CHOP.hit - 0.1 && chop.t < CHOP.hit + 0.03); const hand = this.player.hands[i], tip = this.player.tips[i], heavy = on && p.heavy && !p.evade && !chop; t.update(dt, on ? hand.clone().lerp(tip, 0.25) : null, tip, carry);
@@ -195,6 +200,12 @@ export class View {
     this.wounds.update(dt, this.camera.position); this.sparks.update(dt); this.puffs.update(dt, this.camera.position); this.wisps.update(dt); this.snowfall.update(this.camera.position, dt);
     const f = this.camera.position, snap = 150 / 2048 * 8, x = Math.round((f.x + chase.look.x * 32) / snap) * snap, z = Math.round((f.z + chase.look.z * 32) / snap) * snap;
     this.sun.target.position.set(x, 0, z); this.sun.position.set(x, 0, z).addScaledVector(SUN, 170);
+  }
+  // Sliding on a wall: her arm and her boots rub off a little dust and snow, and now and then a splinter.
+  carve(p, dt) {
+    const { n, speed = 0, along = 0, on } = p.wallSlide, w = this.wounds, art = this.player, fast = clamp01(Math.hypot(speed, along) / 10), few = w.few ?? 1, hand = art.near > 0 ? 'wristR' : 'wristL', rand = () => V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5), from = (k) => art.group.localToWorld(art.joints[k].clone());
+    if (Math.random() < dt * few * (4 + 14 * fast)) w.chip(from(hand), n.clone().multiplyScalar(1 + 2 * Math.random()).addScaledVector(rand(), 2).add(V(0, 1 + 1.5 * Math.random(), 0)), 0.03 + Math.random() * 0.05, { color: on ? (Math.random() < 0.5 ? 0xbfe6f5 : 0x8fd0ea) : WOOD[Math.floor(Math.random() * 3)], life: 0.5 });
+    for (const k of ['toeL', 'toeR', hand]) if (Math.random() < dt * few * (6 + 20 * fast)) this.puffs.add(from(k), n.clone().multiplyScalar(0.5 + Math.random()).add(V(0, 0.8, 0)), { size: 0.03, grow: 0.12, life: 0.35 + Math.random() * 0.2, color: Math.random() < 0.6 ? 0xffffff : 0xe2d3c0, alpha: 0.6, puff: true });
   }
   // Knocked down, the picture looks down at you from behind, from wherever the giant isn't in the way. Your aim stays where it was.
   floor(game, chase, dt) {

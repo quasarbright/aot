@@ -4,7 +4,7 @@ import { reach } from '../giant.js';
 import { footing, FEET } from '../player.js';
 import { OBSTACLE, GIANT } from '../world.js';
 import { SLASH, TICK, GRAVITY, BURST, CHOP, HANDS } from '../config.js';
-import { pace } from '../wallrun.js';
+import { pace, sideways } from '../wallrun.js';
 import { Skin, Body, mirror, around } from './body.js';
 import { poly } from './look.js';
 import { closedAxe, foldingAxe, forearm, HUB, ringAt as ropeRing, POINT, BLADE } from './hook.js';
@@ -379,7 +379,8 @@ export class PlayerArt {
     const pos = p.prevPos.clone().lerp(p.pos, alpha), rot = p.prevRot.clone().slerp(p.rot, alpha);
     // The whole body tips on walls and turns over in a backflip. The poses below are drawn inside that.
     const onWall = p.wallRun || p.skim, wall = p.wall || (p.skim ? 1 : 0), wr = !p.grabbed && !p.grounded && onWall, side = wr && wr.kind === 'side' ? wr.side : 0, climb = wr && wr.kind === 'up' ? 1 : 0, flipping = !p.grabbed && p.flip ? clamp01((p.flip.t + (alpha - 1) * TICK) / p.flip.time) : -1, kick = !p.grabbed && !p.flip && p.kick ? clamp01(p.kick.t / p.kick.time) : -1;
-    const lean = this.lean, ease = 1 - Math.exp(-13 * dt); lean.z = lerp(lean.z, side * 0.46, ease); lean.x = lerp(lean.x, climb * 0.3, ease); 
+    const sliding = !p.grabbed && !!p.wallSlide; this.across = lerp(this.across || 0, sliding ? sideways(p.wallSlide) : 0, 1 - Math.exp(-12 * dt)); if (!sliding) this.near = 0; else if (Math.abs(this.across) > 0.1 || !this.near) this.near = this.across > 0.02 ? -1 : this.across < -0.02 ? 1 : -1; // which way she slides along it, and which side of her is on the wall: 1 is her right
+    const lean = this.lean, ease = 1 - Math.exp(-13 * dt); lean.z = lerp(lean.z, (side - (sliding ? this.across : 0)) * 0.46, ease); lean.x = lerp(lean.x, climb * 0.3, ease); 
     // The backflip whips round and is upright again before it's over, so she opens out of it ready. Cut short, she snaps the rest of the way round, or back if she'd barely begun.
     const spun = clamp01(flipping / 0.84), turned = this.turned || 0; this.turned = flipping >= 0 ? 0.45 * spun + 0.55 * smooth(spun) : turned ? (turned > 0.3 ? Math.min(1, turned + dt * Math.max(2.4, 14 * (1 - turned))) % 1 : Math.max(0, turned - dt * 5)) : 0; const over = this.turned * Math.PI * 2;
     // Knocked down: thrown head over heels, then flat in the snow, then up again.
@@ -414,7 +415,7 @@ export class PlayerArt {
       const to = new THREE.Quaternion(); if (hung) { const stand = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), clamp(this.hung.yaw, -most, most)); to.copy(firm ? stand : stand.slerp(this.hung.q, room)); }
       this.hang.slerp(to, 1 - Math.exp(-(slicing ? 20 : lerp(11, 24, smooth((this.hang.angleTo(to) - 0.8) / 1.2))) * dt)); this.ahead = this.hang.clone().slerp(to, smooth((this.hang.angleTo(to) - 0.7) / 0.7)); } /* halfway through a big turn the arms already go where they'll end up, or a hand would wait at the hip with the rope across her */
     // Going up, the hips hang out from the wall. Jumping off a side run, the body stays by the wall for a moment, coiled, before it goes.
-    this.out = lerp(this.out || 0, climb * 0.15, ease); const coil = kick >= 0 && !wall ? Math.max(0, 1 - kick / 0.55) ** 2 * Math.min(p.kick.t, 0.09) * 9 : 0; if (p.wallNormal) pos.addScaledVector(p.wallNormal, this.out - coil);
+    this.out = lerp(this.out || 0, climb * 0.15, ease); const coil = kick >= 0 && !wall ? Math.max(0, 1 - kick / 0.24) ** 2 * Math.min(p.kick.t, 0.05) * 9 : 0; if (p.wallNormal) pos.addScaledVector(p.wallNormal, this.out - coil - 0.1 * (this.close = lerp(this.close || 0, sliding ? 1 - 0.5 * Math.abs(this.across) : 0, ease))); // sliding down it, close enough for her boots, knee and blade to touch
     this.held = p.grabbed ? lerp(this.held || 0, chop ? 0 : 0.2, 1 - Math.exp(-(chop ? 16 : 9) * dt)) : 0; pos.y += this.held; // in the fist: head and shoulders out of the top, boots out of the bottom
     const down = this.dropTo ? this.dropTo.k : 0; if (down) { pos.lerp(this.dropTo.at, down * down); if (!this.dropTo.bite) pos.y += Math.sin(down * Math.PI) * 0.5; } this.group.scale.setScalar(1 - 0.4 * clamp01((down - 0.8) / 0.2)); // and in you go
     if (p.grabbed && !this.caught) this.caught = { off: (this.last || pos).clone().sub(pos), t: 0 }; else if (!p.grabbed) this.caught = null; if (this.caught && (this.caught.t += dt) < 0.24 && this.caught.off.length() < 6) pos.addScaledVector(this.caught.off, 1 - smooth(this.caught.t / 0.24)); this.last = pos.clone(); // swept into the hand, not put there
@@ -429,6 +430,12 @@ export class PlayerArt {
     if (p.sliding) { const v = flat(p.vel || V()); if (v.lengthSq() < 0.01) v.set(0, 0, -1); else v.normalize().applyQuaternion(rot.clone().invert()); const m = this.gliding ? 1 - Math.exp(-14 * dt) : 1, g = this.gliding || [0, 0]; this.gliding = [lerp(g[0], -v.z, m), lerp(g[1], v.x, m)]; } else this.gliding = null;
     const gliding = this.gliding || [1, 0];
     const cycle = (k, amp, lift) => { const a = this.phase + (k > 0 ? Math.PI : 0); return V(k * 0.09, -1 + Math.max(0, Math.cos(a)) * lift, -Math.sin(a) * amp); };
+    const alongWall = (q, side) => { // running along a wall on that side, at this.phase. Sliding along one is the same pose held still
+      const w = Math.sin(this.phase), near = side > 0 ? 'R' : 'L', far = side > 0 ? 'L' : 'R';
+      q.footL = cycle(-1, 0.6, 0.46); q.footR = cycle(1, 0.6, 0.46); for (const n of ['footL', 'footR']) { q[n].x = q[n].x * 0.5 - side * 0.3 * Math.max(0, q[n].y + 1); } q.y = -0.05 + 0.05 * Math.abs(w); q.pitch = 0.3; q.twist = -side * 0.22 + 0.16 * w; q.hips = 0.2; q.head = 0.06; q.look = side * 0.12;
+      q['hand' + near].copy(wallAt(side * 0.41, 0.45 + 0.03 * w, 0.24)); q['blade' + near].copy(wallDir(-side * 0.38, -0.62, 0.8)); q['elbow' + near].set(0, 0.2, 0.5);
+      q['hand' + far].set(-side * 0.4, 0.06, 0.02 - side * 0.2 * w); q['blade' + far].set(-side * 0.62, -0.25, -0.72);
+    };
     const arms = (hand, blade) => { q.handL.set(-hand[0], hand[1], hand[2]); q.handR.set(...hand); q.bladeL.set(-blade[0], blade[1], blade[2]); q.bladeR.set(...blade); };
     if (chop) { cleave(q, chopping, chop.arm); rate = 60; fast = 90; feet = 40; }
     else if (p.grabbed || down) {
@@ -443,10 +450,7 @@ export class PlayerArt {
         q.handL.set(lerp(-0.62, -0.4, rise), lerp(0.34 + 0.03 * daze, -0.1, rise), lerp(0.06, -0.2, rise)); q.handR.set(lerp(0.64, 0.4, rise), lerp(0.12, -0.1, rise), lerp(0.06, -0.1, rise)); q.bladeL.set(-0.8, lerp(0.6, -0.2, rise), lerp(0.02, -0.7, rise)); q.bladeR.set(0.9, lerp(-0.4, -0.3, rise), lerp(0.02, -0.7, rise));
       }
     } else if (side) { // along a wall: feet planting on it, the near hand dragging behind you with its axe
-      feet = 30; this.phase = (wr.steps + (alpha - 1) * TICK * pace(wr, p.speed) + 0.5) * Math.PI; const w = Math.sin(this.phase), near = side > 0 ? 'R' : 'L', far = side > 0 ? 'L' : 'R';
-      q.footL = cycle(-1, 0.6, 0.46); q.footR = cycle(1, 0.6, 0.46); for (const n of ['footL', 'footR']) { q[n].x = q[n].x * 0.5 - side * 0.3 * Math.max(0, q[n].y + 1); } q.y = -0.05 + 0.05 * Math.abs(w); q.pitch = 0.3; q.twist = -side * 0.22 + 0.16 * w; q.hips = 0.2; q.head = 0.06; q.look = side * 0.12;
-      q['hand' + near].copy(wallAt(side * 0.41, 0.45 + 0.03 * w, 0.24)); q['blade' + near].copy(wallDir(-side * 0.38, -0.62, 0.8)); q['elbow' + near].set(0, 0.2, 0.5);
-      q['hand' + far].set(-side * 0.4, 0.06, 0.02 - side * 0.2 * w); q['blade' + far].set(-side * 0.62, -0.25, -0.72);
+      feet = 30; this.phase = (wr.steps + (alpha - 1) * TICK * pace(wr, p.speed) + 0.5) * Math.PI; alongWall(q, side);
     } else if (climb) { // straight up: high steps that slow as you tire, arms low and trailing
       feet = 30; this.phase = (wr.steps + (alpha - 1) * TICK * pace(wr, p.speed) + 0.5) * Math.PI; const w = Math.sin(this.phase), step = (k) => { const a = this.phase + (k > 0 ? Math.PI : 0), up = Math.sin(a), off = Math.max(0, Math.cos(a)); return wallAt(k * 0.12, -0.7 + 0.42 * up, -0.41 - this.out + 0.34 * off * (0.6 - 0.4 * up)); };
       q.footL = step(-1); q.footR = step(1); for (const n of ['footL', 'footR']) q[n].set(q[n].x * 0.88, q[n].y - 0.16, q[n].z * 0.9); q.sole = 1; q.y = 0.05 * Math.abs(w); q.pitch = 0.4; q.twist = 0.18 * w; q.hips = 0.4; q.head = 0.36;
@@ -454,16 +458,21 @@ export class PlayerArt {
     } else if (flipping >= 0) { // a backflip: she snaps into a tight tuck right off the wall, whips over, and kicks open at the end
       feet = 46; fast = 44; rate = 40; const tuck = smooth((flipping - 0.02) / 0.16) * (1 - smooth((flipping - 0.62) / 0.16)); q.twist = 0; q.pitch = lerp(-0.2, 1, tuck); q.head = lerp(0.5, -0.1, tuck); q.toe = 0.7;
       q.footL.set(-0.12, lerp(-0.96, -0.32, tuck), lerp(-0.14, -0.3, tuck)); q.footR.set(0.13, lerp(-0.92, -0.35, tuck), lerp(0.2, -0.27, tuck)); arms([lerp(0.5, 0.36, tuck), lerp(0.5, -0.02, tuck), lerp(-0.2, -0.24, tuck)], [0.85, lerp(0.3, -0.25, tuck), lerp(-0.4, 0.45, tuck)]);
-    } else if (kick >= 0 && wall === 0) { // off a side run: the wall-side leg drives straight, the other knee comes up and the arms open
-      const s = p.kick.side > 0 ? 'R' : 'L', o = s === 'R' ? 'L' : 'R', k = p.kick.side > 0 ? 1 : -1, go = clamp01((kick - 0.16) / 0.3), out = go * go * (3 - 2 * go), done = clamp01((kick - 0.7) / 0.3); feet = 24; fast = lerp(20, 11, out); rate = 16;
-      q.y = -0.12 * (1 - out); q.twist = -k * lerp(-0.1, 0.35, out); q.roll = k * lerp(-0.12, 0.3, out) * (1 - done); q.pitch = lerp(0.6, 0.22, out); q.toe = 0.9 * out; q.head = 0.05;
-      q['foot' + s].set(k * lerp(0.34, 0.46, out), lerp(-0.56, -0.95, out), lerp(-0.02, 0.24, out)); q['foot' + o].set(k * lerp(0.2, -0.12, out), lerp(-0.7, -0.46, out), lerp(0.16, -0.24, out)); q['hand' + s].set(k * lerp(0.34, 0.5, out), lerp(-0.12, 0.2, out), lerp(0.06, 0.1, out)); q['hand' + o].set(-k * lerp(0.34, 0.46, out), lerp(-0.12, 0.3, out), lerp(-0.16, -0.24, out)); q['blade' + s].set(k * 0.6, lerp(-0.4, 0.05, out), 0.65); q['blade' + o].set(-k * 0.6, lerp(-0.4, 0.3, out), -0.6);
+    } else if (kick >= 0 && wall === 0) { // off a side run: coiled for two frames, then the wall-side leg drives out dead straight in one snap, the other knee comes up, the arms fly open, and she holds the line before she loosens
+      const s = p.kick.side > 0 ? 'R' : 'L', o = s === 'R' ? 'L' : 'R', k = p.kick.side > 0 ? 1 : -1, go = clamp01((kick - 0.07) / 0.12), out = go * go * (3 - 2 * go), done = clamp01((kick - 0.7) / 0.3); feet = lerp(48, 16, done); fast = lerp(38, 11, done); rate = lerp(34, 14, done);
+      q.y = -0.12 * (1 - out); q.twist = -k * lerp(-0.1, 0.35, out); q.roll = k * lerp(-0.12, 0.42, out) * (1 - done); q.pitch = lerp(0.6, 0.12, out); q.toe = 0.9 * out; q.head = 0.05;
+      q['foot' + s].set(k * lerp(0.34, 0.46, out), lerp(-0.5, -1.02, out), lerp(-0.02, 0.3, out)); q['foot' + o].set(k * lerp(0.2, -0.12, out), lerp(-0.7, -0.46, out), lerp(0.16, -0.24, out)); q['hand' + s].set(k * lerp(0.34, 0.5, out), lerp(-0.12, 0.34, out), lerp(0.06, 0.12, out)); q['hand' + o].set(-k * lerp(0.34, 0.46, out), lerp(-0.12, 0.42, out), lerp(-0.16, -0.28, out)); q['blade' + s].set(k * 0.6, lerp(-0.4, 0.05, out), 0.65); q['blade' + o].set(-k * 0.6, lerp(-0.4, 0.3, out), -0.6);
     } else if (wall === 1) {
       feet = 40; this.phase += dt * 16; q.twist = 0; q.footL = cycle(-1, 0.42, 0.42); q.footR = cycle(1, 0.42, 0.42); q.pitch = 0.35; arms([0.36, 0.0, -0.06], [0.4, 0.2, -0.9]); q.handL.z += 0.15 * Math.sin(this.phase); q.handR.z -= 0.15 * Math.sin(this.phase);
     } else if (p.slammed) { // the hard landing again, with the wall for a floor: one boot planted, one knee and a fist against it. It drives her in, she holds it, and looks up to where she can go
       const s = p.slammed.t + (alpha - 1) * TICK, hit = Math.exp(-7 * Math.max(0, s)), look = smooth((s - 0.14) / 0.2); if (s < 0.14) rate = fast = 36; feet = 36;
       q.y = -0.47 - 0.1 * hit; q.pitch = 0.98 + 0.22 * hit; q.head = lerp(0.35, 0.08, look); q.twist = -0.14; q.hips = 0.1; q.tuck = 1; kneel(q); q.footL.set(-0.22, -1, -0.36);
       q.handL.set(-0.42, -0.82, -0.66); q.bladeL.set(-0.95, 0.12, -0.3); q.handR.set(0.62, 0.02 + 0.2 * hit, 0.06); q.bladeR.set(0.62, 0.62, 0.48);
+    } else if (sliding) { // down a wall, facing it: a forearm on it with that leg straight down against it, the other boot planted high with the knee bent. The more she goes along it, the more it's the wall run held still: the wall leg back, the other in front
+      const bump = Math.sin(t * 34) * 0.008 + Math.sin(t * 21.7) * 0.008, go = Math.abs(this.across); feet = 24; fast = 20; rate = 16;
+      q.sole = 1; q.y = -0.06 + bump; q.pitch = 0.16; q.twist = 0.1; q.head = 0.02; q.look = 0.3; q.hips = 0.3; q.footL.set(-0.13, -1, -0.42); q.footR.set(0.2, -0.5, -0.4);
+      q.handL.set(-0.27, 0.6 + bump, -0.5); q.elbowL.set(-0.4, -0.3, -0.9); q.bladeL.set(-0.35, 0.9, 0.1); q.handR.set(0.52, -0.02 - bump, 0.08); q.bladeR.set(0.72, 0.1, 0.5);
+      if (this.near > 0) flip(q); if (go > 0.01) { const run = rest(); this.phase = this.near > 0 ? Math.PI / 2 : Math.PI * 1.5; alongWall(run, this.near); run.y += bump; for (const n in run) if (q[n] !== undefined) { if (q[n].lerp) q[n].lerp(run[n], go); else q[n] = lerp(q[n], run[n], go); } }
     } else if (p.perched || wall > 1) {
       q.twist = 0; q.footL.set(-0.16, -0.66, -0.32); q.footR.set(0.14, -0.86, -0.34); q.pitch = 0.12; arms([0.38, -0.04, -0.1], [0.55, -0.4, -0.7]);
     } else if (p.grounded) {
@@ -487,13 +496,14 @@ export class PlayerArt {
           q.handL.lerp(V(-0.35, 0.0, 0.02 + 0.17 * w), run); q.handR.lerp(V(0.35, 0.0, 0.02 - 0.17 * w), run); q.bladeL.lerp(V(-0.42, -0.3 - 0.15 * w, -0.85), run); q.bladeR.lerp(V(0.42, -0.3 + 0.15 * w, -0.85), run);
         } else { q.y += Math.sin(t * 2) * 0.006; q.handL.y += Math.sin(t * 2) * 0.008; q.handR.y += Math.sin(t * 2) * 0.008; }
         if (p.slideRise > 0) { rate = 7; fast = 8; feet = 12; } // up off the knee and into the run
-        if (p.jump && !p.jump.fired) { q.y = -0.34; q.pitch = 0.45; }
       }
     } else {
       // In the air: one knee up, the other leg trailing, arms loose at your sides.
       const up = clamp(p.vel.y / 20, -1, 1), s = clamp01(p.speed / 30);
       q.twist = 0; q.pitch = lerp(0.2, 0.75, s); q.head = -0.35 * s; q.footL.set(-0.13, -0.86 + 0.1 * up, 0.34 + 0.34 * s); q.footR.set(0.14, -0.62 + 0.08 * up, -0.06 + 0.3 * s); q.toe = 0.9;
       arms([0.37, -0.02, 0.06], [0.46, -0.42, -0.78]); q.handL.add(V(-0.03, 0.05, -0.06)); // elbows bent, fists by the gear, blades out in front
+      const off = p.jump && !p.hooked ? 1 - smooth((p.jump.t - 0.12) / 0.16) : 0; if (off > 0) { // a jump leaves at once, so she pushes off while she's already rising: both legs long under her, chest up, fists thrown up
+        if (p.jump.t < 0.14) { feet = 34; fast = 26; rate = 24; } const back = p.jump.run ? 0.3 : 0.06; q.pitch = lerp(q.pitch, p.jump.run ? 0.3 : 0.02, off); q.head = lerp(q.head, -0.12, off); q.footL.lerp(V(-0.13, -1, back + 0.08), off); q.footR.lerp(p.jump.run ? V(0.14, -0.55, -0.34) : V(0.13, -0.98, back), off); q.handL.lerp(V(-0.42, 0.3, -0.3), off); q.handR.lerp(V(0.42, 0.3, -0.3), off); q.bladeL.lerp(V(-0.5, 0.55, -0.66), off); q.bladeR.lerp(V(0.5, 0.55, -0.66), off); }
       if (p.hooked) { q.pitch = lerp(0.3, 0.6, s); arms([0.35, -0.04, 0.0], [0.42, -0.36, -0.83]); q.roll = 0.06; }
       if (hung) { // the shoulder on the rope leads and the body hangs long under it, legs trailing. The free axe is held out, ready
         const k = roped[0] === roped[1] ? 0 : roped[1] ? 1 : -1, sway = Math.sin(t * 3.1) * 0.05; q.pitch = lerp(0.1, 0.3, s); q.twist = 0.32 * k; q.roll = 0.14 * k; q.head = -0.1 * s; arms([0.42, 0.02, -0.05], [0.55, -0.1, -0.8]);
@@ -555,6 +565,9 @@ export class PlayerArt {
       const h = o['hand' + s], b = dir(o['blade' + s]), wall = lerp(-0.34, -0.64, this.brace.on) - 0.6 * (1 - this.brace.k); h.z = Math.max(h.z, (wall + 0.16) / 0.9); const most = (wall - h.z * 0.9) / 0.98; if (b.z >= most) continue; const f = Math.sqrt((1 - most * most) / Math.max(0.01, b.x * b.x + b.y * b.y)); b.x *= f; b.y *= f; b.z = most; o['blade' + s].copy(b);
     }
     // An arm on a rope points along it, whatever the rest of her is doing.
+    if (sliding && p.world) { // her boots press on the wall she slides down, and never go through it, however she's turned
+      const n = V(p.wallSlide.n.x, 0, p.wallSlide.n.z).normalize(), at = this.group.position, hit = p.world.raycast(at, n.clone().negate(), 1.6); if (hit) { const own = n.clone().applyQuaternion(this.group.quaternion.clone().invert()); for (const f of ['footL', 'footR']) o[f].addScaledVector(own, Math.max(0, 0.09 - hit.dist - o[f].dot(own) - 0.08 * own.y)); }
+    }
     const clearAxes = p.world && !cutting && !p.primed && !held && !p.grabbed && !st && !p.landing && !p.sliding && this.brace.k < 0.3; this.gripping = clamp01((this.gripping || 0) + (winding || cutting ? 8 : -5) * dt); const shown = { ...o, planted: this.slab.k, gripping: this.gripping, taut: this.brace.k * (1 - this.brace.on) * this.ropes[HANDS.hook].on, soleL: lerp(o.sole, 1, this.brace.foot[0]), soleR: lerp(o.sole, 1, this.brace.foot[1]) }, chest = new THREE.Quaternion().setFromEuler(new THREE.Euler(-o.pitch, o.twist, o.roll, 'YXZ')), hips = V(0, B.pelvis + o.y, 0);
     const ways = roped.map((on, i) => { if (!on) return false; const way = pointing(i ? 1 : -1, wayTo(i).applyQuaternion(this.ahead.clone().invert()).applyQuaternion(chest.clone().invert())); if (!this.brace.k) return way; /* dangling, the arm goes straight to the hook, wherever a rope would have looked best */ const to = ropeRing(p.hooks[0]).sub(pos).applyQuaternion(bare).applyQuaternion(this.ahead.clone().invert()).sub(hips).applyQuaternion(chest.clone().invert()).sub(V((i ? 1 : -1) * B.shoulder, B.spine, -0.03)); this.ropes[i].near = to.length(); return dir(way.lerp(dir(to), smooth(this.brace.k))); }); if (hung && this.joints) { const head = this.body.bones.head.matrix, back = chest.clone().invert(), horns = [-1, 1].map((e) => HORN.map(([x, y, z]) => V(x * e, y, z).multiplyScalar(SKULL).applyMatrix4(head).sub(hips).applyQuaternion(back))); ways.forEach((w, i) => { if (w) ways[i] = miss(w, V((i ? 1 : -1) * B.shoulder, B.spine, -0.03), horns); }); }
     this.ropes.forEach((r, i) => {
