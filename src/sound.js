@@ -9,15 +9,11 @@ export const quietFall = (e) => !!(e.heavy && e.giant.dead && e.giant.rank && e.
 const clampv = (x) => Math.max(0, Math.min(1, x));
 // The song for beating Ymir, played once from its start.
 const SONG = 'you-saved-the-kingdom';
-// The menus: a dry tick of ice as the hook reaches another item, and a short solid tap as you choose it, with a bit of bright pitch in it that's gone at once.
-const MENU = { move: (s, r) => s.clip('icesnap', { gain: 0.38, rate: 0.62 * r, from: 0.055, low: 5200 }) }, MENU_CLIPS = ['icesnap', 'chop1'];
-const tap = (s, bright, time) => { s.clip('chop1', { gain: 0.62, rate: 1.45, from: 0.018, time: 0.08, low: 5000 }); s.tone({ from: 1760, time, gain: bright }); s.tone({ from: 3520, time: time * 0.5, gain: bright * 0.25 }); };
-export const DINGS = {
-  hint: { name: 'Barely', play: (s) => tap(s, 0.07, 0.13) },
-  some: { name: 'A Little', play: (s) => tap(s, 0.15, 0.18) },
-  more: { name: 'A Bit More', play: (s) => tap(s, 0.26, 0.24) },
-};
-const DING = 'some';
+// The menus: a dry tick of ice as the hook reaches another item, and a short hard clack as you choose it, with a bit of clank and bright pitch in it that's gone at once.
+const MENU = {
+  move: (s, r) => s.clip('icesnap', { gain: 0.38, rate: 0.62 * r, from: 0.055, low: 5200 }),
+  choose: (s) => { s.clip('chop1', { gain: 0.95, rate: 1.45, from: 0.018, time: 0.08, low: 7000 }); s.clip('clank', { gain: 0.5, rate: 1.5, from: 0.012, time: 0.09, high: 700 }); for (const [f, gain, time] of [[1760, 0.2, 0.17], [2690, 0.13, 0.12], [4240, 0.07, 0.07]]) s.tone({ from: f, time, gain }); },
+}, MENU_CLIPS = ['icesnap', 'chop1', 'clank'];
 export class Sound {
   constructor(volume = 0.7, small = false) { this.volume = volume; this.small = small; this.ctx = null; this.clips = {}; this.files = typeof fetch === 'function' && typeof window !== 'undefined' ? (small ? MENU_CLIPS.map((n) => [n, `${n}.wav`]) : [...CLIPS.map((n) => [n, `${n}.wav`]), [SONG, `${SONG}.mp3`]]).map(([n, file]) => [n, fetch(new URL(`../audio/${file}`, import.meta.url)).then((q) => (q.ok ? q.arrayBuffer() : null)).catch(() => null)]) : []; }
   start() {
@@ -42,10 +38,10 @@ export class Sound {
   pause() { if (this.ctx) this.ctx.suspend(); }
   playSong(name) { const buf = this.clips[name], c = this.ctx; if (!buf) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; s.connect(g).connect(this.music); s.start(); this.song = { s, g }; }
   stopSong() { if (!this.song) return; const { s, g } = this.song, t = this.ctx.currentTime; g.gain.setTargetAtTime(0, t, 0.08); s.stop(t + 0.5); this.song = null; }
-  // A tick cuts off the tick before it, so running down a list never piles up. Choosing cuts off everything, and its note rings on while you move.
-  menu(step, ding = DING) {
+  // A tick cuts off the tick before it, so running down a list never piles up. Choosing cuts off everything, and isn't cut off by moving on.
+  menu(step) {
     const c = this.ctx, t = c.currentTime, all = this.out, g = c.createGain(), was = this.menus ||= {}; for (const k of step === 'move' ? ['move'] : ['move', 'choose']) if (was[k]) was[k].gain.setTargetAtTime(0, t, k === 'move' ? 0.006 : 0.03);
-    was[step] = g; g.connect(all); this.out = g; try { if (step === 'move') MENU.move(this, 0.96 + 0.08 * Math.random()); else DINGS[ding].play(this); } finally { this.out = all; }
+    was[step] = g; g.connect(all); this.out = g; try { MENU[step](this, 0.96 + 0.08 * Math.random()); } finally { this.out = all; }
   }
   hush() { this.stopSong(); if (this.ctx) for (const l of [this.wind, this.scrape, this.rush, this.drum, { g: this.reel }]) l.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05); }
   // A burst of filtered noise that sweeps from one pitch to another.
@@ -138,7 +134,7 @@ export class Sound {
       // Snow breaking off a ledge: a soft crumple, then a dull patter as it lands. Several at once count as one.
       case 'shed': { const now = this.ctx.currentTime; if (now - (this.shedAt ?? -9) < 0.09) break; this.shedAt = now; const k = 0.7 + Math.min(0.6, (e.size || 0.3) * 0.8); this.clip('icecrunch', { gain: 0.7 * k, rate: 0.62 * r, time: 0.3, attack: 0.012, low: 1700 }); this.puff({ from: 300, to: 120, time: 0.2, gain: 0.7 * k, q: 0.7, at: 0.22, attack: 0.03 }); break; }
       case 'launch': this.puff({ from: 420, to: 1300, time: 0.4, gain: 0.8, q: 0.6, attack: 0.06 }); break; // off a roof's ridge
-      case 'menu': this.menu(e.step, e.ding); break;
+      case 'menu': this.menu(e.step); break;
       case 'wallslam': { const k = 0.75 + 0.4 * Math.min(1, e.speed / 40); this.tone({ from: 125 * r, to: 38, time: 0.36, gain: 1.05 * k }); this.clip('thump', { gain: 1 * k, rate: 0.8 * r }); this.boot(2.2 * k, 0.72 * r); this.clip(e.giant ? 'icecrack' : 'icecrunch', { gain: 0.35 * k, rate: 0.7 * r, at: 0.015, time: 0.4, low: 2200 }); this.puff({ from: 800, to: 170, time: 0.38, gain: 1 * k, q: 0.5 }); break; } // the hard landing, into timber: a deep thud and a wooden knock
       case 'walljump': this.boot(1.7, 0.85 * r); this.puff({ from: 480, to: 1500, time: e.kind === 'flip' ? 0.55 : 0.32, gain: 0.8, q: 0.6, attack: 0.09 }); break;
       case 'slide': this.puff({ from: 1500, to: 420, time: 0.4, gain: 1.2, q: 0.5, attack: 0.02 }); this.puff({ from: 260, to: 110, time: 0.18, gain: 1.6, q: 0.7 }); break;
@@ -184,7 +180,6 @@ const at = (x = 0, z = -8) => ({ pos: V(x, 0, z), forward: V(0, 0, -1) }), here 
 const hurt = { giant: at(), point: here() }, ice = [['Mix', 'mix'], ['Axe', 'axe'], ['Crush', 'crush']], voices = [['Beast', 'beast'], ['Bear', 'bear']], kill = (rank, k) => ({ type: 'kill', rank, speed: { melted: 22, iced: 36, shattered: 48 }[rank], ice: k, ...hurt });
 // The ones waiting on a pick.
 export const PICK = [
-  ['Choosing in a Menu', Object.entries(DINGS).map(([ding, d], i) => [`${i + 1}. ${d.name}`, { type: 'menu', step: 'choose', ding }])],
   ...ice.map(([n, k], i) => [`${i + 1}. ${n} Ice`, [['Melted', kill('melted', k)], ['Sliced and Iced', kill('iced', k)], ['Shattered', kill('shattered', k)], ['Small Cut', { type: 'eyes', ice: k, voice: null, ...hurt }]]]),
   ...voices.map(([n, k], i) => [`${i + 4}. ${n} Growl`, [['Eyes', { type: 'eyes', voice: k, ...hurt }], ['Hand', { type: 'evade', voice: k, ...hurt }], ['Leg', { type: 'knee', voice: k, ...hurt }], ['Eyes, No Ice', { type: 'eyes', ice: null, voice: k, ...hurt }]]]),
 ];
