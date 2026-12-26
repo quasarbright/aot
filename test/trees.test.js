@@ -13,8 +13,8 @@ const beside = (i = roomy, { from = V(0, 0, 1), gap = 1.4 } = {}) => { const c =
 const swing = (s, hold = 12, more = 24) => run(s.g, hold + more, (k) => ({ look: s.look, slash: k < hold }));
 const count = (log, type) => log.filter((e) => e.type === type).length;
 
-test('One plain slash notches a tree and leaves it standing, a second one fells it', () => { const s = beside(), a = swing(s); assert.equal(count(a, 'treehit'), 1); assert.ok(!has(a, 'treegoes')); assert.ok(!has(a, 'miss')); assert.ok(city.world.convexes.includes(s.c)); const b = swing(s); assert.ok(has(b, 'treegoes')); assert.ok(!city.world.convexes.includes(s.c)); });
-test('A charged slash fells a tree by itself', () => { const s = beside(); assert.ok(has(swing(s, Math.ceil(SLASH.charge * 50) + 3), 'treegoes')); });
+test('One plain slash fells a tree', () => { const s = beside(), a = swing(s); assert.equal(count(a, 'treehit'), 1); assert.ok(has(a, 'treegoes')); assert.ok(!has(a, 'miss')); assert.ok(!city.world.convexes.includes(s.c)); });
+test('A charged slash fells a tree too', () => { const s = beside(); assert.ok(has(swing(s, Math.ceil(SLASH.charge * 50) + 3), 'treegoes')); });
 test('Every pine in town can be felled from the ground, from at least one side', () => {
   const missed = city.pines.filter((c, i) => ![V(0, 0, 1), V(1, 0, 0), V(0, 0, -1), V(-1, 0, 0)].some((from) => { const s = beside(i, { from, gap: 1.6 }); return has(swing(s, 28), 'treegoes'); })); assert.equal(missed.length, 0, missed.map((c) => `${c.x.toFixed()},${c.z.toFixed()} h${c.h.toFixed()}`).join(' '));
 });
@@ -33,19 +33,19 @@ test('It falls away from you and toward the side the blades went, and lies flat'
   const s = beside(), log = swing(s, 28, 240), t = s.of(), go = log.find((e) => e.type === 'treegoes'); assert.ok(go.dir.z < -0.3, 'away'); assert.ok(t.way.angleTo(V(-0.6, 0, -0.8)) < 1.4); assert.equal(count(log, 'treelands'), 1); const took = (log.find((e) => e.type === 'treelands').i - go.i) / 50; assert.ok(took > 1 && took < 3, `${took}`); assert.equal(t.state, 'down'); assert.ok(t.stop > 1.57 && lying(t).along.y < 0.01);
 });
 test('A hook in a tree lets go when it falls, and a new one can’t catch it on the way down', () => {
-  const s = beside(), h = s.g.player.hooks[0]; Object.assign(h, { state: 'attached', convex: s.c, target: V(s.c.x, 12, s.c.z), length: 12, max: 14, giant: null }); s.g.trees.hit(s.g, { i: s.i, c: s.c, point: V(s.c.x, 1.3, s.c.z) }, TREE.hits); assert.equal(h.state, 'returning');
+  const s = beside(), h = s.g.player.hooks[0]; Object.assign(h, { state: 'attached', convex: s.c, target: V(s.c.x, 12, s.c.z), length: 12, max: 14, giant: null }); s.g.trees.hit(s.g, { i: s.i, c: s.c, point: V(s.c.x, 1.3, s.c.z) }); assert.equal(h.state, 'returning');
   const hit = city.world.raycast(V(s.c.x, 10, s.c.z + 15), V(0, 0, -1), 15, OBSTACLE); assert.ok(!hit || hit.convex !== s.c);
 });
 test('Once down it’s solid, and never closes on top of you', () => {
   const s = beside(); swing(s, 28, 200); const t = s.of(); assert.ok(t.shape); const { foot, along, long } = lying(t), mid = foot.clone().addScaledVector(along, long * 0.4), top = city.world.raycast(mid.clone().setY(5), V(0, -1, 0), 14); assert.ok(top.convex && top.point.y > 1 && top.point.y < 4, `${top.point.y}`);
-  const u = beside(); u.g.trees.hit(u.g, { i: u.i, c: u.c, point: V(u.c.x, 1.3, u.c.z) }, TREE.hits); const w = u.of(), spot = V(u.c.x, 1.03, u.c.z).addScaledVector(w.way, 9), was = []; run(u.g, 200, () => { u.g.player.pos.copy(spot); u.g.player.vel.set(0, 0, 0); was.push(!!w.shape); return {}; }); assert.ok(!was.includes(true)); run(u.g, 5, () => { u.g.player.pos.copy(spot).setY(20); return {}; }); assert.ok(w.shape);
+  const u = beside(); u.g.trees.hit(u.g, { i: u.i, c: u.c, point: V(u.c.x, 1.3, u.c.z) }); const w = u.of(), spot = V(u.c.x, 1.03, u.c.z).addScaledVector(w.way, 9), was = []; run(u.g, 200, () => { u.g.player.pos.copy(spot); u.g.player.vel.set(0, 0, 0); was.push(!!w.shape); return {}; }); assert.ok(!was.includes(true)); run(u.g, 5, () => { u.g.player.pos.copy(spot).setY(20); return {}; }); assert.ok(w.shape);
 });
 test('One across a street sinks away, and one beside it stays', () => {
-  const all = city.pines.map((c, i) => { const g = fresh(V(0, 60, 200)), way = V(0, 0, -1); g.trees.hit(g, { i, c, point: V(c.x, 1.3, c.z) }, TREE.hits); const t = g.trees.of(i); return { i, on: g.trees.onStreet({ ...t, th: t.stop }), flat: t.stop > 1.57 }; }).filter((x) => x.flat);
-  for (const on of [true, false]) { const { i } = all.find((x) => x.on === on), g = fresh(V(0, 60, 200)), c = city.pines[i]; g.trees.hit(g, { i, c, point: V(c.x, 1.3, c.z) }, TREE.hits); run(g, (TREE.lies + TREE.sinks + 4) * 50, () => { g.player.pos.set(0, 60, 200); g.player.vel.set(0, 0, 0); return {}; }); assert.equal(g.trees.of(i).state, on ? 'gone' : 'down'); assert.equal(!!g.trees.of(i).shape, !on); }
+  const all = city.pines.map((c, i) => { const g = fresh(V(0, 60, 200)), way = V(0, 0, -1); g.trees.hit(g, { i, c, point: V(c.x, 1.3, c.z) }); const t = g.trees.of(i); return { i, on: g.trees.onStreet({ ...t, th: t.stop }), flat: t.stop > 1.57 }; }).filter((x) => x.flat);
+  for (const on of [true, false]) { const { i } = all.find((x) => x.on === on), g = fresh(V(0, 60, 200)), c = city.pines[i]; g.trees.hit(g, { i, c, point: V(c.x, 1.3, c.z) }); run(g, (TREE.lies + TREE.sinks + 4) * 50, () => { g.player.pos.set(0, 60, 200); g.player.vel.set(0, 0, 0); return {}; }); assert.equal(g.trees.of(i).state, on ? 'gone' : 'down'); assert.equal(!!g.trees.of(i).shape, !on); }
 });
 test('A tree that comes down on a giant goes to pieces, and the giant is fine', () => {
-  const s = beside(), g = s.g; s.g.trees.hit(g, { i: s.i, c: s.c, point: V(s.c.x, 1.3, s.c.z) }, TREE.hits); const w = s.of(), t = g.addGiant(V(s.c.x, 0, s.c.z).addScaledVector(w.way, 10), 0); t.roam = () => {}; g.player.pos.set(0, 60, 200); const log = run(g, 150, () => { g.player.pos.set(0, 60, 200); return {}; });
+  const s = beside(), g = s.g; s.g.trees.hit(g, { i: s.i, c: s.c, point: V(s.c.x, 1.3, s.c.z) }); const w = s.of(), t = g.addGiant(V(s.c.x, 0, s.c.z).addScaledVector(w.way, 10), 0); t.roam = () => {}; g.player.pos.set(0, 60, 200); const log = run(g, 150, () => { g.player.pos.set(0, 60, 200); return {}; });
   assert.ok(has(log, 'treebreaks')); assert.ok(!has(log, 'treelands')); assert.ok(!t.dead && !t.down && t.blind <= 0 && t.injured.knee <= 0); assert.equal(g.score, 0); assert.ok(!w.shape);
 });
 test('A new run has every tree back', () => { const s = beside(), before = city.world.whole.length; swing(s, 28, 200); assert.notEqual(city.world.convexes.length, before); s.g.reset(); assert.equal(city.world.convexes, city.world.whole); assert.equal(s.g.trees.cut.length, 0); assert.ok(offStreet(s.c.x, s.c.z) > 0); });
@@ -53,6 +53,6 @@ test('You can’t walk through a trunk, or through the stump it leaves', () => {
   const s = beside(), c = s.c, far = () => Math.hypot(s.g.player.pos.x - c.x, s.g.player.pos.z - c.z); let low = 9; run(s.g, 60, () => { low = Math.min(low, far()); return { y: 1, look: s.look }; }); assert.ok(low > trunkRadius(c.h) + 0.1, `${low}`);
 });
 test('You can stand on a stump, and on top of the fallen tree’s boughs', () => {
-  const s = beside(), { g, c } = s, p = g.player; swing(s); swing(s); run(g, 250, () => ({ look: s.look })); const t = s.of(), at = t.way.clone().multiplyScalar(0.25 * c.h).add(V(c.x, 9, c.z)); assert.equal(t.state, 'down');
+  const s = beside(), { g, c } = s, p = g.player; swing(s); run(g, 250, () => ({ look: s.look })); const t = s.of(), at = t.way.clone().multiplyScalar(0.25 * c.h).add(V(c.x, 9, c.z)); assert.equal(t.state, 'down');
   p.reset(V(c.x, 5, c.z)); run(g, 80); assert.ok(p.grounded && Math.abs(p.pos.y - 1.03 - t.cut) < 0.1, `stump ${p.pos.y}`); p.reset(at); run(g, 80); assert.ok(p.grounded && p.pos.y - 1.03 > 0.075 * c.h, `boughs ${p.pos.y}`);
 });
