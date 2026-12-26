@@ -167,7 +167,7 @@ export class Giant {
         case 'flail': this.tickFlail(others, dt); break;
         case 'rise': this.speed = 0; if (this.t > (this.downAs ? DOWN.rise[this.downAs] : 1.9)) this.settle(); break;
         case 'attack': this.speed = lerp(this.speed, 0, 0.1); this.tickAttack(player, dt); break;
-        case 'eat': this.speed = 0; if (this.t > (this.holding ? 5.417 : this.eatAt + 2)) { // stands there while you go down
+        case 'eat': this.speed = 0; if (this.t > this.eatAt + (this.holding ? 0.8 : 2)) { // stands there while you go down
           this.holding = null; this.clock.attack = GIANT.attackCooldown * 1.5; this.settle(); } break;
         case 'turn': this.yaw += this.turnBy * dt / GIANT.turnTime * (Math.PI / 2) * Math.sin(Math.PI * clamp01(this.t / GIANT.turnTime)); this.speed = 0; if (this.t >= GIANT.turnTime) { if (this.aggro) this.clock.turn = GIANT.turnCooldown; this.go('idle'); } break;
         default: this.roam(alive ? player : null, others, dt);
@@ -401,7 +401,7 @@ export class Giant {
     if (a.kind === 'stomp' && this.swingTime >= 0.6 && !a.hit) { a.hit = true; this.emit('step', { heavy: true }); }
     if (this.swingTime >= end) { this.clock.attack = GIANT.attackCooldown; this.settle(); }
   }
-  hold(player, side) { this.holding = { player, side }; this.ate = side; this.attack = null; this.swipe = null; this.go('eat'); }
+  hold(player, side) { this.eatAt = GIANT.eatTime; this.holding = { player, side }; this.ate = side; this.attack = null; this.swipe = null; this.go('eat'); }
   letGo() { this.holding = null; }
   hurtHand(side) { this.injured[side] = GIANT.handHeals; this.severed[side] ||= true; this.clock.attack = GIANT.attackCooldown; if (this.state === 'attack' || this.state === 'eat' || this.state === 'flail') { this.holding = null; this.settle(); } }
   sever(side) { this.hurtHand(side); this.severed[side] = 'held'; } // every cut takes the hand off until it heals. This one was holding you
@@ -436,7 +436,7 @@ export class Giant {
   }
   hurtEyes() {
     if (this.blind > 0) return false;
-    this.blind = GIANT.clutch + GIANT.flail; this.attack = null; this.swipe = null; this.holding = null; this.path = null; this.hurtAt = this.out(V(0, 0, -5)); if (this.state !== 'fall' && !this.downAs) this.go('clutch'); return true;
+    this.blind = GIANT.clutch + GIANT.flail; this.attack = null; this.swipe = null; this.holding = null; this.path = null; this.hurtAt = this.out(V(0, 0, -5)); if (this.state !== 'fall' && !this.downAs) this.go('clutch'); else if (this.state === 'attack' || this.state === 'eat') this.settle(); return true; // cut in the middle of a bite from the ground, the bite is over
   }
   kill() { this.dead = true; this.holding = null; this.attack = null; this.swipe = null; this.wasKneeling = this.down; this.go('dead'); this.emit('death'); }
   tickDead(dt) { this.speed = 0; this.deadFor += dt; if (this.deadFor > 9) this.gone = true; if (!this.thud && this.pose.fall > 0.84) { this.thud = true; this.emit('step', { heavy: true }); } }
