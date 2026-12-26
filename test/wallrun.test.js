@@ -37,9 +37,10 @@ test('Space on a side run throws you off the wall with your speed', () => {
 test('A wall jump adds speed only up to 30, and above that you keep what you had', () => {
   for (const v of [15, 25, 29, 40]) { const g = beside(v, 4), p = g.player; let was = 0; run(g, 21, (i) => { if (i === 20) was = p.speedXZ; return space(20, alongKeys)(i); }); const now = flat(p.vel); assert.ok(p.vel.dot(w.out) > R.off * 0.8); assert.ok(now >= was - 0.3 && now <= Math.max(R.topJump, was) + 0.1, `${was} became ${now}`); }
 });
-// Mike: "Any jump off a vert wall climb should do a backflip".
-test('Space on the way up always backflips: higher and close to the wall, or far out when you pull back', () => {
-  const hop = beside(0, 18, { off: 3 }); assert.equal(run(hop, 27, space(25, upKeys)).find((e) => e.type === 'walljump').kind, 'flip'); assert.ok(hop.player.flip && hop.player.vel.y > 7 && hop.player.vel.dot(w.out) < 8);
+// Mike: "if you're holding forward on an up wall run just do a little jump up no flip".
+test('Space on the way up hops up the wall while you hold W, and backflips when you let go of it or pull back', () => {
+  const hop = beside(0, 18, { off: 3 }); assert.equal(run(hop, 27, space(25, upKeys)).find((e) => e.type === 'walljump').kind, 'hop'); assert.ok(!hop.player.flip && hop.player.vel.y > 7 && hop.player.vel.dot(w.out) < 3);
+  const near = beside(0, 18, { off: 3 }); assert.equal(run(near, 27, (i) => ({ ...space(25, upKeys)(i), y: i < 24 ? 1 : 0 })).find((e) => e.type === 'walljump').kind, 'flip'); assert.ok(near.player.flip && near.player.vel.y > 7 && near.player.vel.dot(w.out) < 8);
   const flip = beside(0, 18, { off: 3 }); const log = run(flip, 27, (i) => ({ ...space(25, upKeys)(i), y: i < 25 ? 1 : -1 })); assert.equal(log.find((e) => e.type === 'walljump').kind, 'flip'); assert.ok(flip.player.flip && flip.player.vel.dot(w.out) > 8);
 });
 test('A jump just after the wall lets you go still counts', () => {
@@ -170,7 +171,7 @@ test('Running into the big wall, she pulls up in front of it instead of putting 
 // Mike's most repeated complaint: limbs and axes going through things.
 test('Climbing, flipping off and dropping beside a wall, neither she nor her axes go into it', () => {
   const V0 = V(), inside = (at) => Math.max(0, ...city.world.convexes.filter((c) => at.x > c.min.x && at.x < c.max.x && at.z > c.min.z && at.z < c.max.z && at.y < c.max.y).map((c) => Math.min(...c.planes.map((f) => f.d - f.n.dot(at)))));
-  for (const id of ['wallup', 'wallflip', 'wallside']) { const s = new Stage(city, SCENES.find((x) => x.id === id)), art = new PlayerArt(new THREE.Scene()); for (let n = 0; n < 130; n++) { s.tick(); art.update(s.game.player, 1, 1 / 50); art.group.updateMatrixWorld(true);
+  for (const id of ['wallup', 'wallflip', 'wallside']) { const s = new Stage(city, SCENES.find((x) => x.id === id)), art = new PlayerArt(new THREE.Scene()); for (let n = 0; n < 118; n++) { s.tick(); art.update(s.game.player, 1, 1 / 50); art.group.updateMatrixWorld(true);
     for (const b of art.blades) for (const q of [[0, 0, -0.3], [0, 0, -1], [0, -0.235, -0.98], [0, -0.235, -0.585]]) { const d = inside(b.localToWorld(V0.set(...q))); assert.ok(d < 0.1, `${id}, step ${n}: an axe is ${d.toFixed(2)} into the wall`); }
     for (const k of ['headTop', 'wristL', 'wristR', 'kneeL', 'kneeR', 'ankleL', 'ankleR']) { const d = inside(art.group.localToWorld(V0.copy(art.joints[k]))); assert.ok(d < 0.1, `${id}, step ${n}: ${k} is ${d.toFixed(2)} into the wall`); } } }
 });

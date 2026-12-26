@@ -80,7 +80,8 @@ export class Sound {
     this.clip('icecrack', { gain: 0.3, rate: 0.5, at: at + 0.15, into: out }); this.voices.push({ giant, g, until: now + at + time });
   }
   hushVoice(v) { v.g.gain.cancelScheduledValues(this.ctx.currentTime); v.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.015); v.until = 0; }
-  boot(k, r) { this.tone({ from: 165 * r, to: 82, time: 0.09, gain: 0.6 * k }); this.puff({ from: 620 * r, to: 300, time: 0.07, gain: 1.5 * k, q: 1.6, attack: 0.002 }); this.clip('clonk', { gain: 0.16 * k, rate: 0.5 * r, low: 1400 }); }
+  // A boot on timber: a dull thud with a short wooden knock in it. Anything that rings on sounds like metal.
+  boot(k, r) { this.tone({ from: 130 * r, to: 62, time: 0.1, gain: 0.8 * k }); for (const [f, g, t] of [[236, 0.4, 0.05], [395, 0.2, 0.032]]) this.tone({ from: f * r, to: f * r * 0.86, time: t, gain: g * k }); this.clip('thump', { gain: 0.3 * k, rate: 1.25 * r, time: 0.1, low: 650 }); this.puff({ from: 420 * r, to: 190, time: 0.06, gain: 1.3 * k, q: 0.8, attack: 0.002 }); }
   // Struck metal: a few tones that don't agree with each other, dying fast.
   clink({ pitch, time, gain, at = 0 }) { for (const [k, v, l] of [[1, 1, 1], [1.53, 0.7, 0.7], [2.41, 0.5, 0.45], [3.87, 0.3, 0.3]]) this.tone({ from: pitch * k, time: time * l, gain: gain * v, at }); }
   cutCable(side) { const g = this.cable[side || 0]; if (g) { g.setTargetAtTime(0, this.ctx.currentTime, 0.02); this.cable[side || 0] = null; } }
