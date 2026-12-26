@@ -106,7 +106,7 @@ export const HANDS = {
 
 export const SLASH = {
   releaseTime: 0.32,       // how long the cut itself lasts
-  windup: 0.18, charge: 0.5, bigger: 1.3, // no swing before this long a wind-up, and a tap finishes it by itself. Held this long it's charged, and reaches this much further
+  windup: 0.18, charge: 0.5, bigger: 1.3, biggest: 1.8, // no swing before this long a wind-up, and a tap finishes it by itself. Held this long it's charged, and reaches `bigger` times further, Supercharged `biggest`
   super: 1.2,              // held this long with no hook out the whole time, it's Supercharged: blue, and worth a bonus. A hook thrown at any moment of it keeps it to a full charge
   taps: false,             // whether a quick slash kills a neck in one go when both axes are on her arms. Off: only a full charge does, and anything less chips it (Mike, 2026-12-26)
   nearly: 0.1,             // let go this long (s) before the full charge, and it finishes charging and then swings
@@ -128,7 +128,7 @@ export const STUN = { out: 14, up: 6, kick: 2.6, stomp: 2.6, arm: 0.7, safe: 1.5
 
 // Killing giants one after the other. After a neck kill the axes stay charged for `hot` seconds, so the next slash is a full one the moment you press it.
 // And time runs at `rate` for `slow` real seconds. A forward burst in it takes all her speed to where you look, and ends it. One started up to `grace` seconds after it still does, for slower hands.
-export const CHAIN = { hot: 1.5, slow: 0.55, ease: 0.18, rate: 0.4, grace: 0.3, get lasts() { return (this.slow - this.ease) * this.rate + this.ease * (1 + this.rate) / 2; } }; // `slow`: real seconds from the moment the blades are about to reach the neck, the last `ease` of them on the way back to full speed. `lasts`: that in the game's own time
+export const CHAIN = { hot: 1.5, slow: 0.9, ease: 0.3, rate: 0.4, grace: 0.3, over: ['burst', 'fire', 'jump', 'walljump'], get lasts() { return (this.slow - this.ease) * this.rate + this.ease * (1 + this.rate) / 2; } }; // `slow`: real seconds from the moment the blades are about to reach the neck, the last `ease` of them on the way back to full speed. `over`: what she does next that ends it at once. `lasts`: it in the game's own time
 
 // What a neck kill is worth: (base + speed + accuracy + no hook) × leg × streak. The first three alone set the rank.
 export const SCORE = {

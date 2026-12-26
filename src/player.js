@@ -447,7 +447,7 @@ export class Player {
   // For the slow motion, a forward burst takes all her speed with it.
   killed(t) { this.hot = CHAIN.hot; this.burstAt = -9; this.oneTap = this.time + CHAIN.lasts - SLASH.lands; this.aimed = this.oneTap + CHAIN.grace; if (this.hooks[0].giant === t) { this.releaseHook(0); this.spent = true; } }
   // How much further a charged cut reaches, from the moment it's charged until the swing is over.
-  get reach() { return this.primed && this.charged || this.heavy && this.attacking ? SLASH.bigger : 1; }
+  get reach() { return this.primed && this.charged || this.heavy && this.attacking ? (this.super ? SLASH.biggest : SLASH.bigger) : 1; }
   // Which side the blades wind up on: 1 is your right, -1 your left. It's the side the target will be on
   // as you pass it, and it only changes when the target is clearly across, so it doesn't flicker.
   pickSide(fresh = false) {

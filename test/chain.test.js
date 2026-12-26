@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CHAIN, BURST } from '../src/config.js';
+import { CHAIN, BURST, TICK } from '../src/config.js';
+import { Clock } from '../src/clock.js';
 import { V, fresh, run, has, FORWARD } from './help.js';
 
 // What a neck kill sets up, and the heels.
@@ -36,4 +37,10 @@ test('One swing cuts every giant in reach: a full charge kills two at once, the 
 test('A light swing chips both necks, and one that is chipped already dies', () => {
   const two = between(false); assert.equal(two.of('chip').length, 2); assert.ok(!two.T.some((t) => t.dead));
   const one = between(false, (T) => T[1].chip(T[1].point('neckSpot'))); assert.equal(one.of('chip').length, 1); assert.equal(one.of('kill').length, 1); assert.ok(one.T[1].dead && !one.T[0].dead);
+});
+// Mike: "longer slowmo".
+test('The slow motion of a kill lasts 0.9 s, eases back to full speed, uses up under half that of the 5 second streak, and her next move ends it', () => {
+  const c = new Clock(); let n = 0, now = 0; c.slow(CHAIN.slow, CHAIN.rate, CHAIN.ease); const pace = []; for (let i = 0; i < 54; i++) { now += 1 / 60; pace.push(c.pace); c.advance(1 / 60, now, () => n++); }
+  assert.equal(CHAIN.slow, 0.9); assert.ok(c.slowed < 0.02, `${c.slowed} left`); assert.ok(Math.abs(n * TICK - CHAIN.lasts) < 0.04 && CHAIN.lasts < 0.5, `${n * TICK} s of the game`); assert.ok(pace.every((v, i) => !i || v >= pace[i - 1])); assert.ok(pace[30] === CHAIN.rate && pace.at(-1) > 0.9);
+  for (const e of ['burst', 'fire', 'jump', 'walljump']) assert.ok(CHAIN.over.includes(e)); assert.ok(!CHAIN.over.includes('slash'), 'the next cut keeps it');
 });
