@@ -6,7 +6,7 @@ import { widen } from '../giant.js';
 
 const pick = typeof location !== 'undefined' ? +new URLSearchParams(location.search).get('giant') : 0;
 const C = (h) => new THREE.Color(h);
-const SEAM = C(0x234a75), IRON = C(0x6f93b0), RIM = C(0x2b4b70), ICE = C(0x5f97c4), DEEP = C(0x3f75a8), PALE = C(0x86b3d0), HELM = C(0xa9c4d4), BAND = C(0x3a658f), HIDE = C(0x4a4f6e), SNOW = C(0xf4f8fd), DARK = C(0x0d2140), TOOTH = C(0xe4eff5);
+const IRON = C(0x6f93b0), RIM = C(0x2b4b70), ICE = C(0x5f97c4), DEEP = C(0x3f75a8), PALE = C(0x86b3d0), HELM = C(0xa9c4d4), BAND = C(0x3a658f), HIDE = C(0x4a4f6e), SNOW = C(0xf4f8fd), DARK = C(0x0d2140), TOOTH = C(0xe4eff5);
 // w: half width, f: depth in front, b: depth behind. gut and pecs swell the front.
 const KIND = [null,
   { name: 'Brawler', arms: [2.35, 2.75, 2.75, 1.5, 0.5, 1], seed: 5, waist: [2.35, 2.05, 1.5], hip: [2.0, 1.35, 1.3], ribs: [2.5, 1.75, 1.6], chest: [2.85, 1.65, 1.6], arm: 0.98, wrist: 0.74, leg: 1.12, neck: 1.12, head: [0.98, 0.92, 1.5], hide: 2.5, helm: 'horns', nose: 1.2, jaw: 0.95, ice: [0x5f97c4, 0x4377a6, 0x86b3d0], hump: 0.15, rough: 0.08 },
@@ -33,8 +33,8 @@ export function norseGiant({ skin, j, look, spotColor, SPIN }) {
   skin.loft([round(4.12, 1.08, chest), round(4.34, 1.1, nw), round(4.62, 1.07, nw), round(4.92, 1.06, nw), round(5.2, 1.1, { neck: 1 })], (i, k) => spotColor('neckSpot', [0.5, 0.95, 1, 0.75][i] * (k > 3 && k < 7 ? 0.92 : 1)));
 
   // Head, built small round the neck joint and then scaled up like the live one. A man's face: brow, sockets, cheekbones, a real nose and an upper lip.
-  const N = j.neck, [fw, fd] = look.head, W = { head: 1 }, from = skin.pos.length, h = (x, y, z) => N.clone().add(V(x * fw, y, z * fd)), face = ringer(rand, 0.012), F = (rows, col) => skin.loft(rows.map(([y, half]) => face(half.map(([x, z]) => [x * fw, z * fd]), y, W, N)), col);
-  F([[0.36, [[0, -0.6], [0.4, -0.55], [0.62, -0.35], [0.72, 0], [0.66, 0.5], [0.35, 0.78], [0, 0.8]]], [0.42, [[0, -1.1], [0.36, -1.02], [0.68, -0.74], [0.8, 0], [0.8, 0.6], [0.4, 0.92], [0, 0.95]]], [0.56, [[0, -1.06], [0.42, -1.0], [0.84, -0.7], [0.94, 0], [0.86, 0.66], [0.42, 0.98], [0, 1.0]]], [0.7, [[0, -1.02], [0.5, -1.02], [0.98, -0.62], [0.98, 0], [0.88, 0.68], [0.42, 1.0], [0, 1.02]]], [0.82, [[0, -0.98], [0.3, -0.86], [0.88, -0.66], [0.98, 0], [0.9, 0.7], [0.42, 1.0], [0, 1.02]]], [1.06, [[0, -1.0], [0.3, -0.88], [0.88, -0.68], [0.98, 0], [0.9, 0.7], [0.42, 1.0], [0, 1.02]]], [1.2, [[0, -1.08], [0.36, -1.1], eyeGuarded() ? [0.82, -0.7] : [0.9, -0.78], [1.0, 0], eyeGuarded() ? [0.84, 0.64] : [0.92, 0.7], [0.42, 1.0], [0, 1.02]]], [1.42, [[0, -0.9], [0.36, -0.9], [0.8, -0.62], [0.92, 0], [0.84, 0.64], [0.4, 0.92], [0, 0.94]]]], () => ICE);
+  const N = j.neck, [fw, fd] = look.head, W = { head: 1 }, from = skin.pos.length, h = (x, y, z) => N.clone().add(V(x * fw, y, z * fd)), stern = eyeGuarded(), face = ringer(rand, stern ? 0 : 0.012), F = (rows, col) => skin.loft(rows.map(([y, half]) => face(half.map(([x, z]) => [x * fw, z * fd]), y, W, N)), col);
+  F([...(stern ? [[0.39, [[0, -0.6], [0.26, -0.55], [0.5, -0.35], [0.6, 0], [0.6, 0.4], [0.35, 0.6], [0, 0.65]]], [0.37, [...LIP, [0.74, 0.45], [0.35, 0.72], [0, 0.76]]], [0.52, [[0, -1.03], [0.36, -0.98], [0.76, -0.68], [0.87, 0], [0.8, 0.6], [0.4, 0.92], [0, 0.95]]], [0.7, [[0, -1.0], [0.42, -0.96], [0.86, -0.62], [0.94, 0], [0.88, 0.68], [0.42, 1.0], [0, 1.02]]]] : [[0.36, [[0, -0.6], [0.4, -0.55], [0.62, -0.35], [0.72, 0], [0.66, 0.5], [0.35, 0.78], [0, 0.8]]], [0.42, [[0, -1.1], [0.36, -1.02], [0.68, -0.74], [0.8, 0], [0.8, 0.6], [0.4, 0.92], [0, 0.95]]], [0.56, [[0, -1.06], [0.42, -1.0], [0.84, -0.7], [0.94, 0], [0.86, 0.66], [0.42, 0.98], [0, 1.0]]], [0.7, [[0, -1.02], [0.5, -1.02], [0.98, -0.62], [0.98, 0], [0.88, 0.68], [0.42, 1.0], [0, 1.02]]]]), [0.82, [[0, -0.98], [0.3, -0.86], [0.88, -0.66], [0.98, 0], [0.9, 0.7], [0.42, 1.0], [0, 1.02]]], [1.06, [[0, -1.0], [0.3, -0.88], [0.88, -0.68], [0.98, 0], [0.9, 0.7], [0.42, 1.0], [0, 1.02]]], [1.2, [[0, -1.08], [0.36, -1.1], eyeGuarded() ? [0.82, -0.7] : [0.9, -0.78], [1.0, 0], eyeGuarded() ? [0.84, 0.64] : [0.92, 0.7], [0.42, 1.0], [0, 1.02]]], [1.42, [[0, -0.9], [0.36, -0.9], [0.8, -0.62], [0.92, 0], [0.84, 0.64], [0.4, 0.92], [0, 0.94]]]], (i) => (stern && i === 0 ? DARK : stern && i > 1 ? SHADE : ICE)); // the guard's shadow falls on the cheeks
   // The brow: one heavy ridge, low over the nose, so it glares without a frame round the eyes.
   if (!eyeGuarded()) for (const k of [-1, 1]) skin.loft([[0, 1.02, -1.02, 0.12], [0.34, 1.1, -1.1, 0.14], [0.72, 1.24, -0.92, 0.13], [0.98, 1.34, -0.6, 0.07]].map(([x, y, z, r]) => ({ w: W, pts: [[-r * 0.9, -0.09], [-r * 0.5, 0.14], [r, 0.12], [r * 1.1, -0.1]].map(([a, b]) => h(k * x, y + a, z - b)) })), () => ICE);
   if (!eyeGuarded()) { const n = N0.nose, q = (x, y, z) => h(x, y, z); skin.loft([[1.1, 0.1, 1.06, 0.92], [0.84, 0.12 * n, 1.16, 0.9], [0.6, 0.2 * n, 1.2 + 0.18 * n, 0.95], [0.47, 0.25 * n, 1.12 + 0.12 * n, 0.95], [0.43, 0.16 * n, 1.02, 0.95]].map(([y, w, z, back]) => ({ w: W, pts: [q(-w, y, -back), q(-w * 0.5, y, -z), q(w * 0.5, y, -z), q(w, y, -back)] })), (i) => (i < 3 ? PALE : ICE)); } // nose
@@ -77,15 +77,16 @@ const HELMET = typeof location !== 'undefined' ? +(new URLSearchParams(location.
 const OLD = C(0x93b3c6);
 // The old Norse helmet with a guard round the eyes, in ice: a round dome tight on the skull, two riveted bands crossing over it, a thin spike, a band at the brow,
 // the guard with short lines cut over each eye, and a short curtain of mail that stops above the neck. The guard is the same ice as the dome, and light fills its holes.
-const GUARD = { // half of it, going round: [the hole, the outer edge]
-  hole: [[0.18, 0.79], [0.4, 0.77], [0.61, 0.785], [0.76, 0.85], [0.79, 0.96], [0.68, 1.07], [0.47, 1.12], [0.27, 1.08], [0.18, 0.95]],
-  pupil: [[0.28, 0.845], [0.38, 0.815], [0.54, 0.82], [0.65, 0.865], [0.685, 0.96], [0.5, 0.93], [0.27, 0.875]],
-  edge: [[0, 0.545], [0.36, 0.55], [0.7, 0.62], [0.92, 0.79], [0.97, 1.04], [0.82, 1.26], [0.5, 1.33], [0.2, 1.25], [0, 1.13]],
-  z: (x) => -(1.23 - 0.74 * Math.max(0, Math.abs(x) - 0.19) ** 2),
+const GUARD = { // half of it, going round: [the hole, the outer edge]. The holes are the photo's: round, with a straight side at the nose. The lower edge climbs from a point at the nose up to the ears.
+  hole: [[0.17, 0.79], [0.32, 0.775], [0.48, 0.795], [0.6, 0.845], [0.68, 0.925], [0.685, 1.015], [0.54, 1.055], [0.34, 1.025], [0.19, 0.945]],
+  edge: [[0, 0.5], [0.3, 0.61], [0.62, 0.7], [0.86, 0.82], [0.98, 1.04], [0.88, 1.27], [0.5, 1.32], [0.2, 1.24], [0, 1.1]],
+  z: (x) => -(1.23 - 0.74 * Math.max(0, Math.abs(x) - 0.19) ** 2 + 0.1 * Math.max(0, 1 - Math.abs(x) / 0.13)), // a ridge down the nose
 };
+// Its face below the guard, half an outline at a few heights: [side, depth]. The jaw's top edge is the same line as the cheeks' lower edge, so a shut mouth leaves no seam.
+const LIP = [[0, -1.0], [0.32, -0.96], [0.68, -0.68], [0.8, -0.05]];
 export const eyeGuarded = () => !!NORSE && NORSE.helm === 'nose' && HELMET === 3;
 function eyeHelmet(skin, h, W) {
-  const n = 16, SHELL = C(0x6888a4), PLATE = C(0x7fa3bd), CUT = C(0x2f5578), TRIM = C(0x5f8fb6), RIVET = C(0xb4cddb), dome = [[1.2, 1.05], [1.52, 1.03], [1.75, 0.9], [1.93, 0.66], [2.04, 0.35], [2.08, 0.06]];
+  const n = 16, SHELL = C(0x6888a4), PLATE = C(0xa2c0d3), BROW = C(0x4f7291), TRIM = C(0x5f8fb6), RIVET = C(0xb4cddb), dome = [[1.2, 1.05], [1.52, 1.03], [1.75, 0.9], [1.93, 0.66], [2.04, 0.35], [2.08, 0.06]];
   const at = (a, y, k) => { const x = Math.cos(a), z = Math.sin(a); return h(x * 1.05 * k, y, (z < 0 ? z * 1.13 : z * 1.08) * k); }, loop = (f) => ({ w: W, pts: Array.from({ length: n }, (_, i) => at((i + 0.5) / n * 6.283, ...f((i + 0.5) / n * 6.283))) });
   skin.loft(dome.map(([y, k]) => loop(() => [y, k])), () => SHELL, { capStart: false });
   const low = (a) => 1.1 - 0.12 * Math.max(0, Math.sin(a)); // the brow band sits a little lower behind
@@ -106,8 +107,12 @@ function eyeHelmet(skin, h, W) {
       skin.patch([p(B[0], -0.02), p(B[1], -0.02), p(R[1], -0.02), p(R[0], -0.02)], W, PLATE, inside); if (i < m - 1) skin.patch([p(R[0], -0.02), p(R[1], -0.02), p(E[1], 0.05), p(E[0], 0.05)], W, TRIM, inside); // face, and its sloped outer edge
       const heart = h(k * 0.48, 0.93, z(0.48) - 0.6); skin.patch([p(H[0], 0.1), p(H[1], 0.1), p(B[1], -0.02), p(B[0], -0.02)], W, SHELL, heart.clone().multiplyScalar(2).sub(h(k * 0.48, 0.93, z(0.48) - 1.2))); // slope into the hole
       if (i < m - 1) skin.patch([p(E[0], 0.05), p(E[1], 0.05), p(E[1], 0.24), p(E[0], 0.24)], W, RIM, h(k * 0.45, 0.95, z(0.45) + 0.08)); }
-    for (const [i, t] of [[4, 0.45], [4, 0.95], [5, 0.45], [5, 0.95], [6, 0.45], [6, 0.9]]) { const a = mid(hole[i], hole[i + 1], t), b = mid(edge[i], edge[i + 1], t), u = mid(a, b, 0.42), v = mid(a, b, 0.84), g = 0.013; skin.patch([p([u[0] - g, u[1]], -0.032), p([u[0] + g, u[1]], -0.032), p([v[0] + g, v[1]], -0.032), p([v[0] - g, v[1]], -0.032)], W, CUT, inside); }
-    rivet(p([0.13, 1.05], -0.03), 0.055); rivet(p([0.875, 1.03], -0.03), 0.055);
+    // The brow piece lies over the top of the guard and sweeps down to a point between the eyes.
+    const under = [[0, 0.86], [0.2, 1.1], [0.5, 1.2], [0.82, 1.2], [1.0, 1.1]], over = [[0, 1.42], [0.2, 1.4], [0.5, 1.42], [0.85, 1.43], [1.04, 1.4]], q = ([x, y], out) => h(k * x, y, z(x) * (x > 0.9 ? 0.94 : 1) - out);
+    for (let i = 0; i < 4; i++) { const u = [under[i], under[i + 1]], o = [over[i], over[i + 1]], v = u.map((c, n) => mid(c, o[n], 0.16)); skin.patch([q(v[0], 0.08), q(v[1], 0.08), q(o[1], 0.05), q(o[0], 0.05)], W, BROW, inside); skin.patch([q(u[0], 0.05), q(u[1], 0.05), q(v[1], 0.08), q(v[0], 0.08)], W, PLATE, inside);
+      skin.patch([q(u[0], 0.05), q(u[1], 0.05), q(u[1], -0.06), q(u[0], -0.06)], W, TRIM, h(k * 0.5, 1.6, z(0.5))); skin.patch([q(o[0], 0.05), q(o[1], 0.05), q(o[1], -0.12), q(o[0], -0.12)], W, TRIM, h(k * 0.5, 1.0, z(0.5))); }
+    for (const c of [[0.24, 1.25], [0.55, 1.31], [0.86, 1.31]]) rivet(q(c, 0.07), 0.055);
+    rivet(p([0.88, 1.03], -0.03), 0.055);
   }
   // Mail, from behind the guard round the back, ending well above the glowing neck.
   const cols = 17, from = -0.5, step = (Math.PI + 1) / cols; for (let row = 0; row < 4; row++) for (let i = 0; i < cols; i++) { const a = from + (i + (row % 2) * 0.5) * step, y = 1.12 - row * 0.14, k = 1.03 + row * 0.02, q = (u, dy, up = 0) => at(a + u * step, y + dy, k + up); if (row % 2 && i === cols - 1) continue; skin.patch([q(0.02, 0.04), q(0.98, 0.04), q(0.98, -0.12, 0.03), q(0.5, -0.2, 0.045), q(0.02, -0.12, 0.03)], W, (i * 5 + row * 3) % 4 ? OLD : PALE, middle); }
@@ -165,29 +170,40 @@ function finish(skin, look, rand, neck, clear) {
 }
 
 // Jaw and mouth: a square chin with a lower lip, a few blunt teeth, dark behind. Each is built round the neck joint like the live one.
+// A man's lower face: a small set mouth close under the guard, a heavy jaw that narrows to a firm chin. It opens to a snarl.
+const SHADE = C(0x3d6d9c);
+function sternJaw(look) {
+  const [fw, fd] = look.head, w = { a: 1 }, face = ringer(rng(2), 0), low = new Skin(['a']), up = new Skin(['a']), hole = new Skin(['a']), back = [[0.6, 0.3], [0.3, 0.45], [0, 0.45]];
+  const rows = [[-0.09, [[0, -0.86], [0.3, -0.84], [0.48, -0.58], [0.58, 0]]], [-0.02, [[0, -1.03], [0.35, -1.0], [0.58, -0.68], [0.7, 0]]], [0.15, [[0, -0.97], [0.34, -0.93], [0.66, -0.68], [0.78, -0.02]]], [0.28, [[0, -1.01], [0.32, -0.96], [0.68, -0.68], [0.8, -0.04]]], [0.37, LIP]];
+  low.loft(rows.map(([y, half]) => face([...half, ...back].map(([x, z]) => [x * fw, z * fd]), y, w)), (i) => (i === 0 ? DEEP : ICE));
+  const z = (x) => -(1.0 - Math.min(x, 0.3) * 0.15 - Math.max(0, x - 0.3) * 0.95), line = new Skin(['a']), put = (s, pts, col) => { for (const k of [-1, 1]) s.patch(pts.map(([x, y]) => V(k * x * fw, y, (z(x) - 0.016) * fd)), w, col, V(0, 0.3, 0)); };
+  put(line, [[0, 0.345], [0.19, 0.34], [0.31, 0.305], [0.3, 0.288], [0.18, 0.315], [0, 0.32]], DARK); put(low, [[0, 0.2], [0.14, 0.205], [0.1, 0.165], [0, 0.16]], SHADE); // the mouth, its corners set down, and the shadow under the lip
+  const fang = (s, x, y, r, len, out = 0) => { const p = (a, b, c = 0) => V((x + a) * fw, y + b, (z(Math.abs(x)) - out + c) * fd); s.loft([{ w, pts: [p(-r, 0, 0), p(r, 0, 0), p(r * 0.6, 0, r), p(-r * 0.6, 0, r)] }, { w, pts: [p(-0.008, len, 0.02), p(0.008, len, 0.02), p(0.008, len, 0.03), p(-0.008, len, 0.03)] }], () => TOOTH); };
+  for (const k of [-1, 1]) { // the lip pulls up off the fangs, higher on one side, and hangs at the corners
+    const lift = k > 0 ? 0.03 : 0; up.patch([[0, 0.36], [0.03, 0.4], [0.14, 0.45 + lift], [0.25, 0.445 + lift], [0.29, 0.365]].map(([x, y]) => V(k * x * fw, y, (z(x) - 0.03) * fd)), w, DARK, V(0, 0.3, 0));
+    fang(up, k * 0.21, 0.42 + lift, 0.055, -0.2, 0.045); fang(up, k * 0.095, 0.4 + lift, 0.04, -0.1, 0.045); fang(low, k * 0.17, 0.3, 0.05, 0.13, -0.17); }
+  const half = [[0.25, -0.78], [0.31, -0.93], [0.655, -0.655], [0.77, -0.05], [0.6, 0.36], [0.25, 0.42]], ring = [...half, ...[...half].reverse().map(([x, q]) => [-x, q])]; // dark in the middle, cheeks at the sides flush with the face, so an open mouth stays part of it
+  hole.loft([0, 1].map((y) => ({ w, pts: ring.map(([x, q]) => V(x * fw, y, q * fd)) })), (i, k) => (k === 0 || k === 10 || k === 11 ? DARK.clone().multiplyScalar(0.7) : ICE));
+  return { low: low.geometry(), up: up.geometry(), hole: hole.geometry(), line: line.geometry() };
+}
 export function norseJaw(look) {
-  const [fw, fd] = look.head, w = { a: 1 }, K = NORSE.jaw, calm = eyeGuarded(), face = ringer(rng(2), 0.01), low = new Skin(['a']), up = new Skin(['a']), hole = new Skin(['a']), F = (s, rows, col) => s.loft(rows.map(([y, half], i) => { const g = face(half.map(([x, z]) => [x * fw, z * fd]), y, w); if (calm && i === 3) for (const p of g.pts) if (Math.abs(p.x) > 0.6 * fw && p.z < -0.5 * fd) p.y -= 0.1; return g; }), col); // under the guard the corners of the mouth are set down
-  F(low, [[-0.2, [[0, -0.98 * K], [0.26, -0.94 * K], [0.42, -0.6], [0.5, 0], [0.4, 0.2], [0.2, 0.3], [0, 0.3]]], [-0.06, [[0, -1.12 * K], [0.32, -1.06 * K], [0.62 * K, -0.7], [0.78 * K, 0], [0.7, 0.3], [0.3, 0.4], [0, 0.4]]], [0.15, [[0, -1.0 * K], [0.36, -0.96 * K], [0.78 * K, -0.68], [0.92 * K, 0], [0.8, 0.4], [0.3, 0.5], [0, 0.5]]], [calm ? 0.35 : 0.27, [[0, -(calm ? 1.11 : 1.12) * K], [0.38, -(calm ? 1.06 : 1.04) * K], [0.74 * K, -0.7], [0.92 * K, 0], [0.8, 0.4], [0.3, 0.5], [0, 0.5]]], [0.4, [[0, -(calm ? 1.1 : 1.03) * K], [0.36, -(calm ? 1.06 : 0.98) * K], [0.7 * K, -0.68], [0.8, 0], [0.74, 0.4], [0.3, 0.5], [0, 0.5]]]], (i, k) => { const front = k < 3 || k > 8; return i === 3 ? (calm ? (k < 2 || k > 9 ? SEAM : ICE) : front ? DARK : ICE) : i === 2 && (k === 0 || k === 11) ? PALE : ICE; }); // a hard line of a mouth over a heavy lower lip
-  // Under the eye guard the mouth is shut and nearly not there, so that it opening is the warning. The lip only pulls back when it opens (`up` slides forward then, see giant.js). The others snarl: the lower lip pushes up in the middle, the corners pull down, and a few broken teeth of ice hang from the upper lip.
+  if (eyeGuarded()) return sternJaw(look);
+  const [fw, fd] = look.head, w = { a: 1 }, K = NORSE.jaw, face = ringer(rng(2), 0.01), low = new Skin(['a']), up = new Skin(['a']), hole = new Skin(['a']), F = (s, rows, col) => s.loft(rows.map(([y, half]) => face(half.map(([x, z]) => [x * fw, z * fd]), y, w)), col);
+  F(low, [[-0.2, [[0, -0.98 * K], [0.26, -0.94 * K], [0.42, -0.6], [0.5, 0], [0.4, 0.2], [0.2, 0.3], [0, 0.3]]], [-0.06, [[0, -1.12 * K], [0.32, -1.06 * K], [0.62 * K, -0.7], [0.78 * K, 0], [0.7, 0.3], [0.3, 0.4], [0, 0.4]]], [0.15, [[0, -1.0 * K], [0.36, -0.96 * K], [0.78 * K, -0.68], [0.92 * K, 0], [0.8, 0.4], [0.3, 0.5], [0, 0.5]]], [0.27, [[0, -1.12 * K], [0.38, -1.04 * K], [0.74 * K, -0.7], [0.92 * K, 0], [0.8, 0.4], [0.3, 0.5], [0, 0.5]]], [0.4, [[0, -1.03 * K], [0.36, -0.98 * K], [0.7 * K, -0.68], [0.8, 0], [0.74, 0.4], [0.3, 0.5], [0, 0.5]]]], (i, k) => { const front = k < 3 || k > 8; return i === 3 ? (front ? DARK : ICE) : i === 2 && (k === 0 || k === 11) ? PALE : ICE; }); // a hard line of a mouth over a heavy lower lip
+  // A snarl: the lower lip pushes up in the middle, the corners pull down, and a few broken teeth of ice hang from the upper lip.
   { const z = (x, up = 0) => { const u = Math.min(1, x / 0.36); return -((1.075 - 0.06 * u - Math.max(0, x - 0.36) * 0.9) * K + 0.05 + up); }, at = (x, y, up) => V(x * fw, y, z(Math.abs(x), up) * fd), put = (pts, col, up = 0) => low.patch(pts.map(([x, y]) => at(x, y, up)), w, col, V(0, 0.25, 0));
-    if (!calm) { put([[-0.36, 0.25], [-0.2, 0.335], [0, 0.35], [0, 0.25]], PALE); put([[0, 0.25], [0, 0.35], [0.2, 0.335], [0.36, 0.25]], PALE); for (const k of [-1, 1]) put([[k * 0.44, 0.29], [k * 0.66, 0.29], [k * 0.64, 0.17]], DARK);
+    put([[-0.36, 0.25], [-0.2, 0.335], [0, 0.35], [0, 0.25]], PALE); put([[0, 0.25], [0, 0.35], [0.2, 0.335], [0.36, 0.25]], PALE); for (const k of [-1, 1]) put([[k * 0.44, 0.29], [k * 0.66, 0.29], [k * 0.64, 0.17]], DARK);
     for (const [x, r, y] of [[-0.5, 0.075, 0.25], [-0.31, 0.06, 0.32], [0.3, 0.06, 0.315], [0.49, 0.08, 0.235]]) put([[x - r, 0.41], [x + r, 0.41], [x + r * 0.15, y]], TOOTH, 0.02); }
-    else for (const k of [-1, 1]) { const bare = (pts, col, out) => up.patch(pts.map(([x, y]) => at(k * x, y, out)), w, col, V(0, 0.25, 0)); // a dark gum over each fang, and the fangs
-      bare([[0.2, 0.4], [0.66, 0.36], [0.6, 0.47], [0.44, 0.545], [0.3, 0.5]], DARK, 0.03); bare([[0.36, 0.45], [0.52, 0.44], [0.45, k > 0 ? 0.2 : 0.25]], TOOTH, 0.055); bare([[0.21, 0.42], [0.32, 0.42], [0.27, 0.34]], TOOTH, 0.055); } }
-  const tip = calm ? 0.12 : 0.6; const tooth = (s, x, y, z, r, len, col = TOOTH) => { const p = (a, b, c) => V((x + a) * fw, y + b, (z + c) * fd); s.loft([{ w, pts: [p(-r, 0, -r * 0.6), p(r, 0, -r * 0.6), p(r, 0, r * 0.6), p(-r, 0, r * 0.6)] }, { w, pts: [p(-r * tip, len, -r * 0.3), p(r * tip, len, -r * 0.3), p(r * tip, len, r * 0.3), p(-r * tip, len, r * 0.3)] }], () => col); };
-  for (const x of [-0.48, -0.24, 0, 0.24, 0.48]) if (!calm) { tooth(low, x, 0.34, (-0.84 + Math.abs(x) * 0.3) * K, 0.1, 0.1); tooth(up, x, 0.5, -0.8 + Math.abs(x) * 0.3, 0.11, -0.2); }
-  if (calm) for (const k of [-1, 1]) { tooth(low, k * 0.38, 0.33, -0.81, 0.07, 0.13); }  const box = (s, y0, y1, k, col) => s.loft([y0, y1].map((y) => ({ w, pts: Array.from({ length: 8 }, (_, i) => { const a = (i + 0.5) / 8 * 6.283; return V(Math.cos(a) * fw * 0.72 * k, y, -fd * 0.18 + Math.sin(a) * fd * 0.6 * k); }) })), () => col); if (!calm) box(up, 0.1, 0.5, 1, DARK); if (!calm) box(hole, 0, 1, 0.95, DARK.clone().multiplyScalar(0.7));
-  else { const half = [[0.3, -0.82], [0.6, -0.68], [0.72, -0.5], [0.74, 0], [0.62, 0.42], [0.25, 0.5]], ring = [...half, ...[...half].reverse().map(([x, z]) => [-x, z])]; // dark at the front, cheeks at the sides, so an open mouth stays part of the face
-    hole.loft([0, 1].map((y) => ({ w, pts: ring.map(([x, z]) => V(x * fw, y, z * fd)) })), (i, k) => ((k > 1 && k < 9 && k !== 5) ? DEEP : DARK.clone().multiplyScalar(0.7))); }
+  const tooth = (s, x, y, z, r, len, col = TOOTH) => { const p = (a, b, c) => V((x + a) * fw, y + b, (z + c) * fd); s.loft([{ w, pts: [p(-r, 0, -r * 0.6), p(r, 0, -r * 0.6), p(r, 0, r * 0.6), p(-r, 0, r * 0.6)] }, { w, pts: [p(-r * 0.6, len, -r * 0.3), p(r * 0.6, len, -r * 0.3), p(r * 0.6, len, r * 0.3), p(-r * 0.6, len, r * 0.3)] }], () => col); };
+  for (const x of [-0.48, -0.24, 0, 0.24, 0.48]) { tooth(low, x, 0.34, (-0.84 + Math.abs(x) * 0.3) * K, 0.1, 0.1); tooth(up, x, 0.5, -0.8 + Math.abs(x) * 0.3, 0.11, -0.2); } const box = (s, y0, y1, k, col) => s.loft([y0, y1].map((y) => ({ w, pts: Array.from({ length: 8 }, (_, i) => { const a = (i + 0.5) / 8 * 6.283; return V(Math.cos(a) * fw * 0.72 * k, y, -fd * 0.18 + Math.sin(a) * fd * 0.6 * k); }) })), () => col); box(up, 0.1, 0.5, 1, DARK); box(hole, 0, 1, 0.95, DARK.clone().multiplyScalar(0.7));
   return { low: low.geometry(), up: up.geometry(), hole: hole.geometry() };
 }
 // Two eyes of light in the sockets, narrow and level at the bottom, cut off on top by the slope of the brow.
 export const norseLids = (look) => (eyeGuarded() ? norseEyes(look, null, true) : null);
 export function norseEyes(look, spotColor, shut = false) {
   const [fw, fd] = look.head, s = new Skin(['a']), w = { a: 1 };
-  if (eyeGuarded()) { // stern: a plain glow under a heavy, level brow, set back in the dark of the hole
-    const put = (pts, grow, back, col) => { for (const k of [-1, 1]) s.patch(pts.map(([x, y]) => { const X = 0.48 + (x - 0.48) * grow; return V(k * X * fw, 0.93 + (y - 0.93) * grow, (GUARD.z(X) + back) * fd); }), w, col, V(k * 0.4, 0.93, 0.4)); };
-    put(GUARD.hole, 1.1, 0.085, shut ? IRON : DARK.clone().multiplyScalar(0.45)); if (!shut) put(GUARD.pupil, 1, 0.07, spotColor('eyes')); return s.geometry();
+  if (eyeGuarded()) { // the whole hole is light
+    for (const k of [-1, 1]) s.patch(GUARD.hole.map(([x, y]) => { const X = 0.48 + (x - 0.48) * 1.1; return V(k * X * fw, 0.93 + (y - 0.93) * 1.1, (GUARD.z(X) + 0.085) * fd); }), w, shut ? IRON : spotColor('eyes'), V(k * 0.4, 0.93, 0.4)); return s.geometry();
   }
   for (const k of [-1, 1]) { const p = (x, y) => V(k * x * fw, y, -fd * (0.965 - (x - 0.3) * 0.345)); s.patch([p(0.24, 0.8), p(0.22, 0.93), p(0.42, 1.03), p(0.74, 1.1), p(0.76, 0.9), p(0.6, 0.79)], w, spotColor('eyes'), V(k * 0.4, 0.8, 0.4)); } return s.geometry();
 }
