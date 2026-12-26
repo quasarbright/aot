@@ -70,4 +70,16 @@ export const socket = () => solid((s) => {
   for (let i = 0; i < 4; i++) s.loft([cup(-0.052 - i * 0.02, 0.05), cup(-0.062 - i * 0.02, 0.062), cup(-0.072 - i * 0.02, 0.05)], () => (i % 2 ? C.rope : C.rope.clone().multiplyScalar(0.82)));
   s.loft([cup(-0.13, 0.06), cup(-0.165, 0.052)], () => C.iron);
 });
+// The pick, 2026-12-26: the three blades as a prosthetic right arm. `wrist` puts them where her hand would be, `shaft` on a short handle.
+// Everything is measured from her wrist, so the part that flies sits in the socket without moving.
+export const ARMS = Object.fromEntries([['wrist', 0.5, 1.04], ['shaft', 0.2, 1]].map(([name, lift, k]) => [name, () => {
+  const c = -0.8 + lift, m = (p) => p.map(([y, q]) => [y * k, c + (q + 0.8) * k]), b = Object.fromEntries(Object.entries(CLAW).map(([n, p]) => [n, m(p)]));
+  const core = solid((s) => {
+    s.loft([at(-0.12, ngon(8, 0.03)), at(-0.2, ngon(8, 0.03))], () => C.iron); ringAt(s, -0.1, 0.04);
+    if (name === 'shaft') { s.loft([-0.17, c + 0.1].map((z) => at(z, ngon(8, 0.027))), () => C.wood); for (const z of [-0.26, -0.3]) s.loft([z - 0.01, z + 0.01].map((q) => at(q, ngon(8, 0.034))), () => C.scarf); }
+    s.loft([c + 0.12, c + 0.1, c - 0.1, c - 0.13].map((z, i) => at(z, ngon(8, i % 3 ? 0.052 : 0.036))), (i) => (i === 1 ? C.iron : C.steelDark)); for (const z of [c + 0.075, c - 0.075]) s.loft([z - 0.012, z + 0.012].map((q) => at(q, ngon(8, 0.058))), () => C.ring); spike(s, c - 0.14, c - 0.33, 0.026);
+  });
+  const leaves = [0, 1, 2].map((i) => { const x = (i - 1) * 0.0145, g = new THREE.Group(); g.add(solid((s) => { blade(s, b.inner, b.mid, b.outer, { x, thick: 0.0075, edgeX: (i - 1) * 0.002 }); for (const [y, z, dy, dz] of [[-0.15, -0.715, 0.035, 0.05], [-0.208, -0.625, 0.045, 0.035], [-0.238, -0.52, 0.045, 0.02]]) { const [[Y, Z]] = m([[y, z]]); s.spike([V(x - 0.006, Y - 0.012, Z - 0.035), V(x + 0.006, Y - 0.012, Z - 0.035), V(x + 0.006, Y - 0.012, Z + 0.03), V(x - 0.006, Y - 0.012, Z + 0.03)], V(x, Y + dy, Z + dz), W, C.steel); } })); return g; });
+  const g = group([core, ...leaves], { nose: c - 0.33, sink: 0.27, ring: -0.1 }); g.open = (u) => leaves.forEach((l, i) => { l.rotation.z = (i - 1) * u * Math.PI * 2 / 3; }); g.open(0); return g;
+}]));
 export const rope = () => new THREE.MeshLambertMaterial({ color: 0xc8321e, flatShading: true });
