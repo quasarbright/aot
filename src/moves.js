@@ -103,6 +103,7 @@ export const MOVES = [
   { id: 'hook-timber', name: 'The hook catching on timber', group: 'Hooks and Flying', time: 2.4, on: 'hook', cam: [2.4, 0.15, 3], shows: ['hook'], events: ['attach'], set(g, c) { byWall(g, c, { off: 8, up: 7, into: 1 }); }, act(g) { const w = plain(g); hover(g.player, w.foot.clone().addScaledVector(w.out, 8).setY(7)); return keys(inward(g), { hooks: [g.time > 0.6] }); } },
 
   // --- bursts -----------------------------------------------------------------------------------
+  { id: 'burst-tour', name: 'Bursts forward, right and down, a run to fill up, and one up', group: 'Gas Bursts', time: 8, on: 'hero', cam: [2.2, 0.15, 5], view: 'game', events: ['burst'], shows: ['fall'], set(g, c) { hero(g, c, V(-12, 26, 52), NORTH, V(0, 5, -5)); }, act(g) { const down = at(g, 2.35), up = at(g, 6.15); return keys(NORTH, { x: g.time > 2.6 && g.time < 5.9 ? -1 : 0, y: g.time > 2.4 && g.time < 5.9 ? 0.6 : 0, jump: at(g, 5.75), vertical: down ? -1 : up ? 1 : 0, taps: g.time < 1.2 ? double(g, 0.5, 'w') : double(g, 1.5, 'd') }); } },
   { id: 'burst-none', name: 'No gas left', group: 'Gas Bursts', time: 2.4, on: 'hero', cam: [2.2, 0.15, 5], view: 'game', events: ['noburst'], shows: ['fall'], set(g, c) { hero(g, c, SQUARE(30, 42), NORTH, V(0, 3, -14)); g.player.tank = 0; }, act(g) { g.player.tank = 0; return keys(NORTH, { taps: double(g, 0.6, 'd') }); } },
 
   // --- walls ------------------------------------------------------------------------------------

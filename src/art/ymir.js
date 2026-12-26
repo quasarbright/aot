@@ -211,9 +211,9 @@ export class YmirArt {
   offChest(p, j, head) {
     const B = this.model.bind, turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(-p.pitch, p.twist, p.roll, 'YZX')), drop = p.fall * 1.52, back = (v) => v.sub(j.pelvis).applyAxisAngle(V(1, 0, 0), drop).applyQuaternion(turn.clone().invert());
     const face = p.twist + p.headYaw, way = (a) => V(0, -Math.cos(a), -Math.sin(a)).applyAxisAngle(V(0, 1, 0), face), from = B.beardA.clone().sub(B.neck).applyMatrix4(head), long = [B.beardA.distanceTo(B.beardB), B.beardB.distanceTo(B.beardBEnd)];
-    this.pressed = [0, 0]; const hang = this.hang = [0, 0];
+    const side = V(1, 0, 0).applyAxisAngle(V(0, 1, 0), face); this.pressed = [0, 0]; const hang = this.hang = [0, 0];
     for (const i of [0, 1]) {
-      const deep = (a) => { let most = -9; for (const t of i ? [0.3, 0.6, 1] : [0.4, 0.7, 1]) { const v = back(from.clone().addScaledVector(way(a), long[i] * t)); most = Math.max(most, v.z + (i ? 0.35 : 0.5) - breastAt(v.x, v.y)); } return most; };
+      const deep = (a) => { let most = -9; for (const t of i ? [0.3, 0.6, 1] : [0.25, 0.45, 0.7, 1]) for (const x of [-0.3, 0, 0.3]) { const v = back(from.clone().addScaledVector(way(a), long[i] * t).add(side.clone().multiplyScalar(x))); most = Math.max(most, v.z + (i ? 0.35 : 0.62) - breastAt(v.x, v.y)); } return most; };
       let a = this.lag[i], n = 0; for (; n < 26 && deep(a) > 0; n++) a += 0.04; if (n) { let lo = a - 0.04, hi = a; for (let m = 0; m < 5; m++) { const c = (lo + hi) / 2; if (deep(c) > 0) lo = c; else hi = c; } a = hi; }
       hang[i] = a; this.pressed[i] = deep(a); from.addScaledVector(way(a), long[i]);
     }
