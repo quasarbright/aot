@@ -1,6 +1,6 @@
 // Sets out the town, and writes src/town-plan.js. Houses go in blocks along the streets, so that a run along any wall ends in the open or carries on along the next one.
-//   node tools/lay-town.mjs 7          writes the town from seed 14
-//   node tools/lay-town.mjs 7 --look   only says how good it is
+//   node tools/lay-town.mjs 11          writes the town from seed 14
+//   node tools/lay-town.mjs 11 --look   only says how good it is
 // Afterwards it runs along every wall with the real player, and takes out the trees and pillars that end a run.
 import fs from 'node:fs';
 import { V, rng } from '../src/math.js';
@@ -19,7 +19,7 @@ const FRONT = 1.3; // how far the houses' fronts stand back from the street's ed
 const AHEAD = 10; // how far past the end of a wall the way is kept open
 const SIDE = 8; // between neighbors in a row: room to swing and fly through, and short enough to leap from one wall to the next
 const LANE = 10.5; // the back lanes and the alleys between blocks: a giant fits, and a run out of a gap doesn't end on the wall across
-const RAMPART = 12; // open ground between the outermost houses and the great wall
+const RAMPART = 9; // open ground between the outermost houses and the great wall
 function layTown(seed) {
   const rand = rng(seed), pick = (a, b) => a + (b - a) * rand(), houses = [], extras = [], pines = [];
   const free = (c, gap = 1, graves = false, wall = RAMPART) => {
