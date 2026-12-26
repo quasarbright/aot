@@ -2,17 +2,19 @@
 // weak spots as the live giants, so every move and cut works as it is. The helmet is the one Viking thing on them, plus a hide round the hips on two.
 import { THREE, V, dir, rng } from '../math.js';
 import { Skin } from './body.js';
+import { widen } from '../giant.js';
 
 const pick = typeof location !== 'undefined' ? +new URLSearchParams(location.search).get('giant') : 0;
 const C = (h) => new THREE.Color(h);
 const ICE = C(0x5f97c4), DEEP = C(0x3f75a8), PALE = C(0x86b3d0), HELM = C(0xa9c4d4), BAND = C(0x3a658f), HIDE = C(0x4a4f6e), SNOW = C(0xf4f8fd), DARK = C(0x0d2140), TOOTH = C(0xe4eff5);
 // w: half width, f: depth in front, b: depth behind. gut and pecs swell the front.
 const KIND = [null,
-  { name: 'Brawler', seed: 5, waist: [2.35, 2.05, 1.5], hip: [2.0, 1.35, 1.3], ribs: [2.5, 1.75, 1.6], chest: [2.85, 1.65, 1.6], arm: 0.98, wrist: 0.74, leg: 1.12, neck: 1.12, head: [0.98, 0.92, 1.5], hide: 2.5, helm: 'horns', nose: 1.2, jaw: 0.95, ice: [0x5f97c4, 0x4377a6, 0x86b3d0], hump: 0.15, rough: 0.08 },
-  { name: 'Raider', seed: 9, waist: [1.65, 1.1, 1.1], hip: [1.6, 1.05, 1.05], ribs: [2.35, 1.5, 1.45], chest: [3.2, 1.7, 1.5], arm: 1.08, wrist: 0.72, leg: 1.02, neck: 1.05, head: [0.9, 0.9, 1.5], hide: 2.9, helm: 'nose', nose: 0.95, jaw: 0.9, ice: [0x4c7fa3, 0x355f86, 0x739fbb], hump: 0, rough: 0.075 },
-  { name: 'Old Boulder', seed: 14, waist: [2.25, 1.45, 1.7], hip: [1.85, 1.15, 1.3], ribs: [2.75, 1.55, 2.0], chest: [3.35, 1.5, 2.35], arm: 1.2, wrist: 0.95, leg: 1.22, neck: 1.18, head: [1.05, 0.95, 1.45], hide: 0, helm: 'broken', nose: 1.45, jaw: 1.0, ice: [0x86aabd, 0x5f86a3, 0xa9c6d2], hump: 0.9, rough: 0.11 },
+  { name: 'Brawler', arms: [2.35, 2.75, 2.75, 1.5, 0.5, 1], seed: 5, waist: [2.35, 2.05, 1.5], hip: [2.0, 1.35, 1.3], ribs: [2.5, 1.75, 1.6], chest: [2.85, 1.65, 1.6], arm: 0.98, wrist: 0.74, leg: 1.12, neck: 1.12, head: [0.98, 0.92, 1.5], hide: 2.5, helm: 'horns', nose: 1.2, jaw: 0.95, ice: [0x5f97c4, 0x4377a6, 0x86b3d0], hump: 0.15, rough: 0.08 },
+  { name: 'Raider', arms: [2.6, 2.7, 2.0, 1.5, 0.5, 1], seed: 9, waist: [1.65, 1.1, 1.1], hip: [1.6, 1.05, 1.05], ribs: [2.35, 1.5, 1.45], chest: [3.2, 1.7, 1.5], arm: 1.08, wrist: 0.72, leg: 1.02, neck: 1.05, head: [0.9, 0.9, 1.5], hide: 2.9, helm: 'nose', nose: 0.95, jaw: 0.9, ice: [0x4c7fa3, 0x355f86, 0x739fbb], hump: 0, rough: 0.075 },
+  { name: 'Old Boulder', arms: [2.65, 3.0, 2.7, 1.6, 0.5, 1], seed: 14, waist: [2.25, 1.45, 1.7], hip: [1.85, 1.15, 1.3], ribs: [2.75, 1.55, 2.0], chest: [3.35, 1.5, 2.35], arm: 1.2, wrist: 0.95, leg: 1.22, neck: 1.18, head: [1.05, 0.95, 1.45], hide: 0, helm: 'broken', nose: 1.45, jaw: 1.0, ice: [0x86aabd, 0x5f86a3, 0xa9c6d2], hump: 0.9, rough: 0.11 },
 ];
 export const NORSE = KIND[pick] || null;
+if (NORSE) { const [shoulder, chest, belly, out, up, flare] = NORSE.arms; widen({ shoulder, chest, belly, out, up, flare }); }
 if (NORSE) [ICE, DEEP, PALE].forEach((c, i) => c.set(NORSE.ice[i]));
 export const norseLook = (look) => ({ ...look, ...{ neck: NORSE.neck, head: NORSE.head, arm: NORSE.arm * 0.75, fist: NORSE.wrist * 1.15, leg: NORSE.leg * 0.8, seed: NORSE.seed } });
 
@@ -48,7 +50,8 @@ export function norseGiant({ skin, j, look, spotColor, SPIN }) {
     for (let i = 0; i < EDGE.length - 1; i++) for (const e of [-1, 1]) { const [u, x] = EDGE[i], [v, y] = EDGE[i + 1], j = e > 0 ? 0 : 0.05, m = [at(u, 0, 0.06), at(v, 0, 0.06), at(Math.min(1, v + j), e * y, 0.04), at(Math.min(1, u + j), e * x, 0.04)]; skin.patch(m, w, spotColor(name, 1), inside); skin.patch([m[3], m[2], at(Math.min(1, v + j), e * (y + 0.24), -0.25), at(Math.min(1, u + j), e * (x + 0.24), -0.25)], w, PALE, inside); } };
   for (const s of ['L', 'R']) {
     const k = s === 'L' ? -1 : 1, U = 'upperArm' + s, A = 'foreArm' + s, H = 'hand' + s, Th = 'thigh' + s, S = 'shin' + s, X = 'foot' + s, J = (n) => j[n + s], sh = J('shoulder'), el = J('elbow'), wr = J('wrist'), a = N0.arm, r = N0.wrist;
-    limb(sh, el, [[-0.42, a * 0.4, a * 0.45, { chest: 0.9, [U]: 0.1 }], [-0.14, a * 1.42, a * 1.4, { chest: 0.7, [U]: 0.3 }], [0.14, a * 1.5, a * 1.46, { chest: 0.25, [U]: 0.75 }], [0.42, a * 1.0, a * 1.08, { [U]: 1 }], [0.66, a * 1.0, a * 1.12, { [U]: 1 }], [0.9, a * 0.74, a * 0.82, { [U]: 0.8, [A]: 0.2 }], [1.08, a * 0.66, a * 0.7, { [U]: 0.4, [A]: 0.6 }]], () => ICE);
+    limb(P(k * look.neck * 0.75, 4.12, 0.15), P(k * (N0.arms[0] + a * 0.5), 3.62, 0.05), [[-0.05, 0.42, 0.75, { chest: 1 }], [0.4, 0.62, 0.95, { chest: 1 }], [0.75, 0.72, 1.0, { chest: 0.8, [U]: 0.2 }], [1, 0.45, 0.7, { chest: 0.6, [U]: 0.4 }]], () => ICE); // the slope from neck to shoulder
+    limb(sh, el, [[-0.34, a * 0.4, a * 0.45, { chest: 0.9, [U]: 0.1 }], [-0.1, a * 1.12, a * 1.2, { chest: 0.7, [U]: 0.3 }], [0.16, a * 1.4, a * 1.4, { chest: 0.25, [U]: 0.75 }], [0.42, a * 1.0, a * 1.08, { [U]: 1 }], [0.66, a * 1.0, a * 1.12, { [U]: 1 }], [0.9, a * 0.74, a * 0.82, { [U]: 0.8, [A]: 0.2 }], [1.08, a * 0.66, a * 0.7, { [U]: 0.4, [A]: 0.6 }]], () => ICE);
     limb(el, wr, [[-0.12, a * 0.62, a * 0.66, { [U]: 0.45, [A]: 0.55 }], [0.12, a * 0.88, a * 0.9, { [A]: 1 }], [0.36, a * 1.0, a * 0.98, { [A]: 1 }], [0.6, (a + r) * 0.44, (a + r) * 0.44, { [A]: 1 }], [0.74, r * 0.86, r * 0.86, { [A]: 1 }], [0.88, r * 0.8, r * 0.82, { [A]: 1 }], [1.02, r * 0.76, r * 0.86, { [A]: 0.7, [H]: 0.3 }]], () => ICE); for (const e of [1, -1]) split('hand' + s, el, wr, 0.5, 1.0, V(e * k, 0, 0.35), (t) => (t < 0.62 ? (a + r) * 0.46 : r * 0.86) * 1.06 + 0.03, 0.52, { [A]: 1 });
     // Hand: a broad palm, three thick fingers and a thumb.
     const d = dir(j['fingers' + s].clone().sub(wr)), out = dir(d.clone().cross(V(0, 0, -1))); if (out.x * k < 0) out.negate(); const g = Math.max(1, r * 1.5), q = (x, y, z) => wr.clone().addScaledVector(d, x).addScaledVector(out, y).add(V(0, 0, -z)), wh = { [H]: 1 };

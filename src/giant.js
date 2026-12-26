@@ -14,6 +14,12 @@ export const BODY = {
 };
 // Its arms, and what they can't go through: chest and belly here, the head, legs and other arm wherever they are.
 export const ARM = rig({ shoulder: V(BODY.shoulder, BODY.spine - BODY.shoulderDrop, 0), upper: BODY.upperArm, fore: BODY.foreArm, hand: BODY.hand, fat: 0.42, solid: [[V(0, 2.75, 0), V(1.55, 1.7, 1.15)], [V(0, 0.7, 0), V(1.2, 1.7, 1)]] });
+// A wider body (the mock giants in src/art/norse.js): shoulders out at the edge of its chest, a trunk the arms stay clear of, hands that hang
+// further out and a little higher, and elbows that go back and out. `out`, `up`: how far the hanging hands move.
+const HANG = { out: 0, up: 0 };
+export function widen({ shoulder, chest, belly, out, up, flare }) {
+  BODY.shoulder = ARM.shoulder.x = shoulder; BODY.shoulderDrop = 0.4; ARM.shoulder.y = BODY.spine - 0.4; ARM.solid = [[V(0, 2.75, 0), V(chest, 1.8, 1.3)], [V(0, 0.7, 0), V(belly, 1.8, 1.15)]]; ARM.flare = flare; Object.assign(HANG, { out, up });
+}
 export const EAT = { close: 0.38, raise: 1.25, drop: 0.42 }; // the hand shuts round you before it lifts; then, in seconds before it swallows you, goes up over its mouth and lets go
 export const PARTS = [ // [name, from joint, to joint, radius]
   ['pelvis', 'pelvis', 'waist', 1.0], ['chest', 'waist', 'chest', 1.2], ['neck', 'chest', 'neck', 0.55], ['head', 'neck', 'headTop', 0.72],
@@ -448,6 +454,11 @@ export class Giant {
     near(p.footL, q.footL, k(footRate)); near(p.footR, q.footR, k(footRate));
     this.moveArms(p, q, handRate, dt); this.local = solvePose(p);
   }
+  // A hanging hand of a wide body hangs further out. One that reaches or holds goes exactly where it's wanted.
+  hang(s, to) {
+    const a = this.attack; if (!HANG.out || this.reaching === s || (this.state === 'attack' && a && a.side === s && a.kind !== 'kick' && a.kind !== 'stomp') || (this.holding && this.holding.side === s)) return to;
+    const low = clamp01((2.2 - to.y) / 2); to.x += HANG.out * low; to.y += HANG.up * low; if (this.holding) { to.y -= 1.3; to.z += 1.5; } return to;
+  }
   // Both arms move toward where the hands are wanted, round whatever is in the way.
   moveArms(p, q, handRate, dt) {
     const bare = solvePose({ ...p, fall: 0, arms: null }), body = trunk(p), round = (a, b, r, hand) => (k) => [flip(body.in(bare[a]), k), flip(body.in(bare[b]), k), r, hand], flip = (v, k) => V(v.x * k, v.y, v.z);
@@ -455,7 +466,7 @@ export class Giant {
     for (const [s, k] of [['L', -1], ['R', 1]]) {
       const o = s === 'L' ? 'R' : 'L', a = place(ARM, arms[o].c, p.curl), far = (n) => V(-a[n].x, a[n].y, a[n].z), rods = fixed.map((f) => f(k)); rods.push([far('elbow'), far('wrist'), 0.36], [far('wrist'), far('fingers'), 0.36, true]);
       const swing = this.state === 'flail' && this.swipe && this.injured[s] <= 0 && this.swipe.arms && this.swipe.arms[s];
-      if (swing) { fling(ARM, arms[s], swing, dt, rods, p.curl, this.swipe.t < GIANT.swipeBack ? 7 : 16); arms[s].ease = 7; } else move(ARM, arms[s], flip(body.in(q['hand' + s]), k), eager(handRate[s], GIANT.pace), dt, rods, p.curl, this.state === 'flail' ? (arms[s].ease = Math.max(1.4, (arms[s].ease || 1.4) - 40 * dt)) : lerp(2.2, 9, clamp01((handRate[s] - 0.06) / 0.3)), this.zone && this.zone.side === s ? this.zone.up : 0);
+      if (swing) { fling(ARM, arms[s], swing, dt, rods, p.curl, this.swipe.t < GIANT.swipeBack ? 7 : 16); arms[s].ease = 7; } else move(ARM, arms[s], this.hang(s, flip(body.in(q['hand' + s]), k)), eager(handRate[s], GIANT.pace), dt, rods, p.curl, this.state === 'flail' ? (arms[s].ease = Math.max(1.4, (arms[s].ease || 1.4) - 40 * dt)) : lerp(2.2, 9, clamp01((handRate[s] - 0.06) / 0.3)), this.zone && this.zone.side === s ? this.zone.up : 0);
       p['hand' + s].copy(body.out(flip(place(ARM, arms[s].c, p.curl).wrist, k)));
     }
     this.zone = null;
