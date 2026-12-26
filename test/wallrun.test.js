@@ -70,12 +70,26 @@ test('Reeling into a wall with forward held carries you along or up it, at every
   for (const turn of [0, 20, 45, 65, 80]) for (const up of [0, 8]) { const r = reelInto(turn, up), what = `${turn} degrees, ${up} m up: ${r.slowest.toFixed(1)} m/s`; assert.ok(has(r.log, 'wallrun'), what); assert.ok(r.slowest > (turn < 40 ? 9 : 16), what); }
 });
 test('Reeling into a wall with no key held still brings you to rest at your hook', () => { const r = reelInto(0, 0, {}); assert.ok(!has(r.log, 'wallrun')); assert.ok(r.p.speed < 3); });
-test('A cable you have run past lets go when you leave the wall, so it cannot yank you back', () => { const g = beside(25, 6, { off: 3 }), p = g.player, log = run(g, 200, () => ({ y: 1, look: w.along.clone().addScaledVector(into, 0.4).normalize(), hooks: [!p.leftWall], reel: true })); const end = log.find((e) => e.type === 'wallend'); assert.ok(end); assert.ok(p.hooks[0].state !== 'attached' || p.hooks[0].target.clone().sub(p.pos).dot(w.along) > 0); });
-test('One hit gives one climb, even with W and Space held for five seconds, and then you slide down, never hanging there', () => {
-  for (const turn of [0, 45]) { const { p, log } = reelInto(turn, 0); let landed = 9, slow = 0, most = 0; const more = run(g2(p), 205, () => { if (p.grounded) landed = Math.min(landed, 1); slow = p.speed < 3 && !p.grounded ? slow + 1 : 0; most = Math.max(most, slow); return { y: 1, reel: true, hooks: [true], look: into.clone().multiplyScalar(Math.cos(turn * Math.PI / 180)).addScaledVector(w.along, Math.sin(turn * Math.PI / 180)) }; }); const ups = [...log, ...more].filter((e) => e.type === 'wallrun' && e.kind === 'up').length; assert.ok(ups <= 1 || landed === 1 && ups <= 2, `${turn}: ${ups} climbs`) /* another once she has run over a roof and into the next wall */; assert.ok(most < R.slam.time * 50 + 8, `${turn}: hung for ${most} ticks`); }
+// Mike: "sometimes wallrun stuff unhooks". Nothing on a wall ever lets go of a hook: only the button does.
+const onWall = (n) => { const g = beside(30, 4, { off: 0.6 }), p = g.player; run(g, 4, () => alongKeys); assert.ok(p.wallRun); Object.assign(p.hooks[0], { state: 'attached', giant: null, moving: false, kind: 'wall', normal: w.out.clone(), target: n.clone(), max: 200, length: 1 }); p.hooks[0].drift.set(0, 0, 0); p.heldHooks = [true]; return g; };
+const spot = (along, y, off = 0) => w.foot.clone().addScaledVector(w.along, along).addScaledVector(w.out, off).setY(y), roped = { ...alongKeys, hooks: [true], reel: true };
+test('Running past your hook keeps it, and past the end of the wall the rope swings you round with your speed', () => {
+  const g = onWall(spot(-4, 8)), p = g.player; let slowest = 99, back = false; const log = run(g, 110, () => { slowest = Math.min(slowest, p.speed); back ||= !p.wallRun && p.vel.dot(w.along) < 0; return p.wallRun || p.slack || p.whip ? roped : { hooks: [true], reel: true }; });
+  assert.ok(has(log, 'wallend')); assert.ok(!has(log, 'release')); assert.ok(p.hooked); assert.ok(back, 'never came round');
+  const h = onWall(spot(-4, 8)), q = h.player; run(h, 110, () => { if (!q.wallRun && q.whip) slowest = Math.min(slowest, q.speed); return roped; }); assert.ok(slowest > 20, `slowed to ${slowest}`);
 });
-test('Space jumps off a wall with hooks out, and lets go of them', () => {
-  const r = reelInto(0, 0); assert.ok(r.p.wallRun); const log = run(g2(r.p), 3, (i) => ({ ...upKeys, hooks: [true], reel: i > 0, jumpPressed: i === 1 })); assert.ok(has(log, 'walljump')); assert.ok(r.p.hooks.every((h) => h.state !== 'attached'));
+test('Every jump off a wall keeps the hook in and keeps its kick', () => {
+  for (const keys of [{}, { look: w.along.clone().add(w.out).normalize() }]) { const g = onWall(spot(20, 8)), p = g.player, was = p.speedXZ, log = run(g, 14, (i) => ({ ...roped, ...keys, jumpPressed: i === 2 })); assert.ok(has(log, 'walljump')); assert.ok(p.hooked && !has(log, 'release')); assert.ok(p.vel.dot(w.out) > 6 && p.speedXZ > was + 5, `${was} to ${p.speedXZ}`); }
+  for (const y of [0, 1]) { const { p } = reelInto(0, 0); assert.ok(p.wallRun); const log = run(g2(p), 12, (i) => ({ y: i < 2 ? 1 : y, look: into.clone(), hooks: [true], reel: true, jumpPressed: i === 2 })); assert.ok(has(log, 'walljump')); assert.ok(p.hooked && !has(log, 'release')); assert.ok(p.vel.dot(w.out) > 5); if (!y) assert.ok(p.flip, 'the flip was cut short'); }
+});
+// Mike: "if you get pulled off the wall enough by the hook you should come off".
+test('A hook pulling away from the wall takes you off it, still hooked and at speed, and one on the same wall never does', () => {
+  const g = onWall(spot(30, 9, 30)), p = g.player, log = run(g, 40, () => roped), end = log.find((e) => e.type === 'wallend'); assert.ok(end && end.i < 10, 'still on the wall'); assert.ok(!log.some((e) => e.type === 'wallrun' && e.i > end.i), 'the wall got her back'); assert.ok(p.hooked && p.speed > 25); assert.ok(p.pos.clone().sub(w.foot).dot(w.out) > 1, `${p.pos.clone().sub(w.foot).dot(w.out)} out, ends ${end.i}, ${p.speed}`);
+  const h = onWall(spot(12, 9)); run(h, 15, () => roped); assert.ok(h.player.wallRun && h.player.hooked);
+  const { p: q } = reelInto(0, 0); assert.ok(q.wallRun.kind === 'up'); q.hooks[0].target.copy(spot(0, 20, 30)); const up = run(g2(q), 12, () => ({ ...upKeys, hooks: [true], reel: true })); assert.ok(has(up, 'wallend')); assert.ok(!q.wallRun && q.hooked && q.vel.dot(w.out) > 0);
+});
+test('One hit gives one climb, even with W and Space held for five seconds, and then you slide down, never hanging there', () => {
+  for (const turn of [0, 45]) { const { p, log } = reelInto(turn, 0); let landed = 9, slow = 0, most = 0; const more = run(g2(p), 205, () => { if (p.grounded) landed = Math.min(landed, 1); slow = p.speed < 3 && !p.grounded && !p.hooked ? slow + 1 : 0; /* at a hook she may hang */ most = Math.max(most, slow); return { y: 1, reel: true, hooks: [true], look: into.clone().multiplyScalar(Math.cos(turn * Math.PI / 180)).addScaledVector(w.along, Math.sin(turn * Math.PI / 180)) }; }); const ups = [...log, ...more].filter((e) => e.type === 'wallrun' && e.kind === 'up').length; assert.ok(ups <= 1 || landed === 1 && ups <= 2, `${turn}: ${ups} climbs`) /* another once she has run over a roof and into the next wall */; assert.ok(most < R.slam.time * 50 + 8, `${turn}: hung for ${most} ticks`); }
 });
 test('You can reel along a wall, let go of the rope and cut a neck beside it', () => {
   const g = beside(30, 4, { y: 5, off: 1.2 }), p = g.player, t = g.addGiant(V(0, 0, 0), 0); t.roam = () => {}; t.alert = 0; const neckSpot = t.point('neckSpot'), spot = w.foot.clone().addScaledVector(w.along, 14).addScaledVector(w.out, 1.6); t.yaw = Math.atan2(-w.along.x, -w.along.z); g.tick(inputFor(p)); t.pos.add(spot.sub(t.point('neckSpot')).setY(0)); p.pos.y = neckSpot.y; p.vel.copy(w.along).multiplyScalar(30).addScaledVector(into, 4);
@@ -86,9 +100,6 @@ test('Reeling into the foot of a wall carries you up it too', () => {
   const g = fresh(w.foot.clone().addScaledVector(w.out, 14).setY(1.8)), p = g.player, at = w.foot.clone().setY(1.4); p.vel.copy(into).multiplyScalar(30); let slowest = 99, top = 0;
   const log = run(g, 60, (i) => { if (i < 45) slowest = Math.min(slowest, p.speed); top = Math.max(top, p.pos.y); return { y: 1, look: at.clone().sub(p.pos).normalize(), hooks: [true], reel: i > 2 }; });
   assert.ok(has(log, 'wallrun')); assert.ok(slowest > 6, `${slowest.toFixed(1)} m/s`); assert.ok(top > 8, `${top.toFixed(1)} m`);
-});
-test('After a climb, a held hook button does not fire back down the wall', () => {
-  const { p } = reelInto(0, 0), low = w.foot.clone().setY(3), log = run(g2(p), 90, () => ({ y: 1, reel: true, hooks: [true], look: low.clone().sub(p.pos).normalize() })); assert.ok(has(log, 'wallend')); assert.ok(!has(log, 'fire'));
 });
 test('Reeling into something small on a roof takes you over it with speed left', () => {
   let tried = 0; const kept = [];
@@ -193,11 +204,11 @@ test('Climbing, flipping off and dropping beside a wall, neither she nor her axe
 });
 // Mike: "When you are hooked and go against a wall, you should wall run but still get pulled by the hook. Purely visual except for the fact that it lets you do a wall jump off".
 const pulled = (n, { blind = false, jump = -1 } = {}) => { const g = beside(14, 1, { off: 1.3 }), p = g.player, at = w.foot.clone().addScaledVector(w.along, 14).setY(11), path = []; if (blind) Object.defineProperty(p, 'skim', { get: () => null, set() {} }); let ran = 0;
-  const log = run(g, n, (i) => { if (p.skim) ran++; path.push(p.pos.clone()); return { look: at.clone().sub(p.pos).normalize(), hooks: [i < jump || jump < 0], reel: true, jumpPressed: i === jump }; }); return { g, p, log, path, ran }; };
+  const log = run(g, n, (i) => { if (p.skim) ran++; path.push(p.pos.clone()); return { look: at.clone().sub(p.pos).normalize(), hooks: [true], reel: true, jumpPressed: i === jump }; }); return { g, p, log, path, ran }; };
 test('Hooked against a wall, your legs run on it and the pull stays exactly the same', () => {
   const a = pulled(60), b = pulled(60, { blind: true }); assert.ok(a.ran > 15, `ran ${a.ran} ticks`); assert.ok(has(a.log, 'wallstep')); assert.equal(b.ran, 0); a.path.forEach((v, i) => assert.ok(v.distanceTo(b.path[i]) < 1e-9, `tick ${i}`));
 });
-test('Running on a wall while hooked, Space throws you off it and lets go of the hook', () => { let n = 0; const { p: q, path } = pulled(60); assert.ok(path.length && q); for (let i = 5; i < 50 && !n; i++) if (pulled(i).p.skim) n = i + 3; const { p, log } = pulled(n + 2, { jump: n }); assert.ok(has(log, 'walljump')); assert.ok(!p.hooked && p.vel.dot(w.out) > 4); });
+test('Running on a wall while hooked, Space throws you off it with the hook still in', () => { let n = 0; const { p: q, path } = pulled(60); assert.ok(path.length && q); for (let i = 5; i < 50 && !n; i++) if (pulled(i).p.skim) n = i + 3; const { p, log } = pulled(n + 2, { jump: n }); assert.ok(has(log, 'walljump')); assert.ok(p.hooked && p.vel.dot(w.out) > 4, `${p.hooks[0].state} ${p.vel.dot(w.out)}`); });
 test('Hooked away from any wall, nobody runs on air', () => { const g = fresh(V(0, 45, 170)), p = g.player; p.skim = null; Object.defineProperty(p, 'hooked', { get: () => true }); p.vel.set(0, 0, -20); run(g, 1); assert.equal(p.skim, null); });
 // Mike: "When you slide up a roof with high speed you should continue off the roof instead of sliding down the other side. Low speed can slide down".
 import { upRoof } from '../src/moves.js';

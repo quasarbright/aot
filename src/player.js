@@ -64,7 +64,7 @@ export class Player {
     this.axisX = 0; this.lowPass = 0; this.slidOff = -9; this.gasTime = this.reeled = 0;
     this.tank = BURST.tank; this.tankWait = 0; this.heldVertical = 0;
     this.burst = this.dash = this.chop = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
-    this.lip = this.leapt = this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
+    this.lip = this.leapt = this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slack = 0; this.whip = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
     this.primed = this.charged = this.heavy = false; this.hot = 0; this.aimed = -9; this.spent = false; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false]; this.form = 'axe'; this.heldSlash = false; this.cutHands = [false, false];
     this.wedged = 0; this.hopped = -9; this.stoodAt = V(0, -99, 0); this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
@@ -300,7 +300,7 @@ export class Player {
     // Reeled right up to the hook you come to rest there. Hanging lower on a cable you've stopped, you lean on the wall.
     this.checkRest();
     if (!this.rest) {
-      const still = this.hooked && this.stationary && !this.grounded && !input.reel && !this.takeOff;
+      const still = this.hooked && !this.slack && this.stationary && !this.grounded && !input.reel && !this.takeOff;
       this.perched = still && (this.perched || !!this.world.raycast(V(this.pos.x, this.pos.y - 0.7, this.pos.z), dir(flat(this.forward)), 1, OBSTACLE | GIANT));
     }
     if (this.perched && input.jumpPressed) { this.perched = false; this.rest = null; this.jumpUsed = true; pushOff(this); }
@@ -310,7 +310,7 @@ export class Player {
   // a beam. You glide there and stop. Without this you fly past the hook, get yanked back by it and swing about for seconds.
   checkRest() {
     const h = this.hooks[0], out = this.rest;
-    if (!this.hooked || this.grounded || this.takeOff && this.height < 1.6 || this.burst || this.evade || this.wallRun || this.flip) { this.rest = null; if (out) this.perched = false; return; }
+    if (!this.hooked || this.grounded || this.takeOff && this.height < 1.6 || this.burst || this.slack || this.evade || this.wallRun || this.flip) { this.rest = null; if (out) this.perched = false; return; }
     const at = restAt(h, this.pos, this.forward, this.world); if (!at) { this.rest = null; return; }
     const v = this.vel.clone().sub(h.drift), d = at.distanceTo(this.pos), speed = v.length(), near = REST.near + (h.giant && !this.moving ? REST.body : 0); // a body is round, and she can end up a little way round it
     if (!out) { // a movement key means you're on your way somewhere, and a giant's body is something you fly up to and cut
@@ -560,7 +560,7 @@ export class Player {
       if (this.locked && !this.sliding && !['rise', 'fall', 'hard'].includes(this.landing?.kind)) return; // a hook pulls you up off the ground
       if (!input.hooks[i]) this.spent = false; else if (this.spent) return;
       const aim = this.aim[i]; if (!input.hooks[i] || !this.heldHooks[i]) this.slipped[i] = null;
-      if (this.slipped[i] && !(aim.ok && aim.dist > 6 && dir(aim.point.clone().sub(this.pos)).dot(this.slipped[i]) > 0.3)) return; // a wall run let this cable go for you, so it only fires again ahead of you
+      if (this.slipped[i] && !(aim.ok && aim.dist > 6 && dir(aim.point.clone().sub(this.pos)).dot(this.slipped[i]) > 0.3)) return; // a hook at her feet let go for her, so it only fires again ahead of her
       if (input.hooks[i] && h.state === 'idle' && aim.ok && aim.inRange) {
         Object.assign(h, { state: 'flying', target: aim.point.clone(), length: 0, giant: aim.giant, bone: aim.bone, normal: aim.normal, kind: aim.kind, convex: aim.convex });
         h.drift.set(0, 0, 0); h.local = aim.giant ? aim.giant.toLocal(aim.bone, aim.point) : null; h.localOut = aim.giant ? aim.giant.toLocal(aim.bone, aim.point.clone().add(aim.normal)) : null;
@@ -600,8 +600,9 @@ export class Player {
   get pull() { const kind = FEEL.all || this.hooks[0].giant ? 'giant' : 'world', { pull, sink, keep } = PULL[kind], k = FEEL[kind]; return { pull: pull * k, sink: sink / k, keep: keep.map((v) => v ** k), swing: kind === 'world' ? FEEL.swing : 0 }; }
   // While reeling, speed across the line you are being pulled along bleeds off.
   reelProjection() {
-    if (this.burst || this.rest || this.wallRun || this.lip || !this.hooked || !this.input.reel || !this.vel.lengthSq()) return;
+    if (this.burst || this.slack || this.rest || this.wallRun || this.lip || !this.hooked || !this.input.reel || !this.vel.lengthSq()) return;
     const steer = this.steerDirection();
+    if (this.whip) { const v = this.vel.length(), d = this.vel.clone().divideScalar(v), to = steer.clone().addScaledVector(this.whip, 1.2); to.addScaledVector(d, -to.dot(d)); if (to.lengthSq() > 1e-4) this.vel.copy(rotateTowards(d, dir(to), RUNWALL.whip * this.dt)).multiplyScalar(v); return; }
     const away = Math.max(90, angle(flat(this.vel), flat(steer))) / 90 - 1;
     const along = project(this.vel, steer);
     let across = this.vel.clone().sub(along);
@@ -626,6 +627,7 @@ export class Player {
     const { input } = this;
     this.reeled = input.reel ? this.reeled + this.dt : 0;
     this.gasTime = clamp(this.gasTime + (input.reel ? this.dt : -2 * this.dt), 0, EASE.time);
+    if (this.slack || this.whip) { this.gasTime = 0; if (!this.burst && !this.perched) this.accel.y -= GRAVITY; return; }
     if (this.perched || this.burst) return;
     if (input.reel) {
       const pull = reelAcceleration(this.pullSpeed, this.pullAngle) * this.reelShare() * (input.y < 0 ? 1 - Math.min(0.9, AIR.brake * FEEL.control) : 1);
@@ -687,7 +689,7 @@ export class Player {
     out.divideScalar(d);
     if (this.rest) { h.max = h.current = d; return; }
     if (this.wallRun) { h.max = h.current = Math.min(d + 1, this.hookRange(this.input.look)); return; } // running on a wall, the cable pays out
-    if (this.burst || this.evade || this.lip) { h.max = h.current = Math.max(Math.min(d, this.hookRange(this.input.look)), Math.min(h.max, d)); if (d <= h.max) return; } // and during a burst or a dodge, so it never stops one short
+    if (this.burst || this.slack || this.whip || this.evade || this.lip) { h.max = h.current = Math.max(Math.min(d, this.hookRange(this.input.look)), Math.min(h.max, d)); if (d <= h.max) return; } // and during a burst or a dodge, so it never stops one short
     const v = this.vel.dot(out);
     if (!fix) { const room = Math.max(0, h.max - d) / this.dt; if (v > room) this.vel.addScaledVector(out, room - v); return; }
     if (this.grounded) { h.max = Math.min(d + 1, this.hookRange(this.input.look)); return; }

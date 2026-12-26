@@ -55,6 +55,8 @@ export const RUNWALL = {
   body: { steep: 0.55, throw: 25, fling: 12, away: 0.4, again: 0.5 }, // on a giant: how far a part may lean and still be a wall, how fast (m/s) it can move before it throws you off, and the most of that speed you take along. You leave a leg as you come round it (`away`), and it can't catch you `again` for a moment
   skim: { reach: 0.62, keep: 0.85, slow: 4 }, // hooked and up against a wall: how near it you start and stop running on it, and how slow is too slow
   topJump: 42, // a wall jump only adds speed up to here, so bouncing between two walls never beats the hooks
+  peel: { away: 0.4, time: 0.12 }, slack: 0.3, // a rope pulling this much away from the wall (the sine of the angle, 24 degrees) for this long takes you off it. A jump off a wall keeps the hook, and its rope hangs loose for `slack` seconds so the kick isn't lost
+  whip: 5, // when it goes taut and she's flying away from the hook, it swings her round this fast (radians a second) with all her speed
   touch: 0.4, towLift: 0.8, towClimb: 36, tow: 16, towTop: 34, // reeling into a wall: how close counts as touching it, how much speed turns upward, and how much the cable adds
   stick: 0.28, // how long you stay on a wall you're climbing or sliding down after you let go of the key or pull back
   grace: 0.3, up: 8, hopUp: 11, hopOut: 3, leap: 18, leapMore: 7, leapTop: 26, leapOut: 9, flipOut: 14, flipNear: 11, flipUp: 8.5, slamOut: 16, slamUp: 15, flipTime: 0.5,
