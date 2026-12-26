@@ -64,7 +64,7 @@ export class Player {
     this.axisX = 0; this.lowPass = 0; this.gasTime = 0;
     this.tank = BURST.tank; this.tankWait = 0; this.heldVertical = 0;
     this.burst = this.dash = this.chop = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
-    this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
+    this.leapt = this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
     this.primed = this.charged = this.heavy = false; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false]; this.form = 'axe'; this.heldSlash = false; this.cutHands = [false, false];
     this.wedged = 0; this.hopped = -9; this.stoodAt = V(0, -99, 0); this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;

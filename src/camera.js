@@ -23,6 +23,8 @@ export class ChaseCamera {
   punch(k) { this.kick = Math.max(this.kick, k); } // a touch of zoom on a hit
   // A burst throws you out ahead of the camera. It springs back within a third of a second, only in the picture, so your aim never moves.
   burst(d) { if (this.calm) return; this.spring.v.copy(d).multiplyScalar(-1); this.spring.wide = 1; }
+  // Off a wall it's a burst too: left behind and wide, never zooming in, which would swallow the speed.
+  leap(d) { this.burst(d); this.jolt(1); }
   slam(k) { if (this.calm) return; this.spring.v.set(0, -k, 0); this.jolt(1.1 * k); } // a heavy landing drops the picture with you, and it comes back up
   jolt(k) { if (this.calm) return; this.shake = Math.max(this.shake, k); }
   base(pos, look) { const right = rightOf(dir(flat(look))), up = right.clone().cross(look); return { right, base: pos.clone().addScaledVector(up, CAMERA.offsetY).addScaledVector(right, CAMERA.offsetX) }; }

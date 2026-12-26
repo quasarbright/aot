@@ -260,3 +260,12 @@ test('Thrown at every kind of thing in town, you never rub against a wall in pla
     run(g, 60, () => { let on = false; if (!p.grounded && !p.wall && p.height > 1.7) for (const q of [-0.2, 0.35]) city.world.collideSphere(p.pos.clone().add(V(0, q, 0)), 0.35, (v) => { on ||= Math.abs(v.y) < 0.3; }); rub = on ? rub + 1 : 0; most = Math.max(most, rub); return { y: n % 3 ? 1 : 0, look: aim }; }); assert.ok(most < 9, `${kind}: ${most} steps`);
   }
 });
+// Mike: "when i try to backflip i end up just getting off the wall. need a bit more generosity there".
+test('Space and pulling back flip her off the wall in either order, a moment apart, and never burst', () => {
+  const into = w.out.clone().negate(), starts = { climb: [{ off: 3, y: 8 }, 15, 8, 22], slam: [{ off: 9, y: 9 }, 30, 5, 26], slide: [{ off: 4, y: 20 }, 8, -12, 30] };
+  for (const [name, [{ off, y }, v, up, n]] of Object.entries(starts)) for (const gap of [-14, -8, -3, 0, 3, 8, 14]) {
+    const g = fresh(w.foot.clone().addScaledVector(w.along, 14).addScaledVector(w.out, off).setY(y)), p = g.player; g.spawning = false; p.grounded = false; p.vel.copy(into).multiplyScalar(v).setY(up); p.lastVel.copy(p.vel);
+    const log = run(g, n + 40, (i) => ({ look: into, y: i < n + Math.max(0, -gap) ? 1 : -1, jumpPressed: i === n + Math.max(0, gap) }));
+    assert.ok(log.some((e) => e.type === 'walljump' && e.kind === 'flip'), `${name}, ${gap}`); assert.ok(!has(log, 'burst'), `${name}, ${gap} burst`);
+  }
+});

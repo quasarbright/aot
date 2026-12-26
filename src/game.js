@@ -154,7 +154,7 @@ export class Game {
       s.near = d; s.t = t;
     } }
     { const s = this.swing, neck = !p.twoHanded && !s.glanced && reached.find((x) => x.part === 'neckSpot' && x.t.contact <= 0); if (neck) s.scraped = neck.t; // one axe reached a neck. It only scratches it, unless the other hand comes free in time
-      if (s.scraped && !s.glanced && !s.hit && !s.scraped.dead && !p.twoHanded && p.slash > SLASH.lands + 0.02) { s.glanced = true; this.emit('glance', { giant: s.scraped, point: s.scraped.point('neckSpot', p.pos), dir: dir(p.vel) }); } }
+      if (s.scraped && !s.glanced && !s.hit && !s.scraped.dead && !p.twoHanded && p.slash > HANDS.late + 0.01) { s.glanced = true; this.emit('glance', { giant: s.scraped, point: s.scraped.point('neckSpot', p.pos), dir: dir(p.vel) }); } }
     const c = reached.filter((x) => can(x.part) && x.t.contact <= 0 && this.wanted(x)).sort((a, b) => this.closer(a.t)(a, b))[0]; if (c) { const w = this.passes.find((x) => x.t === c.t && x.part === c.part); this.land(c.t, c.part, w && this.time - w.at <= SLASH.late + 0.011 + frames / 60 ? Math.max(speed, w.speed) : speed); }
   }
   // How far from you this slash cuts: what it's going for decides, or what your axes could cut if it's going for nothing.
@@ -197,7 +197,7 @@ export class Game {
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const points = Math.max(10, Math.round(worth * clamp(1 + 0.1 * Math.sqrt(this.streak ** 3), 1, 1.5) / 10) * 10);
     this.score += points; this.renew(15); this.player.earnRunes(3);
-    t.kill(); t.rank = rank;
+    t.kill(); t.rank = rank; { const p = this.player, v = p.speed; if (v > 1) p.vel.setLength(Math.max(v, Math.min(v + SCORE.shove.speed, SCORE.shove.top))); } // on to the next one
     this.emit('kill', { giant: t, points, rank, great, bonuses, frenzy, streak: this.streak, point: t.point('neckSpot', this.player.pos), dir: dir(this.player.vel), speed });
   }
   renew(s) { if (this.streak) this.streakLeft = Math.min(30, this.streakLeft + s); }
