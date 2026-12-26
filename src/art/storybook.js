@@ -40,16 +40,22 @@ vec3 storybook(vec3 albedo, vec3 direct, vec3 sunIn, vec3 n) {
   vec4 f = texture2D(uFire, p.xz / ${(HALF * 2).toFixed(1)} + 0.5); lamp = f.r * exp(-pow((p.y - f.g / max(f.r, 1e-3) * 40.0) / 5.0, 2.0)); // light pools round the fires
   #endif
   float full = dot(albedo, vec3(0.3, 0.5, 0.2)); vec3 body = mix(vec3(full), albedo, 1.06);
-  return body * (shade * (1.0 - 0.92 * day) + key + ${v3(TONE.fire)} * min(lamp, 1.2) * (1.0 - 0.75 * day)) + ${v3(TONE.lift)} * (1.0 - day) * (1.0 - 0.7 * dark) * (1.0 - full);
+  return body * (shade * (1.0 - 0.92 * day) * (1.0 - vec3(0.0, 0.10, 0.62) * min(lamp, 1.0)) + key + ${v3(TONE.fire)} * min(lamp, 1.2) * (1.0 - 0.75 * day)) + ${v3(TONE.lift)} * (1.0 - day) * (1.0 - 0.7 * dark) * (1.0 - full);
 }
 `;
 
 // Puts the light into a material the game already made, and can take it out again.
 const was = new Map(); let parts = '', marks = true;
 // The picture's alpha says what glows: 0 on lit windows, fires and weak spots, 1 on everything else. So bloom comes only from those, and bright snow never hazes.
+// Loose powder: tinted like shaded snow and thinner, because see-through white blends brighter here, and pulled a little further toward the camera so the ground doesn't cut it in a line.
+function powder(m) {
+  const before = m.onBeforeCompile, key = m.customProgramCacheKey; was.set(m, { before, key });
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('vec4(1.0, 1.0, 1.0, vA', marks ? 'vec4(0.62, 0.64, 0.95, 0.5 * vA' : 'vec4(0.82, 0.84, 1.0, 0.7 * vA'); s.vertexShader = s.vertexShader.replace('min(look.x, far * 0.5)', 'min(look.x * 2.5 + 0.8, far * 0.5)'); };
+  m.customProgramCacheKey = () => 'storybookpowder' + marks; m.needsUpdate = true;
+}
 const flame = (m) => m.isMeshBasicMaterial && m.vertexColors && !m.transparent && m.side === THREE.FrontSide && m.fog;
 function paint(m) {
-  if (was.has(m)) return; if (flame(m)) { if (!marks) return; const before = m.onBeforeCompile, key = m.customProgramCacheKey; was.set(m, { before, key }); m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = 0.0;'); }; m.customProgramCacheKey = () => 'storybookflame'; m.needsUpdate = true; return; } if (!m.isMeshLambertMaterial) return; const before = m.onBeforeCompile, key = m.customProgramCacheKey; was.set(m, { before, key });
+  if (was.has(m)) return; if (flame(m)) { if (!marks) return; const before = m.onBeforeCompile, key = m.customProgramCacheKey; was.set(m, { before, key }); m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a = 0.0;'); }; m.customProgramCacheKey = () => 'storybookflame'; m.needsUpdate = true; return; } if (m.isShaderMaterial && m.vertexShader.includes('attribute vec2 look')) { powder(m); return; } if (!m.isMeshLambertMaterial) return; const before = m.onBeforeCompile, key = m.customProgramCacheKey; was.set(m, { before, key });
   m.onBeforeCompile = (s, r) => { before.call(m, s, r); Object.assign(s.uniforms, U);
     s.vertexShader = 'varying vec3 vSpot;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n { vec4 w = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n w = instanceMatrix * w;\n#endif\n vSpot = (modelMatrix * w).xyz; }');
     s.fragmentShader = s.fragmentShader.replace('void main() {', parts + PARS + 'void main() {').replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;', 'vec3 outgoingLight = storybook(diffuseColor.rgb, reflectedLight.directDiffuse, directionalLights[0].color, inverseTransformDirection(normal, viewMatrix)) + totalEmissiveRadiance;');
@@ -83,7 +89,7 @@ class Finish {
     const mat = (body, u) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: Object.fromEntries(Object.keys(u).map((k) => [k, { value: u[k] }])), vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `varying vec2 u; uniform sampler2D t, g, d2; uniform vec2 d; ${body}` });
     this.pick = mat('void main() { vec4 c = texture2D(t, u); gl_FragColor = vec4(min(c.rgb, vec3(1.5)) * clamp(1.0 - c.a, 0.0, 1.0), 1.0); }', { t: this.full.texture, g: null, d: null }); // only what's marked as glowing
     this.blur = mat('void main() { vec3 a = vec3(0.0); float w = 0.0; for (int i = -8; i <= 8; i++) { float k = exp(-float(i * i) / 20.0); a += k * texture2D(t, u + d * float(i)).rgb; w += k; } gl_FragColor = vec4(a / w, 1.0); }', { t: null, g: null, d: new THREE.Vector2() });
-    this.last = mat('void main() { vec3 c = texture2D(t, u).rgb + texture2D(g, u).rgb * 0.75 + texture2D(d2, u).rgb * 0.75; float e = length((u - 0.5) * vec2(1.0, 0.85)); c *= mix(vec3(1.0), vec3(0.74, 0.66, 0.84), smoothstep(0.45, 0.95, e)); gl_FragColor = vec4(c, 1.0); gl_FragColor = sRGBTransferOETF(gl_FragColor); gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.018; }', { t: this.full.texture, g: this.a.texture, d: null, d2: this.c.texture }); }
+    this.last = mat('void main() { vec3 c = texture2D(t, u).rgb + texture2D(g, u).rgb * 0.75 + texture2D(d2, u).rgb * 0.75; float e = length((u - 0.5) * vec2(1.0, 0.85)); c *= mix(vec3(1.0), vec3(0.74, 0.66, 0.84), smoothstep(0.45, 0.95, e)); gl_FragColor = vec4(c, 1.0); gl_FragColor = sRGBTransferOETF(gl_FragColor); gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.008; }', { t: this.full.texture, g: this.a.texture, d: null, d2: this.c.texture }); }
   pass(r, m, to) { this.quad.material = m; r.setRenderTarget(to); r.render(this.quad, this.eye); }
   draw(r, scene, camera) { r.setRenderTarget(this.full); r.render(scene, camera); this.pass(r, this.pick, this.a); const px = 1 / this.a.width, py = 1 / this.a.height; for (const k of [1]) { this.blur.uniforms.t.value = this.a.texture; this.blur.uniforms.d.value.set(px * k, 0); this.pass(r, this.blur, this.b); this.blur.uniforms.t.value = this.b.texture; this.blur.uniforms.d.value.set(0, py * k); this.pass(r, this.blur, this.a); } for (const [from, to, x, y] of [[this.a, this.d, 1.6 / this.c.width, 0], [this.d, this.c, 0, 1.6 / this.c.height]]) { this.blur.uniforms.t.value = from.texture; this.blur.uniforms.d.value.set(x, y); this.pass(r, this.blur, to); } this.pass(r, this.last, null); }
 }
@@ -93,10 +99,10 @@ export function on(view, { post = true, corners = true, fires = true } = {}) {
   marks = post; // without bloom nothing reads the marks, and the page would show them as black
   parts = (corners ? '#define CORNERS\n' : '') + (fires ? '#define FIRES\n' : '');
   view.scene.children.find((o) => o.isGroup && o.getObjectByName('pines')).name = 'town'; if (!U.uLow.value) survey(view);
-  view.scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) paint(m); });
+  const all = () => view.scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) paint(m); }); all(); // again on every frame, because giants and broken pieces come along later
   const sky = view.scene.children.find((o) => o.renderOrder === -1).children; kept = { fog: view.scene.fog.color.clone(), sky: sky[0].geometry.attributes.color, near: view.scene.fog.near, far: view.scene.fog.far, render: view.render, sky0: sky, cloud: sky[1].material.color.clone() };
   sky[0].geometry.setAttribute('color', view.dome ??= dome(sky[0])); sky[1].material.color.set(0xffffff); view.scene.fog.color.set(TONE.haze); view.scene.background.set(TONE.haze); view.scene.fog.near = 45; view.scene.fog.far = 780;
-  feet(view); if (post) { finish ??= new Finish(view.renderer); view.render = () => { feet(view); finish.draw(view.renderer, view.scene, view.camera); }; } else view.render = () => { feet(view); view.renderer.render(view.scene, view.camera); };
+  feet(view); if (post) { finish ??= new Finish(view.renderer); view.render = () => { all(); feet(view); finish.draw(view.renderer, view.scene, view.camera); }; } else view.render = () => { all(); feet(view); view.renderer.render(view.scene, view.camera); };
 }
 export function off(view) { if (!kept) return; unpaint(); view.scene.fog.color.copy(kept.fog); view.scene.background.copy(kept.fog); view.scene.fog.near = kept.near; view.scene.fog.far = kept.far; kept.sky0[0].geometry.setAttribute('color', kept.sky); kept.sky0[1].material.color.copy(kept.cloud); delete view.render; kept = null; }
 // Soft dark spots where the hero and the nearest giants stand.
