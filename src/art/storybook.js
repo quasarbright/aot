@@ -1,6 +1,7 @@
 // The new look, on with ?look in the address: the same town in low light. Shade that goes to blue and violet instead of gray, slow washes of
 // color over big faces, soft dark corners where things meet, soft-edged shadows, light pools round the fires, and a wide glow round the few things that shine.
 // Every run is late in the day or at dusk (?look=late or ?look=dusk keeps to one). Nothing here changes a shape or a rule.
+import { charts, pack, WIDTH } from './bake.js';
 import { THREE, V, clamp01, dir, flat } from '../math.js';
 import { SUN, NEW } from './look.js';
 
@@ -14,12 +15,40 @@ export const HOURS = {
     haze: 0x52649e, cloud: [0.42, 0.44, 0.78], glow: 0xf0b8a8, sky: [[-0.1, 0xb48aa0], [0.02, 0xc093a4], [0.08, 0x8f82b4], [0.2, 0x4f63a8], [0.45, 0x2b4088], [1, 0x162560]] },
 };
 const TINTS = ['sun', 'up', 'side', 'away', 'warm', 'lift', 'deep', 'fire', 'skin', 'blush', 'low', 'rune', 'rim', 'beam', 'puff'], named = (k) => 't' + k[0].toUpperCase() + k.slice(1);
-const U = { uLow: { value: null }, uWide: { value: null }, uFire: { value: null }, uHigh: { value: null }, uBeside: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uReach: { value: [1, 1, 1, 1] }, uFacing: { value: Array.from({ length: 4 }, () => V()) }, uFeet: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 1)) }, tToSun: { value: V() }, tSunAt: { value: SUN }, tWash: { value: 0 }, tInner: { value: 0 }, ...Object.fromEntries(TINTS.map((k) => [named(k), { value: V() }])) };
+const U = { uLow: { value: null }, uWide: { value: null }, uFire: { value: null }, uHigh: { value: null }, uBeside: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uReach: { value: [1, 1, 1, 1] }, uFacing: { value: Array.from({ length: 4 }, () => V()) }, uFeet: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 1)) }, tToSun: { value: V() }, tSunAt: { value: SUN }, uTown: { value: null }, uGround: { value: null }, uRoof: { value: null }, uAir: { value: null }, uAirAt: { value: new THREE.Vector4() }, uAirSize: { value: V(1, 1, 1) }, uBaked: { value: 0 }, tWash: { value: 0 }, tInner: { value: 0 }, ...Object.fromEntries(TINTS.map((k) => [named(k), { value: V() }])) };
 
 const PARS = `
 uniform vec3 tSun, tUp, tSide, tAway, tWarm, tLift, tDeep, tFire, tSkin, tBlush, tLow, tRune, tToSun, tSunAt, tBeam; uniform float tWash, tInner; uniform sampler2D uLow, uWide, uFire, uHigh; uniform vec4 uFeet[6]; varying vec3 vSpot;
 #ifdef MOVES
 uniform vec4 uBeside[4]; uniform float uReach[4]; uniform vec3 uFacing[4];
+#endif
+#ifdef BAKED
+uniform float uBaked;
+#if BAKED == 0
+uniform sampler2D uTown; varying vec2 vLit;
+#elif BAKED == 1
+uniform sampler2D uGround;
+#elif BAKED == 2
+uniform sampler2D uRoof;
+#else
+uniform highp sampler3D uAir; uniform vec4 uAirAt; uniform vec3 uAirSize;
+#endif
+// The light that reaches this spot from the sky, the lamps and everything around it, worked out ahead of time. w: how much of it is known here.
+vec4 baked(vec3 p, vec3 n) {
+  #if BAKED == 0
+  vec4 b = texture2D(uTown, vLit);
+  #elif BAKED == 1
+  vec4 b = texture2D(uGround, p.xz / 424.0 + 0.5);
+  #elif BAKED == 2
+  vec4 b = texture2D(uRoof, p.xz / 424.0 + 0.5);
+  #else
+  p += n * 0.5; vec3 q = vec3((p.x - uAirAt.x) / 1.5, (p.y - 0.01) / 1.5, (p.z - uAirAt.z) / 1.5) / uAirSize, w = n * n; float inside = step(0.0, min(q.x, q.z)) * step(max(q.x, q.z), 1.0);
+  float z = clamp(q.z * uAirSize.z, 0.5, uAirSize.z - 0.5) / uAirSize.z; q.y = clamp(q.y, 0.03, 0.97);
+  vec4 b = w.x * texture(uAir, vec3(q.xy, (z + (n.x > 0.0 ? 0.0 : 1.0)) / 6.0)) + w.y * texture(uAir, vec3(q.xy, (z + (n.y > 0.0 ? 2.0 : 3.0)) / 6.0)) + w.z * texture(uAir, vec3(q.xy, (z + (n.z > 0.0 ? 4.0 : 5.0)) / 6.0));
+  b.rgb /= max(b.a, 0.3); b.a = inside;
+  #endif
+  return vec4(b.rgb * b.rgb * 2.0, b.a * uBaked);
+}
 #endif
 float above(sampler2D t, vec3 p, float bias) { vec3 h = texture2D(t, p.xz / ${(HALF * 2).toFixed(1)} + 0.5).rgb; float m = h.r * 40.0, v = max(h.b * 1600.0 - m * m, 0.25), d = m - p.y - bias; return 0.5 + 0.5 * d / sqrt(v + d * d); }
 // The light of the fires around a spot. Every place in the map holds how much light there is, how high it comes from, and which way.
@@ -56,6 +85,16 @@ vec3 storybook(vec3 albedo, vec3 direct, vec3 sunIn, vec3 n) {
   #endif
   float full = dot(albedo, vec3(0.3, 0.5, 0.2)); vec3 body = mix(vec3(full), albedo, 0.955);
   float gaze = max(dot(normalize(p - cameraPosition), tSunAt), 0.0); vec3 air = tBeam * gaze * gaze * smoothstep(12.0, 110.0, distance(p, cameraPosition)); // the air between you and far things warms toward the sun. Close things keep their own colors
+  #ifdef BAKED
+  vec4 b = baked(p, n); if (b.a > 0.5) {
+    float lit = min(vis * 1.45, 1.0); vec3 light = b.rgb * (1.0 - 0.5 * foot);
+    #ifdef USE_SKINNING
+    light = mix(light, vec3(dot(light, vec3(0.3, 0.5, 0.2))), 0.35) * 1.25 + tSkin * 0.7 + (light + 0.05) * 1.4 * pow(1.0 - clamp(dot(normalize(vViewPosition), normalize((viewMatrix * vec4(n, 0.0)).xyz)), 0.0, 1.0), 2.5);
+    #endif
+    vec3 warm = tSun * lit; warm = mix(warm, warm * tBlush, 4.0 * vis * (1.0 - vis) * 0.45);
+    return air + body * (light + warm);
+  }
+  #endif
   return air + body * (shade * (1.0 - 0.92 * day) * (1.0 - vec3(0.0, 0.075, 0.48) * min(lamp, 1.0)) + key + tFire * min(lamp, 1.2) * (1.0 - 0.75 * day)) + tLift * (1.0 - day) * (1.0 - 0.7 * dark) * (1.0 - full);
 }
 `;
@@ -74,6 +113,7 @@ float softShadow(sampler2D map, vec2 size, float bias, vec4 at) {
 const SHADOWS = THREE.ShaderChunk.shadowmap_pars_fragment.replace('float getShadow(', SOFT + '\nfloat getShadow('), LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace(/getShadow\( directionalShadowMap\[ i \], directionalLightShadow\.shadowMapSize, directionalLightShadow\.shadowIntensity, directionalLightShadow\.shadowBias, directionalLightShadow\.shadowRadius, vDirectionalShadowCoord\[ i \] \)/, '( dot( normal, directLight.direction ) <= 0.0 ) ? 1.0 : softShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, vDirectionalShadowCoord[ i ] )');
 
 // Puts the light into a material the game already made. The picture's alpha says what glows: 0 on fires, lit windows and weak spots, 1 on everything else.
+const BAKE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('bake'), kinds = new WeakMap(); // which light picture each material reads: 0 the town's faces, 1 the ground, 2 snow on roofs, 3 the air around things that move
 const done = new WeakSet(), still = new WeakSet(); // `still` is what the town and the snow are made of. Everything else moves, and lamps light it from their own side
 function change(m, name, f) { const before = m.onBeforeCompile, key = m.customProgramCacheKey.call(m); m.onBeforeCompile = (s, r) => { before.call(m, s, r); f(s); }; m.customProgramCacheKey = () => 'new' + name + key; m.needsUpdate = true; }
 const END = '#include <opaque_fragment>', flame = (m) => m.isMeshBasicMaterial && m.vertexColors && !m.transparent && m.side === THREE.FrontSide && m.fog;
@@ -89,7 +129,7 @@ function paint(m) {
     s.fragmentShader = s.fragmentShader.replace('vec4(1.0, 1.0, 1.0, vA', 'vec4(tPuff, 0.5 * vA'); s.vertexShader = s.vertexShader.replace('min(look.x, far * 0.5)', 'min(look.x * 2.5 + 0.8, far * 0.5)'); });
   if (m.isMeshBasicMaterial && m.vertexColors && m.transparent && m.blending === THREE.NormalBlending) return change(m, 'puff', (s) => { s.uniforms.tPuff = U.tPuff; s.fragmentShader = 'uniform vec3 tPuff;\n' + s.fragmentShader.replace(END, 'outgoingLight *= tPuff;\n' + END); }); // puffs of snow, steam and ice, white as the hour lets them be
   if (!m.isMeshLambertMaterial) return;
-  change(m, m.userData.weak ? 'ice' : m.userData.tally ? 'tally' : still.has(m) ? 'light' : 'moves', (s) => { Object.assign(s.uniforms, U); if (!still.has(m)) s.fragmentShader = '#define MOVES\n' + s.fragmentShader;
+  const how = kinds.get(m) ?? 3; change(m, 'b' + how + (m.userData.weak ? 'ice' : m.userData.tally ? 'tally' : still.has(m) ? 'light' : 'moves'), (s) => { Object.assign(s.uniforms, U); if (BAKE) { s.fragmentShader = `#define BAKED ${how}\n` + s.fragmentShader; if (how === 0) s.vertexShader = 'attribute vec2 lit; varying vec2 vLit;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLit = lit;'); } if (!still.has(m)) s.fragmentShader = '#define MOVES\n' + s.fragmentShader;
     s.vertexShader = 'varying vec3 vSpot;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n { vec4 w = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n w = instanceMatrix * w;\n#endif\n vSpot = (modelMatrix * w).xyz; }');
     s.fragmentShader = s.fragmentShader.replace('void main() {', PARS + 'void main() {').replace('#include <shadowmap_pars_fragment>', SHADOWS).replace('#include <lights_fragment_begin>', LIGHTS)
       .replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;', 'vec3 outgoingLight = storybook(diffuseColor.rgb, reflectedLight.directDiffuse, directionalLights[0].color, inverseTransformDirection(normal, viewMatrix)) + totalEmissiveRadiance;'
@@ -154,11 +194,22 @@ class Glow {
 
 // `bloom` off leaves out the glow's passes, for a machine that can't keep up. The colors, the dark edge and everything else stay the same.
 export class Storybook {
-  constructor(view) { this.view = view; this.bloom = true; this.glow = new Glow(); this.domes = {}; this.sky = view.scene.children.find((o) => o.renderOrder === -1).children; view.scene.fog.near = 35; view.scene.fog.far = 640; for (const o of [view.town, ...view.scene.children.filter((c) => c.receiveShadow && c.isMesh && !c.castShadow), ...view.snow.roofs.flatMap((q) => [q.fine, q.plain])]) o.traverse((q) => { for (const m of [].concat(q.material || [])) still.add(m); }); this.lights = survey(view); this.start(); }
+  constructor(view) { this.view = view; this.bloom = true; this.glow = new Glow(); this.domes = {}; this.sky = view.scene.children.find((o) => o.renderOrder === -1).children; view.scene.fog.near = 35; view.scene.fog.far = 640; for (const o of [view.town, ...view.scene.children.filter((c) => c.receiveShadow && c.isMesh && !c.castShadow), ...view.snow.roofs.flatMap((q) => [q.fine, q.plain])]) o.traverse((q) => { for (const m of [].concat(q.material || [])) still.add(m); }); this.lights = survey(view); if (BAKE) this.lay(); this.start(); }
+  // Gives every face its patch in the light picture.
+  lay() {
+    const { town, snow } = this.view, list = []; town.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.geometry.index && o.material.vertexColors && o.geometry.attributes.normal && o.receiveShadow && !(o.castShadow === false && o.geometry.index.count === 2898)) list.push(o); });
+    const sets = list.map((o) => charts(o.geometry)), H = pack(sets); list.forEach((o, i) => { const u = sets[i].uv; for (let k = 0; k < u.length; k += 2) { u[k] /= WIDTH; u[k + 1] /= H; } o.geometry.setAttribute('lit', new THREE.BufferAttribute(u, 2)); kinds.set(o.material, 0); }); this.tall = H;
+    for (const m of [snow.ground, snow.patch]) kinds.set(m.material, 1); for (const q of snow.roofs) { kinds.set(q.fine.material, 2); kinds.set(q.plain.material, 2); }
+  }
+  async light(name) {
+    if (this.laid === name) return; this.laid = name; U.uBaked.value = 0; const get = async (f) => new Uint8Array(await (await fetch(`bake/${f}-${name}.rgba`)).arrayBuffer()), info = await (await fetch(`bake/${name}.json`)).json(), [a, b, c, d] = await Promise.all(['town', 'ground', 'roof', 'air'].map(get)); if (this.hour !== name) return;
+    const flat = (px, w, h) => { const t = new THREE.DataTexture(px, w, h, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }; U.uTown.value = flat(a, WIDTH, this.tall); U.uGround.value = flat(b, 2048, 2048); U.uRoof.value = flat(c, 2048, 2048);
+    const [x, y, z] = info.air, t = U.uAir.value = new THREE.Data3DTexture(d, x, y, z * 6); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; U.uAirAt.value.set(info.box[0], 0, info.box[2], 0); U.uAirSize.value.set(x, y, z); U.uBaked.value = 1;
+  }
   // A new run: late in the day or dusk, whichever the dice say, unless the address or `name` says which.
   start(name = HOURS[NEW] ? NEW : Math.random() < 0.5 ? 'late' : 'dusk') {
     const h = HOURS[this.hour = name], { scene } = this.view; for (const k of TINTS) U[named(k)].value.set(...h[k]); U.tWash.value = h.wash; U.tInner.value = h.inner; SUN.set(...h.at).normalize(); U.tToSun.value.copy(dir(flat(SUN)));
-    this.sky[0].geometry.setAttribute('color', this.domes[name] ??= dome(this.sky[0], h)); this.sky[1].material.color.setRGB(...h.cloud); scene.fog.color.set(h.haze); scene.background.set(h.haze); this.view.renderer.shadowMap.needsUpdate = true;
+    this.sky[0].geometry.setAttribute('color', this.domes[name] ??= dome(this.sky[0], h)); this.sky[1].material.color.setRGB(...h.cloud); scene.fog.color.set(h.haze); scene.background.set(h.haze); this.view.renderer.shadowMap.needsUpdate = true; if (BAKE && this.laid !== name) this.ready = this.light(name);
   }
   draw() {
     const { renderer: r, scene, camera } = this.view; scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) paint(m); }); feet(this.view); near(this.view, this.lights); // every frame, because giants and broken pieces come along later
