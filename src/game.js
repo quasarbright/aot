@@ -33,6 +33,9 @@ export function cutsNow({ giant, part, point }, p) {
 // Which way a giant's palm faces, level with the ground.
 const palmOf = (t, s) => (t.palm ? dir(flat(t.palm(s))) : dir(UP.clone().cross(dir(flat(t.point('fingers' + s).sub(t.point('wrist' + s)))))));
 export class Game {
+  // The end of the fight with Ymir: call it once he's down. The page then shows the victory scene (src/victory-scene.js), and this
+  // game waits as it is, so you can keep going.
+  win() { if (this.over || this.won) return; this.won = { time: this.time }; this.emit('won', {}); }
   constructor(city, { seed = Date.now(), giants = true } = {}) {
     this.city = city; this.world = city.world; this.seed = seed; this.spawning = giants;
     this.player = new Player(this.world, city.playerSpawn, 0); this.trees = new Trees(city);
@@ -42,7 +45,7 @@ export class Game {
     this.rand = rng(this.seed); this.trees.reset();
     this.player.reset(this.city.playerSpawn, 0); this.player.events.length = 0;
     this.giants = []; this.world.giants = this.giants; this.events = [];
-    this.time = 0; this.kills = 0; this.score = 0; this.streak = 0; this.streakLeft = 0; this.bestStreak = 0; this.over = null;
+    this.time = 0; this.kills = 0; this.score = 0; this.streak = 0; this.streakLeft = 0; this.bestStreak = 0; this.over = null; this.won = null;
     this.spawned = 0; this.look = null; this.spawnIn = 0; this.killsSeen = 0; this.hookAt = this.footAt = 0; this.lastSpawn = -1; this.grip = 0; this.struggle = 0; this.grabTime = 0; this.heldF = false; this.dropAt = Infinity; this.playerContact = 0; this.swing = null; this.passes = []; this.lastSpeed = 0;
   }
   emit(type, data = {}) { this.events.push({ type, ...data }); }

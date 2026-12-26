@@ -145,9 +145,9 @@ function build() {
   for (const [x, z, l, r] of [[0, -0.92, 1, 0.66], [-0.46, -0.76, 0.76, 0.52], [0.46, -0.76, 0.8, 0.52], [-0.8, -0.44, 0.44, 0.34], [0.8, -0.44, 0.42, 0.34]]) { const a = h(x * 0.8, -0.18, z), L = 8.4 * l, d = dir(V(x * 0.06, -1, -0.12)), p = (t) => a.clone().addScaledVector(d, L * t); slab(pale, [[p(0), fw * r * 0.62, fd * 0.26, J], [p(0.2), fw * r * 0.76, fd * 0.33, BA], [p(0.42), fw * r * 0.8, fd * 0.34, B1], [p(0.7), fw * r * 0.52, fd * 0.24, l > 0.7 ? B2 : B1], [p(1), fw * 0.05, fd * 0.05, l > 0.7 ? B3 : B1]], J, { n: 6, rough: 0.2, pal: [PALE[1], PALE[2], SNOW] }); }
   for (let i = 0; i < 6; i++) { const x = (i - 2.5) * 0.24; shard(pale, B1, h(x, -0.55, -1.02 + Math.abs(x) * 0.35), V(x * 0.06, -1, -0.12), 8.4 * (0.4 + rand() * 0.22), fw * 0.14, SNOW); }
   // Horns: two great curved ones, and a few short spikes between them like a crown.
-  const horns = new Skin(names);
+  const horns = new Skin(names), crown = new Skin(names);
   for (const k of [-1, 1]) { let p = h(k * 0.72, 0.62, 0.1), a = dir(V(k, 0.75, 0.1)), R = 1.25; const l = 8, bend = V(-k * 0.16, 0.42, -0.06); for (let i = 0; i < 4; i++) { const q = p.clone().addScaledVector(a, l / 4); slab(horns, [[p.clone().addScaledVector(a, -0.12), R, R], [q, R * 0.76, R * 0.76]], W, { n: 6, rough: 0.08 }); p = q; a = dir(a.add(bend)); R *= 0.76; } shard(horns, W, p, a, l * 0.3, R * 0.95); }
-  for (const [x, y, a, l, r] of [[0, 0.78, 0, 2, 0.42], [0.36, 0.74, 0.3, 1.5, 0.36], [-0.36, 0.74, -0.3, 1.5, 0.36]]) shard(horns, W, h(x, y, 0.1), V(a, 1, 0.2), l, r);
+  for (const [x, y, a, l, r] of [[0, 0.78, 0, 2, 0.42], [0.36, 0.74, 0.3, 1.5, 0.36], [-0.36, 0.74, -0.3, 1.5, 0.36]]) shard(crown, W, h(x, y, 0.1), V(a, 1, 0.2), l, r);
 
   // The collar, in two halves that meet behind the neck and under the beard. Each half has its own crack.
   for (const [s, k] of SIDES) {
@@ -161,7 +161,7 @@ function build() {
   // Into meters. Snow lies on whatever pale ice faces up.
   for (const n in j) { if (/^palm/.test(n) || /^hinge/.test(n)) continue; j[n].multiplyScalar(K); }
   const done = (sk, snowy) => { for (let i = 0; i < sk.pos.length; i++) sk.pos[i] *= K; const G = sk.geometry(); if (snowy) { const c = G.attributes.color, N = G.attributes.normal, y = G.attributes.position; for (let i = 0; i < c.count; i++) if (N.getY(i) > 0.62 && c.getX(i) > 0.1 && c.getX(i) < 1.3 && !(y.getY(i) > 23 && y.getY(i) < 25.6 && y.getZ(i) > 0)) c.setXYZ(i, SNOW.r, SNOW.g, SNOW.b); } return G; };
-  const out = { bind: j, body: done(pale, true), horns: done(horns), eyes: done(eyes), lids: done(lids), plates: {} };
+  const out = { bind: j, body: done(pale, true), horns: done(horns), crown: done(crown), eyes: done(eyes), lids: done(lids), plates: {} };
   for (const n in plates) { const p = plates[n]; out.plates[n] = { ice: done(p.ice), light: done(p.light), faint: done(p.faint), chunks: p.chunks.map((c) => ({ ...c, split: c.split && { a: c.split.a.multiplyScalar(K), b: c.split.b.multiplyScalar(K) } })) }; }
   return out;
 }
@@ -187,7 +187,7 @@ export class YmirArt {
     const m = this.model = model || (model = build()); this.scene = scene; this.skin = ice(); this.armor = poly({ rim: 0.9, near: true, side: THREE.DoubleSide });
     this.body = new Body(m.body, this.skin, BONES, m.bind); this.group = this.body.group; scene.add(this.group);
     const wear = (g, mat) => { const q = new THREE.SkinnedMesh(g, mat); q.bind(this.body.mesh.skeleton, new THREE.Matrix4()); q.frustumCulled = false; q.castShadow = q.receiveShadow = mat === this.armor; this.group.add(q); return q; };
-    this.horns = wear(m.horns, this.armor); this.eyes = wear(m.eyes, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); this.lids = wear(m.lids, this.skin); this.plates = {};
+    this.horns = wear(m.horns, this.armor); this.crown = wear(m.crown, this.armor); this.eyes = wear(m.eyes, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })); this.lids = wear(m.lids, this.skin); this.plates = {};
     for (const n in m.plates) this.plates[n] = { ice: wear(m.plates[n].ice, this.armor), light: wear(m.plates[n].light, new THREE.MeshBasicMaterial({ vertexColors: true, color: CRACKS.color, side: THREE.DoubleSide })), faint: wear(m.plates[n].faint, new THREE.MeshBasicMaterial({ vertexColors: true, color: CRACKS.color, side: THREE.DoubleSide })), lit: 1, on: true, breaking: 0 };
     this.halos = new Halos(); scene.add(this.halos.points); this.bare = 0; this.time = 0; this.shut = 0; this.lag = [0, 0]; this.pivot = new THREE.Vector3();
   }
@@ -230,7 +230,7 @@ export class YmirArt {
     const X = V(1, 0, 0), hung = (n, from, parent, a) => this.body.bones[n].matrix.copy(parent).multiply(step.compose(B[n].clone().sub(B[from]), turn.setFromAxisAngle(X, a), one));
     hung('jaw', 'neck', head, -jaw); const nod = Math.asin(Math.max(-1, Math.min(1, V(0, 0, -1).transformDirection(this.body.bones.jaw.matrix).y))); hung('beardA', 'jaw', this.body.bones.jaw.matrix, hang[0] - nod + Math.sin(this.time * 0.9) * 0.015); hung('beardB', 'beardA', this.body.bones.beardA.matrix, hang[1] - hang[0] + Math.sin(this.time * 0.9 - 0.8) * 0.03);
     this.shut += ((y.blind > 0 ? 1 : 0) - this.shut) * (1 - Math.exp(-dt * 12)); this.lids.visible = this.shut > 0.4; this.eyes.visible = !this.lids.visible;
-    this.skin.userData.glow.value = y.dead ? Math.max(0, 1 - (y.t || 0) / 1.5) : 1; this.eyes.material.color.setScalar(0.12 + 0.88 * this.skin.userData.glow.value);
+    this.skin.userData.glow.value = y.dead ? Math.max(0, 1 - (y.t || 0) / 1.5) : 1; this.eyes.material.color.setScalar(y.cold ? 0.05 : 0.12 + 0.88 * this.skin.userData.glow.value);
     for (const n in this.plates) {
       const q = this.plates[n], hidden = (y.covered || []).includes(n), b = beatNow(), beat = 0.55 + 0.6 * b; q.lit += (((n === 'chest' ? CRACKS.chest : hidden ? CRACKS.dim : CRACKS.bright * beat) * this.skin.userData.glow.value) - q.lit) * (1 - Math.exp(-dt * 7)); let lit = q.lit;
       if (q.breaking) { q.breaking += dt; const u = clamp01(q.breaking / 0.22); lit = lerp(lit, 2.6, u); if (u >= 1 && q.on) { q.on = false; q.breaking = 0; if (q.burst) q.burst(this.parts(n), this.group.localToWorld(j[{ arm: 'crackArm', leg: 'crackLeg', nec: 'crackNeck' }[n.slice(0, 3)] + n.slice(-1)].clone())); } }
@@ -238,6 +238,15 @@ export class YmirArt {
     }
     this.bare += ((this.plates.neckL.on || this.plates.neckR.on || y.dead ? 0 : 1) - this.bare) * (1 - Math.exp(-dt * 5)); this.halos.set('neckSpot', this.group.localToWorld(j.neck.clone().lerp(j.chest, 0.5)), null, 9, 0.85 * this.bare); // the soft light round it, once nothing covers it
   }
+  set near(v) { this.skin.userData.near.value = v; this.armor.userData.near.value = v; }
+  // His head by itself, cut off and standing where `place` puts it (from where it is on his shoulders). Returns the matrix for anything else that goes with it.
+  loose(place) {
+    const B = this.model.bind, own = { head: 'neck', jaw: 'jaw', beardA: 'beardA', beardB: 'beardB' }, stump = B.neck.clone().applyMatrix4(place);
+    for (const [n] of BONES) { const M = this.body.bones[n].matrix; if (own[n]) M.copy(place).multiply(new THREE.Matrix4().makeTranslation(B[own[n]])); else M.makeScale(0, 0, 0).setPosition(stump); }
+    for (const n in this.plates) for (const k of ['ice', 'light', 'faint']) this.plates[n][k].visible = false; this.crown.visible = false; // the spikes between the horns broke off, so there's room to stand
+  }
+  // And the rest of him, without it.
+  beheaded() { const at = this.body.bones.neck.matrix.elements, spot = V(at[12], at[13], at[14]); for (const n of ['head', ...HUNG]) this.body.bones[n].matrix.makeScale(0, 0, 0).setPosition(spot); this.eyes.visible = this.lids.visible = false; for (const n in this.plates) this.plates[n].light.visible = this.plates[n].faint.visible = false; } // no light left in his cracks
   set near(v) { this.skin.userData.near.value = v; this.armor.userData.near.value = v; }
   dispose() { this.scene.remove(this.group, this.halos.points); this.halos.dispose(); this.skin.dispose(); this.eyes.material.dispose(); this.armor.dispose(); for (const n in this.plates) { this.plates[n].light.material.dispose(); this.plates[n].faint.material.dispose(); } this.body.mesh.skeleton.dispose(); }
 }
