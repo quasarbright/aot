@@ -37,6 +37,7 @@ const hero = (g, c, pos, look = NORTH, vel) => { g.spawning = false; g.giants.le
 const giant = (g, x, z, { yaw = 0, alert = 0, still = true } = {}) => { const t = g.addGiant(V(x, 0, z), yaw); t.alert = alert; if (still) t.roam = () => {}; return t; };
 // Out of the way, for scenes about a giant: far enough that nothing reaches for you.
 const watch = (g, c, pos = V(-9, 1.03, 31)) => hero(g, c, pos, dir(V(0, 8, 4).sub(pos)));
+const RUN = { speed: 25, at: [[3.4, 164], [-3.4, 137], [3.4, 110], [-3.4, 83], [3.4, 56]] };
 const rest = () => keys(NORTH, { follow: false });
 const SQUARE = (z = 10, y = 1.03) => V(0, y, z), STREET = (z = 170, y = 1.03) => V(0, y, z);
 const hover = (p, pos) => { p.pos.copy(pos); p.vel.set(0, 0.26, 0); };
@@ -135,7 +136,8 @@ export const MOVES = [
   { id: 'wallreel', name: 'Pulled to a wall, then running up it', group: 'Walls', time: 3, on: 'hero', cam: [1.6, -0.2, 5], shows: ['climb', 'hook'], events: ['attach', 'wallrun'], set(g, c) { byWall(g, c, { off: 13, up: 3, into: 6, rise: 5 }); }, act: (g) => keys(dir(inward(g).setY(0.55)), { y: 1, hooks: [g.time > 0.1], pull: true }) },
   { id: 'wallslideleft', name: 'Sliding left along a wall and into a run', group: 'Walls', time: 2.4, on: 'hero', cam: [-1.4, 0.1, 5], shows: ['wall-slide-side'], events: ['wallslide', 'wallrun'], set(g, c) { byWall(g, c, { off: 5, up: 17, into: 15, rise: -6 }); }, act: (g) => keys(inward(g), { x: g.time > 0.6 ? -1 : 0 }) },
   { id: 'slamslide', name: 'Slamming into a wall, then sliding down it', group: 'Walls', time: 2.6, on: 'hero', cam: [1.4, 0.1, 5], shows: ['slam', 'wall-slide-down'], events: ['wallslam', 'wallslide'], set(g, c) { byWall(g, c, { off: 9, up: 14, into: 30, rise: 5 }); }, act: (g) => keys(inward(g)) },
-  { id: 'wallslam', name: 'Slamming head-on into a wall, then a backflip', group: 'Walls', time: 2.6, on: 'hero', cam: [2.3, 0.1, 5], shows: ['slam', 'flip'], events: ['wallslam', 'walljump'], set(g, c) { byWall(g, c, { off: 9, up: 7, into: 30, rise: 5 }); }, act: (g) => keys(inward(g), { jump: g.player.slammed && g.player.slammed.t > 0.3 }) },
+  { id: 'wallslam', name: 'Slamming into a wall, jumping early: the big flip', group: 'Walls', time: 2.6, on: 'hero', cam: [2.3, 0.1, 5], shows: ['slam', 'flip'], events: ['wallslam', 'walljump'], set(g, c) { byWall(g, c, { off: 9, up: 7, into: 30, rise: 5 }); }, act: (g) => keys(inward(g), { jump: g.player.slammed && g.player.slammed.t > 0.2 }) },
+  { id: 'wallslamlate', name: 'Slamming into a wall, jumping late: a plain backflip', group: 'Walls', time: 2.6, on: 'hero', cam: [2.3, 0.1, 5], shows: ['slam', 'flip'], events: ['wallslam', 'walljump'], set(g, c) { byWall(g, c, { off: 9, up: 7, into: 30, rise: 5 }); }, act: (g) => keys(inward(g), { jump: g.player.slammed && g.player.slammed.t > 0.38 }) },
   { id: 'wallslamup', name: 'Slamming head-on into a wall, then a jump up', group: 'Walls', time: 2.6, on: 'hero', cam: [2.3, 0.1, 5], shows: ['slam'], events: ['wallslam', 'walljump'], set(g, c) { byWall(g, c, { off: 9, up: 7, into: 30, rise: 5 }); }, act: (g) => keys(inward(g), { y: 1, jump: g.player.slammed && g.player.slammed.t > 0.3 }) },
   bracing('perch-edge', 'Hanging by a corner, one foot on the wall', () => [V(13.2, 14, 69.46), V(-1, 0, 0)]),
   bracing('perch-beam', 'Hanging from a beam, legs in the air', () => [V(-2.5, 31, 70.9), V(0, 0, 1)]),
@@ -185,6 +187,12 @@ export const MOVES = [
   dies('die-melted', 'Dying: Melted', 'melted', () => {}, { time: 4 }), dies('die-iced', 'Dying: Sliced and Iced', 'iced', () => {}, { time: 5.5 }), dies('die-shattered', 'Dying: Shattered', 'shattered', () => {}, { time: 5 }),
   dies('die-kneel', 'Dying on its knee', 'iced', (t) => { t.hurtKnee('L'); }, { at: 2.2, time: 8.5, states: ['fall', 'kneel', 'dead'] }),
   dies('die-house', 'Dying: falling against a house', 'iced', () => {}, { set(g, c) { watch(g, c, V(-6, 1.03, 118)); giant(g, 4, 85, { yaw: -TURN / 2 }); }, cam: [2.3, 0.15, 26], time: 5 }),
+
+  // A run of kills down the main street, then she comes down and runs on while the fire goes out. Her line is set and every cut lands.
+  { id: 'multikill', name: 'Five kills in a run: fire at three, blue at five, then it goes out', group: 'Slices', time: 13.5, on: 'hero', cam: [2.7, 0.1, 6], view: 'game', events: ['kill'], set(g, c) { hero(g, c, V(0, 14.6, 192), NORTH, V(0, 0, -RUN.speed)); RUN.at.forEach(([x, z]) => giant(g, x, z, { yaw: Math.PI })); g.done = 0; }, act(g) {
+    const p = g.player, z = 192 - RUN.speed * g.time, n = RUN.at.findIndex(([, w]) => z > w - 1), next = RUN.at[n], fly = (z) => { const i = RUN.at.findIndex(([, w]) => z > w), a = RUN.at[i < 0 ? 4 : Math.max(0, i - 1)], b = RUN.at[i < 0 ? 4 : i], u = clamp((a[1] - z) / Math.max(1, a[1] - b[1]), 0, 1), s = u * u * (3 - 2 * u), q = (k) => k[0] - Math.sign(k[0]) * 2.6; return V(q(a) + (q(b) - q(a)) * s, 14.4 + 2.2 * Math.sin(Math.PI * u), z); };
+    if (next) { const here = fly(z), then = fly(z - 0.5); p.pos.copy(here); p.vel.copy(then.sub(here).multiplyScalar(RUN.speed / 0.5)); p.grounded = false; const t = g.giants[n]; if (z - next[1] < 0.6 && !t.dead) g.killGiant(t, [24, 33, 34, 35, 52][n], 0.3); if (g.kills > g.done) { g.done = g.kills; g.streakLeft = 5; } } if (g.streakLeft > 5) g.streakLeft = 5;
+    return keys(next ? dir(V(p.vel.x * 0.4, -1.5, -RUN.speed)) : dir(V(0, -0.12, -1)), { y: 1, slash: !!next && z - next[1] > 3.2 && z - next[1] < 21 }); } },
 
   // --- snow, ice and water ----------------------------------------------------------------------
   { id: 'tree-chop', name: 'Chopping a tree down', group: 'Trees', time: 6, on: 'hero', cam: [2.2, 0.2, 36], spot: [-42, 7, -13], shows: ['stand', 'cut-right'], events: ['treehit', 'treegoes', 'treelands'], set(g, c) { atPine(g, c, TREE_A, V(0, 0, 1)); }, act: chops([0.5, 0.75]) },

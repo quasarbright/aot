@@ -1,4 +1,5 @@
 // The player's figure: joints for each thing you can be doing, and the look on top of them.
+import { Ghost } from './ghost.js';
 import { THREE, V, clamp, clamp01, lerp, dir, flat, rng } from '../math.js';
 import { reach } from '../giant.js';
 import { footing, FEET, onFoot } from '../player.js';
@@ -375,7 +376,7 @@ export class PlayerArt {
     shared = shared || build(); this.scene = scene; this.elbows = { at: {}, pull: {}, most: 0 }; this.pose = rest(); this.phase = 0; this.windup = 0; this.ready = false; this.swing = -1; this.turn = 1;
     this.body = new Body(shared.geometry, poly({ rim: 0.5 }), PLAYER_PARTS, shared.bind); this.group = this.body.group; scene.add(this.group);
     const c = shared.bind; this.blades = [hatchet(), closedAxe()]; this.whole = this.blades[1].geometry; this.fan = foldingAxe(); this.fan.visible = false; this.blades[1].add(this.fan); this.open = 0; this.group.add(...this.blades); this.glow = new Glow(this.blades);
-    this.belt = new RuneBelt(this, c.pelvis.clone());
+    this.belt = new RuneBelt(this, c.pelvis.clone()); this.ghost = new Ghost(this.body);
     { const s = 'LR'[HANDS.hook], a = c['elbow' + s], out = c['wrist' + s].clone().sub(a), long = out.length() + 0.05, m = forearm(long); out.normalize(); m.quaternion.setFromUnitVectors(V(0, 0, -1), out); this.body.attach('foreArm' + s, m, a.clone().addScaledVector(out, long)); }
     this.ropes = [0, 1].map(() => ({ on: 0, way: null, out: false })); this.brace = { k: 0, t: 0, on: 0, sway: 0, phase: 0, foot: [0, 0], hit: [null, null], far: [0.78, 0.78], n: V(0, 0, 1), was: 0.72 }; this.hang = new THREE.Quaternion(); this.hung = null; this.shove = [V(), V()]; this.sides = [0, 0];
     this.strands = new Strands(this.body); // the ends of her scarf, and her braid
@@ -658,7 +659,7 @@ export class PlayerArt {
     });
     this.glow.update(dt, !!p.primed && !!p.charged, p.free ? [p.free(0), p.free(1)] : [true, true], rot.clone().invert().multiply(this.eye || rot)); // the halo faces the camera
     this.strands.update(p, dt);
-    this.belt.update({ p, dt });
+    this.belt.update({ p, dt }); this.ghost.update({ slammed: p.slammed, big: !!(p.flip && p.flip.slam), dead: p.dead || !this.group.visible }, dt, this.still); p.haunted = this.ghost.k;
     this.world = (v) => v.clone().applyQuaternion(rot).add(pos);
     // The end of her wooden arm, where the rope comes out.
     this.headPoint = this.world(V(0, 0, HUB).applyQuaternion(this.blades[HANDS.hook].quaternion).add(this.blades[HANDS.hook].position));

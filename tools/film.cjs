@@ -6,14 +6,16 @@
 // second, and it's written next to the folder with the game's real sounds in it: /tmp/down.mp4 here. The parts are in the folder: the
 // pictures, sound.wav, and sounds.json with the second each sound starts, to check them against the picture. In slow motion a sound starts
 // on the frame that shows it, and runs longer and lower. The sounds come from tools/film-sound.js.
+// --words films the whole page, with the words and counts on screen, in segments that use the game's camera. It takes about twice as long.
 // --graph skips the pictures and only writes motion.json, which takes seconds instead of minutes.
 const { chromium } = require('playwright'), fs = require('fs'), { spawnSync } = require('child_process'); (async () => {
-  const [scene, out, W, H, segs] = process.argv.slice(2).filter((a) => !a.startsWith('--')), only = process.argv.includes('--graph'); fs.mkdirSync(out, { recursive: true });
+  const [scene, out, W, H, segs] = process.argv.slice(2).filter((a) => !a.startsWith('--')), only = process.argv.includes('--graph'), words = process.argv.includes('--words'); fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: +W, height: +H } }); p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => { if (m.text().startsWith('ERR')) console.log(m.text()); });
   await p.addInitScript(() => { const real = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => (window.jotun ? 1 : real(f)); const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, o) { return g.call(this, t, { ...o, preserveDrawingBuffer: true }); }; });
   await p.goto('http://localhost:8123/index.html?drag&scene=' + scene); await p.waitForFunction(() => window.jotun, null, { timeout: 60000, polling: 200 });
   await p.evaluate(() => document.getElementById('play').click()); await p.waitForTimeout(600); const screen = await p.evaluate(() => document.body.dataset.screen); if (screen !== 'play') console.log('screen', screen);
   if (!only) await p.evaluate(async () => { window.film = (await import('/tools/film-sound.js')).film; film.start(); });
+  if (words) await p.evaluate(() => { const st = new Map(); window.wind = (T) => { for (const a of document.getAnimations()) { if (!st.has(a)) { st.set(a, T); a.pause(); } const at = (T - st.get(a)) * 1000, end = a.effect.getComputedTiming().endTime; if (at >= end) a.finish(); else a.currentTime = at; } }; });
   let n = 0; const motion = [], t0 = Date.now();
   for (const [from, to, slow, zoom = 1, cam = null] of JSON.parse(segs)) {
     if (n) { await p.evaluate(() => document.getElementById('restart').click()); await p.waitForTimeout(400); }
@@ -25,7 +27,7 @@ const { chromium } = require('playwright'), fs = require('fs'), { spawnSync } = 
       for (let t = 0; t < from - 1e-6; t += 1 / 60) jotun.step(1 / 60);
     }, [zoom, from, slow, cam]);
     const N = Math.round((to - from) * 60 * slow), took = [];
-    for (let i = 0; i < N; i++) { const [m, u] = await p.evaluate(([dt, only]) => { jotun.view.camera.clearViewOffset(); if (!only) film.open(1 / 60 / dt); jotun.step(dt); if (!only) film.close(); window.follow(); const m = window.note(); if (only) return [m]; jotun.view.render(); return [m, jotun.view.renderer.domElement.toDataURL('image/jpeg', 0.9)]; }, [1 / 60 / slow, only]); took.push(m); if (u) fs.writeFileSync(`${out}/${String(n).padStart(4, '0')}.jpg`, Buffer.from(u.split(',')[1], 'base64')); n++; }
+    for (let i = 0; i < N; i++) { const [m, u] = await p.evaluate(([dt, only, words]) => { jotun.view.camera.clearViewOffset(); if (!only) film.open(1 / 60 / dt); jotun.step(dt); if (!only) film.close(); window.follow(); const m = window.note(); if (only) return [m]; jotun.view.render(); if (words) { wind(jotun.game.time); return [m]; } return [m, jotun.view.renderer.domElement.toDataURL('image/jpeg', 0.9)]; }, [1 / 60 / slow, only, words && !cam]); took.push(m); if (words && !cam) await p.screenshot({ path: `${out}/${String(n).padStart(4, '0')}.jpg`, type: 'jpeg', quality: 90, timeout: 120000 }); if (u) fs.writeFileSync(`${out}/${String(n).padStart(4, '0')}.jpg`, Buffer.from(u.split(',')[1], 'base64')); n++; }
     const tracks = {}; for (const k in took[0]) tracks[k] = took.map((m) => m[k] ?? took[0][k]); motion.push({ from, to, slow, dt: 1 / 60 / slow, tracks }); fs.writeFileSync(`${out}/motion${motion.length}.json`, JSON.stringify(motion.at(-1)));
   }
   if (!only) {
