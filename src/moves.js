@@ -81,6 +81,7 @@ export const MOVES = [
   // --- the hero on the ground -------------------------------------------------------------------
   { id: 'stand', name: 'Standing', group: 'Running and Jumping', time: 4, on: 'hero', cam: [0.5, 0.05, 4], shows: ['stand'], set(g, c) { hero(g, c, SQUARE()); }, act: () => keys(NORTH) },
   { id: 'run', name: 'Running', group: 'Running and Jumping', time: 5, on: 'hero', cam: [1.2, 0.05, 4.2], shows: ['run'], set(g, c) { hero(g, c, SQUARE(32)); }, act: (g) => keys(NORTH, { y: between(g.time, 0.3, 4.3) ? 1 : 0 }) },
+  { id: 'runroof', name: 'Running along a roof', group: 'Running and Jumping', time: 4, on: 'hero', cam: [1.2, 0.12, 5], shows: ['run'], set(g, c) { hero(g, c, V(-25.5, 27.2, 80), V(0, 0, 1)); }, act: () => keys(V(0, 0, 1), { y: 1 }) },
   { id: 'runturn', name: 'Running in a circle', group: 'Running and Jumping', time: 6.5, on: 'hero', cam: [0.9, 0.3, 5.5], shows: ['run'], set(g, c) { hero(g, c, SQUARE(4)); }, act: (g) => keys(pointing(g.time * 1.2), { y: 1 }) },
   { id: 'jump', name: 'Standing jump', group: 'Running and Jumping', time: 3, on: 'hero', cam: [0.7, 0.05, 4.6], shows: ['jump-stand', 'land-soft'], events: ['jump'], set(g, c) { hero(g, c, SQUARE()); }, act: (g) => keys(NORTH, { jump: at(g, 0.6) }) },
   { id: 'jumprun', name: 'Running jump', group: 'Running and Jumping', time: 3.6, on: 'hero', cam: [1.4, 0.05, 5], shows: ['jump-run', 'run'], events: ['jump'], set(g, c) { hero(g, c, SQUARE(30)); }, act: (g) => keys(NORTH, { y: 1, jump: at(g, 1) }) },

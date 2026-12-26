@@ -31,6 +31,8 @@ domain, https://creativecommons.org/publicdomain/zero/1.0/), checked on its page
 | treecreak.wav | Tree Creaking | AntumDeluge | https://opengameart.org/node/132362 |
 | treecrack.wav | R22-44-Tree Falls and Hits Ground (the cracks before it goes) | craigsmith | https://freesound.org/s/486263/ |
 | treecrash.wav | R22-44-Tree Falls and Hits Ground (the crash) | craigsmith | https://freesound.org/s/486263/ |
+| stepsnow.wav | Running on snow (six of its steps) | AudioPapkin | https://freesound.org/s/712022/ |
+| stepwood.wav | Footsteps Boots - Wood stairs, walk & run (six of its steps) | Vrymaa | https://freesound.org/s/735343/ |
 
 These two were generated for this game, not recorded:
 

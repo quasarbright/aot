@@ -528,7 +528,7 @@ export class PlayerArt {
           q.handR.set(0.62, 0.12 + 0.2 * hit, 0.42).lerp(V(0.4, -0.1, 0), up); q.bladeR.set(0.5, 0.45, 0.75).lerp(V(0.5, -0.4, -0.75), up); q.handL.lerp(V(-0.38, -0.2, -0.1), up); q.bladeL.lerp(V(-0.5, -0.5, -0.7), up);
         }
       } else {
-        this.phase += dt * lerp(0, 15.5, run); const w = Math.sin(this.phase), open = clamp01(((p.room ?? 9) - 0.5) / 0.7), full = run; run *= lerp(0.3, 1, open); // up against a wall: upright, with short steps
+        const was = Math.floor(this.phase / Math.PI - 0.5); this.phase += dt * lerp(0, 15.5, run); if (run > 0.05 && Math.floor(this.phase / Math.PI - 0.5) > was) her.footfall = { on: p.pos.y > 2.2 ? 'roof' : 'snow', k: 0.55 + 0.45 * run }; /* a boot just came down, see cycle; the sound follows it */ const w = Math.sin(this.phase), open = clamp01(((p.room ?? 9) - 0.5) / 0.7), full = run; run *= lerp(0.3, 1, open); // up against a wall: upright, with short steps
         if (run > 0.02) { // leaning into it, blades trailing low
           const idle = rest(); q.footL.copy(idle.footL).lerp(cycle(-1, 0.5, 0.44), Math.min(1, run * 3)); q.footR.copy(idle.footR).lerp(cycle(1, 0.5, 0.44), Math.min(1, run * 3)); q.y = -0.03 + Math.abs(w) * 0.06 * run - 0.05 * run; q.pitch = 0.05 + 0.4 * run - 0.16 * (1 - open) * full; q.twist = lerp(0.16, w * 0.24, run * 3); q.head = -0.12 * run;
           q.handL.lerp(V(-0.35, 0.0, 0.02 + 0.17 * w), run); q.handR.lerp(V(0.35, 0.0, 0.02 - 0.17 * w), run); q.bladeL.lerp(V(-0.42, -0.3 - 0.15 * w, -0.85), run); q.bladeR.lerp(V(0.42, -0.3 + 0.15 * w, -0.85), run);

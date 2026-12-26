@@ -3,7 +3,7 @@ import { onFoot } from './player.js';
 import { BURN } from './art/fire.js';
 // Sounds are made here from noise and simple tones, except the hooks, the ice and the growls, which layer short real recordings
 // (audio/CREDITS.md). If those don't load, the made parts still play.
-const CLIPS = ['anvil', 'air', 'blast', 'snap', 'thump', 'line', 'drag', 'clank', 'clonk', 'latch', 'icebite', 'icecrack', 'icesnap', 'icesmash', 'icesmash2', 'icefall', 'icecrunch', 'icedeep', 'bear', 'beast', 'camel', 'chop1', 'chop2', 'treecreak', 'treecrack', 'treecrash', 'shing', 'chopice'];
+const CLIPS = ['anvil', 'air', 'blast', 'snap', 'thump', 'line', 'drag', 'clank', 'clonk', 'latch', 'icebite', 'icecrack', 'icesnap', 'icesmash', 'icesmash2', 'icefall', 'icecrunch', 'icedeep', 'bear', 'beast', 'camel', 'chop1', 'chop2', 'treecreak', 'treecrack', 'treecrash', 'shing', 'chopice', 'stepsnow', 'stepwood'];
 // Which ice cut and which giant's voice play. The sound board has all of them.
 const ICE = 'mix', VOICE = 'beast';
 // Only a giant that was sliced in two lands with a crash. A melted one sinks and a shattered one is already in pieces.
@@ -164,8 +164,9 @@ export class Sound {
         this.puff({ from: 420, to: 140, time: 0.13, gain: Math.min(3, 0.4 + e.fall * 0.08), q: 0.7 }); break;
       case 'bump': if (e.hard) { this.clip('thump', { gain: 1.1, rate: 0.8 * r, low: 1400 }); this.clip('icebite', { gain: 0.5, rate: 0.7 * r, time: 0.16 }); } this.puff({ from: 300, to: 120, time: 0.16, gain: 2, q: 0.8 }); break;
       // Boots on timber: a dull knock with a bit of wood in it. A jump off is a harder one with a push of air.
-      case 'wallrun': this.puff({ from: 900, to: 300, time: 0.12, gain: 1.4, q: 0.7 }); this.boot(1, r); break;
-      case 'wallstep': this.boot(0.8, r); break;
+      case 'wallrun': this.puff({ from: 900, to: 300, time: 0.12, gain: 1.4, q: 0.7 }); this.boot(0.7, r); this.footstep(e.giant ? 'ice' : 'wood', 1.2); break;
+      case 'wallstep': { const on = player.wallRun ? player.wallRun.on : player.skim; this.footstep(on && on.giant ? 'ice' : 'wood', 1); break; }
+      case 'footstep': this.footstep(e.on, e.k); break;
       // Snow breaking off a ledge: a soft crumple, then a dull patter as it lands. Several at once count as one.
       case 'shed': { const now = this.ctx.currentTime; if (now - (this.shedAt ?? -9) < 0.09) break; this.shedAt = now; const k = 0.7 + Math.min(0.6, (e.size || 0.3) * 0.8); this.clip('icecrunch', { gain: 0.7 * k, rate: 0.62 * r, time: 0.3, attack: 0.012, low: 1700 }); this.puff({ from: 300, to: 120, time: 0.2, gain: 0.7 * k, q: 0.7, at: 0.22, attack: 0.03 }); break; }
       case 'launch': this.puff({ from: 420, to: 1300, time: 0.4, gain: 0.8, q: 0.6, attack: 0.06 }); break; // off a roof's ridge
@@ -201,10 +202,16 @@ export class Sound {
       case 'dead': if (this.dizzy) this.dizzy.setTargetAtTime(0, this.ctx.currentTime, 0.02); this.puff({ from: 900, to: 90, time: 0.6, gain: 0.9, q: 0.7 }); this.tone({ from: 120, to: 38, time: 0.7, gain: 0.6 }); break;
     }
   }
+  // One boot coming down: snow that crunches, a snowy roof with the boards under it, a timber wall, or a giant's icy skin. Each recording holds six steps, and the same one never plays twice in a row. `k` is how hard.
+  footstep(on, k = 1) {
+    let i = Math.floor(Math.random() * 5); if (i >= (this.stepped ?? 5)) i++; this.stepped = i; const cut = { from: i * 0.3, time: 0.29, rate: 0.93 + 0.14 * Math.random() }, v = k * (0.85 + 0.3 * Math.random());
+    if (on === 'ice') { this.clip('icebite', { gain: 0.3 * v, rate: 1.25 * cut.rate, time: 0.1, low: 5000 }); this.clip('stepwood', { ...cut, gain: 0.5 * v, low: 900 }); return; }
+    if (on !== 'snow') this.clip('stepwood', { ...cut, gain: (on === 'roof' ? 0.75 : 1.15) * v }); if (on !== 'wood') this.clip('stepsnow', { ...cut, gain: (on === 'roof' ? 0.4 : 0.75) * v });
+  }
   // The steady sounds follow what the player is doing.
   update(her, dead) {
     const p = onFoot(her);
-    if (!this.ctx) return; const t = this.ctx.currentTime, set = (n, v, k = 0.06) => n.setTargetAtTime(v, t, k), s = dead ? 0 : clampv((p.speed - 9) / 42);
+    if (!this.ctx) return; if (her.footfall && her.footfall !== this.heard) { this.heard = her.footfall; if (!dead) this.play({ type: 'footstep', ...her.footfall }, her); } const t = this.ctx.currentTime, set = (n, v, k = 0.06) => n.setTargetAtTime(v, t, k), s = dead ? 0 : clampv((p.speed - 9) / 42);
     const fast = clampv((p.speed - 20) / 40), reel = !dead && p.reeling;
     set(this.wind.g.gain, 0.5 * s ** 1.3, 0.12); set(this.wind.b.frequency, 170 + 620 * fast, 0.12);
     set(this.ghost.g.gain, dead ? 0 : 0.14 * (her.haunted || 0), 0.015);
@@ -228,7 +235,7 @@ export const PICK = [
 export const BOARD = [
   ['Menu: Move', { type: 'menu', step: 'move' }], ['Menu: Choose', { type: 'menu', step: 'choose' }], ['Hook Fires', { type: 'fire', side: 0 }], ['Hook Bites a Wall', { type: 'attach', side: 0, point: here() }], ['Hook Bites a Giant', { type: 'attach', point: here(), giant: at() }], ['Hook Lets Go', { type: 'release' }], ['Arm Turns into a Hook', { type: 'reshape', form: 'hook' }], ['Arm Turns into an Axe', { type: 'reshape', form: 'axe' }], ['Hook Out of Reach', { type: 'nohook' }],
   ['Burst', { type: 'burst' }], ['Hand Chopped Off', { type: 'sever', ...hurt }], ['Double Kill', { ...kill('iced'), streak: 2 }], ['Triple Kill, Catching Fire', { ...kill('iced'), streak: 3 }], ['Quad Kill', { ...kill('iced'), streak: 4 }], ['Penta Kill, Blue Fire', { ...kill('iced'), streak: 5 }], ['Fire Goes Out', { type: 'fireout' }], ['Neck Chipped', { type: 'chip', ...hurt }], ['Kill: Killed', kill('killed')], ['Burst Is Empty', { type: 'noburst' }], ['Axes Ready', { type: 'ready' }], ['Slash Fully Charged', { type: 'charged' }], ['Supercharged', { type: 'supercharged' }], ['Slash', { type: 'slash' }], ['Kill: Melted', kill('melted')], ['Kill: Sliced and Iced', kill('iced')], ['Kill: Shattered', kill('shattered')], ['Heel Cut', { type: 'knee', ...hurt }], ['Eyes Cut', { type: 'eyes', ...hurt }], ['Hand Cut', { type: 'evade', ...hurt }], ['Break Free', { type: 'escape' }], ['Tug at the Hand', { type: 'tug' }], ['Kicked', { type: 'stun', kind: 'kick' }], ['Stomped', { type: 'stun', kind: 'stomp' }], ['Miss', { type: 'miss' }],
-  ['Jump', { type: 'jump' }], ['Off the Top of a Roof', { type: 'launch' }], ['Soft Landing', { type: 'land', fall: 4 }], ['Hard Landing', { type: 'land', fall: 30, hard: true }], ['Hit a Giant', { type: 'bump' }], ['Onto a Wall', { type: 'wallrun', kind: 'side' }], ['Snow Breaking Off', { type: 'shed', size: 0.4 }], ['Step on a Wall', { type: 'wallstep' }], ['Slam into a Wall', { type: 'wallslam', speed: 30, point: here() }], ['Axe Bites to Slide down a Wall', { type: 'wallslide' }], ['Wall Jump', { type: 'walljump', kind: 'side' }], ['Big Flip off a Wall', { type: 'walljump', kind: 'flip', big: true }], ['Backflip off a Wall', { type: 'walljump', kind: 'flip' }], ['Leap up a Wall', { type: 'walljump', kind: 'hop' }], ['Jump out of a Slide', { type: 'jump', punch: 0.75, on: 'snow' }], ['Jump off a Giant', { type: 'walljump', punch: 1, on: 'ice' }], ['Knocked Out', { type: 'dazed', time: 2.6 }], ['Knee Slide', { type: 'slide', speed: 30 }],
+  ['Jump', { type: 'jump' }], ['Off the Top of a Roof', { type: 'launch' }], ['Soft Landing', { type: 'land', fall: 4 }], ['Hard Landing', { type: 'land', fall: 30, hard: true }], ['Hit a Giant', { type: 'bump' }], ['Onto a Wall', { type: 'wallrun', kind: 'side' }], ['Snow Breaking Off', { type: 'shed', size: 0.4 }], ['Step in the Snow', { type: 'footstep', on: 'snow', k: 1 }], ['Step on a Roof', { type: 'footstep', on: 'roof', k: 1 }], ['Step on a Wall', { type: 'wallstep' }], ['Step on a Giant', { type: 'footstep', on: 'ice', k: 1 }], ['Slam into a Wall', { type: 'wallslam', speed: 30, point: here() }], ['Axe Bites to Slide down a Wall', { type: 'wallslide' }], ['Wall Jump', { type: 'walljump', kind: 'side' }], ['Big Flip off a Wall', { type: 'walljump', kind: 'flip', big: true }], ['Backflip off a Wall', { type: 'walljump', kind: 'flip' }], ['Leap up a Wall', { type: 'walljump', kind: 'hop' }], ['Jump out of a Slide', { type: 'jump', punch: 0.75, on: 'snow' }], ['Jump off a Giant', { type: 'walljump', punch: 1, on: 'ice' }], ['Knocked Out', { type: 'dazed', time: 2.6 }], ['Knee Slide', { type: 'slide', speed: 30 }],
   ['Giant Step, Near', { type: 'step', giant: at() }], ['Giant Step, Far', { type: 'step', giant: at(0, -45) }], ['Giant Drops on Its Knees or Hands', { type: 'drop', giant: at(), k: 1.2 }], ['Giant Falls to a Knee', { type: 'step', giant: at(), heavy: true }], ['Sliced Giant Lands', { type: 'step', giant: { ...at(), dead: true, rank: 'iced' }, heavy: true }], ['Giant Reaches', { type: 'attack', kind: 'grab', giant: at() }], ['Giant Reaches Behind It', { type: 'attack', kind: 'back', giant: { ...at(), point: () => here() } }], ['Giant Bites', { type: 'attack', kind: 'bite', giant: at() }], ['Grabbed', { type: 'grabbed' }], ['Death', { type: 'dead' }], ['Vault Over an Edge', { type: 'vault', speed: 28 }],
   ['Snow Falling off a Tree', { type: 'treeshakes', point: here() }], ['Axe in a Tree', { type: 'treehit', point: here() }], ['Charged Axe in a Tree', { type: 'treehit', big: true, point: here() }], ['Tree Tips Over', { type: 'treegoes', point: here() }], ['Tree Slides off a Roof', { type: 'treeslides', point: here() }], ['Tree Lands', { type: 'treelands', point: here() }], ['Tree Breaks on a Giant', { type: 'treebreaks', point: here() }],
 ];
