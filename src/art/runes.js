@@ -56,20 +56,31 @@ export class RuneBelt {
 let disc = null; // a soft round light: bright in the middle, nothing at the rim
 function glow() { if (disc) return disc; const g = new THREE.RingGeometry(0, 1, 20, 8), at = g.attributes.position, c = new Float32Array(at.count * 3); for (let i = 0; i < at.count; i++) c.fill((1 - Math.min(1, Math.hypot(at.getX(i), at.getY(i)))) ** 2.4, i * 3, i * 3 + 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return disc = g; }
 
+let band = null; // a ring of light, brightest in the middle of its rim
+function hoop() { if (band) return band; const g = new THREE.RingGeometry(0.74, 1, 28, 4), at = g.attributes.position, c = new Float32Array(at.count * 3); for (let i = 0; i < at.count; i++) c.fill(1 - Math.abs(Math.hypot(at.getX(i), at.getY(i)) - 0.89) / 0.15, i * 3, i * 3 + 3); for (let i = 0; i < c.length; i++) c[i] = Math.max(0, c[i]); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return band = g; }
+export const BLAST = { time: 0.24, size: 0.55 };
+
 // --- what a burst leaves in the air --------------------------------------------------------------
 const FROST = [0x8fd0ea, 0xdff2fb, 0x5cc8ee], across = (d) => { const x = dir(Math.abs(d.y) > 0.9 ? V(1, 0, 0) : d.clone().cross(V(0, 1, 0))); return [x, x.clone().cross(d)]; };
 export class Kicks {
   constructor(scene, puffs, wounds) {
     this.puffs = puffs; this.wounds = wounds; this.left = 0; this.marks = [];
     this.marks = RUNES.map((r) => { const g = new THREE.Group(), m = (w, deep, c) => new THREE.Mesh(rune(r, w, deep), new THREE.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })), edge = m(0.34, 0.02, 0x149fd6), core = m(0.17, 0.05, 0xf0fdff); core.renderOrder = 1; g.add(edge, core); g.visible = false; scene.add(g); return { g, parts: [edge, core], t: 9, r }; });
+    // The blast: a flash and a ring of the runes' blue at her belt, on the side she's kicked away from.
+    const light = (g) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x35cfff, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })); m.visible = false; scene.add(m); return m; }; this.blast = { flash: light(glow()), ring: light(hoop()), t: 9, k: 1 };
   }
   burst(p, d, calm) {
+    { const b = this.blast; b.t = 0; b.k = calm ? 0.5 : 1; b.d = d.clone(); b.ring.quaternion.setFromUnitVectors(V(0, 0, 1), d); }
     const [x, y] = across(d), few = calm ? 0.5 : 1, ring = (n, each) => { for (let i = 0; i < n * few; i++) { const a = (i + Math.random() * 0.8) / (n * few) * Math.PI * 2, out = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)); each(out, i); } };
     const left = Math.min(2, Math.round(p.tank / BURST.cost)), m = this.marks[left]; if (m) { m.t = 0; m.d = d.clone(); m.g.position.copy(p.pos).addScaledVector(d, -0.9); const top = Math.abs(d.y) > 0.9 ? V(0, 0, -1).applyQuaternion(p.rot).setY(0).normalize() : V(0, 1, 0); m.g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(top.clone().cross(d.clone().negate()).normalize(), top, d.clone().negate())); }
     ring(20, (out, i) => this.wounds.chip(p.pos.clone().addScaledVector(d, -0.7).addScaledVector(out, 0.9), out.clone().multiplyScalar(9 + Math.random() * 7).addScaledVector(d, -4 - Math.random() * 6), 0.07 + Math.random() * 0.12, { color: FROST[i % 3], life: 0.5 + Math.random() * 0.4 })); // splinters of frost, thrown wide
     ring(26, (out) => this.puffs.add(p.pos.clone().addScaledVector(d, -0.8).addScaledVector(out, 0.8), out.multiplyScalar(8 + Math.random() * 6).addScaledVector(d, -3 - Math.random() * 5), { size: 0.06, grow: 0.14 + Math.random() * 0.22, life: 0.25 + Math.random() * 0.25, color: Math.random() < 0.5 ? 0xffffff : 0xbfeaff, alpha: 0.85, puff: true, drag: 6 }));
   }
   update(p, dead, dt, eye) {
+    { const b = this.blast; b.t += dt; const u = b.t / BLAST.time, on = u < 1; b.flash.visible = b.ring.visible = on; if (on) { // it goes along with her, just behind, or the camera would fly through it
+      const out = 1 - (1 - u) ** 3; b.at = p.pos.clone().addScaledVector(b.d, -0.4 - 0.35 * out); const near = clamp01((b.at.distanceTo(eye) - 1) / 1.5) * b.k; b.flash.position.copy(b.at); b.flash.lookAt(eye); b.flash.scale.setScalar(lerp(0.5, 1, out) * BLAST.size); b.flash.material.opacity = 0.9 * near * (1 - u) ** 1.5;
+      b.ring.position.copy(b.at).addScaledVector(V(0, 0, 1).applyQuaternion(b.ring.quaternion), -0.3 * out); b.ring.scale.setScalar(lerp(0.3, 1.25, out) * BLAST.size); b.ring.material.opacity = near * (1 - u);
+    } }
     for (const m of this.marks) { // the rune hangs where she was, then breaks up into frost
       m.t += dt; const u = m.t / 0.5; m.g.visible = u < 1; if (u >= 1) continue; const at = m.g.position, to = p.pos.clone().sub(eye), along = clamp01(at.clone().sub(eye).dot(to) / to.lengthSq()), off = eye.clone().addScaledVector(to, along).distanceTo(at), hides = along < 0.98 ? 1 - clamp01((off - 0.3) / 0.7) : 0, near = clamp01((at.distanceTo(eye) - 2) / 1.2) * (1 - 0.8 * hides * smooth((m.t - 0.06) / 0.08)), front = V(0, 0, 1).applyQuaternion(m.g.quaternion).dot(eye.clone().sub(at)) < 0 ? -1 : 1; /* faint where it would hide her, and never mirrored */ m.g.scale.setScalar(0.45 * (0.55 + 0.45 * (1 - (1 - clamp01(m.t / 0.08)) ** 3)) * (1 + 0.25 * u)); m.g.scale.x *= front; m.parts.forEach((q, i) => { q.material.opacity = near * (i ? 1 - smooth((u - 0.25) / 0.4) : 1 - smooth((u - 0.45) / 0.55)); });
       if (u > 0.3 && Math.random() < dt * 90) { const line = m.r[Math.floor(Math.random() * m.r.length)], i = 1 + Math.floor(Math.random() * (line.length - 1)), f = Math.random(); this.wounds.chip(m.g.localToWorld(V(lerp(line[i - 1][0], line[i][0], f), lerp(line[i - 1][1], line[i][1], f), 0)), V(Math.random() - 0.5, Math.random() - 0.2, Math.random() - 0.5).multiplyScalar(4), 0.05 + Math.random() * 0.07, { color: 0x8fe6ff, life: 0.5 }); }
@@ -78,5 +89,5 @@ export class Kicks {
       const d = p.burst.d, [x, y] = across(d), a = Math.random() * 6.28, out = x.multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)), at = p.pos.clone().addScaledVector(p.vel, -dt * Math.random()).addScaledVector(d, -1.1).addScaledVector(out, 0.35); if (Math.random() < 0.5) this.wounds.chip(at, d.clone().multiplyScalar(-5).addScaledVector(out, 3), 0.04 + Math.random() * 0.05, { color: FROST[Math.floor(Math.random() * 3)], life: 0.4 }); else this.puffs.add(at, d.clone().multiplyScalar(-6).addScaledVector(out, 2), { size: 0.04, grow: 0.1 + Math.random() * 0.12, life: 0.2, color: 0xcdf1ff, alpha: 0.8, puff: true, drag: 4 });
     }
   }
-  clear() { for (const m of this.marks) { m.t = 9; m.g.visible = false; } }
+  clear() { this.blast.t = 9; this.blast.flash.visible = this.blast.ring.visible = false; for (const m of this.marks) { m.t = 9; m.g.visible = false; } }
 }
