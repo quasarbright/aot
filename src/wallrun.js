@@ -77,6 +77,7 @@ export function tickWallRun(p) {
   // A backflip is over at once when you do something else: slash, hook or burst.
   if (p.flip && ((p.flip.t += TICK) > p.flip.time || p.grounded || p.hooked || p.primed || p.attacking || p.burst || p.hooks.some((h) => h.state === 'flying'))) p.flip = null;
   if (p.kick && (p.kick.t += TICK) > p.kick.time || p.kick && (p.grounded || p.hooked)) p.kick = null;
+  if (p.wallRun && p.wallRun.loose && p.wallRun.kind === 'side' && towed(p)) p.wallRun = null; // with no key held, a new hook takes over and pulls you along (see skim)
   let w = p.wallRun;
   // A jump off the wall, which still counts for a moment after it runs out. It lets go of your hooks, or they'd pull you straight back.
   if (!w && p.leftWall && !p.grounded && p.time - p.leftWall.at > R.grace) p.leftWall = null;
@@ -158,7 +159,10 @@ export function tickSlide(p) {
   p.pos.addScaledVector(n, (R.slam.gap - best.dist) * lerpPerFrame(0.25, TICK)); ride(p, w, best.hit); p.wallNormal = n; p.face(n.clone().negate(), 12); return true;
 }
 // About to touch a wall you're flying at, so Space waits for it instead of bursting.
-function nearly(p) { const v = flat(p.vel), s = v.length(); return !p.hooked && !p.grounded && s > R.start && steep(p.world.raycast(V(p.pos.x, p.pos.y - 0.4, p.pos.z), dir(v), 0.6 + s * R.early, OBSTACLE)); }
+export function nearly(p) {
+  const v = flat(p.vel), s = v.length(); if (p.hooked || p.grounded || s < R.start) return false; const d = dir(v), hit = p.world.raycast(V(p.pos.x, p.pos.y - 0.4, p.pos.z), d, s * R.early + R.reach * 4, OBSTACLE); if (!steep(hit)) return false;
+  const square = -d.dot(dir(flat(hit.normal))); return square > 0.05 && hit.dist * square - R.reach < s * square * R.early;
+}
 // Hooked and up against a wall without running on it: the cable moves you exactly as ever, your legs run along the wall, and you can jump off it.
 export function skim(p) {
   const was = p.skim; if (p.wallRun || !p.hooked || p.grounded || p.perched || p.rest || p.burst || p.flip || p.evade || p.stun || p.kick && p.kick.t < 0.2 || p.speed < R.skim.slow) return null;

@@ -33,7 +33,7 @@ export const RUNWALL = {
   start: 8, stop: 5, reach: 1, gap: 0.5, minHeight: 1.6, away: 0.35, hold: 0.77, // how fast to catch a wall, how far off it you may steer as you catch it (20 degrees), and how far once you're running along it (50)
   draw: { reach: 2.2, pull: 16, most: 3.5 }, // how near a wall draws you in (m), how hard (m/s each second), and the most speed toward it that gives you
   slam: { speed: 16, straight: 0.82, time: 0.45, gap: 0.6, hardest: 45 }, // hitting a wall this fast, within 35 degrees of straight on, you slam into it and hold on for `time`
-  slide: { touch: 0.75, down: 5, fall: 0.6, ease: 2.2, steer: 16, drag: 1.2, tilt: 0.35 }, // against a wall in any other way you slide down it: how near counts, the speed it settles at, the gravity until then, how fast a faster fall eases off, how hard the keys push you along it, and how fast that dies. A slam coming down at more than `tilt` of its speed into the wall goes straight into this
+  slide: { touch: 0.75, down: 5, fall: 0.6, ease: 2.2, steer: 22, drag: 1.2, tilt: 0.35 }, // against a wall in any other way you slide down it: how near counts, the speed it settles at, the gravity until then, how fast a faster fall eases off, how hard the keys push you along it, and how fast that dies. A slam coming down at more than `tilt` of its speed into the wall goes straight into this
   corner: { ahead: 0.9, lean: 0.2, free: 0.5 }, // running off an outside corner while leaning this much round it, you carry on along the next wall, and needn't look that way for `free` seconds
   early: 0.12, // Space this long before you touch a wall still jumps off it
   kick: { speed: 13, out: [0.7, 0.85] }, // a jump off a side run: a burst gives 18. `out` is how much of it goes away from the wall, more the further you look away
@@ -67,7 +67,7 @@ export const BURST = { tank: 100, cost: 100 / 3, refill: 75, refillDelay: 1.5, q
 // She stands `back` from the wrist and `over` it to swing. The swing is over `after` seconds past `hit`.
 export const CHOP = { rise: 0.22, hit: 0.36, leave: 0.44, after: 0.4, back: 0.8, over: 1.25, out: 13, up: 10 };
 
-export const JUMP = { idleDelay: 0.327, runDelay: 0.308, idleTime: 0.42, runTime: 0.82 };
+export const JUMP = { idleTime: 0.42, runTime: 0.82 };
 
 export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2, hold: 0.05 }; // `hold`: how long the picture stops as a hard one hits (s)
 

@@ -229,7 +229,7 @@ export class Game {
   knock(kind, t, out) { this.player.knock(kind, out); this.emit('stun', { kind, giant: t, point: this.player.pos.clone() }); }
   // Bodies are solid. The first touch costs half your speed.
   bumpInto(t) {
-    const p = this.player, riding = p.wallRun ? p.wallRun.on && p.wallRun.on.giant === t : p.rest && p.hooks[0].giant === t;
+    const p = this.player, riding = p.wallRun || p.wallSlide ? !!(p.wallRun || p.wallSlide).on && (p.wallRun || p.wallSlide).on.giant === t : p.rest && p.hooks[0].giant === t;
     if (Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) > 11 || p.stun && p.stun.down) return; // flat on the ground, a foot lifting off you doesn't push you up
     for (const c of t.capsules()) {
       const q = closestOnSegment(p.pos, c.a, c.b), n = p.pos.clone().sub(q), d = n.length(), gap = c.r + 0.38;

@@ -4,7 +4,7 @@
 import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards } from './math.js';
 import { STRUGGLE, HANDS, TICK, GRAVITY, SPEED, PULL, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, STUN, CAMERA, REST, FLAT_HOOK, FEEL, EASE, AIR, KNEE, SNAP, CHOP } from './config.js';
 import { SOLID, OBSTACLE, GIANT, HOOKABLE, nearestToRay } from './world.js';
-import { hanging, pushOff, skim, tickSlam, tickSlide, tickWallRun, wallToJump } from './wallrun.js';
+import { hanging, pushOff, nearly, skim, tickSlam, tickSlide, tickWallRun, wallToJump } from './wallrun.js';
 
 
 export const WALL = { none: 0, run: 1, stop: 2, slide: 3 };
@@ -142,7 +142,7 @@ export class Player {
     this.lowPass = lerp(this.lowPass, want, lerpPerFrame(0.1, dt));
     if ((want === 0 && this.lowPass <= 0.05) || (want === 1 && this.lowPass >= 0.95)) this.lowPass = want;
 
-    let air = this.time - this.launched < 0.2 || !!this.jump && this.jump.t > this.jump.leave || !!this.stun && !this.stun.down && this.vel.y > 0;
+    let air = this.time - this.launched < 0.2 || !!this.stun && !this.stun.down && this.vel.y > 0;
     if (this.hooked && this.takeOff) {
       if (this.height > 2 || !input.reel) { this.takeOffTimer += dt; if (this.takeOffTimer > 0.25) this.takeOff = false; }
       air = true;
@@ -170,14 +170,13 @@ export class Player {
     const { input, dt } = this;
     if (input.jumpPressed && this.grounded && !this.jump && !(this.hooked && input.reel) && !this.landing) {
       this.jumpUsed = true;
-      const run = input.x !== 0 || input.y !== 0;
-      // Out of a knee slide you're in the air at once, with no windup.
-      if (this.sliding || this.slideRise > 0) { this.jump = { t: 0, run: true, at: 0, leave: 0, end: 0.3, fired: false }; this.sliding = this.grounded = false; this.slideRise = 0; this.launched = this.time; this.vel.y = Math.max(0, this.vel.y); } // as high as from a run, down a roof too
-      else this.jump = { t: 0, run, at: run ? JUMP.runDelay : JUMP.idleDelay, leave: run ? 0.23 : 0.14, end: run ? JUMP.runTime : JUMP.idleTime, fired: false };
+      // You're in the air at once, with no windup, and out of a knee slide or off a sloping roof as high as from a run.
+      const run = input.x !== 0 || input.y !== 0 || this.sliding || this.slideRise > 0;
+      this.jump = { t: 0, run, end: run ? JUMP.runTime : JUMP.idleTime, fired: false }; this.sliding = this.grounded = false; this.slideRise = 0; this.launched = this.time; this.vel.y = Math.max(0, this.vel.y);
     } else if (input.reel && this.grounded && this.hooked) { this.takeOff = true; this.grounded = false; }
     if (this.jump) {
       const j = this.jump; j.t += dt;
-      if (!j.fired && j.t >= j.at) {
+      if (!j.fired) {
         j.fired = true;
         if (j.run || !this.hooked) { this.vel.y += j.run ? SPEED.runJump : SPEED.idleJump; this.emit('jump'); }
       }
@@ -325,13 +324,13 @@ export class Player {
   }
 
   // Jump again in the air and you burst up, unless that press already threw you off a wall or out of a slide.
-  // A press while you're still crouching, or before a burst is allowed again, does nothing.
+  // A press before another burst is allowed does nothing.
   checkDoubleJump() {
-    const { input } = this, crouching = !!this.jump && !this.jump.fired;
-    if (input.jumpPressed && !this.jumpUsed && !this.grounded && !crouching) this.input = { ...input, vertical: 1 };
+    const { input } = this;
+    if (input.jumpPressed && !this.jumpUsed && !this.grounded) this.input = { ...input, vertical: 1 };
   }
   // Whether the jump key would jump now, off the ground or a wall. If not, it bursts up. The on-screen button says which.
-  get wouldJump() { if (this.grounded) return !this.jump || this.jump.fired; return !!(this.slammed || this.perched || wallToJump(this)); }
+  get wouldJump() { if (this.grounded) return true; return !!(this.slammed || this.perched || wallToJump(this) || nearly(this)); }
   // A burst is one kick, all at once. Up and down take a single press, the movement keys a double tap.
   checkBurstKeys() {
     const { input, time } = this, press = input.vertical !== this.heldVertical ? input.vertical : 0; this.heldVertical = input.vertical;
