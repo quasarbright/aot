@@ -14,11 +14,20 @@ export const HOURS = {
     haze: 0x52649e, cloud: [0.42, 0.44, 0.78], glow: 0xf0b8a8, sky: [[-0.1, 0xb48aa0], [0.02, 0xc093a4], [0.08, 0x8f82b4], [0.2, 0x4f63a8], [0.45, 0x2b4088], [1, 0x162560]] },
 };
 const TINTS = ['sun', 'up', 'side', 'away', 'warm', 'lift', 'deep', 'fire', 'skin', 'blush', 'low', 'rune', 'rim', 'beam', 'puff'], named = (k) => 't' + k[0].toUpperCase() + k.slice(1);
-const U = { uLow: { value: null }, uWide: { value: null }, uFire: { value: null }, uFeet: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 1)) }, tToSun: { value: V() }, tSunAt: { value: SUN }, tWash: { value: 0 }, tInner: { value: 0 }, ...Object.fromEntries(TINTS.map((k) => [named(k), { value: V() }])) };
+const U = { uLow: { value: null }, uWide: { value: null }, uFire: { value: null }, uHigh: { value: null }, uFeet: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 1)) }, tToSun: { value: V() }, tSunAt: { value: SUN }, tWash: { value: 0 }, tInner: { value: 0 }, ...Object.fromEntries(TINTS.map((k) => [named(k), { value: V() }])) };
 
 const PARS = `
-uniform vec3 tSun, tUp, tSide, tAway, tWarm, tLift, tDeep, tFire, tSkin, tBlush, tLow, tRune, tToSun, tSunAt, tBeam; uniform float tWash, tInner; uniform sampler2D uLow, uWide, uFire; uniform vec4 uFeet[6]; varying vec3 vSpot;
+uniform vec3 tSun, tUp, tSide, tAway, tWarm, tLift, tDeep, tFire, tSkin, tBlush, tLow, tRune, tToSun, tSunAt, tBeam; uniform float tWash, tInner; uniform sampler2D uLow, uWide, uFire, uHigh; uniform vec4 uFeet[6]; varying vec3 vSpot;
 float above(sampler2D t, vec3 p, float bias) { vec2 m = texture2D(t, p.xz / ${(HALF * 2).toFixed(1)} + 0.5).rg * 40.0; float v = max(texture2D(t, p.xz / ${(HALF * 2).toFixed(1)} + 0.5).b * 1600.0 - m.x * m.x, 0.25), d = m.x - p.y - bias; return 0.5 + 0.5 * d / sqrt(v + d * d); }
+// The light of the fires around a spot. Every place in the map holds how much light there is, how high it comes from, and which way.
+float pool(sampler2D map, vec3 p, vec3 n) {
+  vec4 f = texture2D(map, p.xz / ${(HALF * 2).toFixed(1)} + 0.5); float lamp = f.r * exp(-pow((p.y - f.g / max(f.r, 1e-3) * 40.0) / 5.0, 2.0));
+  #ifdef MOVES
+  vec3 to = vec3(f.b * 10.0, f.g * 40.0 - p.y * f.r, f.a * 10.0) / max(f.r, 1e-3); float far = length(to), near = smoothstep(0.3, 1.2, far), side = dot(n, to) / max(far, 1e-3);
+  lamp *= mix(0.6, 2.6 * smoothstep(-0.25, 0.95, side), near); // her near side is lit and her far side is in shade
+  #endif
+  return lamp;
+}
 vec3 storybook(vec3 albedo, vec3 direct, vec3 sunIn, vec3 n) {
   if (!(dot(n, n) > 0.5)) n = vec3(0.0, 1.0, 0.0); // a sliver with no direction of its own
   vec3 p = vSpot; float vis = clamp(dot(direct, vec3(1.0)) / max(dot(albedo * sunIn, vec3(1.0)) * 0.3183, 1e-5), 0.0, 1.0);
@@ -36,12 +45,7 @@ vec3 storybook(vec3 albedo, vec3 direct, vec3 sunIn, vec3 n) {
   #endif
   vis = smoothstep(0.3, 1.0, vis); float day = min(vis * 1.45, 1.0) * (1.0 - 0.35 * dark); vec3 key = tSun * day * (1.0 + 0.1 * tWash * wash * vec3(0.2, 0.5, -1.4)) * mix(tLow, vec3(1.0), mix(1.0, high, wall));
   key = mix(key, key * tBlush, 4.0 * vis * (1.0 - vis) * 0.45);                                              // the edge of a shadow blushes
-  float lamp = 0.0;
-  vec4 f = texture2D(uFire, p.xz / ${(HALF * 2).toFixed(1)} + 0.5); lamp = f.r * exp(-pow((p.y - f.g / max(f.r, 1e-3) * 40.0) / 5.0, 2.0)); // light pools round the fires
-  #ifdef MOVES
-  { vec3 to = vec3(f.b * 10.0, f.g * 40.0 - p.y * f.r, f.a * 10.0) / max(f.r, 1e-3); float far = length(to), near = smoothstep(0.3, 1.2, far), side = dot(n, to) / max(far, 1e-3); // which way the light comes from, on average
-    lamp *= mix(0.6, 1.9 * pow(clamp(side * 0.85 + 0.15, 0.0, 1.0), 1.3), near); } // her near side is lit and her far side is in shade
-  #endif
+  float lamp = pool(uFire, p, n) + pool(uHigh, p, n); lamp = min(lamp, 0.45 + (lamp - 0.45) * 0.25); // close to a fire it levels off, or the snow turns yellow
   float full = dot(albedo, vec3(0.3, 0.5, 0.2)); vec3 body = mix(vec3(full), albedo, 0.955);
   float gaze = max(dot(normalize(p - cameraPosition), tSunAt), 0.0); vec3 air = tBeam * gaze * gaze * smoothstep(12.0, 110.0, distance(p, cameraPosition)); // the air between you and far things warms toward the sun. Close things keep their own colors
   return air + body * (shade * (1.0 - 0.92 * day) * (1.0 - vec3(0.0, 0.075, 0.48) * min(lamp, 1.0)) + key + tFire * min(lamp, 1.2) * (1.0 - 0.75 * day)) + tLift * (1.0 - day) * (1.0 - 0.7 * dark) * (1.0 - full);
@@ -95,10 +99,10 @@ function survey(view) {
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), eye = new THREE.Camera(), blur = (from, n, sigma) => { let src = from; for (const d of [[1, 0], [0, 1]]) { const out = target(n), px = sigma / (HALF * 2) / 4; quad.material = new THREE.ShaderMaterial({ uniforms: { t: { value: src.texture } }, vertexShader: 'varying vec2 u; void main() { u = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `uniform sampler2D t; varying vec2 u; void main() { vec4 a = vec4(0.0); float w = 0.0; for (int i = -10; i <= 10; i++) { float k = exp(-float(i * i) / 32.0); a += k * texture2D(t, u + vec2(${d}) * float(i) * ${px.toFixed(7)}); w += k; } gl_FragColor = a / w; }` }); r.setRenderTarget(out); r.render(quad, eye); src = out; } return src.texture; };
   U.uLow.value = blur(raw, 1024, 1.5); U.uWide.value = blur(raw, 256, 8);
   // Every fire, lantern and lit window.
-  const N = 256, sum = new Float32Array(N * N * 4), spots = new Map(), add = (x, y, z, k, wide, back = [0, 0]) => { const q = [x, y, z].map((c) => Math.round(c / 1.5)).join(); if (!spots.has(q)) spots.set(q, [x, y, z, k, wide, back]); };
+  const N = 256, low = new Float32Array(N * N * 4), high = new Float32Array(N * N * 4), spots = new Map(), add = (x, y, z, k, wide, back = [0, 0]) => { const q = [x, y, z].map((c) => Math.round(c / 1.5)).join(); if (!spots.has(q)) spots.set(q, [x, y, z, k, wide, back]); };
   town[0].traverse((o) => { if (!o.isMesh) return; if (o.isInstancedMesh && o.material.isMeshBasicMaterial) { const m = new THREE.Matrix4(), a = V(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); const s = Math.hypot(m.elements[0], m.elements[2]); a.setFromMatrixPosition(m); add(a.x, a.y + 0.5, a.z, 0.55 + 0.2 * s, 4 + 2.2 * s); } } else if (o.geometry.attributes.color && !o.isInstancedMesh) { const c = o.geometry.attributes.color, p = o.geometry.attributes.position, n = o.geometry.attributes.normal; for (let i = 0; i < c.count; i++) if (c.getX(i) > 1.5) add(p.getX(i) + n.getX(i), p.getY(i), p.getZ(i) + n.getZ(i), 0.09, 2.4, [n.getX(i) * -1.2, n.getZ(i) * -1.2]); } });
-  for (const [x, y, z, k, wide, [bx, bz]] of spots.values()) { const s = N / (HALF * 2), R = Math.ceil(wide * 2 * s), cx = (x + HALF) * s, cz = (z + HALF) * s; for (let j = Math.floor(cz) - R; j <= cz + R; j++) for (let i = Math.floor(cx) - R; i <= cx + R; i++) if (i >= 0 && j >= 0 && i < N && j < N) { const w = k * Math.exp(-((i + 0.5 - cx) ** 2 + (j + 0.5 - cz) ** 2) / (wide * s) ** 2), q = (j * N + i) * 4; sum[q] += w; sum[q + 1] += w * y / 40; sum[q + 2] += w * (x + bx - (i + 0.5) / s + HALF) / 10; sum[q + 3] += w * (z + bz - (j + 0.5) / s + HALF) / 10; } }
-  const fire = U.uFire.value = new THREE.DataTexture(Uint16Array.from(sum, (x) => THREE.DataUtils.toHalfFloat(x)), N, N, THREE.RGBAFormat, THREE.HalfFloatType); fire.minFilter = fire.magFilter = THREE.LinearFilter; fire.needsUpdate = true;
+  for (const [x, y, z, k, wide, [bx, bz]] of spots.values()) { const sum = y < 14 ? low : high, s = N / (HALF * 2), R = Math.ceil(wide * 2 * s), cx = (x + HALF) * s, cz = (z + HALF) * s; for (let j = Math.floor(cz) - R; j <= cz + R; j++) for (let i = Math.floor(cx) - R; i <= cx + R; i++) if (i >= 0 && j >= 0 && i < N && j < N) { const w = k * Math.exp(-((i + 0.5 - cx) ** 2 + (j + 0.5 - cz) ** 2) / (wide * s) ** 2), q = (j * N + i) * 4; sum[q] += w; sum[q + 1] += w * y / 40; sum[q + 2] += w * (x + bx - (i + 0.5) / s + HALF) / 10; sum[q + 3] += w * (z + bz - (j + 0.5) / s + HALF) / 10; } }
+  for (const [name, sum] of [['uFire', low], ['uHigh', high]]) { const fire = U[name].value = new THREE.DataTexture(Uint16Array.from(sum, (x) => THREE.DataUtils.toHalfFloat(x)), N, N, THREE.RGBAFormat, THREE.HalfFloatType); fire.minFilter = fire.magFilter = THREE.LinearFilter; fire.needsUpdate = true; } // lamps up on the pillars have a map of their own, or they'd pull the light off the ground
   quad.geometry.dispose(); top.dispose(); r.setRenderTarget(old); r.setClearColor(color, alpha); r.shadowMap.autoUpdate = shadows; r.shadowMap.needsUpdate = need; raw.dispose();
 }
 
