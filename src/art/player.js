@@ -501,13 +501,14 @@ export class PlayerArt {
           q.handL.lerp(V(-0.35, 0.0, 0.02 + 0.17 * w), run); q.handR.lerp(V(0.35, 0.0, 0.02 - 0.17 * w), run); q.bladeL.lerp(V(-0.42, -0.3 - 0.15 * w, -0.85), run); q.bladeR.lerp(V(0.42, -0.3 + 0.15 * w, -0.85), run);
         } else { q.y += Math.sin(t * 2) * 0.006; q.handL.y += Math.sin(t * 2) * 0.008; q.handR.y += Math.sin(t * 2) * 0.008; }
         if (p.slideRise > 0) { rate = 7; fast = 8; feet = 12; } // up off the knee and into the run
-        if (p.jump && !p.jump.fired) { q.y = -0.34; q.pitch = 0.45; }
       }
     } else {
       // In the air: one knee up, the other leg trailing, arms loose at your sides.
       const up = clamp(p.vel.y / 20, -1, 1), s = clamp01(p.speed / 30);
       q.twist = 0; q.pitch = lerp(0.2, 0.75, s); q.head = -0.35 * s; q.footL.set(-0.13, -0.86 + 0.1 * up, 0.34 + 0.34 * s); q.footR.set(0.14, -0.62 + 0.08 * up, -0.06 + 0.3 * s); q.toe = 0.9;
       arms([0.37, -0.02, 0.06], [0.46, -0.42, -0.78]); q.handL.add(V(-0.03, 0.05, -0.06)); // elbows bent, fists by the gear, blades out in front
+      const off = p.jump && !p.hooked ? 1 - smooth((p.jump.t - 0.12) / 0.16) : 0; if (off > 0) { // a jump leaves at once, so she pushes off while she's already rising: both legs long under her, chest up, fists thrown up
+        if (p.jump.t < 0.14) { feet = 34; fast = 26; rate = 24; } const back = p.jump.run ? 0.3 : 0.06; q.pitch = lerp(q.pitch, p.jump.run ? 0.3 : 0.02, off); q.head = lerp(q.head, -0.12, off); q.footL.lerp(V(-0.13, -1, back + 0.08), off); q.footR.lerp(p.jump.run ? V(0.14, -0.55, -0.34) : V(0.13, -0.98, back), off); q.handL.lerp(V(-0.42, 0.3, -0.3), off); q.handR.lerp(V(0.42, 0.3, -0.3), off); q.bladeL.lerp(V(-0.5, 0.55, -0.66), off); q.bladeR.lerp(V(0.5, 0.55, -0.66), off); }
       if (p.hooked) { q.pitch = lerp(0.3, 0.6, s); arms([0.35, -0.04, 0.0], [0.42, -0.36, -0.83]); q.roll = 0.06; }
       if (hung) { // the shoulder on the rope leads and the body hangs long under it, legs trailing. The free axe is held out, ready
         const k = roped[0] === roped[1] ? 0 : roped[1] ? 1 : -1, sway = Math.sin(t * 3.1) * 0.05; q.pitch = lerp(0.1, 0.3, s); q.twist = 0.32 * k; q.roll = 0.14 * k; q.head = -0.1 * s; arms([0.42, 0.02, -0.05], [0.55, -0.1, -0.8]);
