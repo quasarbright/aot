@@ -25,3 +25,15 @@ test('Any slash cuts a heel. A full charge between the legs cuts both, and it dr
 test('On one knee, the other heel can be cut too, and it tips over', () => {
   const r = heels(3.4, true, (t) => { t.hurtKnee('L'); t.injured.knee = 9; for (let i = 0; i < 100; i++) t.tick(null, []); }); assert.deepEqual(r.knees.map((e) => e.side), ['R']); assert.equal(r.t.downAs, 'sit');
 });
+// Flying between two giants standing shoulder to shoulder.
+const between = (full, prep = () => {}) => {
+  const g = fresh(V(0, 15.5, 115)), p = g.player, w = full ? 2.4 : 1.2, T = [-w, w].map((x) => { const t = g.addGiant(V(x, 0, 85), 0); t.roam = () => {}; t.tryAttack = t.tryBite = () => false; return t; }); prep(T, p); p.vel.set(0, 2, -30);
+  const log = run(g, 60, () => ({ slash: full ? p.pos.z > 86 : p.pos.z > 87 && p.pos.z < 93 })); return { g, T, log, of: (type) => log.filter((e) => e.type === type) };
+};
+test('One swing cuts every giant in reach: a full charge kills two at once, the second one counting double', () => {
+  const { g, T, of } = between(true), kills = of('kill'); assert.equal(kills.length, 2); assert.ok(T.every((t) => t.dead)); assert.deepEqual(kills.map((e) => [e.times, !!e.more]), [[1, false], [2, true]]); assert.equal(g.streak, 2); assert.equal(of('slash').length, 1);
+});
+test('A light swing chips both necks, and one that is chipped already dies', () => {
+  const two = between(false); assert.equal(two.of('chip').length, 2); assert.ok(!two.T.some((t) => t.dead));
+  const one = between(false, (T) => T[1].chip(T[1].point('neckSpot'))); assert.equal(one.of('chip').length, 1); assert.equal(one.of('kill').length, 1); assert.ok(one.T[1].dead && !one.T[0].dead);
+});

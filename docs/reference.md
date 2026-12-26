@@ -59,6 +59,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Hooks on release | let go if a titan is within 30 along the aim, or right beside you | stay on. Only touch lets go of them | Mike: swinging shouldn't cancel the grapple (2026-12-25) |
 | Hands | hooks come from the hips, both hands always free | one hook, which is the three-bladed axe on her wooden right arm. While it's out, her left axe cuts everything, necks too. Charging never lets go of the hook. A kill does, if it's in that giant | Mike: one grapple looks better (2026-12-25), and whether you're hooked makes no difference to a kill (2026-12-26) |
 | Cutting the neck | any slash kills | a full charge (0.5 s) kills. Anything less chips it, and a second light slash on a chipped neck kills for 100 points. A chip never heals, and that giant can't turn its head | Mike, 2026-12-26 |
+| One swing, several giants | one target | cuts one target on every giant it reaches | Mike, 2026-12-26 |
 | Hook button still held after a slash | fires again | same | |
 | Releasing during a burst | the burst cancels the slash | it cuts | A release should always cut |
 | Side the slash comes from | the side the target is on | the side it will be on as you pass, and it only flips when that's clear | My ask, without flicker |

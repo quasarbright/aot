@@ -4,6 +4,7 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 
 - **Chip it, then come round the side.** A light slash chips the neck for good, and a chipped giant can't turn its head, so it only bites straight ahead of its body.
 - **Run the line.** After a kill time slows for a moment, your runes are back and your axes stay charged for 1.5 seconds. Look at the next neck, burst forward (it sends you exactly there), and slash. Every kill within 5 seconds multiplies the next one's score.
+- **Two for one.** A swing cuts a target on every giant it reaches, so fly between two standing close together and one full charge takes both necks.
 - **Charge early, keep it.** A full charge kills on the hook or off it, and holding it costs nothing, so start it well before you arrive.
 - **Eyes or neck.** In front of its face, aim decides which one you cut.
 - **Slingshot.** Let go of a hook at the bottom of a swing. You keep all the speed.
