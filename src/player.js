@@ -33,9 +33,13 @@ export function biteTurn(normal, came) {
   const into = normal.clone().negate(), way = dir(came), off = angle(into, way); return lookRotation(off > 35 ? rotateTowards(into, way, THREE.MathUtils.degToRad(35)) : way);
 }
 // The spot where you hang from a hook, with the hook off to the side of the hand that's on it, or null on top of something, where you'd stand.
-function restAt(h, pos, ahead) {
-  const n = h.normal; if (!n || n.y > 0.6 && !h.giant) return null; if (n.y < -0.6) return h.target.clone().addScaledVector(rightOf(dir(flat(ahead))), REST.side / 2).add(V(0, -REST.under, 0));
-  const out = dir(flat(n.y > 0.6 ? pos.clone().sub(h.target) : n)); return h.target.clone().addScaledVector(out, REST.out).addScaledVector(rightOf(out), -REST.side).add(V(0, -REST.down, 0));
+// How far it is to the wall in front of each foot when her hips rest at `at` by a wall facing `n`: null where there's nothing to stand on.
+export const FEET = [[-0.13, -0.46], [0.13, -0.16]]; // how far to the side and how high they go
+export function footing(world, at, n) { const right = V(n.z, 0, -n.x); return FEET.map(([x, y]) => { const hit = world.raycast(at.clone().addScaledVector(right, x).add(V(0, y, 0)), n.clone().negate(), 1); return hit ? hit.dist : null; }); }
+function restAt(h, pos, ahead, world) {
+  const n = h.normal; if (!n || n.y > 0.6 && !h.giant) return null; if (n.y < -0.6) return h.target.clone().addScaledVector(rightOf(dir(flat(ahead))), REST.free.side * 0.4).add(V(0, -REST.under, 0));
+  const out = dir(flat(n.y > 0.6 ? pos.clone().sub(h.target) : n)), by = (r) => h.target.clone().addScaledVector(out, r.out).addScaledVector(rightOf(out), -r.side).add(V(0, -r.down, 0)), at = by(REST);
+  return at.distanceTo(pos) > REST.reach || !h.giant && footing(world, at, out).some((d) => d !== null) ? at : by(REST.free);
 }
 
 export class Player {
@@ -182,11 +186,11 @@ export class Player {
     const moving = input.x !== 0 || input.y !== 0;
     if (this.grounded && !this.wasGrounded) {
       const fall = -(this.landVy || 0);
-      if (fall > 3) this.emit('land', { fall });
       this.startRunning();
       if (this.runSpeed < this.slideStart() && !moving && !this.jump && !this.hooked) {
         this.landing = fall > LAND.fallSpeed ? { kind: 'fall', t: 0, end: Infinity } : fall > LAND.hardSpeed ? { kind: 'hard', t: 0, end: LAND.hard } : { kind: 'soft', t: 0, end: LAND.soft };
       }
+      if (fall > 3) this.emit('land', { fall, hard: !!this.landing && this.landing.kind !== 'soft' });
     }
     if (this.landing) {
       const l = this.landing; l.t += dt;
@@ -281,7 +285,7 @@ export class Player {
   checkRest() {
     const h = this.hooks[0], out = this.rest;
     if (!this.hooked || this.grounded || this.takeOff && this.height < 1.6 || this.burst || this.evade || this.wallRun || this.flip) { this.rest = null; if (out) this.perched = false; return; }
-    const at = restAt(h, this.pos, this.forward); if (!at) { this.rest = null; return; }
+    const at = restAt(h, this.pos, this.forward, this.world); if (!at) { this.rest = null; return; }
     const v = this.vel.clone().sub(h.drift), d = at.distanceTo(this.pos), speed = v.length();
     if (!out) { // a movement key means you're on your way somewhere, and a giant's body is something you fly up to and cut
       if (!this.input.reel || d > REST.reach || d > Math.max(REST.near, speed / REST.pull) || (this.moving || h.giant) && (speed > REST.slow || d > REST.near)) return;
@@ -717,7 +721,7 @@ export class Player {
   knock(kind, out) {
     this.dropHooks(); this.wallRun = this.flip = this.kick = this.leftWall = null; this.burst = this.dash = this.chop = this.jump = this.landing = this.wallStop = this.wallJump = null; this.wall = WALL.none; this.perched = this.takeOff = this.sliding = false; this.primed = false; this.slash = -1;
     if (kind === 'stomp') { this.vel.set(0, Math.min(0, this.vel.y), 0); this.runSpeed = 0; } else { this.vel.copy(dir(flat(out))).multiplyScalar(STUN.out).setY(STUN.up); this.grounded = false; this.pos.y += 0.15; this.next.copy(this.pos); }
-    this.stun = { kind, t: 0, time: STUN[kind] ?? STUN.kick, down: kind === 'stomp', air: 0 }; if (this.stun.down) this.emit('dazed', { time: this.stun.time });
+    this.stun = { kind, t: 0, time: STUN[kind], down: kind === 'stomp', air: 0 }; if (this.stun.down) this.emit('dazed', { time: this.stun.time });
   }
   tickStun(input) {
     const s = this.stun; this.landing = null; if (!s.down) { s.air += TICK; if (this.grounded && s.air > 0.15 || s.air > STUN.longest) { s.down = true; this.emit('land', { fall: 20 }); this.emit('dazed', { time: s.time }); } } else s.t += TICK;

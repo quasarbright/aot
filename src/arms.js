@@ -89,6 +89,8 @@ function angles(c, u, f) {
   const nx = f.x - u.x * ce, ny = f.y - u.y * ce, nz = f.z - u.z * ce, zm = u.z * m, ym = u.y * m;
   c[0] = u.y * k; c[1] = u.z * k; c[2] = nx * nx + ny * ny + nz * nz > 4e-4 ? Math.atan2(-nx * u.y + ny * (1 - ym * u.y) - nz * ym * u.z, nx * u.z + ny * zm * u.y + nz * (zm * u.z - 1)) : 0; c[3] = Math.acos(ce); return true;
 }
+// Sets an arm to the way its two bones point, when something else has moved it.
+export function follow(A, upper, fore) { const c = [0, 0, 0, 0]; if (angles(c, upper, fore)) A.c = limit(c); A.v = [0, 0, 0, 0]; A.goal = [...A.c]; A.last = null; A.via = null; }
 const turnTo = (a, b) => Math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + 0.36 * ((a[2] - b[2]) ** 2 + (a[3] - b[3]) ** 2));
 // Eases an arm out of whatever it is touching, by the smallest turn that does it. Changes `c`.
 export function free(R, c, rods, curl = 0, tries = 4) {

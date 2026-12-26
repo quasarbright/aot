@@ -6,7 +6,7 @@ import { TICK, GIANT, SLASH } from './config.js';
 import { closestOnSegment } from './world.js';
 import { clear } from './city.js';
 import { injuryPose, eased } from './art/poses.js';
-import { rig, arm, place, move, eager, stay } from './arms.js';
+import { rig, arm, place, move, eager, follow } from './arms.js';
 
 export const BODY = {
   hip: 0.95, thigh: 3.95, shin: 3.95, ankle: 0.55, spine: 3.9, shoulder: 1.6, shoulderDrop: 0.1,
@@ -63,11 +63,13 @@ export function solvePose(p) {
     if (own) {
       const a = place(ARM, own.c, p.curl * (p.grip === s ? 1 : 0.7)), side = (v) => V(v.x * k, v.y, v.z); for (const n of ['shoulder', 'elbow', 'wrist', 'fingers']) j[n + s] = torso(side(a[n]));
       j['hinge' + s] = trunk(p).turn(side(a.upper).cross(side(a.bend)));
-    } else {
+    }
+    if (!own || p.wild) { const was = own && ['shoulder', 'elbow', 'wrist', 'fingers', 'hinge'].map((n) => j[n + s]); if (own) j['shoulder' + s] = sh;
     const up = clamp01((hand.y - sh.y + 1) / 3), arm = reach(sh, hand, B.upperArm, B.foreArm, rotY(V(k * lerp(0.7, 1, up), -0.5, lerp(0.9, -0.15, up)), p.twist)); // elbows point back, then out to the side as the hand goes up
     j['elbow' + s] = arm.mid; j['wrist' + s] = arm.end;
     const along = dir(arm.end.clone().sub(arm.mid)).addScaledVector(V(-k * 0.6, 0, -0.5), p.curl);
     j['fingers' + s] = arm.end.clone().addScaledVector(dir(along), B.hand); j['hinge' + s] = dir(arm.mid.clone().sub(sh).cross(arm.end.clone().sub(arm.mid)));
+    if (own) ['shoulder', 'elbow', 'wrist', 'fingers', 'hinge'].forEach((n, i) => { j[n + s] = was[i].lerp(j[n + s], p.wild); });
     }
     const hip = j['hip' + s] = rotY(V(k * B.hip, -0.3, 0), p.twist * 0.3).add(j.pelvis);
     const foot = p['foot' + s], leg = reach(hip, V(foot.x, foot.y + B.ankle, foot.z), B.thigh, B.shin, V(k * 0.12, 0, -1));
@@ -83,7 +85,6 @@ export function solvePose(p) {
 }
 
 const near = (a, b, t) => a.lerp(b, t);
-const WILD = { pelvisY: 9, pelvisX: 5, pitch: 3, roll: 2.4, twist: 5 }; // blind, its body throws itself about this fast at most, in meters and radians a second, so its neck can still be hit
 let nextId = 1;
 
 export class Giant {
@@ -442,19 +443,23 @@ export class Giant {
     } else p.fall = 0;
     if (player && player.stun && player.stun.down && !this.dead && !(this.state === 'attack' && this.attack.kind === 'stomp' && this.t < 0.9)) { // with you flat on the ground it keeps its feet off you, and steps round
       const at = this.in(player.pos); if (Math.hypot(at.x, at.z) < 6) for (const [n, x] of [['footL', -1], ['footR', 1]]) { const f = q[n], out = V(f.x - at.x, 0, f.z - 0.5 - at.z), l = out.length(); if (l >= 2.7) continue; if (l > 0.3) out.divideScalar(l); else out.set(x, 0, 0); f.x = at.x + out.x * 2.7; f.z = at.z + 0.5 + out.z * 2.7; f.y = Math.max(f.y, Math.min(1.4, Math.hypot(f.x - p[n].x, f.z - p[n].z) * 0.7)); footRate = 0.2; } }
-    for (const n of ['pelvisY', 'pelvisX', 'pelvisZ', 'pitch', 'roll', 'twist', 'headPitch', 'headYaw', 'headRoll', 'jaw', 'curl']) { const by = (q[n] - p[n]) * k(rate), most = this.state === 'flail' && WILD[n]; p[n] += most ? clamp(by, -most * dt, most * dt) : by; }
+    for (const n of ['pelvisY', 'pelvisX', 'pelvisZ', 'pitch', 'roll', 'twist', 'headPitch', 'headYaw', 'headRoll', 'jaw', 'curl']) { p[n] = lerp(p[n], q[n], k(rate)); }
     near(p.footL, q.footL, k(footRate)); near(p.footR, q.footR, k(footRate));
     this.moveArms(p, q, handRate, dt); this.local = solvePose(p);
   }
   // Both arms move toward where the hands are wanted, round whatever is in the way.
   moveArms(p, q, handRate, dt) {
+    const wild = this.state === 'flail'; p.wild = clamp01((p.wild || 0) + (wild ? dt / 0.12 : -dt / 0.3));
+    if (wild) { // blind, it throws its arms about any old way (Mike likes it like that), and the solver only takes note of where they are
+      for (const s of ['L', 'R']) p['hand' + s].lerp(q['hand' + s], 1 - Math.pow(1 - handRate[s], dt * 60 * GIANT.pace));
+      const j = solvePose({ ...p, fall: 0, arms: null }), body = trunk(p), zero = body.in(V()); for (const [s, k] of [['L', -1], ['R', 1]]) { const way = (a, b) => { const v = dir(body.in(j[b + s].clone().sub(j[a + s])).sub(zero)); v.x *= k; return v; }; follow(p.arms[s], way('shoulder', 'elbow'), way('elbow', 'wrist')); }
+      this.zone = null; return;
+    }
     const bare = solvePose({ ...p, fall: 0, arms: null }), body = trunk(p), round = (a, b, r, hand) => (k) => [flip(body.in(bare[a]), k), flip(body.in(bare[b]), k), r, hand], flip = (v, k) => V(v.x * k, v.y, v.z);
     const fixed = [round('chest', 'neck', 0.5), round('neck', 'headTop', 1.12), ...(this.dead ? [] : ['L', 'R'].flatMap((s) => [round('hip' + s, 'knee' + s, 0.62, true), round('knee' + s, 'ankle' + s, 0.45, true)]))], arms = p.arms;
     for (const [s, k] of [['L', -1], ['R', 1]]) {
       const o = s === 'L' ? 'R' : 'L', a = place(ARM, arms[o].c, p.curl), far = (n) => V(-a[n].x, a[n].y, a[n].z), rods = fixed.map((f) => f(k)); rods.push([far('elbow'), far('wrist'), 0.36], [far('wrist'), far('fingers'), 0.36, true]);
-      const loose = this.state === 'flail' && !(this.swipe && (this.swipe.both || this.swipe.side === s));
-      if (loose) stay(ARM, arms[s].c, flip(body.in(p['hand' + s]), k)); // the body whips round, and the arm that isn't swinging gives at the shoulder instead of being flung with it
-      move(ARM, arms[s], flip(body.in(q['hand' + s]), k), eager(handRate[s], GIANT.pace), dt, rods, p.curl, loose ? 1.4 : lerp(2.2, 9, clamp01((handRate[s] - 0.06) / 0.3)), this.zone && this.zone.side === s ? this.zone.up : 0);
+      move(ARM, arms[s], flip(body.in(q['hand' + s]), k), eager(handRate[s], GIANT.pace), dt, rods, p.curl, lerp(2.2, 9, clamp01((handRate[s] - 0.06) / 0.3)), this.zone && this.zone.side === s ? this.zone.up : 0);
       p['hand' + s].copy(body.out(flip(place(ARM, arms[s].c, p.curl).wrist, k)));
     }
     this.zone = null;
@@ -462,9 +467,9 @@ export class Giant {
   // A blind swing: a quick draw back, then all the way round, from behind its own shoulder across the front, or back the other way.
   sweepHand(q, handRate, s) {
     if (this.injured[s] > 0) return; const { t, aim: at, back, side } = this.swipe, k = s === 'L' ? -1 : 1, aim = s === side ? at : V(-at.x, Math.min(14, at.y + 1.5), at.z), W = GIANT.swipeBack;
-    const out = -aim.z + 0.8, on = (u) => { const a = lerp(2.4, -1.15, back ? 1 - u : u) * k; return V(aim.x * 0.5 + Math.sin(a) * out * 1.15, aim.y, -Math.cos(a) * out); };
+    const out = -aim.z + 0.8, on = (u) => { const a = lerp(2.95, -1.15, back ? 1 - u : u) * k; return V(aim.x * 0.5 + Math.sin(a) * out * 1.15, aim.y, -Math.cos(a) * out); };
     if (t < W) { q['hand' + s] = eased(this.pose['hand' + s], on(0).add(V(k * 0.4, 0.4, 0)), 3.6); handRate[s] = 0.24; q.curl = -0.25; q.twist = k * (back ? 0.85 : -0.85); }
-    else if (t < GIANT.swipeEnd) { const u = (t - W) / (GIANT.swipeEnd - W); q['hand' + s] = on(Math.min(1, u + 0.2)); handRate[s] = 0.5; q.curl = 0.6; q.twist = k * (back ? 0.85 - u * 1.9 : u * 1.9 - 0.85); q.roll += k * (back ? 0.2 : -0.2) * Math.sin(u * Math.PI); }
+    else if (t < GIANT.swipeEnd) { const u = (t - W) / (GIANT.swipeEnd - W); q['hand' + s] = on(u); handRate[s] = 0.5; q.curl = 0.6; q.twist = k * (back ? 0.85 - u * 1.9 : u * 1.9 - 0.85); q.roll += k * (back ? 0.2 : -0.2) * Math.sin(u * Math.PI); }
     const low = clamp01((9.5 - aim.y) / 8.5); q.pitch = Math.max(q.pitch, 0.1 + low); q.pelvisY -= low * (this.down ? 0.8 : 3); q.pelvisZ = low * -0.4;
   }
   animateAttack(q, handRate, setRate) {

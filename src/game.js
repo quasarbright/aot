@@ -217,7 +217,7 @@ export class Game {
         if (p.freeHands && (p.primed && p.waited > 0 && p.time - p.releasedAt >= SLASH.evadeGap || p.waited > 0 && p.slash === 0 && p.slashGap >= SLASH.evadeGap)) return; // you pressed in time: the hand closes a moment later, once the axes come round
         if (p.slashFrames > 0 && p.slashFrames <= SLASH.evadeFrames && p.slashGap >= SLASH.evadeGap) {
           t.hurtHand(h); t.contact = 1; if (this.swing) this.swing.hit = true; p.aimSlice(t.hand(h)); p.startEvade(); this.renew(5); this.emit('evade', { points: this.payCut(t, 'hand' + h), giant: t, point: t.hand(h), dir: dir(p.slashVel) });
-        } else if (t.swipe) { if (!p.canStun) continue; t.contact = 0.5; this.knock('kick', t, flat(p.pos.clone().sub(t.pos))); } // a wild arm throws you, it can't hold you
+        } else if (t.swipe) { if (!p.canStun) continue; t.contact = 0.5; this.knock('arm', t, flat(p.pos.clone().sub(t.pos))); } // a wild arm throws you, it can't hold you
         else { p.grab({ giant: t, side: h }); this.grabTime = 0; this.struggle = 0; t.hold(p, h); }
         return;
       }

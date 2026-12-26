@@ -2,7 +2,7 @@
 // main.js runs a whole game; this runs one scene over and over. `happened` and `draw` do what main.js does with each step.
 import './saves.js';
 import { V, clamp, lerp } from './math.js';
-import { RANK, TICK } from './config.js';
+import { RANK, TICK, LAND } from './config.js';
 import { buildCity } from './city.js';
 import { View } from './render.js';
 import { Clock } from './clock.js';
@@ -62,7 +62,7 @@ function happened(e, quiet) {
   const g = stage.game, p = g.player, chase = stage.chase; view.react(e, g); hud.react(e, g); if (sound && !quiet) sound.play(e, p);
   const size = e.type === 'kill' ? e.rank : ['eyes', 'knee', 'evade', 'sever'].includes(e.type) ? 'cut' : null;
   if (size && !calm) { if (!quiet) clock.hold(RANK.hold[size] * Math.min(1, speed)); /* no longer to the eye in slow motion, where it would look stuck */ chase.punch({ melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }
-  if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'sever') chase.jolt(1);
+  if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !calm) { if (!quiet) clock.hold(LAND.hold * Math.min(1, speed)); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
   if (e.type === 'walljump' && !calm) chase.punch(e.kind === 'flip' ? 5 : 3);
   if (e.type === 'step') { const d = e.giant.pos.distanceTo(p.pos); if (p.grounded && d < 70 && !quietFall(e)) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed' || e.type === 'stun') chase.jolt(1.4); else if (e.type === 'tug') chase.jolt(0.35);
 }

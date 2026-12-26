@@ -46,9 +46,9 @@ export const RUNWALL = {
 export const KNEE = { start: 19, end: 11.5, steer: 85, brake: 3, coast: 0.8 }; // landing this fast slides you on your knees down to a run. Keys turn it up to `steer` degrees a second, holding back brakes, holding on along it goes a little further
 
 export const HOOK = { speed: 250 };
-// Reeled all the way in you come to rest: hips this far `out` from the wall and this far `down` from the hook and to the `side` of it, so she hangs under it by a straight arm and it's never by her head, or this far `under` a beam.
+// Reeled all the way in you come to rest: feet on the wall, hips this far `out` from it and this far `down` from the hook and to the `side` of it, so it's never by her head. Where there's no wall for either foot she hangs under the hook by a straight arm instead (`free`), or this far `under` a beam.
 // `pull` is how firmly (1/s). It takes hold at the distance it needs to stop you, never further than `reach`, and with a key held or on a giant only when you're `slow` and `near`.
-export const REST = { out: 0.42, down: 1.05, side: 0.31, under: 1.24, pull: 14, reach: 4.5, near: 1.4, slow: 6, turn: 14 };
+export const REST = { out: 0.78, down: 0.68, side: 0.58, free: { out: 0.42, down: 1.12, side: 0.31 }, under: 1.33, pull: 14, reach: 4.5, near: 1.4, slow: 6, turn: 14 };
 // Hooks snap a little: to the neck, or else to any part of a giant, when you aim this many degrees off it, and no more than this many meters. With a building in reach under the crosshair, the `wall` pair is used for the body. `keep` holds on a bit longer so it doesn't flicker.
 export const SNAP = { neck: 4, neckMost: 2.2, body: 3, bodyMost: 1.5, wall: 1.5, wallMost: 0.5, keep: 1.35 };
 
@@ -61,7 +61,7 @@ export const CHOP = { rise: 0.22, hit: 0.36, leave: 0.44, after: 0.4, back: 0.8,
 
 export const JUMP = { idleDelay: 0.327, runDelay: 0.308, idleTime: 0.42, runTime: 0.82 };
 
-export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2 };
+export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2, hold: 0.05 }; // `hold`: how long the picture stops as a hard one hits (s)
 
 // The hook comes out of her left wrist, and the left axe hangs on her back until it's let go. The right one cuts eyes, legs and hands meanwhile. A neck takes both.
 export const HANDS = {
@@ -80,8 +80,8 @@ export const SLASH = {
   range: 30,
   tilt: [6, 62], tiltSpeed: [4, 13], follow: 0.2, // flying steeper than this (degrees) starts to tilt the slice, until it's straight up or down. Below these speeds (m/s) the target's height decides instead. `follow` is how fast it keeps up, share per step
 };
-// Hit by a foot or a wild arm: thrown (out, up, in m/s) or flattened, then down for a while (s). `safe` is how long after it nothing can knock you down again.
-export const STUN = { out: 14, up: 6, kick: 0.7, stomp: 2.6, safe: 1.5, longest: 3 };
+// Hit by a foot or a wild arm: thrown (out, up, in m/s) or flattened, then down for a while (s), a kick for as long as a stomp. `safe` is how long after it nothing can knock you down again.
+export const STUN = { out: 14, up: 6, kick: 2.6, stomp: 2.6, arm: 0.7, safe: 1.5, longest: 3 };
 
 // What a neck kill is worth: (base + speed + accuracy + no hook) × leg × streak. The first three alone set the rank.
 export const SCORE = {

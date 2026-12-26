@@ -32,16 +32,15 @@ test('Slashing just as the hand arrives cuts it, but mashing slash doesn’t', (
 });
 test('A blind giant’s swings are dangerous but not aimed, and only a swinging hand catches', () => {
   let caught = 0, n = 0; for (const y of [4, 7, 13]) for (let s = 0; s < 16; s++) { n++; const g = fresh(V((s % 5) - 2, y, 79)), t = g.addGiant(V(0, 0, 85), 0), p = g.player, at = p.pos.clone(); for (let k = 0; k < s * 3; k++) t.rand(); t.hurtEyes(); for (let i = 0; i < 400; i++) { p.pos.copy(at); p.vel.set(0, 0, 0); const w = t.swipe; run(g, 1); if (t.blind <= 0) break; assert.ok(!p.grabbed); if (p.stun) { caught++; assert.ok(w && w.t > GIANT.swipeBack - 0.03, 'no swing'); break; } } }
-  assert.ok(caught > n * 0.45 && caught < n, `${caught} of ${n}`);
+  assert.ok(caught > n * 0.5 && caught < n, `${caught} of ${n}`);
 });
 
 test('A giant bites you when you fly straight at its face, and waits to do it', () => {
   for (const speed of [15, 25, 35]) for (const x of [-0.8, 0, 0.8]) { const g = fresh(), t = g.addGiant(V(0, 0, 85), Math.PI), p = g.player; t.alert = 100; t.roam = ((was) => function (pl, o, dt) { if (!this.tryBite(pl)) { this.notice(pl, dt); this.tryAttack(pl); } })(); const m = t.point('mouth').clone(); p.reset(V(m.x + x, m.y, m.z + speed * 1.5)); const kinds = []; for (let i = 0; i < 100 && !g.over; i++) { p.vel.set(0, 0.26, -speed); for (const e of run(g, 1)) if (e.type === 'attack') kinds.push(e.kind); } assert.equal(g.over?.how, 'eaten', `${speed} m/s, ${x}`); assert.deepEqual(kinds, ['bite']); }
 });
-// Its arms hang on a body that is throwing itself about, so now and then the other hand is carried along with it.
 test('A blind giant’s hand moves fast only when the swing can catch you', () => {
   let idle = 0, live = 0, n = 0; for (let s = 0; s < 12; s++) { const g = fresh(V(0, 60, 200)), t = g.addGiant(V(0, 0, 85), 0); for (let k = 0; k < s * 3; k++) t.rand(); t.hurtEyes(); const was = {}; for (let i = 0; i < 400; i++) { g.player.pos.set(0, 60, 200); run(g, 1); if (t.state !== 'flail') continue; for (const k of ['L', 'R']) { const h = t.in(t.hand(k)), v = was[k] ? h.distanceTo(was[k]) * 50 : 0; was[k] = h; if (t.liveHands.includes(k)) live = Math.max(live, v); else if (!t.swipe || !t.swipe.both && t.swipe.side !== k) { n++; if (v > 15) idle++; } } } }
-  assert.ok(live > 25, `${live}`); assert.ok(idle / n < 0.08, `${idle} of ${n}`);
+  assert.ok(live > 25, `${live}`); assert.ok(idle / n < 0.04, `${idle} of ${n}`);
 });
 // Flies at 34 m/s past a giant's `part`, `turn` degrees round from straight behind (180 is into its face), at several offsets and moments of letting go.
 const passes = (part, turn, ups = [-0.8, 0, 1.2], sides = [-1.8, -0.9, 0, 0.9, 1.8]) => { const got = []; for (const dx of sides) for (const dy of ups) for (const lead of [0.18, 0.08, 0, -0.1]) {

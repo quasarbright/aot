@@ -87,7 +87,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Rest between grabs | 1.5 | 1.5 | |
 | Cutting the neck from the front or side | the head blocks it | kills, unless you aim at the eyes | My ask |
 | Time held before being eaten | 4.6 | 4.6 | |
-| Kick and stomp | none | both stun you, a stomp for 2.6, and it can pick you up while you are. It grabs instead about a third of the time | My ask |
+| Kick and stomp | none | both stun you, for 2.6 once you’re down, and it can pick you up while you are. It grabs instead about a third of the time | My ask |
 | Hanging around its body | nothing | after 3.5 it reaches back for you | My ask |
 | Hitting a titan's body | halves your speed | halves your speed | |
 

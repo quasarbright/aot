@@ -107,7 +107,7 @@ export const MOVES = [
   { id: 'wallover', name: 'Up a wall and over the top', group: 'Walls', time: 2, on: 'hero', cam: [2.3, 0.3, 7], shows: ['climb'], events: ['wallrun'], set(g, c) { byWall(g, c, { off: 5, up: 15, into: 24, rise: 12 }); }, act: (g) => keys(inward(g), { y: 1 }) },
   { id: 'wallreel', name: 'Pulled to a wall, then running up it', group: 'Walls', time: 3, on: 'hero', cam: [1.6, -0.2, 5], shows: ['climb', 'hook'], events: ['attach', 'wallrun'], set(g, c) { byWall(g, c, { off: 13, up: 3, into: 6, rise: 5 }); }, act: (g) => keys(dir(inward(g).setY(0.55)), { y: 1, hooks: [g.time > 0.1], pull: true }) },
   { id: 'wallthump', name: 'Flying straight into a wall', group: 'Walls', time: 2.6, on: 'hero', cam: [1.5, 0, 5], shows: ['thump'], events: ['land'], set(g, c) { byWall(g, c, { off: 9, up: 7, into: 30, rise: 5 }); }, act: (g) => keys(inward(g)) },
-  bracing('perch-edge', 'Hanging by a corner, one foot on the wall', () => [V(13.2, 14, 68.55), V(-1, 0, 0)]),
+  bracing('perch-edge', 'Hanging by a corner, one foot on the wall', () => [V(13.2, 14, 68.3), V(-1, 0, 0)]),
   bracing('perch-beam', 'Hanging from a beam, legs in the air', () => [V(-2.5, 31, 70.9), V(0, 0, 1)]),
   bracing('perch-slice', 'Hanging on a wall and slicing with the free hand', PLAIN, (t) => between(t, 1.4, 2.3)),
   bracing('perch', 'Hanging still on a wall', PLAIN),
