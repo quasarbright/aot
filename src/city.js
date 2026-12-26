@@ -1,13 +1,13 @@
 // The town as solid shapes: longhouses, watch fires, ships, pines and the great wall, plus the streets giants walk.
 // Where things stand is in layout.js. What they look like is up to art/town.js.
-import { V } from './math.js';
+import { V, dir } from './math.js';
 import { World, prism, hull } from './world.js';
-import { RING, CAVES, CAVE, CRAGS, SEAGATE, WALL_HEIGHT, WALL_THICK, STAKES, INWARD, joint, crags, mouth, layTown, streetNodes } from './layout.js';
+import { RING, CAVES, CAVE, CRAGS, SEAGATE, WALL_HEIGHT, WALL_THICK, POSTS, FLANK, STAKES, INWARD, joint, crags, mouth, layTown, streetNodes } from './layout.js';
 
 export { WALL_HEIGHT, WALL_THICK };
 
-export function buildCity() {
-  const { houses, extras, pines } = layTown();
+export function buildCity(town = layTown()) {
+  const { houses, extras, pines } = town;
   // The wall, one straight side at a time. A side with a cave in it is split up to leave a hole for giants to come out of.
   const wall = [], spawns = [];
   RING.forEach(([ax, az], i) => {
@@ -16,7 +16,8 @@ export function buildCity() {
     let last = -3; for (const [x, z] of CAVES) {
       const u = (x - ax) * dx + (z - az) * dz, off = (z - az) * dx - (x - ax) * dz; if (u < 0 || u > l || Math.abs(off) > 24 || u < 12) continue;
       const { half, high, deep } = CAVE; part(last, u - half); part(u - half, u + half, { y0: high }); part(u - half, u + half, { y1: high }, deep / 2, WALL_THICK - deep); last = u + half;
-      const frame = mouth(V(ax + dx * u - dz * T, 0, az + dz * u + dx * T), INWARD[i]).slice(0, 3); for (let k = 1; k < 9; k++) wall.push(hull(frame.flatMap((f) => [f[k - 1], f[k]]), { kind: 'wall' })); // the frame of ice that bulges out all round it
+      const o = V(ax + dx * u - dz * T, 0, az + dz * u + dx * T), rings = mouth(o, INWARD[i]), frame = rings.slice(0, 3), throat = [rings[2], rings[5]]; for (let k = 1; k < 9; k++) wall.push(hull(frame.flatMap((f) => [f[k - 1], f[k]]), { kind: 'wall' })); // the frame of ice that bulges out all round it
+      for (let k = 1; k < 9; k++) wall.push(hull(throat.flatMap((f) => [f[k - 1], f[k]].flatMap((v) => [v, V(v.x + (v.x - o.x) * 0.25, v.y * 1.25, v.z + (v.z - o.z) * 0.25)])), { kind: 'wall' })); // and its sides and roof, narrowing toward the back as they're drawn
       spawns.push(Object.assign(V(ax + dx * u - dz * (T - 3), 0, az + dz * u + dx * (T - 3)), { yaw: Math.atan2(dz, -dx) })); // just inside, facing out
     }
     part(last, l + 3);
@@ -24,11 +25,13 @@ export function buildCity() {
   });
   // Rock that broke through, slice by slice, and the thick round posts at the corners. Nothing you can see up there is hollow.
   for (const { rows } of crags()) for (let i = 1; i < rows.length; i++) wall.push(hull([...rows[i - 1], ...rows[i]], { kind: 'crag' }));
-  RING.forEach((_, i) => { for (const [o, r, tip] of [[WALL_THICK / 2 - 1.6, 3.6, 0], [-WALL_THICK / 2 + 1.2, 3.8, 6]]) { const c = joint(i, o), at = (k, y) => V(c.x + Math.cos(k / 9 * 6.283) * r, y, c.z - Math.sin(k / 9 * 6.283) * r), rim = Array.from({ length: 9 }, (_, k) => k); wall.push(hull([...rim.flatMap((k) => [at(k, 0), at(k, WALL_HEIGHT - (tip ? 0.5 : 0))]), ...(tip ? [c.clone().setY(WALL_HEIGHT + tip)] : [])], { kind: 'wall' })); } });
+  RING.forEach((_, i) => { for (const [k, [o, r]] of POSTS.entries()) { const tip = k * 6; const c = joint(i, o), at = (k, y) => V(c.x + Math.cos(k / 9 * 6.283) * r, y, c.z - Math.sin(k / 9 * 6.283) * r), rim = Array.from({ length: 9 }, (_, k) => k); wall.push(hull([...rim.flatMap((k) => [at(k, 0), at(k, WALL_HEIGHT - (tip ? 0.5 : 0))]), ...(tip ? [c.clone().setY(WALL_HEIGHT + tip)] : [])], { kind: 'wall' })); } });
 
   // The gate in the south wall stands out a little: the leaves, the two great posts and the beam over them.
   const gate = [{ x: 0, z: 204.2, w: 20, d: 1.8, y1: 32 }, { x: -11.9, z: 203.2, w: 3.4, d: 3.6, y1: 39.8 }, { x: 11.9, z: 203.2, w: 3.4, d: 3.6, y1: 39.8 }, { x: 0, z: 203.3, w: 28, d: 3.6, y0: 33, y1: 36 }].map((c) => prism({ kind: 'gate', yaw: 0, tint: 0.5, ...c }));
   for (const e of [-1, 1]) gate.push(hull([[15, 33.9], [0, 45.8]].flatMap(([x, y]) => [204, 200].flatMap((z) => [V(e * x, y + 0.65, z), V(e * x, y - 0.9, z)])), { kind: 'gate' })); // the hood over it, up to the top of its boards
+  for (const e of [-1, 1]) gate.push(hull([[13.4, 201.4], [13.4, 205.4], [28, 205.4]].flatMap(([x, z]) => [V(e * x, 0, z), V(e * x, FLANK, z)]), { kind: 'gate' })); // banked timber on each side, so a run along the wall slips out round the gate
+  { const [side, u] = CRAGS.find(([i]) => i === SEAGATE), T = WALL_THICK / 2, a = joint(side, 0), n = INWARD[side], ax = dir(joint(side + 1, 0).sub(a)); for (const e of [-1, 1]) gate.push(hull([[20.2, T + 1], [20.2, T - 0.4], [27, T - 0.4]].flatMap(([x, d]) => [0, FLANK].map((y) => a.clone().addScaledVector(ax, u + e * x).addScaledVector(n, d).setY(y))), { kind: 'crag' })); } // and the same at the water gate
   // The roofs of the great hall's tower reach out past its walls, so they're higher over the walls than the plain solid is. And the posts along the jetties.
   const more = [], corners = (c, y) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => V(c.x + c.ax.x * u * c.w / 2 + c.az.x * v * c.d / 2, y, c.z + c.ax.z * u * c.w / 2 + c.az.z * v * c.d / 2));
   for (const c of extras) {
