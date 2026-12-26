@@ -6,7 +6,7 @@ import { Skin } from './body.js';
 import { poly } from './look.js';
 
 const C = Object.fromEntries(Object.entries({ steel: 0xc3d0dc, shade: 0x66748a, iron: 0x3b4152, edge: 0xffb14a, wood: 0xb67c4a, belt: 0x6b4830, scarf: 0xff8a2a, ring: 0xff7a1f, rope: 0xd8452c, fur: 0xf3eee4 }).map(([k, v]) => [k, new THREE.Color(v)]));
-const W = { a: 1 }, HEAD = -0.6, K = 0.86, RING = 0.02, SINK = 0.36; // where the blades sit on the handle, their size, the ring for the rope, and how deep the point goes in
+export const HUB = -0.6; const HEAD = HUB, W = { a: 1 }, K = 0.86, RING = 0.02, SINK = 0.36; // where the blades sit on the handle, their size, the ring for the rope, and how deep the point goes in
 export const POINT = 0.93, BLADE = [[0, -POINT], [-0.283, HEAD - 0.1], [-0.285, HEAD + 0.1], [-0.225, HEAD + 0.35]]; // its reach, and the corners that could touch something, as [y, z]
 const at = (z, pts) => ({ w: W, pts: pts.map(([x, y]) => V(x, y, z)) }), ngon = (n, r, ry = r) => Array.from({ length: n }, (_, i) => { const a = (i + 0.5) / n * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * ry]; });
 const drum = (s, list, color) => s.loft(list.map(([z, r]) => at(z, ngon(8, r))), typeof color === 'function' ? color : () => color);
@@ -61,4 +61,16 @@ export class Hook {
     return this.rope;
   }
   hide() { this.mesh.visible = false; }
+}
+
+// The few tiny sparks as the blades slide over each other: short bright streaks that fly off her arm and are gone in a fifth of a second.
+export class Sparks {
+  constructor(scene, n = 24) { this.list = Array.from({ length: n }, () => ({ t: 9, life: 1, p: V(), v: V() })); this.i = 0; this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ fog: false }), n); this.mesh.frustumCulled = false; this.mesh.count = 0; scene.add(this.mesh); }
+  burst(at, carry, n) { for (let i = 0; i < n; i++) { const s = this.list[this.i = (this.i + 1) % this.list.length], out = V(Math.random() - 0.5, Math.random() - 0.35, Math.random() - 0.5).normalize(); s.t = 0; s.life = 0.1 + Math.random() * 0.14; s.p.copy(at).addScaledVector(out, 0.05); s.v.copy(out).multiplyScalar(2 + Math.random() * 2.5).add(carry); s.carry = carry.clone(); } }
+  update(dt) {
+    let n = 0; const m = new THREE.Matrix4(), q = new THREE.Quaternion(), hot = new THREE.Color(0xfff3c4), cool = new THREE.Color(0xff8a2a), c = new THREE.Color();
+    for (const s of this.list) { if ((s.t += dt) >= s.life) continue; const u = s.t / s.life, way = s.v.clone(); s.v.y -= 9 * dt; s.p.addScaledVector(s.v, dt); if (s.carry) way.sub(s.carry); q.setFromUnitVectors(V(0, 0, 1), dir(way)); const w = 0.011 * (1 - 0.6 * u); m.compose(s.p, q, V(w, w, 0.06 * (1 - 0.5 * u))); this.mesh.setMatrixAt(n, m); this.mesh.setColorAt(n++, c.copy(hot).lerp(cool, u)); }
+    this.mesh.count = n; if (n) { this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor.needsUpdate = true; }
+  }
+  clear() { for (const s of this.list) s.t = 9; }
 }
