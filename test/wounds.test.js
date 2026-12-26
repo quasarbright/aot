@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, fresh, run, has, pass } from './help.js';
-import { GIANT } from '../src/config.js';
+import { GIANT, TICK, WATCH } from '../src/config.js';
 import { cutsNow } from '../src/game.js';
 import { trunk } from '../src/giant.js';
 
@@ -63,3 +63,8 @@ test('A giant that has noticed you bites when you go for the front of its neck, 
 test('A giant that hasn’t noticed you feels you right in front of its throat too, if you’re slow', () => { for (const speed of [12, 16]) assert.equal(throat(speed, { prep: (t) => { t.notice = () => {}; t.alert = 0; } }).how, 'eaten', `${speed}`); assert.equal(throat(36, { prep: (t) => { t.notice = () => {}; t.alert = 0; } }).end, 'kill'); });
 test('A giant that can’t see doesn’t bite you there', () => { for (const speed of [12, 28, 36]) assert.equal(throat(speed, { prep: (t) => t.hurtEyes() }).end, 'kill', `blind ${speed}`); });
 test('A burst to the side gets you out of that bite', () => { for (const speed of [16, 24, 32]) assert.notEqual(throat(speed, { dodge: true }).how, 'eaten', `${speed}`); });
+// Mike: "when you're in his line of sight and heading towards him".
+test('It opens its mouth when you fly at its face, not when you fly past, and its head only turns so fast', () => {
+  const go = (x, vel) => { const g = fresh(V(x, 14.2, 30)), t = g.addGiant(V(0, 0, 70), 0), p = g.player; t.alert = 100; t.roam = () => {}; let open = 0, turn = 0; for (let i = 0; i < 60; i++) { p.vel.copy(vel); const was = t.pose.headYaw; run(g, 1, () => ({ look: V(0, 0, 1) })); open = Math.max(open, t.pose.jaw); turn = Math.max(turn, Math.abs(t.pose.headYaw - was) / TICK); } return { open, turn }; };
+  assert.ok(go(0, V(0, 0.3, 22)).open > 0.85); const past = go(12, V(0, 0.3, 30)); assert.ok(past.open < 0.1, `${past.open}`); assert.ok(past.turn <= WATCH.turn + 0.01); assert.ok(go(0, V(0, 0.3, -22)).open < 0.1);
+});

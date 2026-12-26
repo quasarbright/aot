@@ -3,7 +3,7 @@
 // The rules only know the joints, so this file can change freely.
 import { THREE, V, UP, clamp01, lerp, rng, dir } from '../math.js';
 import { TICK } from '../config.js';
-import { PARTS, EAT, restPose, solvePose } from '../giant.js';
+import { PARTS, EAT, gapes, restPose, solvePose } from '../giant.js';
 import { Skin, Body } from './body.js';
 import { BITE, ice, spotColor, Halos, SPOTS } from './look.js';
 
@@ -287,7 +287,7 @@ export class GiantArt {
     if (t.chipped) { yaw = 0; nod = Math.max(nod, 0) * 0.25; } this.gaze = (this.gaze || 0) + (yaw - (this.gaze || 0)) * (1 - 0.85 ** (dt * 60)); this.nod = (this.nod || 0) + (nod - (this.nod || 0)) * (1 - (t.holding ? 0.88 : 0.6) ** (dt * 60));
     const face = p.twist + p.headYaw + this.gaze, tip = (n) => { if (j[n]) j[n].sub(j.neck).applyAxisAngle(V(Math.cos(face), 0, -Math.sin(face)), this.nod).add(j.neck); }; tip('headTop'); this.face = V(-Math.sin(face), 0.1 + this.nod * 0.6, -Math.cos(face));
     if (roar) for (const n of ['chest', 'shoulderL', 'shoulderR']) j[n].y += 0.16 * roar;
-    this.body.pose(j, { pelvis: p.twist * 0.4 + (p.turn || 0) * 0.6, ...(p.turn ? Object.fromEntries(['thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR'].map((n) => [n, p.turn])) : {}), chest: p.twist, neck: p.twist + p.headYaw * 0.4 + this.gaze * 0.5, head: face }); if (this.headless) this.body.bones.head.matrix.scale(NONE); const gape = g < 2 ? Math.max(0, 1 - g / 0.13) * 1.5 : Math.max(p.jaw * (t.state === 'eat' ? 1 + 0.5 * clamp01((EAT.raise - (t.eatAt - t.t)) / 0.4) : 1), roar); this.lumpAt(g); this.roaring = roar;
+    this.body.pose(j, { pelvis: p.twist * 0.4 + (p.turn || 0) * 0.6, ...(p.turn ? Object.fromEntries(['thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR'].map((n) => [n, p.turn])) : {}), chest: p.twist, neck: p.twist + p.headYaw * 0.4 + this.gaze * 0.5, head: face }); if (this.headless) this.body.bones.head.matrix.scale(NONE); const gape = g < 2 ? Math.max(0, 1 - g / 0.13) * 1.5 : Math.max(gapes(p.jaw), t.state === 'eat' ? p.jaw * (1 + 0.5 * clamp01((EAT.raise - (t.eatAt - t.t)) / 0.4)) : 0, roar); this.lumpAt(g); this.roaring = roar;
     for (const s of ['L', 'R']) { this.hand(t, s, j, dt, t.t - (1 - alpha) * TICK); this.foot(t, s, dt); }
     this.low.rotation.x = -0.42 * gape; this.low.position.y = -0.4 * this.model.look.head[1] * gape; // hinged at the back
     this.hole.position.y = 0.3 - 0.5 * gape; this.hole.scale.y = 0.26 + 0.5 * gape;

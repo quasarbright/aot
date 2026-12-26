@@ -10,7 +10,7 @@
 //   shows  the hero's moves that the scene promises to reach (see `doing` below), which a test checks
 import { plainWall } from './wallrun.js';
 import { onFoot } from './player.js';
-import { V, clamp01, dir, rightOf } from './math.js';
+import { V, clamp, clamp01, dir, rightOf } from './math.js';
 import { joint, INWARD, WALL_THICK } from './layout.js';
 
 export const GROUPS = ['New', 'Running and Jumping', 'Hooks and Flying', 'Bursts', 'Walls', 'Slices', 'Kills and Cuts', 'Trees', 'Getting Caught', 'Giants Moving', 'Giants Attacking', 'Hurt and Dying Giants', 'Ymir, Not in the Game Yet', 'Tracks in the Snow', 'Play It Yourself'];
@@ -45,6 +45,12 @@ const hover = (p, pos) => { p.pos.copy(pos); p.vel.set(0, 0.26, 0); };
 function strike(t, kind, [x, y, ahead], side = 'L') {
   const kneeling = t.state === 'kneel', spot = V(x, y, -ahead), real = Object.getPrototypeOf(t).tickAttack;
   t.tickAttack = (_, dt) => real.call(t, null, dt); t.attack = { kind, side, aim: spot.clone(), spot: t.out(spot), hit: false, kneeling }; t.go('attack'); t.emit('attack', { kind });
+}
+// Straight at a giant's face, then off to its side and round it.
+const PASS = [[0, 60], [0, 48], [0, 36], [0.3, 25], [4, 17], [10, 10], [14, 2], [12, -8]];
+function noticed(g) {
+  const p = g.player, u = clamp(g.time / 0.6, 0, PASS.length - 1.001), i = Math.floor(u), f = u - i, P = (n) => PASS[clamp(n, 0, PASS.length - 1)], b = (k) => { const [a, c, d, e] = [P(i - 1), P(i), P(i + 1), P(i + 2)].map((q) => q[k]); return [c + 0.5 * f * (d - a + f * (2 * a - 5 * c + 4 * d - e + f * (3 * (c - d) + e - a))), 0.5 * (d - a) + f * (2 * a - 5 * c + 4 * d - e) + 1.5 * f * f * (3 * (c - d) + e - a)]; };
+  const [x, vx] = b(0), [z, vz] = b(1); p.pos.set(x, 14.2, z); p.vel.set(vx / 0.6, 0.26, vz / 0.6); p.grounded = false; return { look: V(-x, 0, 4 - z).lerp(p.vel.clone().setY(0), 0.35).normalize() };
 }
 const strikes = (kind, spot, { ready, side } = {}) => ({ time: 3.2, states: ['attack'], attacks: [kind], on: 'giant', cam: [0.75, 0.05, 24], set(g, c) { watch(g, c); const t = giant(g, 0, 4); if (ready) ready(t); }, act(g) { if (at(g, 0.5)) strike(g.giants[0], kind, spot, side); return rest(); } });
 
@@ -167,6 +173,9 @@ export const MOVES = [
   { id: 'g-low', name: 'Reaching for the ground', group: 'Giants Attacking', ...strikes('low', [-1, 1.2, 5.5]) },
   { id: 'g-neckSpot', name: 'Slapping its own neck', group: 'Giants Attacking', ...strikes('neckSpot', [-0.4, 14.3, -1.4]), cam: [2.6, 0.2, 22] },
   { id: 'g-kneelreach', name: 'Reaching while on its knee', group: 'Giants Attacking', ...strikes('grab', [-1, 9, 5.5], { ready: (t) => { t.hurtKnee('L'); t.go('kneel'); t.injured.knee = 30; for (let i = 0; i < 100; i++) t.tick(null, []); t.events.length = 0; } }), states: ['kneel', 'attack'] },
+  { id: 'g-notice', name: 'You fly at its face: the mouth opens, then shuts as you turn away', group: 'Giants Attacking', time: 5, on: 'giant', cam: [0.6, 0, 14], view: 'game', events: ['gape'], set(g, c) { hero(g, c, V(0, 15, 60), NORTH); const t = giant(g, 0, 4, { yaw: TURN, alert: 100 }); t.tryBite = t.tryAttack = () => false; }, act: (g) => noticed(g) },
+  { id: 'g-noticechip', name: 'The same with a chipped neck: it has to turn its whole body', group: 'Giants Attacking', time: 5, on: 'giant', cam: [0.6, 0, 14], view: 'game', events: ['gape'], set(g, c) { hero(g, c, V(0, 15, 60), NORTH); const t = giant(g, 0, 4, { yaw: TURN, alert: 100 }); t.chip(t.pos.clone().add(V(-3, 13, 0))); t.tryBite = t.tryAttack = () => false; }, act: (g) => noticed(g) },
+  { id: 'g-bitten', name: 'You keep going: it bites', group: 'Giants Attacking', time: 3.4, on: 'giant', cam: [0.6, 0, 14], view: 'game', events: ['gape', 'attack', 'dead'], set(g, c) { hero(g, c, V(0, 15, 60), NORTH); giant(g, 0, 4, { yaw: TURN, alert: 100, still: false }); }, act: (g) => { const p = g.player; if (!g.over) p.vel.set(0, 0.35 + (13.6 - p.pos.y) * 1.5, -21); return { look: NORTH }; } },
   { id: 'g-snap', name: 'Biting', group: 'Giants Attacking', ...strikes('bite', [0, 14, 3.5]), on: 'eyes', cam: [0.8, 0, 10] },
   { id: 'g-stomp', name: 'Stomping', group: 'Giants Attacking', ...strikes('stomp', [1, 0, 2.6], { side: 'R' }), events: ['step'] },
   { id: 'g-kick', name: 'Kicking', group: 'Giants Attacking', ...strikes('kick', [1, 0, 2.6], { side: 'R' }), events: ['attack'] },

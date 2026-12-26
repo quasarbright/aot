@@ -130,6 +130,8 @@ export const CAMERA = {
   rumble: { from: [48, 62], most: 0.28 }, // flying this fast the picture starts to shake, and shakes this much at the second speed. Plain swinging tops 48 about a tenth of the time
 };
 
+// How a giant watches you. Its head can only turn so fast (radians a second), and only so far. Its mouth comes open when you fly at its head from in front.
+export const WATCH = { turn: 2.7, start: 17, far: 1.25, sees: 38, view: 1.15, speed: 8, path: 4, keep: 6, ahead: 2.2, wide: 0.95 };
 export const GIANT = {
   reach: 7.1, nearEnough: 5.5, chaseSpeed: 6, wanderSpeed: 5,
   pace: 0.75, turnTime: 1.16, // everything a giant does with its body runs at this much of the reference's speed: they're giants
