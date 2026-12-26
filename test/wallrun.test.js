@@ -3,6 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, fresh, run, has, city, input as inputFor } from './help.js';
 import { plainWall } from '../src/wallrun.js';
+import { THREE } from '../src/math.js';
+import { PlayerArt } from '../src/art/player.js';
+import { SCENES } from '../src/scenes.js';
+import { Stage } from '../src/stage.js';
 import { World, prism } from '../src/world.js';
 import { RUNWALL as R, SPEED } from '../src/config.js';
 
@@ -162,4 +166,11 @@ test('Running into the big wall, she pulls up in front of it instead of putting 
     const n = INWARD[1], a = joint(1, WALL_THICK / 2), g = fresh(a.clone().addScaledVector(dir(joint(2, WALL_THICK / 2).sub(a)), u).addScaledVector(n, 2.5).setY(1.03)), art = new PlayerArt(new THREE.Scene()), look = n.clone().negate().applyAxisAngle(V(0, 1, 0), turn);
     for (let i = 0; i < 70; i++) { g.tick(inputFor(g.player, { y: 1, look: look.clone() })); art.update(g.player, 1, 0.02); art.group.updateMatrixWorld(true); const head = art.group.localToWorld(art.joints.skullAt.clone()); let deep = -9; g.city.world.collideSphere(head, 0.2, (m, d) => { deep = Math.max(deep, d); }); assert.ok(deep < 0.13, `${u} m along, turned ${turn}, step ${i}: ${deep.toFixed(2)}`); }
   }
+});
+// Mike's most repeated complaint: limbs and axes going through things.
+test('Climbing, flipping off and dropping beside a wall, neither she nor her axes go into it', () => {
+  const V0 = V(), inside = (at) => Math.max(0, ...city.world.convexes.filter((c) => at.x > c.min.x && at.x < c.max.x && at.z > c.min.z && at.z < c.max.z && at.y < c.max.y).map((c) => Math.min(...c.planes.map((f) => f.d - f.n.dot(at)))));
+  for (const id of ['wallup', 'wallflip', 'wallside']) { const s = new Stage(city, SCENES.find((x) => x.id === id)), art = new PlayerArt(new THREE.Scene()); for (let n = 0; n < 130; n++) { s.tick(); art.update(s.game.player, 1, 1 / 50); art.group.updateMatrixWorld(true);
+    for (const b of art.blades) for (const q of [[0, 0, -0.3], [0, 0, -1], [0, -0.235, -0.98], [0, -0.235, -0.585]]) { const d = inside(b.localToWorld(V0.set(...q))); assert.ok(d < 0.1, `${id}, step ${n}: an axe is ${d.toFixed(2)} into the wall`); }
+    for (const k of ['headTop', 'wristL', 'wristR', 'kneeL', 'kneeR', 'ankleL', 'ankleR']) { const d = inside(art.group.localToWorld(V0.copy(art.joints[k]))); assert.ok(d < 0.1, `${id}, step ${n}: ${k} is ${d.toFixed(2)} into the wall`); } } }
 });
