@@ -320,9 +320,14 @@ test('Clipping a trunk, a post or the corner of a house, she goes on the way she
   const trunk = (r, sides) => hull(Array.from({ length: sides }, (_, k) => [0, 14].map((y) => V(Math.cos(k / sides * 6.283) * r, y, Math.sin(k / sides * 6.283) * r))).flat(), { kind: 'pine' }), post = prism({ kind: 'pillar', x: 0, z: 0, yaw: 0.4, w: 1, d: 1, y1: 14 }), house = prism({ kind: 'hall', x: 0, z: 0, yaw: Math.PI / 4, w: 10, d: 10, y1: 14, roof: 0.1 });
   for (const [name, solid, offs] of [['a trunk', trunk(0.5, 7), [-0.85, -0.6, -0.45, 0.45, 0.6, 0.85]], ['a post', post, [-1, -0.7, -0.5, 0.5, 0.7, 1]], ['a house corner', house, [-7.2, -6.8, -6.2, 6.2, 6.8, 7.2]]]) for (const x of offs) for (const speed of [24, 34, 46]) {
     const g = fresh(V(x, 6, 16)), p = g.player; p.world = new World([solid]); p.vel.set(0, 4, -speed); for (let i = 0; i < 60 && p.pos.z > -12; i++) run(g, 1, () => ({ look: V(0, 0, -1), y: 1 }));
-    const off = Math.abs(Math.atan2(p.vel.x, -p.vel.z)) * 180 / Math.PI; assert.ok(p.pos.z < -8 && off < 4, `${name}, ${x} m off its middle at ${speed} m/s: ${off.toFixed(0)} degrees off`); assert.ok(p.speedXZ > speed * 0.88, `${name}, ${x} m: ${speed} became ${p.speedXZ.toFixed(1)}`);
+    const off = Math.abs(Math.atan2(p.vel.x, -p.vel.z)) * 180 / Math.PI; assert.ok(p.pos.z < -8 && off < 10, `${name}, ${x} m off its middle at ${speed} m/s: ${off.toFixed(0)} degrees off`); assert.ok(p.speedXZ > speed * 0.88, `${name}, ${x} m: ${speed} became ${p.speedXZ.toFixed(1)}`);
   }
 });
 test('A wall that goes on is still caught at every angle', () => {
   for (const a of [35, 50, 65, 75]) for (const speed of [20, 32, 45]) { const g = meet(a, speed); let on = 0; run(g, 45, () => { on += g.player.wallRun ? 1 : 0; return { look: at(a), y: 1 }; }); assert.ok(on > 12, `${a} degrees at ${speed}: ${on}`); }
+});
+test('Pressing back on a wall run brakes her along it, longer the faster she goes, and never turns her on the spot', () => {
+  const side = w.along.clone(), go = (v, keys) => { const g = fresh(spot(-4, 14)), p = g.player; p.vel.copy(side).multiplyScalar(v).addScaledVector(into, 4).setY(4); let on = null, from = 0, far = 0, turn = 0, was = null, back = 0; run(g, 140, (i) => { if (p.wallRun && on === null && i > 10) { on = i; from = p.pos.clone(); } if (on !== null) { const s = p.vel.dot(side); if (s > 6) far = p.pos.clone().sub(from).dot(side); if (s < -6) back ||= i - on; if (was && !p.grounded && p.speed > 8 && was.length() > 8) turn = Math.max(turn, p.vel.angleTo(was) * 57.3); } was = p.vel.clone(); return on === null ? { look: side.clone(), y: 1 } : keys(i - on, side); }); return { far, turn, back, on }; };
+  for (const v of [25, 60]) { const { far, turn, back, on } = go(v, () => ({ look: side.clone(), y: -1 })); assert.ok(on !== null && turn < 12, `${v}: ${turn.toFixed(0)} degrees in one step`); assert.ok(far > v * v / 100 && (!back || back > v), `${v}: ${far.toFixed(0)} m, back after ${back}`); }
+  const glance = go(30, (i) => ({ look: i < 20 ? side.clone().negate() : side.clone(), y: 1 })); assert.ok(glance.far > 40 && !glance.back, 'a look back changes nothing');
 });

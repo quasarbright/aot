@@ -44,9 +44,11 @@ export class Input {
     addEventListener('mousedown', (e) => { mouse(e, true); if (this.active) e.preventDefault(); });
     addEventListener('mouseup', (e) => { mouse(e, false); if (this.active && e.button > 2) e.preventDefault(); });
     addEventListener('contextmenu', (e) => { if (this.active || e.target === el) e.preventDefault(); });
+    let first = false; document.addEventListener?.('pointerlockchange', () => { first = document.pointerLockElement === el; });
     addEventListener('mousemove', (e) => {
       if (!this.active || !(this.drag || document.pointerLockElement === el)) return;
       if (e.buttons & ~this.buttons) mouse({ timeStamp: e.timeStamp, buttons: e.buttons }, true); // a press nobody told us about
+      if (first) { first = false; return; } // the first one after it's captured can carry the jump from where the mouse was
       if (Math.abs(e.movementX) > 500 || Math.abs(e.movementY) > 500) return; // some browsers report a jump when capture starts
       this.moves.push({ t: e.timeStamp / 1000, x: e.movementX, y: e.movementY });
     });

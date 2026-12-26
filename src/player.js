@@ -178,6 +178,8 @@ export class Player {
 
   checkJump() {
     const { input, dt } = this;
+    if (input.jumpPressed && this.landing?.left > 0) return this.groundFlip();
+    if (input.jumpPressed && this.landing && this.landing.kind !== 'rise') this.landing = null; // later it's a plain jump
     if (input.jumpPressed && (this.drag || this.grounded && !(this.hooked && input.reel)) && !this.jump && !this.landing) {
       this.jumpUsed = true;
       // You're in the air at once, with no windup, and out of a knee slide or off a sloping roof as high as from a run.
@@ -194,6 +196,12 @@ export class Player {
     }
   }
 
+  // Early in a hard landing a jump is the big flip off a slam (see bigFlip), with the ground for a wall.
+  groundFlip() {
+    const L = LAND.jump, look = dir(flat(this.input.look)), { x, y } = this.input, go = x || y ? dir(look.clone().multiplyScalar(y).addScaledVector(rightOf(look), x)) : look, up = y < 0 || x ? L.rise : Math.max(L.rise, Math.min(0.98, this.input.look.y)), d = go.clone().multiplyScalar(Math.sqrt(1 - up * up)).setY(up); this.emit('slamlate', { used: true });
+    this.vel.copy(d).multiplyScalar(Math.min(this.landing.speed, L.most) + BURST.surge); this.burst = { key: 'flip', d, t: 0, surge: BURST.surge }; this.flip = { t: 0, time: 0.75, n: go, slam: true, ground: true, roped: null };
+    this.jumpUsed = true; this.landing = this.jump = null; this.grounded = this.sliding = false; this.launched = this.time; this.punchy('walljump', 'slam', { kind: 'flip', n: UP.clone(), ground: true, way: go.clone(), keys: [x, y] }); // `way`: level, where she's off to
+  }
   // Out of a slide, ground or roof, the jump also throws her on the way she's going.
   slideJump() {
     const v = flat(this.vel), s = v.length(), ready = ratio(this.time - this.slidOff, ...SLIDEJUMP.again); this.slidOff = this.time; this.vel.y += SLIDEJUMP.up;
@@ -212,11 +220,12 @@ export class Player {
       if (this.runSpeed < this.slideStart() && !moving && !this.jump && !this.hooked) {
         this.landing = fall > LAND.fallSpeed ? { kind: 'fall', t: 0, end: Infinity } : fall > LAND.hardSpeed ? { kind: 'hard', t: 0, end: LAND.hard } : { kind: 'soft', t: 0, end: LAND.soft };
       }
+      if (this.landing && this.landing.kind !== 'soft') { Object.assign(this.landing, { left: LAND.jump.window, speed: Math.hypot(fall, this.speedXZ), vel: this.vel.clone() }); this.emit('slamready', { left: LAND.jump.window, ground: true }); }
       if (fall > 3) this.emit('land', { fall, hard: !!this.landing && this.landing.kind !== 'soft' });
     }
     if (this.landing) {
-      const l = this.landing; l.t += dt;
-      if (l.kind === 'fall' && (moving || input.jumpPressed || l.t > LAND.down)) { l.kind = 'rise'; l.t = 0; l.end = LAND.rise; }
+      const l = this.landing; if (l.left > 0 && l.t > 0 && (l.left = l.left - dt < 1e-6 ? 0 : l.left - dt) === 0) this.emit('slamlate', { used: false }); l.t += dt;
+      if (l.kind === 'fall' && !l.left && (moving || l.t > LAND.down)) { l.kind = 'rise'; l.t = 0; l.end = LAND.rise; }
       if (l.t >= l.end || !this.grounded || this.hooked) this.landing = null;
     }
   }

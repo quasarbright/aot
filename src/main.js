@@ -10,7 +10,8 @@ import { Input, controls } from './input.js';
 import { keyName, onKeys } from './keys.js';
 import { Touch } from './touch.js';
 import { Sound, quietFall } from './sound.js';
-import { Hud, clock } from './hud.js';
+import { Capture } from './capture.js';
+import { Hud, clock, killName } from './hud.js';
 import { Clock, LONGEST } from './clock.js';
 import { Pace, levels } from './pace.js';
 import { Recorder } from './record.js';
@@ -41,14 +42,14 @@ const steps = new Clock();
 const pace = new Pace(levels(Math.min(devicePixelRatio || 1, 2), matchMedia('(pointer: coarse)').matches, NEW !== null)), fps = params.has('fps') ? document.createElement('output') : null; // ?fps shows how fast it's running
 let screen = 'loading', last = 0, drawn = 0;
 const settings = {};
-let city, game, view, chase, input, touch, sound, hud, tape, front, end, lesson = null; // `lesson` is the tutorial while it's running, front and end are the pictures behind the main menu and the death screen
-const show = (name) => { screen = name; document.body.dataset.screen = name; if (input) { input.active = name === 'play'; if (input.active) input.resume(); } stale = new Set(input ? input.held : []); const go = document.querySelector(`.for-${name} .go`); if (go) go.focus({ preventScroll: true }); };
+let city, game, view, chase, input, hold, touch, sound, hud, tape, front, end, lesson = null; // `lesson` is the tutorial while it's running, front and end are the pictures behind the main menu and the death screen
+const show = (name) => { if (name !== 'play' && hold) hold.cancel(); screen = name; document.body.dataset.screen = name; if (input) { input.active = name === 'play'; if (input.active) input.resume(); } stale = new Set(input ? input.held : []); const go = document.querySelector(`.for-${name} .go`); if (go) go.focus({ preventScroll: true }); };
 const fail = (msg, reload = false) => { $('failText').textContent = msg; $('reload').hidden = !reload; show('fail'); };
 
 function boot() {
   city = buildCity(); game = new Game(city);
   try { view = new View(canvas, city); } catch (e) { console.error(e); return fail('This browser can’t draw 3D graphics (WebGL). Try another browser, or turn on hardware acceleration.'); }
-  chase = new ChaseCamera(city.world); front = new MenuScene(city); end = new EndScene(city); input = new Input(canvas); sound = new Sound(store.get('volume', 70) / 100); const clicks = new MenuSound(store.get('volume', 70) / 100); document.addEventListener('menu', (e) => clicks.play(e.detail)); view.timber.onBrush = () => sound.play({ type: 'shed', point: game.player.pos, size: 0.05 }, game.player); view.onShed = (o) => sound.play({ type: 'shed', point: o.a, size: o.r }, game.player); hud = new Hud(!scene); input.drag = params.has('drag'); touch = new Touch(input, () => pause());
+  chase = new ChaseCamera(city.world); front = new MenuScene(city); end = new EndScene(city); input = new Input(canvas); hold = new Capture(canvas); sound = new Sound(store.get('volume', 70) / 100); const clicks = new MenuSound(store.get('volume', 70) / 100); document.addEventListener('menu', (e) => clicks.play(e.detail)); view.timber.onBrush = () => sound.play({ type: 'shed', point: game.player.pos, size: 0.05 }, game.player); view.onShed = (o) => sound.play({ type: 'shed', point: o.a, size: o.r }, game.player); hud = new Hud(!scene); input.drag = params.has('drag'); touch = new Touch(input, () => pause());
   // Thumbs or a mouse: whichever you last used on a menu. A phone starts with thumbs.
   const useTouch = (on) => { if (on === touch.on) return; touch.use(on); input.drag = on || params.has('drag'); }; useTouch(matchMedia('(pointer: coarse)').matches);
   touch.button('Skip Lesson', () => { if (lesson && screen === 'play') lesson.skip(); });
@@ -66,7 +67,7 @@ function boot() {
   if (scene && scene.feel) feelPanel();
   addEventListener('resize', resize); resize(); toMenu();
   $('noGpu').hidden = !view.software || !!store.get('noGpuSeen', 0); $('noGpuOk').onclick = () => { store.set('noGpuSeen', 1); $('noGpu').hidden = true; };
-  $('play').onclick = $('again').onclick = $('taughtPlay').onclick = () => begin(); $('tutorial').onclick = () => begin(true); $('restart').onclick = () => begin(!!lesson); $('resume').onclick = () => capture(() => show('play')); $('taughtMenu').onclick = toMenu; if (!scene) $('menu1').onclick = $('menu2').onclick = toMenu;
+  $('play').onclick = $('again').onclick = $('taughtPlay').onclick = () => begin(); $('tutorial').onclick = () => begin(true); $('restart').onclick = () => begin(!!lesson); $('resume').onclick = resume; document.addEventListener('click', (e) => { if (screen === 'pause' && !$('stuck').hidden && !document.body.dataset.panel && !e.target.closest('button, a, input, label, mike-footer')) resume(); }); $('taughtMenu').onclick = toMenu; if (!scene) $('menu1').onclick = $('menu2').onclick = toMenu;
   $('taughtText').textContent = DONE.replace(/\. /g, '.\n');
   addEventListener('keydown', (e) => { if (e.code === 'Enter' && screen === 'play' && lesson && !e.repeat) lesson.skip(); });
   document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && screen === 'play' && !input.drag) pause(); });
@@ -79,8 +80,7 @@ function boot() {
   // Space is also the jump key, so for a moment after dying it doesn't press the buttons.
   addEventListener('keydown', (e) => { if (['over', 'taught'].includes(screen) && performance.now() - overAt < 1500 && !['Tab', 'F5'].includes(e.code) && !e.metaKey && !e.ctrlKey) { e.preventDefault(); stale.add(e.code); } }, true);
   for (const type of ['keydown', 'keyup']) addEventListener(type, (e) => { if (screen === 'play' || !stale.has(e.code)) return; e.preventDefault(); e.stopPropagation(); if (type === 'keyup') stale.delete(e.code); }, true);
-  // Chrome may refuse to take the mouse back without a click. Then it just stays paused.
-  addEventListener('keydown', (e) => { if (e.code !== 'Escape' || e.repeat) return; if (screen === 'play') { if (!document.pointerLockElement) pause(); } else if (screen === 'pause' && performance.now() - pausedAt > 250) capture(() => show('play'), true); });
+  addEventListener('keydown', (e) => { if (e.code !== 'Escape' || e.repeat) return; if (screen === 'play') { if (!document.pointerLockElement) pause(); } else if (screen === 'pause' && performance.now() - pausedAt > 250) resume(); });
   addEventListener('keydown', (e) => { if (e.code === 'Tab') document.body.classList.add('keyboard'); }); addEventListener('mousedown', () => document.body.classList.remove('keyboard'));
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail('The 3D view stopped working. Reload to keep playing.', true); });
   if (params.has('dev')) { $('devRow').hidden = false; $('copyRun').onclick = () => navigator.clipboard.writeText(tape ? tape.text(game) : '').then(() => { $('copyRun').textContent = 'Copied'; setTimeout(() => { $('copyRun').textContent = 'Copy State and Moves'; }, 1500); }); }
@@ -108,21 +108,28 @@ function resize() { view.resize(innerWidth, innerHeight, pace.now.ratio); if (vi
 function toMenu() {
   if (document.pointerLockElement) document.exitPointerLock(); teach(null); end.leave(); game.reset(); view.reset(); hud.reset(); sound.hush(); show('menu');
 }
-// The browser can refuse the mouse for a second after Esc, so keep asking for a moment.
-function capture(then, orStay = false) {
+// Every way into the game, new or resumed, comes through here, and it only runs once the mouse is held. When the browser wants a click first, it stays paused until there is one.
+async function capture(then) {
   sound.start(); input.clear(); if (input.drag) return then();
-  let tries = 0; const ask = () => { let r; try { r = canvas.requestPointerLock({ unadjustedMovement: true }); } catch { r = null; } Promise.resolve(r).then(() => new Promise((ok, no) => setTimeout(() => (document.pointerLockElement ? ok() : no()), 60))).then(then).catch(() => { if (document.pointerLockElement) return then(); if (++tries < 7) setTimeout(() => { let q; try { q = canvas.requestPointerLock(); } catch { q = null; } Promise.resolve(q).then(() => setTimeout(() => (document.pointerLockElement ? then() : tries < 7 ? ask() : give()), 60)).catch(() => (tries < 7 ? setTimeout(ask, 200) : give())); }, 120); else give(); }); };
-  const give = () => { if (orStay) { $('stuck').hidden = false; return; } input.drag = true; then(); hud.note('Your browser won’t hold the mouse, so turning stops at the window’s edge'); }; ask();
+  const got = await hold.take(); if (got === 'cancelled') return; if (got === 'held') return then();
+  if (got === 'never') { input.drag = true; then(); hud.note('Your browser won’t hold the mouse, so turning stops at the window’s edge'); return; }
+  if (screen !== 'pause') { then(); pause(); } $('stuck').hidden = false;
 }
+const resume = () => capture(() => show('play'));
 function teach(l) { lesson = l; hud.teach(l); document.body.classList.toggle('teaching', !!l); }
 function taught() { input.clear(); sound.hush(); title($('taughtTitle'), lesson.skipped ? 'Time to|Play' : 'You’re|Ready'); if (!lesson.skipped) { store.set('taught', 1); hud.learned(); } teach(null); settle(); show('taught'); if (document.pointerLockElement) document.exitPointerLock(); }
-function begin(tutorial = false) { input.forget(); capture(() => { bestBefore = store.get('best3', 0); touch.start(); end.leave(); front.leave(view.camera); game = new Game(city); view.reset(); if (view.look) view.look.start(); pace.fresh(); hud.reset(); teach(tutorial ? new Tutorial(game, { touch: touch.on, held: !settings.autohook }) : null); chase.reset(game.player.pos, tutorial ? 0.35 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
+function begin(tutorial = false) { input.forget(); capture(() => { bestBefore = store.get('best3', 0); killBefore = store.get('topkill', 0); fastBefore = store.get('topspeed', 0); touch.start(); end.leave(); front.leave(view.camera); game = new Game(city); view.reset(); if (view.look) view.look.start(); pace.fresh(); hud.reset(); teach(tutorial ? new Tutorial(game, { touch: touch.on, held: !settings.autohook }) : null); chase.reset(game.player.pos, tutorial ? 0.35 : 0, tutorial ? 0.12 : -0.16); steps.reset(); tape = dev && !tutorial ? new Recorder(game.seed, scene && scene.id) : null; if (scene) { scene.set(game, chase); game.events.length = 0; } show('play'); }); }
 const LINGER = 3; // seconds you stay on the scene after you die, before the runestone
-let pausedAt = 0, bestBefore = 0, overAt = 0;
+let pausedAt = 0, bestBefore = 0, killBefore = 0, fastBefore = 0, overAt = 0;
 // You may still be clicking when a run ends: clicks and keys only count a moment after its screen is up.
 function settle() { overAt = Infinity; requestAnimationFrame(() => requestAnimationFrame(() => { overAt = performance.now(); })); }
 function pause() { if (screen !== 'play') return; pausedAt = performance.now(); keepBest(); input.clear(); game.player.primed = false; sound.pause(); if (document.pointerLockElement) document.exitPointerLock(); $('stuck').hidden = true; show(game.over ? 'over' : 'pause'); if (game.over) finish(); }
 // Runs only end when you die, so a best score counts however you stop.
+// The best single kill and the fastest one ever, kept the moment they happen. The very first of each is only kept, nothing says it's a record.
+function record(e) {
+  if (e.type !== 'kill' || lesson) return; const fast = Math.round(e.speed), best = store.get('topkill', 0), top = store.get('topspeed', 0);
+  if (e.points > best) { store.set('topkill', e.points); e.best = best > 0; } if (fast > top) { store.set('topspeed', fast); e.fast = top > 0; }
+}
 function keepBest() { const best = store.get('best3', 0); if (!lesson && game.score > best) store.set('best3', game.score); return best; }
 const tapName = () => (document.body.classList.contains('touch') ? 'Slice' : keyName('slash')); // what frees you from a hand
 
@@ -130,14 +137,17 @@ function finish() {
   input.clear(); sound.hush(); title($('overTitle'), 'A Giant|Ate You'); settle();
   $('overTip').innerHTML = { bitten: 'It bites when you fly close to its mouth.', eaten: `Tap <kbd>${tapName().replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'))}</kbd> fast to break free,<br>or cut the hand before it grabs you.` }[game.over.by || game.over.how];
   for (const [id, v] of [['endScore', game.score.toLocaleString('en-US')], ['endKills', game.kills], ['endTime', clock(game.over.time)]]) $(id).textContent = v;
-  const best = bestBefore; keepBest(); const fresh = game.score > best; $('endBest').textContent = best.toLocaleString('en-US'); $('bestRow').hidden = !best; $('bestName').textContent = fresh ? 'Old best' : 'Best score'; $('scoreName').textContent = fresh ? 'New best score' : 'Score';
-  end.enter(view, [...document.querySelectorAll('#sums > div:not([hidden])')].map((d) => [d.firstElementChild.textContent, d.lastElementChild.textContent])); show('over'); if (document.pointerLockElement) document.exitPointerLock();
+  const best = bestBefore; keepBest(); const fresh = game.score > best; $('scoreName').textContent = fresh ? 'New best score' : 'Score'; $('scoreNote').textContent = best ? `${fresh ? 'Old best' : 'Best'} ${best.toLocaleString('en-US')}` : '';
+  const top = game.topKill, fast = game.topSpeed, one = killBefore > 0 && top.points > killBefore, two = fastBefore > 0 && fast > fastBefore; $('killRow').hidden = $('fastRow').hidden = !game.kills;
+  $('killName').textContent = one ? 'New best kill' : 'Best kill'; $('endKill').textContent = top.points.toLocaleString('en-US'); $('killNote').textContent = killBefore && !one ? `Best ${killBefore.toLocaleString('en-US')}` : killName(top);
+  $('fastName').textContent = two ? 'New fastest kill' : 'Fastest kill'; $('endFast').textContent = `${fast} m/s`; $('fastNote').textContent = fastBefore ? two ? `Old best ${fastBefore} m/s` : `Best ${fastBefore} m/s` : '';
+  end.enter(view, [...document.querySelectorAll('#sums > div:not([hidden])')].map((d) => [...d.children].map((c) => c.textContent))); show('over'); if (document.pointerLockElement) document.exitPointerLock();
 }
 
 const quiet = { x: 0, y: 0, stop: false, reel: true, jumpPressed: false, hooks: [false], vertical: 0, taps: [], slash: false };
 const calm = () => !!settings.calm;
 function happened(e) {
-  const p = game.player; view.react(e, game); sound.play(e, p); hud.react(e, game);
+  const p = game.player; record(e); view.react(e, game); sound.play(e, p); hud.react(e, game);
   // A hit stops time for an instant and nudges the zoom. Your keys, speed and steering are left alone.
   const size = e.type === 'kill' ? e.rank : ['eyes', 'knee', 'evade', 'sever', 'chip'].includes(e.type) ? 'cut' : null;
   if (size && !calm()) { steps.hold(RANK.hold[size], e.type === 'kill'); chase.punch({ killed: 0.6, melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }

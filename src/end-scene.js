@@ -23,7 +23,7 @@ export const SHOT = {
 const NIGHT = { sun: 0xa9c4ff, power: 1.6, fill: 0.75, sky: 0x5b6f9c, fog: [25, 260] }, SIZE = [3.4, 7.6], DOT = 260, PAINT = NEW === null ? '#ffa06a' : '#86dcff', SNOW = 0.5, TALL = 1.05, WORDS = [1.85, 5.6]; // WORDS: how high on the stone the tally starts and ends
 
 // The front of the stone, in the moonlight and by a fire somewhere near, with the tally on it. With `lit` it's only
-// what shines by itself, so it reads at night. Each entry is [label, value]; the first one is the score, set biggest.
+// what shines by itself, so it reads at night. Each entry is [label, value, a smaller line under it or ''].
 const EDGE = [[-1.5, 0], [1.6, 0], [1.7, 4.4], [1.1, 6.9], [-0.3, 7.6], [-1.4, 5.9], [-1.7, 3]], inset = (x, y) => EDGE.map(([u, v]) => [u * x, 3.7 + (v - 3.7) * y]); // the stone's own outline, from src/art/town.js
 function paint(rows, lit) {
   const cv = document.createElement('canvas'); [cv.width, cv.height] = SIZE.map((m) => m * DOT); const g = cv.getContext('2d'), mid = cv.width / 2, at = ([u, v]) => [mid + u * DOT, (SIZE[1] - v) * DOT];
@@ -31,13 +31,12 @@ function paint(rows, lit) {
   const warm = g.createLinearGradient(...at([-1.7, 5]), ...at([1.9, 1])); warm.addColorStop(0, lit ? '#2b2a33' : '#9a96a3'); warm.addColorStop(1, lit ? '#6a4a40' : '#b5a49c');
   fill(EDGE, warm); fill([EDGE[4], EDGE[5], EDGE[6], [-1.25, 3.2], [-1.05, 5.6]], '#ffffff14'); fill([EDGE[1], EDGE[2], [1.35, 4.3], [1.3, 0]], '#00000030'); // two chipped edges
   fill(inset(0.74, 0.76), lit ? '#9c2c17' : '#c8402a'); fill(inset(0.6216, 0.6688), lit ? '#2e2a36' : '#5a5462');
-  g.textAlign = 'center'; const text = (t, y, size, font) => { g.font = `${font === 'Cut' ? 400 : 700} ${size}px ${font}`; g.fillText(t, mid, y + 230, 440); };
-  const few = rows.length < 4; let y = few ? 460 : 375;
-  rows.forEach(([label, value], i) => {
-    g.fillStyle = label.startsWith('New') ? '#ffd257' : PAINT;
-    if (i === 1 || i === 3) { g.fillStyle = PAINT; g.fillRect(mid - 220, y + 225, 440, 9); y += few ? 110 : 84; }
-    text(label, y, 68, 'Barlow'); y += i ? 126 : 146; text(value, y, i ? 136 : 172, 'Cut'); y += (i % 2 ? 90 : 46) + (few ? 40 : 0);
-  });
+  g.textAlign = 'center';
+  // The score, then giants and time side by side, then the best kill and the fastest one if there were any.
+  const [score, giants, time, ...best] = rows, few = !best.length; let y = few ? 470 : 375, x = mid; const gold = (l) => l.startsWith('New') ? '#ffd257' : PAINT, line = () => { g.fillStyle = PAINT; g.fillRect(mid - 220, y + 225, 440, 9); };
+  const put = ([label, value, note], big, wide = 440) => { const say = (t, size, font) => { g.font = `${font === 'Cut' ? 400 : 700} ${size}px ${font}`; g.fillText(t, x, y + 230, wide); }; g.fillStyle = gold(label); say(label, 62, 'Barlow'); y += big * 0.86; const [n, unit] = value.split(' '); if (unit) { g.font = `400 ${big}px Cut`; const w = g.measureText(n).width; g.font = '700 62px Barlow'; const u = g.measureText(unit).width, at = x; x = at - (u + 14) / 2; say(n, big, 'Cut'); x = at + (w + 14) / 2; say(unit, 62, 'Barlow'); x = at; } else say(value, big, 'Cut'); // the carved letters have no small ones
+    if (note) { y += 66; g.fillStyle = PAINT; say(note, 58, 'Barlow'); } };
+  put(score, 160); y += 40; line(); y += 80; const row = y; x = mid - 112; put(giants, 120, 205); y = row; x = mid + 112; put(time, 120, 205); x = mid; if (!few) { y += 44; line(); } for (const b of best) { y += 84; put(b, 112); }
   return cv;
 }
 const texture = (cv) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
@@ -48,7 +47,7 @@ const bank = (x, z, [high, far]) => { const near = Math.max(0, 1 - Math.max(0, z
 export class EndScene {
   constructor(city) { this.stones = city.extras.filter((c) => c.kind === 'stone'); this.city = city; }
   at([u, y, v]) { const c = this.stones[SHOT.stone], s = SHOT.side; return V(c.x, y, c.z).addScaledVector(c.ax, u * s).addScaledVector(c.az, v * s); }
-  // `rows` is what the stone says, as [label, value].
+  // `rows` is what the stone says, as [label, value, note].
   enter(view, rows) {
     this.leave(); this.time = 0; const s = SHOT, c = this.stones[s.stone], turn = Math.atan2(c.az.x * s.side, c.az.z * s.side), game = this.game = new Game(this.city, { seed: 3, giants: false }); view.reset();
     game.giants = []; game.events.length = 0; game.player.reset(this.at([0, 2, 30])); game.over = { how: 'eaten', time: 0 };

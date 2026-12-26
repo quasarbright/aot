@@ -17,6 +17,7 @@ test('Every gym scene has its own id and says how to show it', () => {
   for (const s of scenes) { assert.ok(GROUPS.includes(s.group), s.id); assert.ok(s.name && s.time > 0 && s.cam.length === 3, s.id); }
   for (const id of Object.keys(ABOUT)) assert.ok(SCENES.some((s) => s.id === id), `ABOUT has ${id}, which isn't a scene`);
 });
+test('Every scene is on the list, under a group that exists', () => { const on = new Set(scenes.map((s) => s.id)); for (const s of SCENES.filter((x) => !x.hide && !(ABOUT[x.id] || {}).hide)) assert.ok(on.has(s.id), `${s.id} is under "${s.group}", which isn’t a group`); });
 test('Every gym scene shows what it promises before it starts over', () => {
   for (const s of played) { const r = runs.get(s); for (const m of s.shows || []) assert.ok(r.moves.has(m), `${s.id} never shows ${m}`); for (const m of s.states || []) assert.ok(r.states.has(m), `${s.id} never reaches ${m}`); for (const m of s.events || []) assert.ok(r.log.some((e) => e.type === m), `${s.id} never has ${m}`); }
 });

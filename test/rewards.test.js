@@ -5,6 +5,7 @@ import { Clock } from '../src/clock.js';
 import { PlayerArt } from '../src/art/player.js';
 import { RUNWALL } from '../src/config.js';
 import { fresh, run } from './help.js';
+import { bonusLines } from '../src/hud.js';
 
 const flying = (more) => ({ prevPos: V(), pos: V(), prevRot: new THREE.Quaternion(), rot: new THREE.Quaternion(), time: 0, runSpeed: 0, grounded: false, speed: 20, vel: V(0, 6, -18), wall: 0, hooks: [], ...more });
 test('She vaults an edge on one straight arm, with both legs swung past on the other side', () => {
@@ -22,4 +23,9 @@ test('A giant you just killed is solid: flying straight into its body costs half
 });
 test('A wall run stops where its wall does, with all its speed, and Space just after still kicks off it', () => {
   assert.ok(RUNWALL.next.gap <= 1); assert.ok(RUNWALL.grace >= 0.15);
+});
+test('A run keeps its best single kill, times its multiplier, and its fastest one, and the report says how fast', () => {
+  const g = fresh(V(0, 45, 200)), at = () => g.addGiant(V(0, 0, -200), 0); g.killGiant(at(), 41.6, 1); g.killGiant(at(), 62.4, 1); g.killGiant(at(), 33, 2.4);
+  const kills = g.events.filter((e) => e.type === 'kill'), top = kills.reduce((a, b) => (b.points > a.points ? b : a)); assert.equal(g.topKill.points, top.points); assert.equal(g.topKill.times, top.times); assert.equal(g.topSpeed, 62);
+  assert.ok(bonusLines(kills[1].bonuses, kills[1].speed).some(([n]) => n === 'Speed 62 m/s'));
 });

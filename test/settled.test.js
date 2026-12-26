@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, fresh, run } from './help.js';
 import { World, prism } from '../src/world.js';
-import { SWING, FEEL, RUNWALL, PULL } from '../src/config.js';
+import { SWING, FEEL, PUNCH, RUNWALL, PULL } from '../src/config.js';
 
 const LOOK = V(0, 0, -1), HOOK_AT = V(0, 30, 5);
 // Hooked to a tower's face 25 m in front of her at her own height, reeling, and moving like this at the start: how far the rope lets her go (m), the step she turns back on, and her distance and speed every tenth step.
@@ -28,5 +28,6 @@ test('A hook in a building pulls, stretches and springs as it was signed off, wi
 test('The settled numbers behind the hook, the wall jump and the reeled run', () => {
   assert.deepEqual(SWING, { taut: [70, 110], winds: [0.5, 1], tighten: 1, least: 4, away: 125 }); assert.deepEqual(PULL.world, { pull: 2.97, sink: 6, keep: [0.97, 0.97] });
   const { reel, world, across, spring, tighten } = FEEL; assert.deepEqual({ reel, world, across, spring, tighten }, { reel: 0.75, world: 0.85, across: 0.2, spring: 1, tighten: 0 });
+  const { window, most, straight, speed } = RUNWALL.slam; assert.deepEqual({ window, most, straight, speed }, { window: 0.8, most: 40, straight: 0.95, speed: 16 }); assert.deepEqual([RUNWALL.slamOut, RUNWALL.slamUp, PUNCH.slam], [16, 15, 1.3]); // Mike on the blue wall jump: "feels great", then a longer window
   assert.deepEqual(RUNWALL.kick, { speed: 13, out: [0.75, 0.88] }); assert.deepEqual([RUNWALL.tow, RUNWALL.towTop], [16, 34]);
 });

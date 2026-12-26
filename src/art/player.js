@@ -417,7 +417,8 @@ export class PlayerArt {
       const f = this.fell; if (!st.down) f.turn = 7.85 * Math.min(1, st.air / f.up); else { if (!f.flat) f.from = f.turn % (Math.PI * 2); f.flat = Math.min(1, f.flat + dt / (st.kind === 'stomp' ? 0.07 : 0.14)); f.turn = lerp(f.from > Math.PI * 1.2 ? f.from - Math.PI * 2 : f.from, Math.PI / 2, smooth(f.flat)); rise = smooth((st.t - (st.time - 0.42)) / 0.4); }
       felled = f.way * f.turn * (1 - rise); pos.y -= 0.6 * smooth(f.flat) * (1 - rise);
     } else this.fell = null;
-    rot.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(lean.x + over + felled, 0, lean.z, 'XYZ')));
+    rot.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(lean.x + (this.round ? 0 : over) + felled, 0, lean.z, 'XYZ')));
+    if (flipping >= 0) this.round = p.flip.ground ? V(p.flip.n.z, 0, -p.flip.n.x).applyQuaternion(rot.clone().invert()).normalize() : null; if (this.round && over) rot.multiply(new THREE.Quaternion().setFromAxisAngle(this.round, over)); // off the ground she goes over the way she's thrown: forward, back or to a side
     const slicing = p.attacking || this.swing >= 0, winding = !slicing && (p.primed || p.heldSlash), dash = !p.grabbed && !p.grounded && !wall && !p.evade && p.dash ? p.dash : null, dashing = dash && dash.t + (alpha - 1) * TICK, chop = p.grabbed ? p.grabbed.chop : p.chop, chopping = chop ? chop.t + (alpha - 1) * TICK : -1;
     const land = p.grounded || dash && (dash.key === 'down' || dash.key === 'w' && dash.rise < -0.5) && p.height < 1.2 + p.speed * 0.14, tipTo = dash && dashing < BURST.hold && !slicing && !land ? tipFor(dash).map((a) => a * (winding ? 0.55 : 1)) : [0, 0], tip = this.tip, snap = 1 - Math.exp(-(p.grounded ? 38 : tipTo[0] || tipTo[1] || land ? 26 : slicing ? 24 : 9) * dt); // feet under you before you hit the ground
     tip.x = lerp(tip.x, tipTo[0], snap); tip.z = lerp(tip.z, tipTo[1], snap); if (Math.abs(tip.x) + Math.abs(tip.z) > 0.002) rot.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(tip.x, 0, tip.z, 'ZXY')));
@@ -669,7 +670,7 @@ export class PlayerArt {
     });
     this.glow.update(dt, !!p.primed && !!p.charged, p.primed && p.charged || p.attacking && p.heavy ? 1 : clamp01((p.hot || 0) / 0.35), p.free ? [p.free(0), p.free(1)] : [true, true], rot.clone().invert().multiply(this.eye || rot), !!p.super, p.superAt || 0); // the halo faces the camera
     this.strands.update(p, dt);
-    this.belt.update({ p, dt }); this.ghost.update({ slammed: p.slammed, big: !!(p.flip && p.flip.slam), dead: p.dead || !this.group.visible }, dt, this.still); p.haunted = this.ghost.k;
+    this.belt.update({ p, dt }); this.ghost.update({ slammed: p.slammed || (p.landing && p.landing.left > 0 ? p.landing : null), big: !!(p.flip && p.flip.slam), dead: p.dead || !this.group.visible }, dt, this.still); p.haunted = this.ghost.k;
     this.world = (v) => v.clone().applyQuaternion(rot).add(pos);
     // The end of her wooden arm, where the rope comes out.
     this.headPoint = this.world(V(0, 0, HUB).applyQuaternion(this.blades[HANDS.hook].quaternion).add(this.blades[HANDS.hook].position));

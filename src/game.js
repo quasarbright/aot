@@ -10,7 +10,7 @@ export const REACH = { neckSpot: 2.5, calf: 1.6, eyes: 1.9, sure: 4.2, hand: 1.3
 // `off` is how far your line runs from the center of the neck. `free` says which no-hook bonuses you earned, see hookless. `air` is seconds of pure airtime, see noteHooks.
 export function gradeKill({ speed, off, knee = false, free = {}, frenzy = false, air = 0, charged = false }) {
   const S = SCORE.speed, A = SCORE.accuracy, fast = S.points * ratio(speed, S.from, S.to) ** S.bend + S.extra * ratio(speed, S.to, S.top), near = A.points * (1 - ratio(off, ...A.spacing)) * ratio(speed, A.from, A.to), leg = knee ? SCORE.leg : 1, giant = free.giant ? SCORE.hook.giant : 0, none = free.none ? SCORE.hook.none : 0, wild = frenzy ? SCORE.frenzy : 0, pure = air >= SCORE.air.from ? Math.min(SCORE.air.most, SCORE.air.points * air) : 0, blue = charged ? SCORE.super : 0;
-  const worth = SCORE.base + fast + near, points = (worth + giant + none + wild + pure + blue) * leg, bonuses = { none: none * leg, giant: giant * leg, air: pure * leg, frenzy: wild * leg, speed: fast * leg, accuracy: near * leg, super: blue * leg };
+  const worth = SCORE.base + fast + near, points = (worth + giant + none + wild + pure + blue) * leg, bonuses = { none: none * leg, giant: giant * leg, super: blue * leg, air: pure * leg, frenzy: wild * leg, speed: fast * leg, accuracy: near * leg };
   return { points, bonuses, great: points - (giant + wild + pure + blue) * leg >= SCORE.great, rank: worth >= RANK.shattered ? 'shattered' : worth >= RANK.iced ? 'iced' : 'melted' };
 }
 
@@ -42,7 +42,7 @@ export class Game {
     this.rand = rng(this.seed); this.trees.reset();
     this.player.reset(this.city.playerSpawn, 0); this.player.events.length = 0;
     this.giants = []; this.world.giants = this.giants; this.events = [];
-    this.time = 0; this.kills = 0; this.score = 0; this.streak = 0; this.streakLeft = 0; this.bestStreak = 0; this.over = null;
+    this.time = 0; this.kills = 0; this.score = 0; this.streak = 0; this.streakLeft = 0; this.bestStreak = 0; this.topKill = { points: 0, rank: 'killed', times: 1 }; this.topSpeed = 0; this.over = null; // the best single kill of the run, and the fastest (m/s)
     this.spawned = 0; this.look = null; this.spawnIn = 0; this.killsSeen = 0; this.hookAt = this.air = 0; this.lastSpawn = -1; this.grip = 0; this.struggle = 0; this.grabTime = 0; this.heldF = false; this.dropAt = Infinity; this.playerContact = 0; this.swing = null; this.passes = []; this.lastSpeed = 0;
   }
   emit(type, data = {}) { this.events.push({ type, ...data }); }
@@ -208,6 +208,7 @@ export class Game {
     const frenzy = t.blind > 0, { rank, great, bonuses, points: worth } = light ? { rank: 'killed', great: false, bonuses: {}, points: SCORE.base } : gradeKill({ speed, off, knee: t.down, free: this.hookless(t), frenzy, air: this.air, charged: this.player.super });
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const times = this.streak, points = Math.max(10, Math.round(worth / 10) * 10) * times; // two kills within `SCORE.streak` seconds pay double, three triple, and so on
+    if (points > this.topKill.points) this.topKill = { points, rank, times, frenzy }; this.topSpeed = Math.max(this.topSpeed, Math.round(speed));
     this.score += points; this.streakLeft = SCORE.streak; this.player.earnRunes(3); this.player.killed(t);
     t.kill(); t.rank = rank; { const p = this.player, v = p.speed; if (v > 1 && !more) p.vel.setLength(Math.max(v, Math.min(v + SCORE.shove.speed, SCORE.shove.top))); } // on to the next one
     this.emit('kill', { giant: t, points, rank, great, bonuses, frenzy, light, more, super: this.player.super, streak: this.streak, times, point: t.point('neckSpot', this.player.pos), dir: dir(this.player.vel), speed });

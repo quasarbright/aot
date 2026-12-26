@@ -59,7 +59,7 @@ body.gym { background: #a9b9d4; color: #fff; font: 600 16px/1.3 Barlow, system-u
 }
 #run .bar button { min-width: 44px; }
 /* A short, wide window, like an unfolded phone on its side: the list stays, narrower. */
-@media (max-width: 999px) and (orientation: landscape) and (min-width: 800px) { :root { --side: 220px; } #top { left: calc(var(--side) + 8px); right: 8px; top: 8px; gap: 8px; } #top { flex-wrap: wrap; } #title { flex: 1; font-size: 16px; padding: 0 12px; } #angles { width: 100%; } .gym #views button { padding: 0 7px; } #views { grid-area: 1 / 2; } #who { grid-area: 1 / 1; justify-self: start; } #under { left: calc(var(--side) + 8px); right: 8px; } #list header { height: 52px; } }
+@media (max-width: 999px) and (orientation: landscape) and (min-width: 800px) { :root { --side: 220px; } #list header { padding: 0 4px 0 14px; } #list h1 { font-size: 27px; } #list header .menu { padding: 0 6px 0 2px; font-size: 15px; } #top { left: calc(var(--side) + 8px); right: 8px; top: 8px; gap: 8px; } #top { flex-wrap: wrap; } #title { flex: 1; font-size: 16px; padding: 0 12px; } #angles { width: 100%; } .gym #views button { padding: 0 7px; } #views { grid-area: 1 / 2; } #who { grid-area: 1 / 1; justify-self: start; } #under { left: calc(var(--side) + 8px); right: 8px; } #list header { height: 52px; } }
 @media (max-height: 520px) { #line { height: 48px; } #tell { display: none; } .gym #burst { display: none; } }
 @media (max-width: 799px), (max-width: 899px) and (orientation: portrait) { #list header button { display: inline-flex !important; } }
 
