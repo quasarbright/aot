@@ -2,7 +2,7 @@
 // The rules and their order follow the reference game step by step, because the order is part of
 // the feel. No drawing here.
 import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards } from './math.js';
-import { STRUGGLE, HANDS, TICK, GRAVITY, SPEED, PULL, SWING, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, STUN, CAMERA, REST, FLAT_HOOK, FEEL, EASE, AIR, KNEE, DRAG, SNAP, CHOP } from './config.js';
+import { PUNCH, SLIDEJUMP, STRUGGLE, HANDS, TICK, GRAVITY, SPEED, PULL, SWING, LIMIT, REEL_CURVE, HOOK, BURST, CORNER, RUNWALL, JUMP, LAND, SLASH, STUN, CAMERA, REST, FLAT_HOOK, FEEL, EASE, AIR, KNEE, DRAG, SNAP, CHOP } from './config.js';
 import { SOLID, OBSTACLE, GIANT, HOOKABLE, nearestToRay } from './world.js';
 import { hanging, pushOff, nearly, skim, tickSlam, tickSlide, tickWallRun, wallToJump } from './wallrun.js';
 
@@ -61,10 +61,10 @@ export class Player {
     this.stationary = false; this.stillTicks = 0;
     this.jump = null; this.landing = null; this.slide = null; this.sliding = false; this.slideRise = 0; this.uphill = null; this.launched = -9;
     this.runSpeed = 0; this.landDir = V(0, 0, -1); this.wasGrounded = false;
-    this.axisX = 0; this.lowPass = 0; this.gasTime = this.reeled = 0;
+    this.axisX = 0; this.lowPass = 0; this.slidOff = -9; this.gasTime = this.reeled = 0;
     this.tank = BURST.tank; this.tankWait = 0; this.heldVertical = 0;
     this.burst = this.dash = this.chop = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
-    this.single = this.spent = false; this.recalledAt = -9; this.recall = this.leapt = this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
+    this.single = this.spent = false; this.recalledAt = -9; this.recall = this.lip = this.leapt = this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
     this.primed = this.charged = this.heavy = false; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false]; this.form = 'axe'; this.heldSlash = false; this.cutHands = [false, false];
     this.wedged = 0; this.hopped = -9; this.stoodAt = V(0, -99, 0); this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
@@ -165,7 +165,7 @@ export class Player {
       this.grounded = this.sloped = feet.some((o) => this.world.raycast(o, down, 1.2, SOLID));
     } else this.grounded = false;
     if (this.grounded) this.pos.y += 1.025 - this.height;
-    else { this.sliding = false; this.landDir = dir(flat(this.vel)).lengthSq() ? dir(flat(this.vel)) : this.landDir; this.landVy = this.vel.y + (this.burst && this.burst.key === 'down' ? this.surge : 0); }
+    else { this.sliding = false; this.landDir = dir(flat(this.vel)).lengthSq() ? dir(flat(this.vel)) : this.landDir; this.landVy = this.vel.y + (this.burst ? this.surge * Math.max(0, -this.burst.d.y) : 0); }
   }
 
   // Reeled along the ground or a roof she runs, or slides when fast. Nothing changes in how the cable pulls: only her legs, and Space jumps.
@@ -184,17 +184,26 @@ export class Player {
       this.jumpUsed = true;
       // You're in the air at once, with no windup, and out of a knee slide or off a sloping roof as high as from a run.
       const run = input.x !== 0 || input.y !== 0 || !!this.drag || this.sliding || this.slideRise > 0;
-      this.drag = null; this.jump = { t: 0, run, end: run ? JUMP.runTime : JUMP.idleTime, fired: false }; this.sliding = this.grounded = false; this.slideRise = 0; this.launched = this.time; this.vel.y = Math.max(0, this.vel.y);
+      const slid = this.sliding || this.slideRise > 0 || !!this.drag && this.drag.slide; this.drag = null; this.jump = { slid, t: 0, run, end: run ? JUMP.runTime : JUMP.idleTime, fired: false }; this.sliding = this.grounded = false; this.slideRise = 0; this.launched = this.time; this.vel.y = Math.max(0, this.vel.y);
     } else if (input.reel && this.grounded && this.hooked) { this.takeOff = true; this.grounded = false; }
     if (this.jump) {
       const j = this.jump; j.t += dt;
       if (!j.fired) {
         j.fired = true;
-        if (j.run || !this.hooked) { this.vel.y += j.run ? SPEED.runJump : SPEED.idleJump; this.emit('jump'); }
+        if (j.run || !this.hooked) { this.vel.y += j.run ? SPEED.runJump : SPEED.idleJump; if (j.slid) this.slideJump(); else this.emit('jump'); }
       }
       if (j.t >= j.end || this.hooked && j.fired) this.jump = null;
     }
   }
+
+  // Out of a slide, ground or roof, the jump also throws her on the way she's going.
+  slideJump() {
+    const v = flat(this.vel), s = v.length(), ready = ratio(this.time - this.slidOff, ...SLIDEJUMP.again); this.slidOff = this.time;
+    if (s > 1) this.vel.addScaledVector(v, SLIDEJUMP.speed * (1 - ratio(s, ...SLIDEJUMP.fades)) * ready / s);
+    this.punchy('jump', 'slide', { n: UP.clone() });
+  }
+  // Every jump that isn't the plain one off the ground says so here, so the camera, blast, sound and pose all follow.
+  punchy(event, how, data = {}) { this.emit(event, { how, punch: PUNCH[how], dir: dir(this.vel.clone()), ...data }); }
 
   checkLanding() {
     const { input, dt } = this;
@@ -352,20 +361,26 @@ export class Player {
       if (k !== k.toLowerCase()) { if (this.tap.key === k.toLowerCase()) this.tap.up = time - this.tap.at; continue; }
       if (this.tap.key === k && this.tap.up <= BURST.quickTap + 0.01 && time - this.tap.at <= BURST.doubleTap + 0.01) { this.tap = { key: null, at: -9 }; key ||= k; } else this.tap = { key: k, at: time, up: 9 };
     }
-    if (!key || time < this.burstAt + LIMIT.burstCooldown - 1e-6 || this.wall === WALL.stop) return;
+    if (!key || time < this.burstAt + LIMIT.burstCooldown - 1e-6 || this.wall === WALL.stop && !this.slammed) return;
     if (this.tank < BURST.cost - 0.01) this.emit('noburst', { ground: false }); else this.startBurst(key);
   }
   // It only changes your speed along its own line: what you had that way is added to, what you had against it is gone,
   // and everything across it is left alone. On top comes a short surge that's over in a moment.
   startBurst(key) {
     this.endBurst();
-    const look = dir(flat(this.input.look)), side = rightOf(look), d = { w: look, s: look.clone().negate(), d: side, a: side.clone().negate(), up: V(0, 1, 0), down: V(0, -1, 0) }[key].clone();
+    const look = dir(flat(this.input.look)), side = rightOf(look), d = { w: this.ahead(look), s: look.clone().negate(), d: side, a: side.clone().negate(), up: V(0, 1, 0), down: V(0, -1, 0) }[key].clone();
     const along = this.vel.dot(d), out = BURST.out[key] ?? BURST.out.level;
     this.vel.addScaledVector(d, Math.max(0, along) + out - along); this.capSpeed();
     this.vel.addScaledVector(d, BURST.surge); this.burst = { key, d, t: 0, surge: BURST.surge };
-    this.dash = { key, t: 0, face: key === 'up' || key === 'down' ? dir(flat(this.forward)) : look }; this.chop = null;
+    this.dash = { key, t: 0, d: d.clone(), rise: d.y, face: key === 'up' || key === 'down' ? dir(flat(this.forward)) : look }; this.chop = null;
     this.burstAt = this.time; this.tank -= BURST.cost; this.tankWait = 0;
     this.emit('burst', { key, dir: d.clone() });
+  }
+  // Forward is where you look, up and down too: at whatever the crosshair is on, as the camera is a little behind and beside her. Aimed into the ground or a wall she's right at, it goes along it.
+  ahead(level) {
+    const { look, eye } = this.input, hit = eye && this.world.raycast(eye, look, 500, HOOKABLE), to = hit ? hit.point.clone().sub(this.pos) : null, d = to && to.length() > BURST.aim && dir(to).dot(look) > 0.7 ? dir(to) : dir(look);
+    const at = this.world.raycast(this.pos, d, 1.6, OBSTACLE), n = this.slammed || this.wall || this.wallRun ? this.wallNormal : at && at.normal; if (n && d.dot(n) < 0) d.addScaledVector(n, -d.dot(n));
+    if (this.height < 2) d.y = Math.max(0, d.y); return d.length() > 0.2 ? dir(d) : n && Math.abs(n.y) < 0.5 ? V(0, 1, 0) : level.clone();
   }
   // What's left of the surge, which is less if something stopped you.
   get ownSpeed() { const s = this.surge; return s ? this.vel.clone().addScaledVector(this.burst.d, -s).length() : this.speed; } // without the kick's extra shove, for the score
@@ -409,6 +424,8 @@ export class Player {
       this.primed = false;
     }
   }
+  // How well the keys steer you in the air: less with a full charge held.
+  get nimble() { return this.primed && this.charged ? AIR.charged : 1; }
   // How much further a charged cut reaches, from the moment it's charged until the swing is over.
   get reach() { return this.primed && this.charged || this.heavy && this.attacking ? SLASH.bigger : 1; }
   // Which side the blades wind up on: 1 is your right, -1 your left. It's the side the target will be on
@@ -580,7 +597,7 @@ export class Player {
   get pull() { const kind = FEEL.all || this.hooks[0].giant ? 'giant' : 'world', { pull, sink, keep } = PULL[kind], k = FEEL[kind]; return { pull: pull * k, sink: sink / k, keep: keep.map((v) => v ** k), swing: kind === 'world' ? FEEL.swing : 0 }; }
   // While reeling, speed across the line you are being pulled along bleeds off.
   reelProjection() {
-    if (this.burst || this.rest || this.wallRun || !this.hooked || !this.input.reel || !this.vel.lengthSq()) return;
+    if (this.burst || this.rest || this.wallRun || this.lip || !this.hooked || !this.input.reel || !this.vel.lengthSq()) return;
     const steer = this.steerDirection();
     const away = Math.max(90, angle(flat(this.vel), flat(steer))) / 90 - 1;
     const along = project(this.vel, steer);
@@ -620,6 +637,7 @@ export class Player {
   // The reel hauls her in. In the town the part of it that would bend her path sideways is softer, so she sweeps past a corner instead of into it. Along the way she's going, and up, it pulls in full.
   haul(steer, pull) {
     const v = flat(this.vel), l = v.length(), soft = this.pull.swing ? (1 - FEEL.across) * clamp01(l / 8) * this.swingShare(steer) * (1 - this.winding) : 0; if (!soft) return this.push(steer, pull);
+    if (steer.y > RUNWALL.above && flat(steer).dot(v) > 0.7 * l * flat(steer).length()) { const at = this.world.raycast(this.pos, v.clone().divideScalar(l), l * 0.6 + 2, OBSTACLE); if (at && Math.abs(at.normal.y) < 0.3) steer = dir(steer.clone().setY(steer.y * (1 + 0.8 * (1 - this.winding)))); } // a hook up the wall she's flying at bends her path up it early
     const side = flat(steer).addScaledVector(v, -flat(steer).dot(v) / (l * l)); this.push(steer.addScaledVector(side, -soft), pull); // what's left of the pull once her own line is taken out of it
   }
   // A reel softer than the reference also builds up over its first moments instead of kicking.
@@ -628,7 +646,7 @@ export class Player {
   airKeys(share) {
     const { input } = this; if (!FEEL.control || (!input.x && !input.y)) return;
     const look = dir(flat(input.look)), want = dir(look.clone().multiplyScalar(input.y).addScaledVector(rightOf(look), input.x));
-    this.push(want, AIR.push * share * FEEL.control * clamp01(1.25 - this.vel.dot(want) / (0.8 * LIMIT.horizontal)));
+    this.push(want, AIR.push * share * this.nimble * FEEL.control * clamp01(1.25 - this.vel.dot(want) / (0.8 * LIMIT.horizontal)));
   }
 
   // Caught in a crack in the rock with nothing to stand on: a small hop the way you're steering, so nothing ever holds you there.
@@ -639,9 +657,9 @@ export class Player {
   // It only pushes up to `AIR.top`, so the hooks are what's fast. Just off a hook it still helps at speed.
   airPush() {
     if (this.burst) return;
-    const l = dir(flat(this.input.look)), want = dir(l.clone().multiplyScalar(this.input.y).addScaledVector(rightOf(l), this.input.x)), v = flat(this.vel), top = this.time - this.hookedAt < AIR.after ? 0.8 * LIMIT.horizontal : AIR.top;
-    if (v.lengthSq() > 1 && v.dot(want) > -0.2 * v.length()) this.setXZ(rotateTowards(v, want, THREE.MathUtils.degToRad(AIR.bend) * this.dt));
-    this.push(want, (LIMIT.freeGas + AIR.push * AIR.free * FEEL.control) * clamp01(1 - v.dot(want) / top));
+    const k = this.nimble, l = dir(flat(this.input.look)), want = dir(l.clone().multiplyScalar(this.input.y).addScaledVector(rightOf(l), this.input.x)), v = flat(this.vel), top = this.time - this.hookedAt < AIR.after ? 0.8 * LIMIT.horizontal : AIR.top;
+    if (v.lengthSq() > 1 && v.dot(want) > -0.2 * v.length()) this.setXZ(rotateTowards(v, want, THREE.MathUtils.degToRad(AIR.bend * k) * this.dt));
+    this.push(want, k * (LIMIT.freeGas + AIR.push * AIR.free * FEEL.control) * clamp01(1 - v.dot(want) / top));
   }
 
   // --- the physics step -------------------------------------------------------------------------
@@ -666,14 +684,26 @@ export class Player {
     out.divideScalar(d);
     if (this.rest) { h.max = h.current = d; return; }
     if (this.wallRun) { h.max = h.current = Math.min(d + 1, this.hookRange(this.input.look)); return; } // running on a wall, the cable pays out
-    if (this.burst || this.evade) { h.max = h.current = Math.max(Math.min(d, this.hookRange(this.input.look)), Math.min(h.max, d)); if (d <= h.max) return; } // and during a burst or a dodge, so it never stops one short
+    if (this.burst || this.evade || this.lip) { h.max = h.current = Math.max(Math.min(d, this.hookRange(this.input.look)), Math.min(h.max, d)); if (d <= h.max) return; } // and during a burst or a dodge, so it never stops one short
     const v = this.vel.dot(out);
     if (!fix) { const room = Math.max(0, h.max - d) / this.dt; if (v > room) this.vel.addScaledVector(out, room - v); return; }
     if (this.grounded) { h.max = Math.min(d + 1, this.hookRange(this.input.look)); return; }
     if (d > h.max) this.pos.addScaledVector(out, Math.max(h.max - d, -0.6)); else h.max = d;
     h.current = d;
   }
+  // Flying or running past a house and about to clip only its corner, she moves out round it and keeps all her speed.
+  clearCorner() {
+    const v = flat(this.vel), s = v.length(), C = CORNER; if (this.grounded || this.perched || this.slammed || s < C.speed || Math.abs(this.vel.y) > s) return;
+    const d = v.divideScalar(s), right = rightOf(d); let hit = null;
+    for (const k of [0, C.body + 0.03, -C.body - 0.03]) for (const y of [0.35, -0.72]) { const h = this.world.raycast(this.pos.clone().addScaledVector(right, k).setY(this.pos.y + y), d, s * C.ahead + 0.5, OBSTACLE); if (h && h.convex && (!hit || h.dist < hit.dist)) hit = h; }
+    if (!hit || Math.abs(hit.normal.y) > 0.3 || hit.normal.dot(d) > -0.5 || this.hooks.some((h) => h && h.convex === hit.convex)) return;
+    const at = this.pos.clone().addScaledVector(d, hit.dist); let out = null;
+    for (const { n, d: far } of hit.convex.planes) { if (Math.abs(n.y) > 0.3 || n.dot(d) < -0.5 || n.dot(d) > 0.8) continue; const need = C.body + 0.05 - (n.dot(at) - far); if (need > 0 && need <= C.most && (!out || need < out.need)) out = { n: dir(flat(n)), need }; }
+    if (!out || this.world.raycast(this.pos.clone().addScaledVector(out.n, out.need), d, hit.dist + 1, OBSTACLE)) return;
+    this.pos.addScaledVector(out.n, out.need * Math.min(1, this.dt / Math.max(this.dt, (hit.dist - C.clear) / s))); const into = this.vel.dot(out.n); if (into < 0) this.vel.addScaledVector(out.n, -into);
+  }
   collide() {
+    this.clearCorner();
     const body = this.grounded ? [[-0.2, 0.2], [0.35, 0.25]] : [[-0.72, 0.32], [-0.2, 0.32], [0.35, 0.28]];
     for (const [y, r] of body) {
       const p = this.pos.clone(); p.y += y;
@@ -689,7 +719,7 @@ export class Player {
     if (this.wall === WALL.none) {
       if (this.steering && !this.burst && this.pos.distanceTo(this.stoodAt) < 0.3) this.wedged += this.dt; else { this.wedged = 0; this.stoodAt.copy(this.pos); } // by where she is, as her speed still reads as falling
       if (this.wedged > 0.3) this.hopOut(); else if (this.steering) this.airPush();
-      if (this.hooked) this.hookForces();
+      if (this.hooked && !this.lip) this.hookForces();
     }
     this.tickBurst(); if (this.wallRun || this.flip || this.kick) this.dash = null;
     if (this.chop && ((this.chop.t += this.dt) >= CHOP.hit + CHOP.after || this.grounded || this.wallRun)) this.chop = null;

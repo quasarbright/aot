@@ -5,9 +5,12 @@ import { word } from './letters.js';
 
 const $ = (id) => document.getElementById(id);
 // What each cut says. These lines are settled: don't add more puns.
-export const WORDS = { killed: 'Killed', melted: 'Melted', iced: 'Sliced and Iced', shattered: 'Shattered', chilled: 'Chilled Out', eyes: 'Blinded', knee: 'Cold Feet', evade: 'Frostbite', sever: 'Frostbite' };
-const LENGTH = { melted: 1500, iced: 1700, shattered: 2100, cut: 1300 };
-const FROST = { melted: 0.45, iced: 0.75, shattered: 1, cut: 0.25 };
+export const WORDS = { killed: 'Killed', chip: 'Chipped', melted: 'Melted', iced: 'Sliced and Iced', shattered: 'Shattered', chilled: 'Chilled Out', eyes: 'Blinded', knee: 'Cold Feet', evade: 'Frostbite', sever: 'Frostbite' };
+// Kills in a run, each soon after the last. From seven on it stays Mega Kill, with the count beside it.
+export const MULTI = [null, null, 'Double Kill', 'Triple Kill', 'Quad Kill', 'Penta Kill', 'Hexa Kill', 'Mega Kill'];
+export const multi = (n) => MULTI[Math.min(n, MULTI.length - 1)] || null;
+const LENGTH = { killed: 1200, melted: 1500, iced: 1700, shattered: 2100, cut: 1300 };
+const FROST = { killed: 0.15, melted: 0.45, iced: 0.75, shattered: 1, cut: 0.25 };
 
 // Ice crystals growing in from the edges and corners, as a few dozen flat shards.
 function frost() {
@@ -32,7 +35,7 @@ export class Effects {
   hit(kind, size, line, count = 0, great = false, bonuses = []) {
     const e = $('cutword'), ms = LENGTH[size] + (great ? 500 : 0); e.className = ''; e.innerHTML = word(WORDS[kind], { iced: 'sliced', shattered: 'broken' }[size]);
     const small = document.createElement('div'); small.className = 'under'; const said = document.createElement('span'); said.className = 'gain'; said.textContent = line; small.append(said);
-    if (count > 1) { const x = document.createElement('b'); x.textContent = `Streak ${count}`; small.append(x); }
+    if (count > 1) { const x = document.createElement('b'); x.textContent = `${multi(count)}  ×${count}`; small.append(x); }
     if (great && !this.calm) for (let i = 0; i < 14; i++) { const c = document.createElement('i'); c.style.setProperty('--a', `${i * 25.7 + (i % 3) * 7}deg`); c.style.setProperty('--far', 1 + (i * 5 % 7) / 7); said.append(c); }
     e.append(small); if (bonuses.length) { const list = document.createElement('div'); list.className = 'bonuses'; bonuses.forEach(([name, n], i) => { const row = document.createElement('span'); row.style.setProperty('--i', i); if (n >= 400 && /hook/i.test(name)) row.className = 'big'; row.append(name, ' '); const v = document.createElement('b'); v.textContent = `+${n.toLocaleString('en-US')}`; row.append(v); list.append(row); }); e.append(list); } void e.offsetWidth; e.style.setProperty('--ms', `${ms}ms`); e.className = `on ${size} ${kind}${great ? ' great' : ''}${this.calm ? ' calm' : ''}`;
     const k = FROST[size]; $('frost').getAnimations().forEach((a) => a.cancel());

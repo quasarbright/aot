@@ -29,8 +29,8 @@ test('Speed never passes the limits', () => {
 });
 test('Hooks reach farther the faster you go', () => { const g = street(), p = g.player; assert.equal(p.hookRange(FORWARD), 70); p.vel.set(0, 0, -40); assert.equal(p.hookRange(FORWARD), 90); });
 test('Reeling pulls hardest from a standstill', () => { assert.equal(reelAcceleration(0, 0), 45); assert.ok(reelAcceleration(30, 0) < 40); assert.ok(reelAcceleration(59, 0) < 13); });
-test('Holding slash never blocks or slows hooks, reeling or gas', () => {
-  const go = (slash) => { const g = street(); run(g, 90, (i) => ({ ...swing(true)(i), slash: slash && i > 8 })); return g.player.pos; }; assert.ok(go(true).distanceTo(go(false)) < 1e-9);
+test('Slashing never blocks or slows hooks, reeling or bursts, short of a full charge', () => {
+  const go = (slash) => { const g = street(); run(g, 90, (i) => ({ ...swing(true)(i), slash: slash && i % 26 > 10 })); return g.player.pos; }; assert.ok(go(true).distanceTo(go(false)) < 1e-9);
 });
 test('Nobody falls through the street or gets inside a wall at full speed', () => {
   for (const d of [V(-1, 0, 0), V(1, -0.2, 0), V(0.5, -1, -0.5), V(-0.7, 0.1, -0.7)]) { const g = fresh(V(0, 14, 120)), p = g.player; p.vel.copy(d.normalize().multiplyScalar(58)); run(g, 200); assert.ok(p.pos.y > 0.3, `y ${p.pos.y}`); assert.ok(!city.world.blocked || !city.world.raycast(p.pos.clone(), V(0, 1, 0), 0.01), 'inside'); }

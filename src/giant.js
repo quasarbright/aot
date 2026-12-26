@@ -6,6 +6,7 @@ import { TICK, GIANT, SLASH } from './config.js';
 import { closestOnSegment } from './world.js';
 import { clear } from './city.js';
 import { injuryPose, eased } from './art/poses.js';
+import { DOWN, TURNS, between, caught, needs, plan } from './art/falls.js';
 import { rig, arm, place, move, eager, fling } from './arms.js';
 
 export const BODY = {
@@ -48,10 +49,10 @@ export const trunk = (p) => {
 const smooth = (u) => { const t = clamp01(u); return t * t * (3 - 2 * t); };
 // Turns a few pose numbers into every joint position, in local space.
 export function solvePose(p) {
-  const j = {}, B = BODY;
+  const j = {}, B = BODY, turn = p.turn || 0; // turn: the hips and legs, round from the way it stands
   j.pelvis = V(p.pelvisX, p.pelvisY, p.pelvisZ);
   const torso = (v) => rotY(rotZ(rotX(v, -p.pitch), p.roll), p.twist).add(j.pelvis);
-  j.waist = rotY(rotX(V(0, 1.4, 0), -p.pitch * 0.5), p.twist * 0.4).add(j.pelvis);
+  j.waist = rotY(rotX(V(0, 1.4, 0), -p.pitch * 0.5), p.twist * 0.4 + turn * 0.6).add(j.pelvis);
   j.chest = torso(V(0, B.spine, 0));
   const head = (v) => rotY(rotZ(rotX(v, -p.pitch * 0.55 - p.headPitch), p.roll * 0.5 + p.headRoll), p.twist + p.headYaw).add(j.chest);
   j.neck = head(V(0, B.neck, -0.15)); j.headTop = head(V(0, B.neck + B.head, -0.45));
@@ -71,14 +72,20 @@ export function solvePose(p) {
       const along = dir(arm.end.clone().sub(arm.mid)).addScaledVector(V(-k * 0.6, 0, -0.5), p.curl);
       j['fingers' + s] = arm.end.clone().addScaledVector(dir(along), B.hand); j['hinge' + s] = dir(arm.mid.clone().sub(sh).cross(arm.end.clone().sub(arm.mid)));
     }
-    const hip = j['hip' + s] = rotY(V(k * B.hip, -0.3, 0), p.twist * 0.3).add(j.pelvis);
-    const foot = p['foot' + s], leg = reach(hip, V(foot.x, foot.y + B.ankle, foot.z), B.thigh, B.shin, V(k * 0.12, 0, -1));
+    const grip = p['grip' + s] || 0;
+    if (grip > 0) { // a hand that has to be exactly there: on the ground, holding it up
+      const sh = j['shoulder' + s], at = j['wrist' + s].clone().lerp(hand, grip), line = dir(at.clone().sub(sh)), off = (v) => dir(v.addScaledVector(line, -v.dot(line))), bent = off(j['elbow' + s].clone().sub(sh)), want = off(rotY(V(k * 0.75, 0.1, 0.65), p.twist)), pole = bent.clone().applyAxisAngle(line, Math.atan2(bent.clone().cross(want).dot(line), bent.dot(want)) * clamp01(grip / 0.7)), arm = reach(sh, at, B.upperArm, B.foreArm, pole);
+      j['elbow' + s] = arm.mid; j['wrist' + s] = arm.end; const flat = p['flat' + s] || 0, along = dir(arm.end.clone().sub(arm.mid)).lerp(rotY(V(k * 0.3, 0, -1), p.twist), flat);
+      j['fingers' + s] = arm.end.clone().addScaledVector(dir(along), B.hand); j['hinge' + s] = dir(arm.mid.clone().sub(sh).cross(arm.end.clone().sub(arm.mid)));
+    }
+    const hip = j['hip' + s] = rotY(V(k * B.hip, -0.3, 0), p.twist * 0.3 + turn * 0.7).add(j.pelvis), toes = p['toes' + s] || 0, round = (v) => rotY(v, turn);
+    const foot = p['foot' + s], leg = reach(hip, V(foot.x, foot.y + B.ankle, foot.z), B.thigh, B.shin, round(V(k * 0.12, toes, toes - 1)));
     j['knee' + s] = leg.mid; j['ankle' + s] = leg.end;
-    j['calf' + s] = leg.mid.clone().lerp(leg.end, 0.7).add(V(0, 0, 0.45));
+    j['calf' + s] = leg.mid.clone().lerp(leg.end, 0.7).add(round(V(0, -0.4 * toes, 0.45 * (1 - toes))));
     const drop = foot.y > 0.1 ? -0.25 : -0.22;
-    j['heel' + s] = leg.end.clone().add(V(0, drop, 0.55)); j['toe' + s] = leg.end.clone().add(V(k * 0.15, foot.y > 0.6 ? -0.6 : drop, -1.6));
+    j['heel' + s] = leg.end.clone().add(round(V(0, lerp(drop, -0.3, toes), lerp(0.55, -0.22, toes)))); j['toe' + s] = leg.end.clone().add(round(V(k * 0.15, lerp(foot.y > 0.6 ? -0.6 : drop, 1.6, toes), lerp(-1.6, -0.22, toes))));
   }
-  if (p.fall) for (const k in j) { // tipping over around the ankles
+  if (p.fall && !p.flat) for (const k in j) { // tipping over around the ankles
     const v = rotX(j[k], -p.fall * Math.PI / 2 * 0.97); if (/^hinge/.test(k)) { j[k].copy(v); continue; } j[k].set(v.x, Math.max(v.y + p.fall * 0.9, 0.4), v.z);
   }
   return j;
@@ -94,7 +101,7 @@ export class Giant {
     this.pose = { ...restPose(), arms: { L: arm(), R: arm() } }; this.local = solvePose(this.pose); this.prevLocal = this.local;
     this.state = 'idle'; this.t = 0; this.speed = 0; this.phase = 0; this.walkRatio = 0.7 + 0.3 * rand();
     this.clock = { attack: 0, bite: 0, turn: 0, walk: 0.5 }; this.alert = 0; this.hiddenFor = 0; this.blockedFor = 0;
-    this.injured = { L: 0, R: 0, knee: 0 }; this.severed = { L: false, R: false }; this.chipped = false; this.blind = 0; this.down = false; this.swipe = null; this.felt = 0; this.only = null; this.eatAt = GIANT.eatTime; this.dead = false; this.gone = false; this.deadFor = 0;
+    this.injured = { L: 0, R: 0, knee: 0 }; this.severed = { L: false, R: false }; this.footless = { L: false, R: false }; this.blind = 0; this.down = false; this.chipped = null; this.downAs = null; this.cutLegs = { L: false, R: false }; this.swipe = null; this.felt = 0; this.only = null; this.eatAt = GIANT.eatTime; this.dead = false; this.gone = false; this.deadFor = 0;
     this.attack = null; this.path = null; this.holding = null; this.bump = 0; this.contact = 0;
     this.events = []; this.sway = rand() * 9; this.refresh();
   }
@@ -131,6 +138,8 @@ export class Giant {
   // What it goes back to when it's done with something: hurt parts come first.
   settle() {
     this.attack = null; this.swipe = null;
+    if (this.downAs && this.down) { if (this.injured.knee > 0) this.go('kneel'); else { this.down = false; this.cutLegs = { L: false, R: false }; this.goneDown.from = caught(this.pose); this.go('rise'); } return; } // it needs its hands to hold itself up, blind or not
+    if (this.state === 'rise') this.downAs = null; if (this.injured.knee <= 0) this.cutLegs = { L: false, R: false };
     if (this.blind > GIANT.flail) this.go('clutch'); else if (this.blind > 0) { this.swipeIn = 0.2 + this.rand() * 0.6; this.lurch = 0; this.go('flail'); }
     else if (this.down && this.injured.knee > 0) this.go('kneel'); else if (this.down) { this.down = false; this.go('rise'); } else this.go('idle');
   }
@@ -142,7 +151,7 @@ export class Giant {
     this.prevPos.copy(this.pos); this.prevYaw = this.yaw; this.prevLocal = this.local;
     this.t += dt; this.sway += dt; this.contact = Math.max(0, this.contact - dt); this.bump = Math.max(0, this.bump - dt);
     for (const k in this.clock) this.clock[k] = Math.max(0, this.clock[k] - dt);
-    for (const k of ['L', 'R']) { this.injured[k] = Math.max(0, this.injured[k] - dt); if (!this.injured[k]) this.severed[k] = false; }
+    for (const k of ['L', 'R']) { this.injured[k] = Math.max(0, this.injured[k] - dt); if (!this.injured[k]) this.severed[k] = false; if (this.injured.knee <= GIANT.footGrows) this.footless[k] = false; } // hands grow back as they heal, feet in time to stand on
     if (this.dead) this.tickDead(dt);
     else {
       const alive = player && !player.dead;
@@ -150,13 +159,13 @@ export class Giant {
       this.blind = Math.max(0, this.blind - dt);
       this.feel(alive ? player : null, dt);
       switch (this.state) {
-        case 'fall': this.speed = 0; if (this.t > 1) this.settle(); break;
+        case 'fall': this.speed = 0; if (this.t > (this.downAs ? DOWN.fall[this.downAs] : 1)) this.settle(); break;
         case 'kneel':
-          if (this.injured.knee <= 0) this.settle(); else if (alive) { if (!this.tryBite(player)) this.tryAttack(player); }
+          if (this.injured.knee <= 0) this.settle(); else if (alive) { if (!this.tryBite(player) && !this.downAs) this.tryAttack(player); }
           break;
         case 'clutch': this.speed = lerp(this.speed, 0, 0.1); if (this.blind <= GIANT.flail) { this.swipeIn = 0.2 + this.rand() * 0.5; this.lurch = 0; this.go('flail'); } break;
         case 'flail': this.tickFlail(others, dt); break;
-        case 'rise': if (this.t > 1.9) this.settle(); break;
+        case 'rise': this.speed = 0; if (this.t > (this.downAs ? DOWN.rise[this.downAs] : 1.9)) this.settle(); break;
         case 'attack': this.speed = lerp(this.speed, 0, 0.1); this.tickAttack(player, dt); break;
         case 'eat': this.speed = 0; if (this.t > (this.holding ? 5.417 : this.eatAt + 2)) { // stands there while you go down
           this.holding = null; this.clock.attack = GIANT.attackCooldown * 1.5; this.settle(); } break;
@@ -394,13 +403,40 @@ export class Giant {
   }
   hold(player, side) { this.holding = { player, side }; this.ate = side; this.attack = null; this.swipe = null; this.go('eat'); }
   letGo() { this.holding = null; }
-  chip() { this.chipped = true; this.contact = GIANT.chipGap; this.alert = 100; } // never heals
-  hurtHand(side) { this.injured[side] = GIANT.handHeals; this.clock.attack = GIANT.attackCooldown; if (this.state === 'attack' || this.state === 'eat' || this.state === 'flail') { this.holding = null; this.settle(); } }
-  sever(side) { this.hurtHand(side); this.severed[side] = true; } // cut clean off: the hand is gone until it heals
-  hurtKnee(side) { if (this.injured.knee > 0) return false; this.injured.knee = GIANT.kneeHeals; this.kneeSide = side; this.down = true; this.attack = null; this.swipe = null; this.holding = null; this.go('fall'); return true; }
+  hurtHand(side) { this.injured[side] = GIANT.handHeals; this.severed[side] ||= true; this.clock.attack = GIANT.attackCooldown; if (this.state === 'attack' || this.state === 'eat' || this.state === 'flail') { this.holding = null; this.settle(); } }
+  sever(side) { this.hurtHand(side); this.severed[side] = 'held'; } // every cut takes the hand off until it heals. This one was holding you
+  // One light cut to the neck, from wherever `from` is: it takes a piece out that never grows back, and the neck locks. A second one kills it, and that's for the rules.
+  chip(from) {
+    if (this.chipped) return false; const at = trunk(this.pose).in(this.in(from)); this.chipped = { a: Math.hypot(at.x, at.z - 0.1) < 0.2 ? Math.PI / 2 : Math.atan2(at.z - 0.1, at.x) }; this.jolted = 0.5; this.contact = GIANT.chipGap; this.alert = 100; return true;
+  }
+  // The head can't move on its own any more: whatever it would have done, the whole upper body does instead, in one stiff piece.
+  lockNeck(q, dt) {
+    const far = Math.abs(q.headYaw); this.jolted = Math.max(0, this.jolted - dt); const hurt = this.jolted / 0.5;
+    q.twist = clamp(q.twist + q.headYaw * 0.75, -0.85, 0.85); q.pitch += clamp(q.headPitch, -0.6, 0.6) * 0.45; const side = -Math.cos(this.chipped.a), ahead = Math.sin(this.chipped.a), strain = Math.sin(this.sway * 31) * 0.012 * clamp01(far / 0.5);
+    q.headYaw = strain; q.headRoll = side * 0.13 + 0.35 * hurt * side; q.headPitch = -ahead * 0.1 - 0.3 * hurt * ahead; // propped a little toward the side that's gone
+  }
+  // `side` is L, R, or both at once. One leg puts it on a knee, both put it on all fours, and the other leg while it's on a knee tips it over that way.
+  hurtKnee(side) {
+    const second = this.down && this.injured.knee > 0 && !this.downAs && !this.dead, other = this.cutLegs.L ? 'R' : 'L';
+    if (second ? side !== 'both' && this.cutLegs[side] : this.injured.knee > 0 || this.downAs) return false;
+    if (second) side = other; const as = second ? 'sit' : side === 'both' ? 'fours' : null;
+    if (side === 'both') this.cutLegs = { L: true, R: true }; else { this.cutLegs[side] = true; this.kneeSide = side; }
+    if (side === 'both') this.kneeSide = 'L'; for (const s of side === 'both' ? ['L', 'R'] : [side]) this.footless[s] = true; // off at the ankle
+    this.injured.knee = GIANT.kneeHeals; this.down = true; this.attack = null; this.swipe = null; this.holding = null; this.downAs = as;
+    if (as) { const k = side === 'L' ? -1 : 1, a = this.roomFor(as, k); this.goneDown = { from: caught(this.pose), ...plan(as, a.k, a.turn), landed: 0 }; }
+    this.go('fall'); return true;
+  }
+  // The first way down with no house in it, or the one with the most room.
+  roomFor(as, k) {
+    let best = null; for (const way of as === 'sit' ? [k, -k] : [k]) for (const a of TURNS[as]) {
+      const turn = a * way, short = needs(as, way, turn).reduce((sum, [from, to]) => { const o = this.out(from.clone().setY(1.4)), v = this.out(to.clone().setY(1.4)).sub(o), l = v.length(), hit = l > 0.1 && this.world.raycast(o, v.divideScalar(l), l + 1); return sum + (hit ? l + 1 - hit.dist : 0); }, 0);
+      if (!best || short < best.short - 0.01) best = { k: way, turn, short }; if (!short) return best;
+    }
+    return best;
+  }
   hurtEyes() {
     if (this.blind > 0) return false;
-    this.blind = GIANT.clutch + GIANT.flail; this.attack = null; this.swipe = null; this.holding = null; this.path = null; this.hurtAt = this.out(V(0, 0, -5)); if (this.state !== 'fall') this.go('clutch'); return true;
+    this.blind = GIANT.clutch + GIANT.flail; this.attack = null; this.swipe = null; this.holding = null; this.path = null; this.hurtAt = this.out(V(0, 0, -5)); if (this.state !== 'fall' && !this.downAs) this.go('clutch'); return true;
   }
   kill() { this.dead = true; this.holding = null; this.attack = null; this.swipe = null; this.wasKneeling = this.down; this.go('dead'); this.emit('death'); }
   tickDead(dt) { this.speed = 0; this.deadFor += dt; if (this.deadFor > 9) this.gone = true; if (!this.thud && this.pose.fall > 0.84) { this.thud = true; this.emit('step', { heavy: true }); } }
@@ -426,6 +462,8 @@ export class Giant {
       q.headPitch = clamp(Math.atan2(-(v.y - 1.5), Math.hypot(v.x, v.z)), -0.6, 0.7);
       if (this.in(player.pos).length() < 22) { q.handL.add(V(0.2, 1.1, -1.4)); q.handR.add(V(-0.2, 1.1, -1.4)); }
     }
+    if (this.downAs) { this.lieDown(p, q, player, k, dt); return; }
+    p.flat = false; for (const n of ['turn', 'toesL', 'toesR', 'gripL', 'gripR', 'flatL', 'flatR']) p[n] = 0;
     const down = this.dead ? this.wasKneeling : this.down;
     if (down) { q.pelvisY = 4.7; q.footL.set(-1.35, 0, 3.1); q.footR.set(1.35, 0, 3.1); q.pitch = 0.2; q.handL.y -= 3.2; q.handR.y -= 3.2; rate = 0.1; }
     if (this.state === 'attack') this.animateAttack(q, handRate, (r) => { rate = r; });
@@ -448,10 +486,27 @@ export class Giant {
     } else p.fall = 0;
     if (player && player.stun && player.stun.down && !this.dead && !(this.state === 'attack' && this.attack.kind === 'stomp' && this.t < 0.9)) { // with you flat on the ground it keeps its feet off you, and steps round
       const at = this.in(player.pos); if (Math.hypot(at.x, at.z) < 6) for (const [n, x] of [['footL', -1], ['footR', 1]]) { const f = q[n], out = V(f.x - at.x, 0, f.z - 0.5 - at.z), l = out.length(); if (l >= 2.7) continue; if (l > 0.3) out.divideScalar(l); else out.set(x, 0, 0); f.x = at.x + out.x * 2.7; f.z = at.z + 0.5 + out.z * 2.7; f.y = Math.max(f.y, Math.min(1.4, Math.hypot(f.x - p[n].x, f.z - p[n].z) * 0.7)); footRate = 0.2; } }
-    if (this.chipped && !this.dead) q.headYaw = q.headRoll = 0; // a chipped neck can't turn, so the whole body has to
+    if (this.chipped && !this.dead) this.lockNeck(q, dt);
     for (const n of ['pelvisY', 'pelvisX', 'pelvisZ', 'pitch', 'roll', 'twist', 'headPitch', 'headYaw', 'headRoll', 'jaw', 'curl']) { p[n] = lerp(p[n], q[n], k(rate)); }
     near(p.footL, q.footL, k(footRate)); near(p.footR, q.footR, k(footRate));
     this.moveArms(p, q, handRate, dt); this.local = solvePose(p);
+  }
+  // Both heels cut (art/falls.js): the whole body follows a set way down, holds there on its hands, and follows one back up.
+  lieDown(p, q, player, k, dt) {
+    const d = this.goneDown, up = this.state === 'rise', frames = up ? d.rise : d.fall, was = this.at || 0, t = this.at = this.dead ? was : up || this.state === 'fall' ? this.t : 99, f = between(frames, d.from, t), biting = this.state === 'attack', ache = this.dead ? 0 : clamp01((t - 1.2) / 0.5) * (up ? 0 : 1);
+    if (!up && !this.dead) for (; d.landed < frames.length && frames[d.landed].t <= t; d.landed++) { const hit = frames[d.landed].hit; if (hit) d.thud = { hit, k: frames[d.landed].k }; }
+    const handRate = { L: 0.3, R: 0.3 }, breath = Math.sin(this.sway * 2.1) * ache, shiver = (Math.sin(this.sway * 17) + Math.sin(this.sway * 23.7)) * 0.006 * ache; // it breathes hard, and its arms shake
+    f.pitch += breath * 0.035 + shiver; f.pelvisY += this.downAs === 'fours' ? breath * 0.06 : 0; f.headPitch += breath * 0.05; f.jaw = Math.max(f.jaw, 0.12 * ache * (1 + breath));
+    let yaw = 0; if (this.aggro && player && !this.dead && this.blind <= 0) { const v = this.in(player.pos).sub(this.local.chest); yaw = clamp(Math.atan2(Math.sin(Math.atan2(-v.x, -v.z) - f.twist), Math.cos(Math.atan2(-v.x, -v.z) - f.twist)), -0.9, 0.9) * (0.3 + 0.7 * ache); }
+    if (this.blind > 0 && !this.dead) { yaw = 0.7 * Math.sin(this.sway * 3.3) * ache; f.headPitch += 0.25 * Math.sin(this.sway * 4.7) * ache; f.jaw = Math.max(f.jaw, 0.5 * ache); }
+    let quick = 1; if (biting) { const h = { L: 0, R: 0 }; this.animateAttack(q, h, () => {}); f.jaw = q.jaw; f.headPitch += clamp(q.headPitch, -0.5, 0.45) + (this.t < GIANT.biteWindup ? -0.25 : 0.2); f.pitch += clamp(q.pitch - 0.1, -0.2, 0.16); yaw = clamp(q.headYaw - f.twist, -0.9, 0.9); quick = 0.4; }
+    if (this.chipped) { yaw = 0; f.headRoll = -Math.cos(this.chipped.a) * 0.13; }
+    this.easy = this.easy === undefined || t < 0.05 && !biting ? { pitch: 0, headPitch: 0, jaw: 0 } : this.easy;
+    const base = between(frames, d.from, t); for (const n of ['pitch', 'headPitch', 'jaw']) { this.easy[n] = lerp(this.easy[n], f[n] - base[n], k(quick < 1 ? 0.4 : 0.15)); f[n] = base[n] + this.easy[n]; }
+    for (const n in f) if (f[n].isVector3) p[n].copy(f[n]); else p[n] = f[n];
+    p.headYaw = lerp(p.headYaw, yaw, k(0.12)); p.flat = true; p.fall = this.dead ? clamp01((this.t - 0.25) / 1.6) ** 2 : 0;
+    q.handL.copy(f.handL); q.handR.copy(f.handR); q.curl = p.curl; const L = p.handL.clone(), R = p.handR.clone(); this.moveArms(p, q, handRate, dt); if (p.gripL) p.handL.copy(L); if (p.gripR) p.handR.copy(R); this.local = solvePose(p);
+    if (d.thud) { const { hit, k: hard } = d.thud; d.thud = null; this.emit('drop', { points: hit.map((n) => this.out(this.local[n]).setY(this.pos.y)), k: hard }); }
   }
   // Both arms move toward where the hands are wanted, round whatever is in the way.
   moveArms(p, q, handRate, dt) {

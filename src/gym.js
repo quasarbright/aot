@@ -13,6 +13,8 @@ import { SCENES } from './scenes.js';
 import { ALSO, listed } from './moves.js';
 import { ANGLES, Orbit } from './orbit.js';
 import { keyName } from './keys.js';
+import { NEW } from './art/look.js';
+const keep = (to) => { const u = new URL(to, location.href); if (NEW !== null) u.searchParams.set('look', NEW); return u.href; }; // the new look stays on between the gym and the game
 
 const $ = (id) => document.getElementById(id), make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const ICONS = { prev: 'M19 5v14L9 12zM5 5v14', next: 'M5 5v14l10-7zM19 5v14', back: 'M15 6l-6 6 6 6', on: 'M9 6l6 6-6 6', play: 'M7 4l13 8-13 8z', pause: 'M8 5v14M16 5v14', again: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5', slower: 'M5 12h14', faster: 'M5 12h14M12 5v14', loud: 'M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14', quiet: 'M11 5L6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6', close: 'M6 6l12 12M18 6L6 18', list: 'M4 6h16M4 12h16M4 18h16', out: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6' };
@@ -23,7 +25,7 @@ const touch = matchMedia('(hover: none)').matches, calm = matchMedia('(prefers-r
 // --- the page --------------------------------------------------------------------------------------
 const groups = listed(SCENES), scenes = groups.flatMap((g) => g.scenes).filter((s) => !s.play);
 const SPEEDS = [0.0625, 0.125, 0.25, 0.5, 1, 2], NAMES = { 0.0625: '1/16×', 0.125: '1/8×', 0.25: '1/4×', 0.5: '1/2×', 1: '1×', 2: '2×' };
-const MARKS = { jump: 'Jump', land: 'Lands', slide: 'Slides', fire: 'Fires', attach: 'Catches', release: 'Lets go', burst: 'Burst', noburst: 'No runes', nohook: 'No hook', wallrun: 'On the wall', walljump: 'Jumps off', wallslam: 'Slams', wallslide: 'Slides down', launch: 'Off the top', treeshakes: 'Snow falls', slash: 'Swings', kill: 'Kill', eyes: 'Eyes cut', knee: 'Leg cut', evade: 'Hand cut', sever: 'Hand chopped off', grabbed: 'Grabbed', escape: 'Breaks free', tug: 'Tugs', dead: 'Dead', stun: 'Stunned', bump: 'Hits the body', spawn: 'Arrives', attack: 'Attacks', miss: 'Misses', treehit: 'Chop', treegoes: 'Tips over', treelands: 'Crashes down', treeslides: 'Slides', treebreaks: 'Breaks on a giant' };
+const MARKS = { jump: 'Jump', land: 'Lands', slide: 'Slides', fire: 'Fires', attach: 'Catches', release: 'Lets go', burst: 'Burst', noburst: 'No runes', nohook: 'No hook', wallrun: 'On the wall', walljump: 'Jumps off', wallslam: 'Slams', vault: 'Over the edge', perfect: 'Perfect release', closecall: 'Close call', wallslide: 'Slides down', launch: 'Off the top', treeshakes: 'Snow falls', slash: 'Swings', kill: 'Kill', eyes: 'Eyes cut', knee: 'Leg cut', evade: 'Hand cut', sever: 'Hand chopped off', grabbed: 'Grabbed', escape: 'Breaks free', tug: 'Tugs', dead: 'Dead', stun: 'Stunned', bump: 'Hits the body', spawn: 'Arrives', attack: 'Attacks', miss: 'Misses', treehit: 'Chop', treegoes: 'Tips over', treelands: 'Crashes down', treeslides: 'Slides', treebreaks: 'Breaks on a giant' };
 let city, view, hud, stage, scene, sound = null, info = null, playing = true, speed = 1, clockTime = 0, angle = 'Default', chosen = null, side = 0, follow = null, dirty = true, last = 0, wantTick = null, ratio = Math.min(devicePixelRatio || 1, 2), slow = 0;
 const clock = new Clock(), orbit = new Orbit(), started = new WeakMap(), ui = {};
 
@@ -61,12 +63,13 @@ const animations = () => [...$('hud').getAnimations({ subtree: true }), ...$('vi
 function windAnimations() { for (const a of animations()) { if (!started.has(a)) { started.set(a, clockTime); a.pause(); } const at = Math.max(0, clockTime - started.get(a)) * 1000, end = a.effect.getComputedTiming().endTime; if (at >= end) a.finish(); else a.currentTime = at; } }
 function happened(e, quiet) {
   const g = stage.game, p = g.player, chase = stage.chase; view.react(e, g); hud.react(e, g); if (sound && !quiet) sound.play(e, p);
-  const size = e.type === 'kill' ? e.rank : ['eyes', 'knee', 'evade', 'sever'].includes(e.type) ? 'cut' : null;
-  if (size && !calm) { if (!quiet) clock.hold(RANK.hold[size] * Math.min(1, speed)); /* no longer to the eye in slow motion, where it would look stuck */ chase.punch({ melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }
+  const size = e.type === 'kill' ? e.rank : ['eyes', 'knee', 'evade', 'sever', 'chip'].includes(e.type) ? 'cut' : null;
+  if (size && !calm) { if (!quiet) clock.hold((RANK.hold[size] + (e.hooked ? RANK.hold.hooked : 0)) * Math.min(1, speed), e.type === 'kill'); /* no longer to the eye in slow motion, where it would look stuck */ chase.punch({ killed: 0.6, melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size] + (e.hooked ? 9 : 0)); }
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !calm) { if (!quiet) clock.hold(LAND.hold * Math.min(1, speed)); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
   if (e.type === 'wallslam' && !calm) { if (!quiet) clock.hold(LAND.hold * Math.min(1, speed)); chase.slam(0.8 + Math.min(0.5, e.speed / 80)); }
-  if (e.type === 'walljump' && !calm) { if (e.kind === 'side') chase.leap(e.dir); else chase.punch(e.kind === 'hop' ? 3 : 5); }
+  if (e.punch && !calm) chase.leap(e.dir, e.punch);
   if (e.type === 'treehit') chase.jolt((e.big ? 0.7 : 0.4) * (e.by ? Math.max(0, 1 - e.point.distanceTo(p.pos) / 60) : 1)); else if (e.type === 'treelands' || e.type === 'treebreaks') chase.jolt(1.5 * Math.max(0, 1 - e.point.distanceTo(p.pos) / 60));
+  if (e.type === 'drop') { const d = e.giant.pos.distanceTo(p.pos); if (d < 70) chase.jolt((1 - d / 70) * 1.5 * e.k); }
   if (e.type === 'step') { const d = e.giant.pos.distanceTo(p.pos); if (p.grounded && d < 70 && !quietFall(e)) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed' || e.type === 'stun') chase.jolt(1.4); else if (e.type === 'tug') chase.jolt(0.35);
 }
 function step(quiet = false) { for (const e of stage.tick()) happened(e, quiet); }
@@ -75,7 +78,7 @@ const lastTick = () => Math.round(scene.time * 50);
 function draw(dt, real) {
   const g = stage.game, p = g.player, chase = stage.chase, a = playing ? clock.part : 1, game = inGame(), cam = view.camera; document.body.classList.toggle('ingame', game); document.body.classList.toggle('over', !!g.over); document.body.dataset.screen = game ? 'play' : 'gym';
   chase.draw(p, p.prevPos.clone().lerp(p.pos, a), a, dt); if (!game) focusOn(real); else if (cam.near !== 0.2) { cam.near = 0.2; cam.updateProjectionMatrix(); }
-  view.update(g, game ? chase : orbit, a, dt); hud.update(g, view, dt); windAnimations(); if (sound) { if (playing) sound.update(p, !!g.over); else sound.hush(); } view.render(); $('seek').value = stage.ticks; $('seek').style.setProperty('--p', stage.ticks / lastTick() * 100 + '%');
+  view.update(g, game ? chase : orbit, a, playing ? clock.moved(dt) : dt); hud.update(g, view, dt); windAnimations(); if (sound) { if (playing) sound.update(p, !!g.over); else sound.hush(); } view.render(); $('seek').value = stage.ticks; $('seek').style.setProperty('--p', stage.ticks / lastTick() * 100 + '%');
 }
 // The subject sits a little above the middle, clear of the controls. The game's camera keeps to the middle, where its crosshair is.
 function centerPicture() { const cam = view.camera, w = innerWidth - side, h = innerHeight, up = orbit.lift = inGame() ? 0 : w > 700 && h > 600 ? 45 : 30; if (up) cam.setViewOffset(w, h, 0, up, w, h); else cam.clearViewOffset(); }
@@ -142,7 +145,7 @@ function controls() {
   };
   box.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Escape') { if (box.value) { box.value = ''; box.oninput(); } else { box.blur(); document.body.classList.remove('listing'); } } else if (e.key === 'Enter' && box.value.trim()) { const b = $('groups').querySelector('details:not([hidden]) .moves > :is(button, a):not([hidden])'); if (b) { b.click(); box.blur(); } } };
   addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape') { if (document.body.classList.contains('listing')) document.body.classList.remove('listing'); else if (!e.repeat) location.href = 'index.html'; return; }
+    if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape') { if (document.body.classList.contains('listing')) document.body.classList.remove('listing'); else if (!e.repeat) location.href = keep('index.html'); return; }
     const on = document.activeElement, does = { ' ': () => pause(), ArrowLeft: () => nudge(-1), ArrowRight: () => nudge(1), ArrowUp: () => go(-1), ArrowDown: () => go(1), '-': () => faster(-1), '=': () => faster(1), '+': () => faster(1), m: setSound, g: () => pick('Game'), 0: () => pick('Default'), 1: () => pick('Front'), 2: () => pick('Behind'), 3: () => pick('Left'), 4: () => pick('Right'), 5: () => pick('Above') }[e.key];
     if (!does || e.repeat && e.key === ' ' || (e.key === ' ' && on && /^(BUTTON|A|SUMMARY)$/.test(on.tagName) && document.body.classList.contains('tabbing'))) return; e.preventDefault(); does();
   });
@@ -154,7 +157,7 @@ function listSounds() {
   const clicks = new MenuSound(0.7), row = (e) => e.target.closest && e.target.closest('#list :is(a, button, summary), #top a, #own'); let over = null;
   addEventListener('pointerover', (e) => { const r = row(e); if (sound && r && r !== over && e.pointerType === 'mouse') clicks.play('move'); over = r; });
   addEventListener('click', (e) => {
-    const r = row(e); if (!sound || !r) return; clicks.play('choose');
+    const r = row(e); if (r && r.href && NEW !== null) r.href = keep(r.href); if (!sound || !r) return; clicks.play('choose');
     if (r.href && !r.target && !e.button && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); setTimeout(() => { location.href = r.href; }, 160); } // long enough to hear it
   }, true);
 }

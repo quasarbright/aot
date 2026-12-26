@@ -2,7 +2,7 @@
 // ring of tree trunks. It is built from the same shapes the rules use, so nothing you can see is missing from the world.
 import { THREE, V, rng, dir } from '../math.js';
 import { WALL_HEIGHT, WALL_THICK, INWARD, RING, SHORE, RINGSTONES, CAVE, CRAGS, SEAGATE, offIce, joint, crags, mouth, arch } from '../layout.js';
-import { poly } from './look.js';
+import { poly, NEW } from './look.js';
 import { pineTrees } from './pine.js';
 import { RoofSnow, ROOF_DEEP, DEEP } from './snow.js';
 
@@ -21,6 +21,7 @@ class Pile {
   mesh(shadow = true) { const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', this.pos], ['normal', this.nrm], ['color', this.col]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); g.setIndex(this.idx); const m = new THREE.Mesh(g, poly({ flat: false, rim: 0.12 })); m.castShadow = shadow; m.receiveShadow = true; return m; }
 }
 
+const RUNE = NEW === null ? null : C(0x58d4f7).setRGB(0.2, 1, 3); // in the new look the cuts in the standing stones shine cold blue: storybook.js knows them by this color
 LIT.multiplyScalar(3); // brighter than white, so it shines by itself (see look.js)
 
 export const fire = { at: null }; // a time to hold every flame at, or null to let them burn
@@ -128,8 +129,9 @@ export function buildTown(city) {
       const loft = c.y1 + c.roof * 0.2; if (rand() < 0.5) hatch(q, q.w / 2, loft, 1.3, 1.5); else shield(at(q, 0.5, loft + 0.9), q.n, 1.25);
       const mid = q.w / 2, door = any([TAR, PAINT[0], PAINT[1], LOG[3]]); rect(q, mid - 1.3, mid + 1.3, 0, 3.5, 0.2, TRIM, 0.9, fine); rect(q, mid - 0.95, mid + 0.95, 0.1, 3.2, 0.26, door, 1.1, fine); for (const y of [0.8, 2.3]) rect(q, mid - 0.95, mid + 0.6, y, y + 0.16, 0.3, IRON, 1.2, fine);
       for (const k of [-1, 1]) for (let y = 0.3; y < 3.2; y += 0.75) { const u = mid + k * 1.13; fine.face([at(q, (u - 0.13) / q.w, y + 0.3, 0.24), at(q, u / q.w, y, 0.24), at(q, (u + 0.13) / q.w, y + 0.3, 0.24), at(q, u / q.w, y + 0.6, 0.24)], q.n, OCHRE, 1); } // carving up the frame
-      const A = at(q, 0.5, 5.2, 0.1); for (const k of [-1, 1]) { const lo = at(q, 0.5, 3.9, 0.1).addScaledVector(along, k * 2), o = q.n.clone().multiplyScalar(1.5), pts = [lo, lo.clone().add(o), A.clone().add(o), A.clone()]; p.auto(k > 0 ? pts.slice().reverse() : pts, tile, 1); p.auto(k > 0 ? pts : pts.slice().reverse(), DARK, 1); const up = V(0, 0.22, 0), top = pts.map((v) => v.clone().add(up)), low = pts.map((v) => v.clone().add(V(0, 0.01, 0))); clump(p, low[0].clone().lerp(low[1], 0.5).add(up), low[3].clone().lerp(low[2], 0.5).add(up), 0.5, () => { p.auto(k > 0 ? top.slice().reverse() : top, SNOW, 1, true); const mid = low[0].clone().lerp(low[2], 0.5); for (const [i, j] of [[0, 1], [1, 2]]) p.off([low[i], low[j], top[j], top[i]], mid, BANK, 0.9, true); }); beam(at(q, 0.5, 0, 1.4).addScaledVector(along, k * 1.75), at(q, 0.5, 4.1, 1.4).addScaledVector(along, k * 1.75), 0.14, TRIM); }
-      lantern(at(q, 0.5, 4, 1.4).addScaledVector(along, (rand() < 0.5 ? 1 : -1) * 1.25), 0.85); if (c.d > 12) for (const k of [-1, 1]) shield(at(q, 0.5, 2.6).addScaledVector(along, k * 3.4), q.n, 0.95);
+      // a hood over the door, shallow so you can run along past it
+      const A = at(q, 0.5, 5.2, 0.1); for (const k of [-1, 1]) { const lo = at(q, 0.5, 3.9, 0.1).addScaledVector(along, k * 2), o = q.n.clone().multiplyScalar(0.32), pts = [lo, lo.clone().add(o), A.clone().add(o), A.clone()]; p.auto(k > 0 ? pts.slice().reverse() : pts, tile, 1); p.auto(k > 0 ? pts : pts.slice().reverse(), DARK, 1); const up = V(0, 0.22, 0), top = pts.map((v) => v.clone().add(up)), low = pts.map((v) => v.clone().add(V(0, 0.01, 0))); clump(p, low[0].clone().lerp(low[1], 0.5).add(up), low[3].clone().lerp(low[2], 0.5).add(up), 0.5, () => { p.auto(k > 0 ? top.slice().reverse() : top, SNOW, 1, true); const mid = low[0].clone().lerp(low[2], 0.5); for (const [i, j] of [[0, 1], [1, 2]]) p.off([low[i], low[j], top[j], top[i]], mid, BANK, 0.9, true); }); beam(at(q, 0.5, 0, 0.22).addScaledVector(along, k * 1.75), at(q, 0.5, 4.1, 0.22).addScaledVector(along, k * 1.75), 0.14, TRIM); }
+      lantern(at(q, 0.5, 4, 0.3).addScaledVector(along, (rand() < 0.5 ? 1 : -1) * 1.25), 0.85); if (c.d > 12) for (const k of [-1, 1]) shield(at(q, 0.5, 2.6).addScaledVector(along, k * 3.4), q.n, 0.95);
     });
     gable(c, tile, 0.9, store ? 2.2 : c.tint < 0.55 ? 1.35 : 0);
   };
@@ -170,7 +172,7 @@ export function buildTown(city) {
   const menhir = (c) => { // a tall standing stone, rough, leaning in at the top, with snow on its head
     const f = frame(c), w = c.w / 2, d = c.d / 2, H = c.y1, ring = (y, k, l = 0) => [[-1, -0.6], [-0.5, -1], [0.6, -1], [1, -0.4], [1, 0.6], [0.4, 1], [-0.6, 1], [-1, 0.5]].map(([u, v]) => f(u * w * k + l, y, v * d * k)), R = [ring(0, 1.06), ring(H * 0.35, 1), ring(H * 0.75, 0.9, 0.1), ring(H - 0.7, 0.66, 0.25)], tip = f(0.5, H, 0); for (let r = 0; r < 3; r++) for (let i = 0; i < 8; i++) p.off([R[r][i], R[r][(i + 1) % 8], R[r + 1][(i + 1) % 8], R[r + 1][i]], f(0, H / 2, 0), ROCK, 0.86 + 0.16 * ((i * 3 + r) % 4) / 3); for (let i = 0; i < 8; i++) p.off([R[3][i], R[3][(i + 1) % 8], tip], f(0, H / 2, 0), SNOW, 1, true);
     for (const s of [-1, 1]) for (let k = 0, n = H > 12 ? 4 : 3; k < n; k++) { // big runes cut down each face
-      const y = H * 0.76 - k * 2.2, wide = 0.12; for (const [u0, v0, u1, v1] of rune()) { const o = (u, v, a, b) => f(u * 0.8 + a, y - 0.8 + v * 1.6 + b, s * (d + 0.05)), steep = Math.abs(u1 - u0) * 0.8 < Math.abs(v1 - v0) * 1.6, a = steep ? wide : 0, b = steep ? 0 : wide; p.off([o(u0, v0, -a, -b), o(u0, v0, a, b), o(u1, v1, a, b), o(u1, v1, -a, -b)], f(0, y, 0), GLOW, 0.95); }
+      const y = H * 0.76 - k * 2.2, wide = 0.12; for (const [u0, v0, u1, v1] of rune()) { const o = (u, v, a, b) => f(u * 0.8 + a, y - 0.8 + v * 1.6 + b, s * (d + 0.05)), steep = Math.abs(u1 - u0) * 0.8 < Math.abs(v1 - v0) * 1.6, a = steep ? wide : 0, b = steep ? 0 : wide; p.off([o(u0, v0, -a, -b), o(u0, v0, a, b), o(u1, v1, a, b), o(u1, v1, -a, -b)], f(0, y, 0), RUNE || GLOW, RUNE ? 1 : 0.95, !!RUNE); }
     }
   };
   const ship = (c) => { // a longship on rollers, shields along her sides, a beast's head fore and aft
@@ -191,7 +193,7 @@ export function buildTown(city) {
     if (c.y1 < 30) { beast(f(0, c.y1 - 0.4, 0), c.az, 2); for (const k of [-1, 1]) { beam(f(k * w, 9, 0), f(k * (w + 1.3), 9.5, 0), 0.12, IRON); lantern(f(k * (w + 1.2), 9.5, 0), 1.7, p); } } else for (const s of sides(c)) if (Math.abs(s.n.x) < 0.5) brazier(at(s, 0.5, 0, 1.9), 1.35);
   };
   const stone = (c) => { // a runestone: an upright slab with a snake and runes cut into it and rubbed with red
-    const f = frame(c), O = [[-1.5, 0], [1.6, 0], [1.7, 4.4], [1.1, 6.9], [-0.3, 7.6], [-1.4, 5.9], [-1.7, 3]], hub = f(0, 3.8, 0), d = c.d / 2; for (const s of [-1, 1]) { p.off(O.map(([x, y]) => f(x, y, s * d * (1 - y * 0.03))), hub, STONE, 1.05); const S = O.map(([x, y]) => [x * 0.74, 3.7 + (y - 3.7) * 0.76]), q = (x, y) => f(x, y, s * (d * (1 - y * 0.03) + 0.03)); for (let i = 1; i < S.length; i++) { const [a, b] = [S[i], S[(i + 1) % S.length]], k = (v) => [v[0] * 0.84, 3.7 + (v[1] - 3.7) * 0.88]; if (i < S.length) p.off([q(...a), q(...b), q(...k(b)), q(...k(a))], hub, OCHRE, 1); } const bar = (x0, y0, x1, y1) => p.off([q(x0 - 0.07, y0), q(x0 + 0.07, y0), q(x1 + 0.07, y1), q(x1 - 0.07, y1)], hub, OCHRE, 1.05); for (let r = 0; r < 3; r++) for (let u = 0; u < 3; u++) { const x = -0.6 + u * 0.55, y = 1.9 + r * 1.25; for (const [u0, v0, u1, v1] of rune()) bar(x + 0.05 + u0 * 0.21, y + v0 * 0.95, x + 0.05 + u1 * 0.21, y + v1 * 0.95); } }
+    const f = frame(c), O = [[-1.5, 0], [1.6, 0], [1.7, 4.4], [1.1, 6.9], [-0.3, 7.6], [-1.4, 5.9], [-1.7, 3]], hub = f(0, 3.8, 0), d = c.d / 2; for (const s of [-1, 1]) { p.off(O.map(([x, y]) => f(x, y, s * d * (1 - y * 0.03))), hub, STONE, 1.05); const S = O.map(([x, y]) => [x * 0.74, 3.7 + (y - 3.7) * 0.76]), q = (x, y) => f(x, y, s * (d * (1 - y * 0.03) + 0.03)); for (let i = 1; i < S.length; i++) { const [a, b] = [S[i], S[(i + 1) % S.length]], k = (v) => [v[0] * 0.84, 3.7 + (v[1] - 3.7) * 0.88]; if (i < S.length) p.off([q(...a), q(...b), q(...k(b)), q(...k(a))], hub, OCHRE, 1); } const bar = (x0, y0, x1, y1) => p.off([q(x0 - 0.07, y0), q(x0 + 0.07, y0), q(x1 + 0.07, y1), q(x1 - 0.07, y1)], hub, RUNE || OCHRE, RUNE ? 1 : 1.05, !!RUNE); for (let r = 0; r < 3; r++) for (let u = 0; u < 3; u++) { const x = -0.6 + u * 0.55, y = 1.9 + r * 1.25; for (const [u0, v0, u1, v1] of rune()) bar(x + 0.05 + u0 * 0.21, y + v0 * 0.95, x + 0.05 + u1 * 0.21, y + v1 * 0.95); } }
     O.forEach((a, i) => { const b = O[(i + 1) % O.length]; if (!i) return; const K = (v, s) => f(v[0], v[1], s * d * (1 - v[1] * 0.03)); p.off([K(a, -1), K(b, -1), K(b, 1), K(a, 1)], hub, i > 1 && i < 5 ? SNOW : STONE, 0.95, i > 1 && i < 5); });
   };
 

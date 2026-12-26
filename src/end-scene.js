@@ -4,6 +4,7 @@
 import { V, THREE, clamp01 } from './math.js';
 import { Game } from './game.js';
 import { TICK } from './config.js';
+import { NEW } from './art/look.js';
 import { openShape } from './art/hook.js';
 
 // Every place is [right, up, toward you] from the foot of the stone, as you face it.
@@ -19,7 +20,7 @@ export const SHOT = {
   },
   rope: [[0.75, 3.55], [0.2, 3.7], [-0.35, 4.1], [0.1, 4.5], [0.75, 4.25], [0.5, 3.75], [-0.3, 3.5], [-1.2, 3.8], [-1.9, 4.4], [-2.8, 4.35], [-2.7, 3.7], [-1.8, 3.6], [-1.5, 4.1], [-2.2, 4.65], [-3.3, 4.6], [-4.2, 4.1], [-4.6, 3.4], [-3.9, 2.8], [-3.2, 2.6], [-2.6, 2.1]], // from the hook to the foot of an axe
 };
-const NIGHT = { sun: 0xa9c4ff, power: 1.6, fill: 0.75, sky: 0x5b6f9c, fog: [25, 260] }, SIZE = [3.4, 7.6], DOT = 260, PAINT = '#ffa06a', SNOW = 0.5, TALL = 1.05, WORDS = [1.85, 5.6]; // WORDS: how high on the stone the tally starts and ends
+const NIGHT = { sun: 0xa9c4ff, power: 1.6, fill: 0.75, sky: 0x5b6f9c, fog: [25, 260] }, SIZE = [3.4, 7.6], DOT = 260, PAINT = NEW === null ? '#ffa06a' : '#86dcff', SNOW = 0.5, TALL = 1.05, WORDS = [1.85, 5.6]; // WORDS: how high on the stone the tally starts and ends
 
 // The front of the stone, in the moonlight and by a fire somewhere near, with the tally on it. With `lit` it's only
 // what shines by itself, so it reads at night. Each entry is [label, value]; the first one is the score, set biggest.
@@ -65,7 +66,7 @@ export class EndScene {
       const rope = new THREE.Mesh(new THREE.TubeGeometry(line, 260, 0.034, 5), cord), g = new THREE.PlaneGeometry(9, 5, 14, 9).rotateX(-Math.PI / 2).translate(0, 0, 2.5), p = g.attributes.position; rope.castShadow = true;
       for (let i = 0; i < p.count; i++) p.setY(i, top(p.getX(i), p.getZ(i))); const heap = new THREE.Mesh(g, snow); heap.receiveShadow = true; set.add(hook, rope, heap); shapes.push(rope.geometry, g); things.add(set); return set;
     });
-    const tally = texture(paint(rows)), glow = texture(paint(rows, true)), face = new THREE.MeshLambertMaterial({ map: tally, emissive: 0xffffff, emissiveMap: glow, emissiveIntensity: 0.85, transparent: true }), slab = new THREE.Mesh(new THREE.PlaneGeometry(...SIZE), face);
+    const tally = texture(paint(rows)), glow = texture(paint(rows, true)), face = new THREE.MeshLambertMaterial({ map: tally, emissive: 0xffffff, emissiveMap: glow, emissiveIntensity: 0.85, transparent: NEW === null, userData: { tally: true } }), slab = new THREE.Mesh(new THREE.PlaneGeometry(...SIZE), face);
     slab.position.set(0, SIZE[1] / 2, c.d / 2 * (1 - SIZE[1] / 2 * 0.03) + 0.06); slab.rotation.x = -0.0195; slab.receiveShadow = true; things.add(slab);
     this.undo = () => { sun.color.copy(was.sun); sun.intensity = was.power; fill.intensity = was.fill; for (const m of sky) m.color.set(0xffffff); fog.color.copy(was.fog); fog.near = was.near; fog.far = was.far; scene.remove(things); for (const m of [lit, cord, face, tally, glow, slab.geometry, snow, claw, ...shapes]) m.dispose(); view.camera.clearViewOffset(); view.reset(); };
   }

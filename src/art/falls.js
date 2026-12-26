@@ -1,0 +1,75 @@
+// How a giant goes down when both its heels are cut, and how it gets back up. Two ways:
+// `fours`: both at once. Its knees slam down, then its hands, and it's stuck there on all fours.
+// `sit`: the second leg goes while it's already kneeling. It topples over toward that leg, lands on its backside and props itself up on its arms, legs straight out.
+// Each is a list of poses in time. Hands, feet and knees are put exactly where they land, so nothing slides once it's down.
+import { V, clamp01, lerp } from '../math.js';
+
+export const DOWN = { fall: { fours: 1.5, sit: 1.6 }, rise: { fours: 2.5, sit: 2.9 } };
+const spun = (v, a) => { const c = Math.cos(a), s = Math.sin(a); return V(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); };
+const EASE = { drop: (u) => u ** 1.9, settle: (u) => 1 - (1 - u) ** 2.2, smooth: (u) => u * u * (3 - 2 * u) };
+const NUMBERS = ['pelvisX', 'pelvisY', 'pelvisZ', 'pitch', 'roll', 'twist', 'turn', 'headPitch', 'headRoll', 'jaw', 'curl', 'toesL', 'toesR', 'gripL', 'gripR', 'flatL', 'flatR'], SPOTS = ['handL', 'handR', 'footL', 'footR'];
+// grip: how much an arm goes exactly to its spot instead of finding its own way. flat: the palm pressed on the ground. toes: 1 with the foot pointing up.
+const still = { pelvisX: 0, pelvisY: 4.7, pelvisZ: 0, pitch: 0, roll: 0, twist: 0, turn: 0, headPitch: 0, headRoll: 0, jaw: 0, curl: 0.2, toesL: 0, toesR: 0, gripL: 1, gripR: 1, flatL: 0, flatR: 0 };
+
+const both = (x, y, z) => ({ L: V(-x, y, z), R: V(x, y, z) });
+const frame = (t, ease, o, hands, feet, extra) => ({ t, ease, ...still, ...o, handL: hands.L, handR: hands.R, footL: feet.L, footR: feet.R, ...extra });
+const FOURS = () => {
+  const palms = both(2.15, 0.42, -5.2), feet = both(1.35, 0, 2.1), flat = { flatL: 1, flatR: 1 };
+  const down = frame(1.5, 'smooth', { pelvisY: 4.72, pelvisZ: -1.15, pitch: 1.3, headPitch: -0.5, ...flat }, palms, feet);
+  return {
+    fall: [
+      frame(0.42, 'drop', { pelvisY: 4.62, pelvisZ: -0.85, pitch: 0.42, headPitch: -0.25, jaw: 0.9 }, both(3.3, 6.4, -3.4), feet, { hit: ['kneeL', 'kneeR'], k: 1.25 }),
+      frame(0.6, 'settle', { pelvisY: 4.5, pelvisZ: -0.95, pitch: 0.58, headPitch: 0, jaw: 0.9 }, both(2.9, 4.6, -4.7), feet),
+      frame(0.95, 'drop', { pelvisY: 4.66, pelvisZ: -1.15, pitch: 1.27, headPitch: -0.45, jaw: 0.5, ...flat }, palms, feet, { hit: ['wristL', 'wristR'], k: 1 }),
+      frame(1.16, 'settle', { pelvisY: 4.58, pelvisZ: -1.25, pitch: 1.47, headPitch: 0.15, jaw: 0.35, ...flat }, palms, feet), // its arms give under the weight, and hold
+      down,
+    ],
+    rise: [
+      frame(0.3, 'smooth', { pelvisY: 4.6, pelvisZ: -1.2, pitch: 1.4, headPitch: -0.1, jaw: 0.4, ...flat }, palms, feet), // gathers itself
+      frame(0.62, 'settle', { pelvisY: 4.75, pelvisZ: -0.9, pitch: 0.95, headPitch: -0.3, jaw: 0.6, flatL: 0.3, flatR: 0.3 }, both(2.2, 1.7, -4.7), feet), // and shoves off
+      frame(1.05, 'smooth', { pelvisY: 4.8, pelvisZ: -0.3, pitch: 0.22, headPitch: 0.05, gripL: 0.8, gripR: 0.8 }, both(2.7, 4.4, -2.1), feet),
+      frame(1.45, 'smooth', { pelvisY: 5.2, pelvisZ: 0.3, pelvisX: 0.1, pitch: 0.42, headPitch: -0.1, gripL: 0.4, gripR: 1 }, { L: V(-2.6, 4.4, -1.6), R: V(1.7, 5.2, -2.4) }, { L: V(-1.35, 0, 2.1), R: V(1.5, 0, -1.4) }, { step: 'R', high: 0.9 }), // one foot under it, a hand on that knee
+      frame(2.0, 'smooth', { pelvisY: 7.7, pelvisZ: 0, pitch: 0.3, headPitch: -0.1, gripL: 0, gripR: 0.3 }, { L: V(-2.6, 6.2, -1.2), R: V(2.3, 6.2, -2) }, { L: V(-1.2, 0, 0.4), R: V(1.5, 0, -1.2) }, { step: 'L', high: 0.8 }),
+      frame(2.5, 'smooth', { pelvisY: 8.6, pitch: 0.06, gripL: 0, gripR: 0 }, both(2.5, 7.2, -0.8), both(1.15, 0, 0), { step: 'R', high: 0.35 }),
+    ],
+  };
+};
+// k: which way it falls, 1 for its right. a: how far round it ends up facing.
+const SIT = (k, a) => {
+  const s = k > 0 ? 'R' : 'L', o = k > 0 ? 'L' : 'R', at = V(k * 2.9, 0, 1.9), put = (x, y, z) => spun(V(x, y, z), a).add(at), sides = (n, o_) => ({ L: n(-1), R: n(1), ...o_ });
+  const near = { [s]: put(k * 3.0, 0.42, 2.6) }, palms = { ...near, [o]: put(-k * 2.7, 0.42, 2.9) }, legs = sides((x) => put(x * 1.5, 0.08, -7.95)), tucked = sides((x) => put(x * 1.55, 0, -3.9)), feet = both(1.15, 0, 0);
+  const ends = { pelvisX: at.x, pelvisZ: at.z, twist: a, turn: a }, up = { toesL: 1, toesR: 1 }, flat = { flatL: 1, flatR: 1 }, knee = { [s]: V(k * 1.6, 0, -2.3), [o]: V(-k * 1.35, 0, 3.1) };
+  return {
+    fall: [
+      frame(0.36, 'drop', { pelvisX: k * 1.1, pelvisY: 4.0, pelvisZ: 0.5, roll: -k * 0.34, pitch: 0.15, twist: a * 0.1, turn: a * 0.1, headRoll: k * 0.2, jaw: 0.9 }, { [s]: V(k * 3.6, 3.4, 0.9), [o]: V(-k * 3.0, 6.6, -2.6) }, { ...knee, [s]: V(k * 1.2, 0.15, -3) }), // the leg shoots out from under it
+      frame(0.68, 'drop', { ...ends, pelvisY: 1.42, roll: -k * 0.3, pitch: 0.12, twist: a * 0.75, turn: a * 0.7, headRoll: k * 0.25, jaw: 0.9, ['flat' + s]: 1, ['toes' + s]: 0.7, ['toes' + o]: 0.3 }, { ...near, [o]: put(-k * 3.6, 4.9, -2.2) }, { [s]: put(k * 1.9, 1.4, -6.9), [o]: put(-k * 2.1, 1.5, -5.6) }, { hit: ['pelvis', 'wrist' + s], k: 1.3 }),
+      frame(0.98, 'drop', { ...ends, pelvisY: 1.3, roll: -k * 0.12, pitch: -0.58, headPitch: 0.35, jaw: 0.5, ...flat, ...up }, palms, legs, { hit: ['heelL', 'heelR', 'wrist' + o], k: 0.8 }),
+      frame(1.16, 'settle', { ...ends, pelvisY: 1.26, roll: -k * 0.04, pitch: -0.7, headPitch: 0.6, jaw: 0.3, ...flat, ...up }, palms, legs),
+      frame(1.6, 'smooth', { ...ends, pelvisY: 1.3, roll: -k * 0.05, pitch: -0.54, headPitch: 0.34, ...flat, ...up }, palms, legs),
+    ],
+    rise: [
+      frame(0.55, 'smooth', { ...ends, pelvisY: 1.35, pitch: -0.28, headPitch: 0.25, jaw: 0.4, ...flat, toesR: 0, toesL: 0.6 }, palms, { L: put(-1.5, 0.05, -7), R: tucked.R }, { step: 'R', high: 0.5 }), // one leg pulled in, then the other
+      frame(0.95, 'smooth', { ...ends, pelvisY: 1.4, pitch: 0.05, headPitch: 0.1, jaw: 0.5, ...flat }, palms, tucked, { step: 'L', high: 0.5 }),
+      frame(1.4, 'smooth', { ...ends, pelvisX: lerp(at.x, 0, 0.35), pelvisZ: lerp(at.z, 0, 0.35), pelvisY: 2.9, pitch: 0.75, headPitch: -0.35, jaw: 0.7, flatL: 0.4, flatR: 0.4, gripL: 0.9, gripR: 0.9 }, sides((x) => put(x * 3.3, 1.9, -0.6)), tucked), // rocks forward over its feet, arms swinging through
+      frame(1.95, 'smooth', { ...ends, pelvisX: lerp(at.x, 0, 0.85), pelvisZ: lerp(at.z, 0, 0.85), pelvisY: 5.6, pitch: 0.72, headPitch: -0.35, twist: a * 0.85, turn: a * 0.8, gripL: 0.4, gripR: 0.4 }, sides((x) => put(x * 2.7, 4.8, -5.6)), tucked),
+      frame(2.45, 'smooth', { pelvisY: 8.0, pitch: 0.24, twist: a * 0.35, turn: a * 0.3, gripL: 0, gripR: 0 }, both(2.6, 6.7, -1.4), { [s]: feet[s], [o]: tucked[o] }, { step: s, high: 0.6 }),
+      frame(2.9, 'smooth', { pelvisY: 8.6, pitch: 0.06, gripL: 0, gripR: 0 }, both(2.5, 7.2, -0.8), feet, { step: o, high: 0.6 }),
+    ],
+  };
+};
+
+export const plan = (as, k, a) => (as === 'fours' ? FOURS() : SIT(k, a));
+// What it was doing when it got cut, to fall from.
+export const caught = (p) => { const f = { t: 0 }; for (const n of NUMBERS) f[n] = p[n] || 0; for (const n of SPOTS) f[n] = p[n].clone(); return f; };
+export function between(frames, from, t) {
+  let a = from, b = frames[0]; for (const f of frames) { b = f; if (t <= f.t) break; a = f; }
+  const u = a === b ? 1 : clamp01((t - a.t) / (b.t - a.t)), e = EASE[b.ease](u), out = {};
+  for (const n of NUMBERS) out[n] = lerp(a[n], b[n], e);
+  for (const n of SPOTS) out[n] = a[n].clone().lerp(b[n], e);
+  if (b.step) out['foot' + b.step].y += Math.sin(u * Math.PI) * b.high;
+  return out;
+}
+// Where the parts that need room end up: [from, to] along the ground, in the giant's own space.
+export const needs = (as, k, a) => { const f = plan(as, k, a).fall.at(-1), hips = V(f.pelvisX, 0, f.pelvisZ); return as === 'fours' ? [[hips, V(0, 0, -7.6)], [hips, f.handL], [hips, f.handR]] : [[V(), hips], ...['footL', 'footR', 'handL', 'handR'].map((n) => [hips, f[n]])]; };
+// Which way round to sit: as far round toward the uncut side as looks best, unless a house is there.
+export const TURNS = { sit: [0.95, 0.6, 1.35, 0.25, 1.8, -0.2, -0.7, 2.4, -1.2], fours: [0] };

@@ -16,7 +16,7 @@ export function buildCity() {
     let last = -3; for (const [x, z] of CAVES) {
       const u = (x - ax) * dx + (z - az) * dz, off = (z - az) * dx - (x - ax) * dz; if (u < 0 || u > l || Math.abs(off) > 24 || u < 12) continue;
       const { half, high, deep } = CAVE; part(last, u - half); part(u - half, u + half, { y0: high }); part(u - half, u + half, { y1: high }, deep / 2, WALL_THICK - deep); last = u + half;
-      const frame = mouth(V(ax + dx * u - dz * T, 0, az + dz * u + dx * T), INWARD[i]).slice(0, 3); for (let k = 1; k < 9; k++) wall.push(hull(frame.flatMap((f) => [f[k - 1], f[k]]), { kind: 'wall' })); // the frame of ice that bulges out all round it
+      const frame = mouth(V(ax + dx * u - dz * T, 0, az + dz * u + dx * T), INWARD[i]).slice(0, 3); for (let k = 1; k < 9; k++) wall.push(hull(frame.flatMap((f, j) => [f[k - 1], f[k], ...[f[k - 1], f[k]].map((p) => p.clone().addScaledVector(INWARD[i], -[0.6, 2.3, 2.7][j]))]), { kind: 'wall' })); // solid back to the wall, so nobody gets stuck behind it. The frame of ice that bulges out all round it
       spawns.push(Object.assign(V(ax + dx * u - dz * (T - 3), 0, az + dz * u + dx * (T - 3)), { yaw: Math.atan2(dz, -dx) })); // just inside, facing out
     }
     part(last, l + 3);

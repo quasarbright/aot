@@ -8,22 +8,21 @@ export const DEEP = 0.46, ROOF_DEEP = 0.56, THIN = 0.12; // how thick it lies, i
 const HALF = 212, SIZE = 3072, NEAR = 26, CELL = 0.26, HEAL = 0.6; // half the town, pixels across the map, how far the fine mesh reaches, how wide its squares are, seconds per step of filling in
 const flatQuad = () => new THREE.PlaneGeometry(2, 2);
 
-const flatSun = V(SUN.x, 0, SUN.z).normalize();
-const MAP = `uniform sampler2D uPress; varying vec2 vAt; varying vec3 vLay; // vLay: which way the snow faced before anyone stepped in it, to keep the broken facets soft
+const MAP = `uniform vec3 uSun; uniform sampler2D uPress; varying vec2 vAt; varying vec3 vLay; // vLay: which way the snow faced before anyone stepped in it, to keep the broken facets soft
 vec4 pressed(vec2 p) { return texture2D(uPress, p / ${(HALF * 2).toFixed(1)} + 0.5); }
 float sunk(float k) { return smoothstep(0.18, 0.92, k); } float lip(float k) { return smoothstep(0.02, 0.2, k) * (1.0 - smoothstep(0.2, 0.5, k)); }
 vec2 hash(vec2 p) { return fract(sin(vec2(dot(p, vec2(12.71, 31.17)), dot(p, vec2(26.95, 18.33)))) * 4375.85); }
 float nick(float s, float k) { return smoothstep(0.12, 0.6, s) * (1.0 - sunk(k)); } // a scratch, which shows only where nothing deeper went
 float lumps(vec2 p) { return 0.55 + 0.45 * sin(p.x * 2.3 + 1.7 * sin(p.y * 1.1)) * sin(p.y * 2.9 + 1.3 * sin(p.x * 1.7)); } // rims rise and dip
 // Which way the snow leans here, so a track reads as a dent from far off and in the shade: over 0 faces the sun.
-float lean(vec2 p, vec4 which) { vec2 e = vec2(${flatSun.x.toFixed(3)}, ${flatSun.z.toFixed(3)}) * 0.3; return sunk(dot(pressed(p + e), which)) - sunk(dot(pressed(p - e), which)); }
+float lean(vec2 p, vec4 which) { vec2 e = normalize(uSun.xz) * 0.3; return sunk(dot(pressed(p + e), which)) - sunk(dot(pressed(p - e), which)); }
 `;
 
 export class Snow {
   // field: the ground inside the walls. bare: where it's ice instead. roofs: the snow on the houses and along the top of the wall.
   constructor(renderer, scene, { field, bare, roofs }) {
     this.renderer = renderer; this.stamps = []; this.heal = 0; const target = (o) => new THREE.WebGLRenderTarget(o.format ? SIZE : 2048, o.format ? SIZE : 2048, { depthBuffer: false, ...o }); this.map = target({ format: THREE.RGFormat }); this.color = target({ generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4 }); this.eye = new THREE.Camera();
-    this.uniforms = { uPress: { value: this.map.texture }, uColor: { value: this.color.texture }, uWin: { value: new THREE.Vector3(0, 0, NEAR) } };
+    this.uniforms = { uSun: { value: SUN }, uPress: { value: this.map.texture }, uColor: { value: this.color.texture }, uWin: { value: new THREE.Vector3(0, 0, NEAR) } };
     this.paint(field, bare);
 
     // Ground: a plain sheet with a window cut out around you, and the fine mesh that fills the window.

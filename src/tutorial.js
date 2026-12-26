@@ -26,7 +26,7 @@ const slash = (part, killed) => ({
     if (events.some((e) => e.type === part)) { t.done(CHEER); return; }
     if (events.some((e) => e.type === 'kill')) { t.swungAt = null; t.tell(killed, 4); }
     if (events.some((e) => e.type === 'slash')) t.swungAt = g.time;
-    if (t.swungAt !== null && g.time - t.swungAt > 0.6) { t.swungAt = null; t.tell(far(t, g, part) ? 'Too far away. Hook the giant and get close first.' : 'Missed. Let go when the ring turns red.'); }
+    if (t.swungAt !== null && g.time - t.swungAt > 0.6) { t.swungAt = null; t.tell(far(t, g, part) ? 'Too far away. Hook the giant and get close first.' : 'Let go when the ring turns red.'); }
   },
 });
 // Says what to do when it hasn't reached for you in a while: you're behind it, or behind a house.
@@ -111,7 +111,7 @@ export const STEPS = [
     } },
   { id: 'legs', giant: true, line: ['Now it has lost you. Get behind its legs and hold', k('slash'), 'until your axes glow. Let go when the ring on a leg turns red.'], fact: 'It’s down on one knee for a few seconds', ...slash('knee', 'That killed it. Cut the back of a leg this time') },
   { id: 'eyes', giant: true, line: ['Now its eyes. Hook its head from the front, let the hook pull you in, and cut the same way.'], fact: 'It’s blind. In a real run it goes wild, so get clear.', ...slash('eyes', 'That killed it. Cut its eyes this time') },
-  { id: 'neck', giant: true, line: ['Cut its neck to kill it. In front of its mouth you get bitten. Hook it, fly in holding', k('slash'), 'until your axes glow, and let go when the ring turns red. A full charge brings your hook back.'], start() {}, tick(t, g, input, events) { for (const e of events) if (e.type === 'miss' && e.why) t.tell(`Missed. ${e.why}`, 4); else if (e.type === 'chip') t.tell('That was a light slash, so it only chipped. Hold until your axes glow to cut all the way through', 5); if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
+  { id: 'neck', giant: true, line: ['Cut its neck to kill it. In front of its mouth you get bitten. Hook it, fly in holding', k('slash'), 'until your axes glow, and let go when the ring turns red. A full charge brings your hook back.'], start() {}, tick(t, g, input, events) { for (const e of events) if (e.type === 'miss' && e.why) t.tell(e.why, 4); else if (e.type === 'chip') t.tell('That was a light slash, so it only chipped. Hold until your axes glow to cut all the way through', 5); if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
 ];
 
 export class Tutorial {
@@ -182,7 +182,7 @@ export class Tutorial {
     if (this.step.giant && this.ending === null) this.find(g);
     if (this.ending === null) this.step.tick(this, g, input, events);
     for (let i = events.length - 1; i >= 0; i--) if (events[i].type === 'miss') events.splice(i, 1); // the lesson says it, in its own place
-    if (this.step.awake && this.ending === null) { for (const s of ['L', 'R']) if (!this.giant.severed[s]) this.giant.injured[s] = 0; g.grip = 0; } // both hands stay good for another try, and breaking out stays easy
+    if (this.step.awake && this.ending === null) { for (const s of ['L', 'R']) if (this.giant.severed[s] !== 'held') this.giant.injured[s] = 0; g.grip = 0; } // both hands stay good for another try, and breaking out stays easy
     if (this.ending === null || g.time < this.ending) return;
     if (this.index === STEPS.length - 1) this.finished = true; else { this.index++; if (this.step.id === 'hand' && this.broke && !this.jumped) this.index++; this.enter(g); }
   }

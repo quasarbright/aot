@@ -29,7 +29,7 @@ export class Orbit {
   static at(stage, info, on, part = 1) {
     const p = stage.game.player, t = stage.game.giants[0]; if (on === 'hero' && stage.scene.spot) return V(...stage.scene.spot); if (on === 'hero') return p.prevPos.clone().lerp(p.pos, part); if (on === 'lineup') return V(0, 8.6, 4); if (on === 'boss') return stage.game.boss.pos.clone().setY(17);
     if (on === 'hook') { const e = info.log.find((x) => x.type === 'attach'); return e ? e.point.clone().setY(Math.max(e.point.y, 0.55)) : p.pos; } if (!t) return V(0, 8, 4);
-    if (on === 'giant') { const fall = t.pose.fall || 0; return t.prevPos.clone().lerp(t.pos, part).setY(8.4 - 4 * fall).addScaledVector(t.forward, 6 * fall); }
+    if (on === 'giant') { const fall = t.pose.fall || 0; if (t.downAs) return t.point('chest').lerp(t.point('pelvis'), 0.5).setY(4.6); return t.prevPos.clone().lerp(t.pos, part).setY(8.4 - 4 * fall).addScaledVector(t.forward, 6 * fall); }
     const yaw = t.yaw, now = t.point(on); return now || t.pos.clone().setY(8);
   }
   follow(at, on, dt) { if (this.jump || on === 'hero') this.focus.copy(at); else this.focus.lerp(at, 1 - Math.exp(-7 * dt)); this.jump = false; this.place(); }

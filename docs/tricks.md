@@ -3,7 +3,7 @@
 Things the rules let you do that nothing in the game tells you. Add one the day it turns up.
 
 - **Chip it, then come round the side.** A light slash chips the neck for good, and a chipped giant can't turn its head, so it only bites straight ahead of its body.
-- **Hook in, charge late.** A full charge brings the hook home, so start it about half a second before you arrive and let it fill as you get there.
+- **Hook in, charge late.** A full charge brings the hook home, so start it about half a second before you arrive and let it fill as you get there. You steer half as well once it's full, so line up first.
 - **Eyes or neck.** In front of its face, aim decides which one you cut.
 - **Slingshot.** Let go of a hook at the bottom of a swing. You keep all the speed.
 - **Burst out of a reach.** A giant's hand commits 0.55 seconds in. Burst when it draws back and it grabs air.
@@ -22,7 +22,7 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Carry a readied slash.** Holding it costs nothing, so ready it early.
 - **Hang and pick your moment.** Holding C stops the reel, so you swing instead of being pulled in. Let go of it to be pulled again.
 - **Skip the lazy kill.** Reeling straight to a neck works, but a fast pass close to it scores far more.
-- **Let go early.** No hook on a giant for 5 seconds before you kill it is worth 400 more, and no hook on anything another 1,000. You have to stay in the air for all of it, and running on walls counts as air.
+- **Let go early.** No hook on a giant for 5 seconds before you kill it is worth 400 more, and no hook on anything another 1,000. Flying with no hook and no burst for 2 seconds or more pays Pure Airtime on top, and wall runs count as air.
 - **Hook reach grows with speed.** Half of your forward speed is added to the 70 meters.
 - **Run the wall.** Hold a key toward a wall as you skim it and you run along it, quick even if you came in slow. Look a little away and press Space for a kick nearly as strong as a burst, for no rune.
 - **Climb, then backflip.** Run or jump at a wall head-on with W held and you run up it. Pull back and press Space to flip away over whatever was behind you. A second climb of the same wall before you land or hook on only gets the speed you bring to it.

@@ -14,7 +14,7 @@ let mask = 0; const send = (type, t, o) => { if (o.button !== undefined) { const
 const key = (t, code, on) => [t, on ? 'keydown' : 'keyup', { code }], mouse = (t, button, on) => [t, on ? 'mousedown' : 'mouseup', { button }];
 // Eight seconds: run, hook, gas, steer, a double tap, a turn of the mouse, and a slash through a neck.
 const script = () => {
-  const s = [key(0.013, 'KeyW', 1), mouse(0.337, 0, 1), key(0.612, 'Space', 1), key(1.031, 'KeyD', 1), key(1.449, 'KeyD', 0), mouse(1.603, 0, 0), key(1.71, 'KeyW', 0), key(1.777, 'KeyW', 1), key(1.838, 'KeyW', 0), key(1.921, 'KeyW', 1), mouse(2.203, 2, 1), key(2.404, 'KeyF', 1), key(2.951, 'KeyF', 0), key(3.2, 'KeyF', 1), key(3.209, 'KeyF', 0), mouse(3.4, 2, 0), key(3.6, 'KeyE', 1), key(3.9, 'KeyE', 0)];
+  const s = [key(0.013, 'KeyW', 1), mouse(0.337, 0, 1), key(0.612, 'Space', 1), key(1.031, 'KeyD', 1), key(1.449, 'KeyD', 0), mouse(1.603, 0, 0), key(1.45, 'KeyW', 0), key(1.517, 'KeyW', 1), key(1.578, 'KeyW', 0), key(1.661, 'KeyW', 1), mouse(2.003, 2, 1), key(2.404, 'KeyF', 1), key(2.951, 'KeyF', 0), key(3.2, 'KeyF', 1), key(3.209, 'KeyF', 0), mouse(3.4, 2, 0), key(3.6, 'KeyE', 1), key(3.9, 'KeyE', 0)];
   for (let t = 0.20113; t < 6; t += 0.0083) s.push([t, 'mousemove', { movementX: Math.sin(t * 2.1) * 9, movementY: Math.cos(t * 3.3) * 5 - 0.8 }]);
   for (const e of s) if (e[1] !== 'mousemove') e[0] += 0.00371; // never exactly on a step
   return s.sort((a, b) => a[0] - b[0]);

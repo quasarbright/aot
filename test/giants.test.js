@@ -8,7 +8,7 @@ import { input } from './help.js';
 const facing = (t, p) => t.forward.angleTo(p.pos.clone().sub(t.pos).setY(0)) * 180 / Math.PI;
 test('Cutting the neck kills, from a quick release to a slightly early one', () => { for (const speed of [25, 40, 60]) for (const frames of [1, 4, 8, 12]) { const r = pass({ speed, frames }); assert.ok(has(r.log, 'kill'), `${speed} m/s, ${frames} frames early`); assert.equal(r.g.kills, 1); } });
 test('Passing a little beside the neck still counts', () => { for (const [dx, dy] of [[1.4, 0], [-1.4, 0], [0, 1.4], [1, 1]]) assert.ok(has(pass({ dx, dy }).log, 'kill'), `${dx},${dy}`); });
-test('A release far too early misses, and so does never letting go', () => { assert.ok(!has(pass({ frames: 24 }).log, 'kill')); assert.ok(!has(pass({ frames: -60 }).log, 'kill')); });
+test('A release far too early misses, and so does never letting go', () => { assert.ok(!has(pass({ speed: 20, frames: 36 }).log, 'kill')); assert.ok(!has(pass({ frames: -60 }).log, 'kill')); });
 test('A quick tap, or anything less than a full charge, only chips a neck', () => { for (const r of [pass({ tap: true }), pass({ full: false })]) { assert.ok(!has(r.log, 'kill')); assert.equal(r.log.filter((e) => e.type === 'chip').length, 1); assert.ok(!r.t.dead && r.t.chipped); assert.equal(r.g.score, 0); } });
 test('A slow pass kills too', () => assert.ok(has(pass({ speed: 14, frames: 3 }).log, 'kill')));
 test('One cut never kills the same giant twice', () => assert.equal(pass({}).log.filter((e) => e.type === 'kill').length, 1));

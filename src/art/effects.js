@@ -118,12 +118,13 @@ export class Wounds {
   behead(head, rank, way, vel) {
     const go = V(way.x, 0, way.z); if (go.length() > 0.01) go.normalize(); const on = V(vel.x, 0, vel.z).multiplyScalar(0.22), turn = { axis: dir(V(go.z, 0.25, -go.x)), drop: 15 };
     if (rank === 'melted') this.slabs.add(head, go.multiplyScalar(3.4).addScaledVector(on, 0.4).add(V(0, 3.5, 0)), 1.6, 3.4, { ...turn, melt: 2.6, pool: (at) => this.puddle(at.clone().setY(0), 2.3) });
+    else if (rank === 'killed') this.slabs.add(head, go.multiplyScalar(1.7).add(V(0, 0.6, 0)), 0.9, 3.6, { ...turn, drop: 17 }); // it just cracks off and drops
     else if (rank === 'iced') this.slabs.add(head, go.multiplyScalar(7).add(on).add(V(0, 10, 0)), 4, 6.5, turn);
     else this.slabs.add(head, go.multiplyScalar(11).add(on).add(V(0, 9, 0)), 7, 4, { ...turn, pop: 0.8, then: (at, v) => { this.cut(at, UP, { k: 1.7, chips: 46, chunks: 6, drops: 70, up: 7, speed: 9 }); this.bloom(at, 18, 3); for (let i = 0; i < 16 * this.few; i++) this.puffs.add(at, jit().multiplyScalar(22), { size: 0.3, grow: 1.1, life: 0.7, color: i % 2 ? 0xffffff : 0xd3e8f4, alpha: 0.8, puff: true, drag: 3 }); } });
   }
-  // A hand cut off at the wrist: it turns over once on the way down and breaks on the ground.
-  handOff(hand, way) {
-    this.slabs.add(hand, V(way.x, 0, way.z).multiplyScalar(6).add(V(0, 6, 0)), 4.5, 6, { axis: dir(V(way.z, 0.15, -way.x)), drop: 20, breaks: true, then: (at) => { this.cut(at, UP, { k: 1.2, chips: 30, chunks: 7, drops: 24, up: 6, speed: 7 }); this.snow(at, 8, 1.6); } });
+  // A hand or foot cut off: it tumbles away and lies in the snow a while.
+  cutOff(piece, way, up = 6) {
+    this.slabs.add(piece, dir(V(way.x, 0, way.z)).multiplyScalar(6).add(V(0, up, 0)), 4.5, 6.5, { axis: dir(V(way.z, 0.15, -way.x)), drop: 20 });
   }
   flat(geometry, material, at, y, life, size) { const m = new THREE.Mesh(geometry, material); m.receiveShadow = true; m.position.set(at.x, at.y + y, at.z); m.rotation.y = Math.random() * 6; this.scene.add(m); this.flats.push({ m, life, size, age: 0 }); }
   puddle(at, r) { const s = (k) => (a) => { const g = r * k * (1 - (1 - clamp01(a / 2.2)) ** 2) * clamp01((7 - a) / 1.5); return [g, 1, g * 0.8]; }; const turn = this.flats.length; this.flat(BLOT, this.rim, at, 0.05, 7, s(1.13)); this.flat(BLOT, this.pool, at, 0.08, 7, s(1)); this.flats[turn + 1].m.rotation.y = this.flats[turn].m.rotation.y; }
