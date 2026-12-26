@@ -126,7 +126,7 @@ test('A fast landing slides you whichever way you face, facing the same way, jus
 // --- up a wall whenever you're moving up and toward it
 const straight = { y: 1, look: into.clone() };
 test('Running into a wall, jumping and bursting up runs you up it', () => {
-  const g = fresh(w.foot.clone().addScaledVector(w.out, 6).setY(1)), p = g.player; let top = 0, climbed = 0; const log = run(g, 160, (i) => { if (p.wallRun) climbed++; top = Math.max(top, p.pos.y); return { ...straight, jumpPressed: i === 20 || i === 50 || i === 57 }; }); // off the ground, a leap up the wall, then the burst
+  const g = fresh(w.foot.clone().addScaledVector(w.out, 11).setY(1)), p = g.player; let top = 0, climbed = 0; const log = run(g, 160, (i) => { if (p.wallRun) climbed++; top = Math.max(top, p.pos.y); return { ...straight, jumpPressed: i === 20 || i === 50 }; }); // off the ground, then the burst
   assert.ok(has(log, 'burst')); assert.equal(log.find((e) => e.type === 'wallrun').kind, 'up'); assert.ok(climbed > 15, `${climbed}`); assert.ok(top > 9, `${top}`);
 });
 test('Pressed against a wall in the air, a burst up runs you up it with that speed, keeping all of it', () => {
@@ -194,4 +194,11 @@ test('A fast slide up a roof flies on off the ridge, and a slow one goes down th
   for (const n of [12, 36, 48, 60, 84, 96, 108]) { const h = city.houses[n], ridge = h.y1 + h.roof, over = (v) => { const g = fresh(), p = g.player; upRoof(g, null, h, v); let top = 0, low = 99; const log = run(g, 90, (i) => { top = Math.max(top, p.pos.y); return { look: g.facing.clone() }; }); return { top: top - ridge, log, far: p.pos.clone().sub(V(h.x, 0, h.z)).dot(g.facing) }; };
     const fast = over(32), slow = over(20); assert.ok(has(fast.log, 'launch') && fast.top > 6, `${n}: ${fast.top}`); assert.ok(!has(slow.log, 'launch') || slow.top < 9, `${n}: ${slow.top}`); assert.ok(fast.far > h.d / 2, `${n}: only got ${fast.far}`); }
   const g = fresh(), p = g.player; upRoof(g, null, city.houses[48], 22); const log = run(g, 140, () => ({ look: g.facing.clone() })); assert.ok(has(log, 'slide') && !has(log, 'launch')); assert.ok(p.pos.clone().sub(V(city.houses[48].x, 0, city.houses[48].z)).dot(g.facing) > 1, 'over and down the far side');
+});
+// Mike: "Jumping out of a slide should go just as high as the regular jump does."
+test('A jump out of a slide rises as high as one from a run, on the flat, near the end of it and down a roof', () => {
+  const rise = (from, at, keys = { y: 1 }) => { const g = fresh(), p = g.player; from(g, p); let y = null, top = 0; run(g, 200, (i) => { const j = y === null && at(p, i); if (j) y = p.pos.y; if (y !== null) top = Math.max(top, p.pos.y); return { look: g.facing || V(0, 0, -1), ...keys, jumpPressed: !!j }; }); return top - y; };
+  const ran = rise((g, p) => { p.reset(V(0, 1.03, 170)); p.grounded = true; }, (p, i) => i === 50), slid = (v) => (g, p) => { p.reset(V(0, 3, 178)); p.vel.set(0, -6, -v); }, after = (n) => { let k = 0; return (p) => p.sliding && ++k === n; };
+  for (const [v, n] of [[20, 3], [34, 12], [50, 30]]) { const up = rise(slid(v), after(n)); assert.ok(Math.abs(up - ran) < 0.15, `${v}: ${up}, not ${ran}`); }
+  let k = 0; const down = rise((g) => upRoof(g, null, city.houses[6], 21), (p) => p.sliding && p.vel.y < -3 && ++k === 4, {}); assert.ok(Math.abs(down - ran) < 0.15, `down a roof ${down}`);
 });

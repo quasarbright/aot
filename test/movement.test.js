@@ -43,12 +43,12 @@ test('Letting go of slash in the middle of a burst still cuts', () => { for (con
 test('A target too far away is seen but marked out of reach, and a press on it says so', () => { const g = fresh(city.playerSpawn), log = run(g, 60, (i) => ({ look: V(0, -0.1, -1).normalize(), hooks: [i > 40] })); assert.ok(g.player.aim[0].ok && !g.player.aim[0].inRange); assert.equal(log.filter((e) => e.type === 'nohook').length, 1); assert.ok(!has(log, 'fire')); });
 // Set in open air with the hook already caught, so only the rules of the pull matter. The numbers are what two hooks in one spot did, which one now does alone.
 const pull = (pos, vel, hooks, held) => { const world = { raycast: (o, d) => d.y < -0.99 ? { dist: o.y, point: V(o.x, 0, o.z), normal: UP } : null, collideSphere() {}, giants: [] }, p = new Player(world, pos), out = []; p.vel.copy(vel); p.lastVel.copy(vel); if (vel.length()) p.rot.copy(lookRotation(vel)); hooks.forEach((t, i) => { const d = t.distanceTo(pos); Object.assign(p.hooks[i], { state: 'attached', target: t, length: d, max: d }); }); for (let i = 1; i <= 81; i++) { p.tick(input(p, { ...held, hooks: [true] })); out[i - 1] = p.speed; } return [15, 30, 50, 80].map((i) => +out[i].toFixed(1)); };
-test('With the first feel setting, one hook pulls you as hard as two used to', () => {
-  Object.assign(FEEL, FEELS[0]);
+test('With the old feel, one hook pulls you as hard as two used to', () => {
+  Object.assign(FEEL, FEELS[0], { reel: 1, control: 0 });
   assert.deepEqual(pull(V(0, 45, 69), V(), [V(0, 60, 0)], { reel: true }), [21.8, 28.5, 35.8, 44.1]);
   assert.deepEqual(pull(V(0, 45, 50), V(35, 0, 0), [V(0, 60, 0)], { reel: true }), [18.3, 25, 33, 41.9]);
   assert.deepEqual(pull(V(0, 45, 60), V(0, 0, -20), [V(0, 60, 0)], { reel: true, x: 1 }), [26.9, 33.3, 40.9, 48.8]);
-  Object.assign(FEEL, FEELS[2]);
+  Object.assign(FEEL, FEELS[1], { reel: 0.75, control: 1 });
 });
 test('The reel starts gently, and W and S speed it up and slow it down', () => {
   const go = (held) => pull(V(0, 45, 60), V(), [V(0, 60, 0)], { reel: true, ...held }), [none, w, s] = [go({}), go({ y: 1 }), go({ y: -1 })];
@@ -67,9 +67,16 @@ test('The camera hangs back when you gas hard, and catches up on the ground', ()
 test('Space in the air bursts up once, and a press that jumps or leaves the ground does not', () => {
   const g = fresh(V(0, 40, 180)), log = run(g, 30, (i) => ({ jumpPressed: i === 3 })); const b = log.filter((e) => e.type === 'burst'); assert.equal(b.length, 1); assert.equal(b[0].key, 'up'); assert.ok(g.player.pos.y > 38);
   assert.ok(!has(run(street(), 60, (i) => ({ jumpPressed: i === 0 })), 'burst'));
-  for (const second of [6, 25, 40]) { const l = run(street(), 90, (i) => ({ jumpPressed: i === 0 || i === second })), jump = l.find((e) => e.type === 'jump'), burst = l.filter((e) => e.type === 'burst'); assert.ok(jump && burst.length === 1 && burst[0].i >= jump.i, `second press at ${second}`); }
+  // Mike: "We need more of a cooldown on bursts, because right now it is too easy to accidentally do a triple jump or something. I think maybe 1/4 of a second might work."
+  const bursts = (...at) => { const l = run(street(), 120, (i) => ({ jumpPressed: i === 0 || at.includes(i) })), jump = l.find((e) => e.type === 'jump').i; return [l.filter((e) => e.type === 'burst').map((e) => e.i), jump]; }, [, up] = bursts(); for (const soon of [6, up + 4, up + 11]) assert.deepEqual(bursts(soon)[0], [], `pressed ${soon - up} ticks after the jump`); assert.deepEqual(bursts(up + 14)[0], [up + 14]); assert.deepEqual(bursts(up + 14, up + 20, up + 25)[0], [up + 14], 'no press is saved for later');
+  for (const second of [35, 40]) { const l = run(street(), 90, (i) => ({ jumpPressed: i === 0 || i === second })), jump = l.find((e) => e.type === 'jump'), burst = l.filter((e) => e.type === 'burst'); assert.ok(jump && burst.length === 1 && burst[0].i >= jump.i, `second press at ${second}`); }
 });
 test('Holding forward and jumping on every landing never outruns the hooks', () => {
   const g = street(); let top = 0, jumped = -99; run(g, 1500, (i, p) => { top = Math.max(top, p.speedXZ); const j = p.grounded && i - jumped > 12; if (j) jumped = i; return { y: 1, jumpPressed: j }; }); assert.ok(top < 18, `${top}`);
   const a = fresh(V(0, 45, 180)), p = a.player; p.vel.set(0, 0, -30); run(a, 25, () => ({ y: 1 })); assert.ok(p.speedXZ > 29, `speed you already have stays: ${p.speedXZ}`);
+});
+// Mike: "I feel like the reeling strength is a little bit too strong where you can't really swing", then "the single hook should pull just as much as the single hook before. Maybe just a tiny bit stronger".
+test('A hook ahead of you swings you: you keep most of your line, bow twice as far out as with the old feel, and still get there', () => {
+  const bow = (feel) => { Object.assign(FEEL, feel); const world = { raycast: () => null, collideSphere() {}, giants: [] }, p = new Player(world, V(0, 20, 0)), t = V(22, 40, -30), a = p.pos.clone(), l = t.clone().sub(a).normalize(); p.vel.set(0, 0, -25); p.lastVel.copy(p.vel); Object.assign(p.hooks[0], { state: 'attached', target: t, length: t.distanceTo(a), max: t.distanceTo(a) }); let off = 0, near = 99; for (let i = 0; i < 120; i++) { p.tick(input(p, { hooks: [true], reel: true, look: t.clone().sub(p.pos).normalize() })); const r = p.pos.clone().sub(a); off = Math.max(off, r.addScaledVector(l, -r.dot(l)).length()); near = Math.min(near, p.pos.distanceTo(t)); } Object.assign(FEEL, FEELS[1]); return { off, near }; };
+  const was = bow(FEELS[0]), now = bow(FEELS[1]); assert.ok(now.off > was.off * 1.9, `${now.off} against ${was.off}`); assert.ok(now.near < 4, `${now.near}`); assert.deepEqual([FEEL.reel, FEEL.control], [0.75, 1]);
 });

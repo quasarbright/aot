@@ -23,7 +23,7 @@ test('Only the surge goes over the speed limit', () => { for (const k of KEYS) {
 test('Up and down take one press, and holding on does nothing more', () => { for (const v of [1, -1]) assert.equal(run(start(V()), 60, () => ({ vertical: v })).filter((e) => e.type === 'burst').length, 1); });
 test('One burst can cancel another, after a very short gap', () => {
   const second = (gap) => run(start(V()), 40, (i) => ({ vertical: i === 2 ? 1 : i === 2 + gap ? -1 : 0 })).filter((e) => e.type === 'burst').length; assert.equal(second(Math.round(LIMIT.burstCooldown / TICK) - 2), 1); assert.equal(second(Math.round(LIMIT.burstCooldown / TICK)), 2);
-  const g = start(V()); run(g, 40, (i) => ({ vertical: i === 2 ? 1 : i === 11 ? -1 : 0 })); assert.ok(g.player.vel.y < -out('down') + 1, String(g.player.vel.y));
+  const g = start(V()); run(g, 40, (i) => ({ vertical: i === 2 ? 1 : i === 15 ? -1 : 0 })); assert.ok(g.player.vel.y < -out('down') + 1, String(g.player.vel.y));
 });
 test('With less than a third of the bar there is no burst, and it says so', () => { const g = start(V()); g.player.tank = BURST.cost - 1; const log = run(g, 12, press('up')); assert.ok(!has(log, 'burst') && has(log, 'noburst')); });
 test('A hook can be thrown in the middle of a burst', () => { const g = fresh(V(0, 14, 120)), log = run(g, 12, (i) => ({ look: V(-0.8, 0, -0.6), vertical: i === 2 ? 1 : 0, hooks: [i > 3] })); assert.ok(log.some((e) => e.type === 'fire' && e.i <= 6)); });

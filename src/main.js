@@ -84,20 +84,20 @@ function boot() {
   if (fps) { fps.id = 'fps'; document.body.append(fps); }
   requestAnimationFrame(loop);
 }
-// The gym's feel page: two sliders and three presets, on the start and pause screens, and keys 1 to 3 while flying.
+// The gym's feel page: three sliders and two presets, on the start and pause screens, and keys 1 and 2 while flying.
 function feelPanel() {
   document.body.classList.add('feeling');
   const parts = [], set = (f) => { Object.assign(FEEL, f); for (const p of parts) p(); };
   for (const box of document.querySelectorAll('.settings')) {
     const row = document.createElement('div'); row.className = 'feels';
-    FEELS.forEach((f, i) => { const b = document.createElement('button'), k = document.createElement('kbd'); k.textContent = i + 1; b.append(k, ` ${f.name}`); b.onclick = () => set(f); row.append(b); parts.push(() => b.classList.toggle('picked', FEEL.reel === f.reel && FEEL.control === f.control)); });
+    FEELS.forEach((f, i) => { const b = document.createElement('button'), k = document.createElement('kbd'); k.textContent = i + 1; b.append(k, ` ${f.name}`); b.onclick = () => set(f); row.append(b); parts.push(() => b.classList.toggle('picked', ['world', 'giant', 'all'].every((k) => FEEL[k] === f[k]))); });
     box.append(row);
-    for (const [key, name, min, max] of [['reel', 'Reel strength', 40, 120], ['control', 'Air control', 0, 200]]) {
+    for (const [key, name, min, max] of [['world', 'World reel strength', 40, 160], ['giant', 'Giant reel strength', 40, 160], ['control', 'Air control', 0, 200]]) {
       const l = document.createElement('label'), e = document.createElement('input'), o = document.createElement('output'); Object.assign(e, { type: 'range', min, max, step: 5, className: 'feel-' + key, oninput: () => set({ [key]: e.value / 100 }) });
       parts.push(() => { e.value = Math.round(FEEL[key] * 100); o.textContent = e.value + '%'; }); l.append(name, e, o); box.append(l);
     }
   }
-  addEventListener('keydown', (e) => { const f = FEELS[{ Digit1: 0, Digit2: 1, Digit3: 2 }[e.code]]; if (f && screen === 'play') { set(f); hud.tip(f.name); } }); set({});
+  addEventListener('keydown', (e) => { const f = FEELS[{ Digit1: 0, Digit2: 1 }[e.code]]; if (f && screen === 'play') { set(f); hud.tip(f.name); } }); set({});
 }
 function resize() { view.resize(innerWidth, innerHeight, pace.now.ratio); if (screen === 'pause' || screen === 'taught') view.render(); }
 
