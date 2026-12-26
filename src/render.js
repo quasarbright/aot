@@ -12,7 +12,7 @@ import { Dizzy } from './art/dizzy.js';
 import { EAT } from './giant.js';
 import { CHOP, TICK, HANDS, HOOK } from './config.js';
 import { closestOnSegment } from './world.js';
-import { Snow, LooseSnow, DEEP, ROOF_DEEP } from './art/snow.js';
+import { Snow, LooseSnow, Clods, DEEP, ROOF_DEEP } from './art/snow.js';
 import { setBeat, SUN, LIGHT, addLights, NEW } from './art/look.js';
 import { Storybook } from './art/storybook.js';
 import { Kicks } from './art/runes.js';
@@ -95,12 +95,12 @@ export class View {
     const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 1; c.far = 330; 
     const town = this.town = buildTown(city); this.scene.add(sky(), town); this.snow = new Snow(this.renderer, this.scene, town.userData.snow); this.loose = new LooseSnow(town.userData.loose); this.player = new PlayerArt(this.scene); this.dizzy = new Dizzy(this.scene); this.giants = new Map(); this.puffs = new Puffs(this.scene); this.wisps = new Wisps(this.scene); this.wounds = new Wounds(this.scene, this.puffs, this.wisps); this.timber = new Timber(this.scene, town.getObjectByName('pines'), city.pines, this.wounds, this.puffs, this.snow); this.trails = [0xff7a1f, 0xffb52e].map((c) => new Ribbon(this.scene, 26, c, 0.15)); this.air = [0xffd21f, 0xffe95c].map((c) => new Ribbon(this.scene, 30, c, 0.24, true)); for (const a of this.air) a.mesh.material.opacity = 0.85;
     this.sparks = new Sparks(this.scene); this.cables = [0].map(() => { const g = new THREE.CylinderGeometry(1, 1, 1, 5, 14, true).translate(0, 0.5, 0); g.userData = { base: g.attributes.position.array.slice() }; const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xc8321e })); m.frustumCulled = false; this.scene.add(m); return { m, hook: new Hook(this.scene) }; });
-    this.kicks = new Kicks(this.scene, this.puffs, this.wounds); this.scratch = [null, null]; this.snowfall = new Snowfall(this.scene); if (NEW !== null) this.look = new Storybook(this);
+    this.kicks = new Kicks(this.scene, this.puffs, this.wounds); this.clods = new Clods(this.scene); this.scratch = [null, null]; this.snowfall = new Snowfall(this.scene); if (NEW !== null) this.look = new Storybook(this);
   }
   resize(w, h, ratio) { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   // Fewer pieces and no flash, for people who want it calmer.
   set calm(on) { this.still = on; this.wounds.few = on ? 0.3 : 1; }
-  reset() { this.sparks.clear(); this.timber.clear(); this.kicks.clear(); this.snow.clear(); this.loose.clear(); this.puffs.clear(); this.wisps.clear(); this.wounds.clear(); [...this.trails, ...this.air].forEach((t) => { t.points = []; }); for (const a of this.giants.values()) a.dispose(); this.giants.clear(); }
+  reset() { this.sparks.clear(); this.timber.clear(); this.kicks.clear(); this.snow.clear(); this.clods.clear(); this.loose.clear(); this.puffs.clear(); this.wisps.clear(); this.wounds.clear(); [...this.trails, ...this.air].forEach((t) => { t.points = []; }); for (const a of this.giants.values()) a.dispose(); this.giants.clear(); }
 
   // What just happened, as things to see.
   react(e, game) {
@@ -159,7 +159,7 @@ export class View {
     if (k.fresh !== y.fresh) { k.fresh = y.fresh; k.seen = 0; k.art.restore(); }
     while (k.seen < y.broken.length) k.art.crackOpen(y.broken[k.seen++], (parts, at) => { this.wounds.shatter(parts, at, { out: 7, lift: 6 }); this.wounds.snow(at, 24, 2.4); this.wounds.ring(at, 9, 0.5); });
     k.art.update(y, alpha, dt); const out = (v) => v.clone().applyAxisAngle(UP, y.yaw).add(y.pos);
-    for (const s of ['L', 'R']) { const heel = out(y.local['heel' + s]), toe = out(y.local['toe' + s]), on = Math.min(y.local['heel' + s].y, y.local['toe' + s].y) < 1; if (on) this.snow.stamp(heel, toe, 2.1); if (on && k.down[s] === false) { this.wounds.snow(toe, 14, 2.4); } k.down[s] = on; }
+    for (const s of ['L', 'R']) { const heel = out(y.local['heel' + s]), toe = out(y.local['toe' + s]), on = this.footfall(k.prints ||= {}, s, heel, toe, this.camera.position, 1); if (on && k.down[s] === false) { this.wounds.snow(toe, 14, 2.4); } k.down[s] = on; }
   }
 
   // The dark round shadow of a foot about to come down on you, closing in and getting darker until it lands.
@@ -272,10 +272,20 @@ export class View {
     this.player.tips.forEach((tip, i) => { const low = !dead && p.grounded && tip.y < p.pos.y - 1.025 + (up ? ROOF_DEEP : DEEP) + 0.1, was = this.scratch[i]; if (low) s.scratch(was && was.distanceTo(tip) < 3 ? was : tip, tip, up); this.scratch[i] = low ? tip.clone() : null; });
     if (!dead) this.shed(p); this.loose.update(this.dt, p.pos);
     for (const t of game.giants) { const a = this.giants.get(t); if (a && (a.broken || a.melt > 0)) continue;
-      for (const k of ['L', 'R']) { const h = t.point('heel' + k), o = t.point('toe' + k); if (Math.min(h.y, o.y) < 0.55) s.stamp(h, o, 1.6); if (t.down) { const n = t.point('knee' + k); if (n.y < 1.6) s.stamp(n, n, 1.7); } }
+      for (const k of ['L', 'R']) { this.footfall(a.prints ||= {}, k, t.point('heel' + k), t.point('toe' + k), p.pos); if (t.down) { const n = t.point('knee' + k); if (n.y < 1.6) s.stamp(n, n, 1.7, 1, false, 1.3); } }
       if (t.dead && t.pose.fall > 0.6) for (const c of t.capsules()) if (Math.min(c.a.y, c.b.y) < c.r + 0.8) s.stamp(c.a, c.b, c.r * 1.7);
     }
-    s.update(this.dt, p.pos);
+    s.update(this.dt, p.pos); this.clods.update(this.dt);
+  }
+  // One foot of something big. It leaves a print where it comes down, a new one only when it has moved, and its claws drag a little as it lifts. `low`: how low it is when it's down.
+  footfall(prints, k, heel, toe, eye, low = 0.42) {
+    const y = Math.min(heel.y, toe.y), was = prints[k] ||= { down: false, at: V(1e6, 0, 0), toe, age: 0 }, on = y < low, s = this.snow; was.age += this.dt;
+    if (on && (Math.hypot(heel.x - was.at.x, heel.z - was.at.z) > 1.5 || was.age > 25)) {
+      if (Math.abs(heel.y - toe.y) > 0.5) s.stamp(toe, toe, 1.1, 1, false, 1 + Math.random() * 0.99); // up on its claws
+      else { s.print(heel, toe, k === 'R'); if (!was.down && Math.hypot(heel.x - eye.x, heel.z - eye.z) < 80) this.clods.round(heel, toe, Math.round(16 * this.wounds.few)); }
+      was.at.copy(heel); was.age = 0;
+    } else if (!on && y < low + 0.14 && was.down && was.toe.distanceTo(toe) < 1) { s.stamp(was.toe, toe, 0.42, 0.42, false, 1 + Math.random() * 0.99); }
+    if (on) was.down = true; else if (y >= low + 0.4) was.down = false; was.toe = toe.clone(); return on;
   }
   // Snow on ledges, beams and eaves breaks off where you touch it, in chunks that fall past you.
   shed(p) {

@@ -1,7 +1,7 @@
 // Deep snow that you and the giants plow through. A map of the town, seen from above, remembers where it has been
 // pressed: red for the ground, green for the roofs. Nothing's ever under a roof and on it, so each uses the other's color for thin scratches. The snow near you is a fine mesh that sinks by that map.
 // Far away the map only tints it. Fresh snow slowly fills everything in again.
-import { THREE, V, clamp } from '../math.js';
+import { THREE, V, UP, clamp } from '../math.js';
 import { SUN } from './look.js';
 
 export const DEEP = 0.46, ROOF_DEEP = 0.56, THIN = 0.12; // how thick it lies, in meters, and what's left of it on a roof under your feet
@@ -18,6 +18,38 @@ float lumps(vec2 p) { return 0.55 + 0.45 * sin(p.x * 2.3 + 1.7 * sin(p.y * 1.1))
 float lean(vec2 p, vec4 which) { vec2 e = normalize(uSun.xz) * 0.3; return sunk(dot(pressed(p + e), which)) - sunk(dot(pressed(p - e), which)); }
 `;
 
+// How deep a giant's foot goes in at each spot: deepest under the heel and the ball, less along the arch, three broad claws in front, and a low uneven bank of pushed-up snow all round.
+const FOOT = `float rnd(vec2 p) { return fract(sin(dot(p, vec2(12.71, 31.17))) * 4375.85); }
+vec2 wob(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); vec4 h = vec4(rnd(i), rnd(i + vec2(1, 0)), rnd(i + vec2(0, 1)), rnd(i + 1.0)), g = fract(h * 7.3); return vec2(mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y), mix(mix(g.x, g.y, f.x), mix(g.z, g.w, f.x), f.y)); }
+float foot(vec2 a, vec2 d, float seed, float side) {
+  float l = length(d); d /= l; vec2 q = vec2(dot(a, d), (a.x * -d.y + a.y * d.x) * side) / l; vec2 n = wob(q * 3.0 + seed); q += (n - 0.5) * 0.08;
+  float k = 0.0, out1 = 9.0;
+  #define PART(X, Y, R, K) { float g = length(q - vec2(X, Y)); k = max(k, K * (1.0 - smoothstep(R * 0.72, R * 1.08, g))); out1 = min(out1, g - R); }
+  PART(0.06, 0.0, 0.33, 1.0) PART(0.24, 0.02, 0.34, 0.75) PART(0.44, 0.03, 0.36, 0.7) PART(0.68, 0.0, 0.43, 1.0) PART(1.12, -0.34, 0.16, 0.8) PART(1.24, 0.0, 0.17, 0.9) PART(1.1, 0.34, 0.16, 0.75) PART(1.0, -0.26, 0.15, 0.7) PART(1.06, 0.0, 0.16, 0.8) PART(0.98, 0.26, 0.15, 0.65)
+  return max(k, 0.2 * (1.0 - smoothstep(0.08, 0.2 + 0.24 * n.y, out1))); }`;
+
+// Lumps of snow a giant's step throws up, lying round the print. They sink back in after a while.
+export class Clods {
+  constructor(scene, most = 360) {
+    const m = new THREE.MeshLambertMaterial({ color: 0xe9f0fb, flatShading: true }); m.onBeforeCompile = (o) => { o.fragmentShader = o.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz, 0.55));'); }; m.customProgramCacheKey = () => 'clods'; // as soft as the snow they lie on
+    this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), m, most); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.list = []; this.next = 0; this.most = most; this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.clear(); scene.add(this.mesh);
+  }
+  clear() { this.list.length = 0; this.next = 0; this.mesh.count = 0; }
+  // Round a print from heel to toe, most of them where the foot pushed forward.
+  round(heel, toe, n) {
+    const d = toe.clone().sub(heel).setY(0), l = d.length(), f = d.clone().normalize(), s = V(-f.z, 0, f.x), mid = heel.clone().addScaledVector(d, 0.62);
+    for (let i = 0; i < n; i++) {
+      const a = (Math.random() + Math.random() - 1) * Math.PI, far = 1 + Math.random() ** 2 * 0.45, big = Math.random() < 0.55, w = l * (big ? 0.1 + Math.random() * 0.09 : 0.03 + Math.random() * 0.04), at = mid.clone().addScaledVector(f, Math.cos(a) * l * 0.96 * far).addScaledVector(s, Math.sin(a) * l * 0.63 * far).setY(DEEP - 0.02);
+      this.list[this.next] = { at, size: V(w * (1 + Math.random() * 0.7), w * (big ? 0.45 : 0.8), w), turn: Math.random() * 6.283, age: 0, was: -1 }; this.next = (this.next + 1) % this.most;
+    }
+    this.mesh.count = this.list.length;
+  }
+  update(dt) {
+    let any = false; this.list.forEach((c, i) => { c.age += dt; const k = clamp(c.age / 0.12, 0, 1) * (1 - clamp((c.age - 45) / 25, 0, 1)); if (k === c.was) return; c.was = k; any = true; this.mesh.setMatrixAt(i, this.m.compose(c.at, this.q.setFromAxisAngle(UP, c.turn), c.size.clone().multiplyScalar(Math.max(k, 1e-4)))); });
+    if (any) this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
 export class Snow {
   // field: the ground inside the walls. bare: where it's ice instead. roofs: the snow on the houses and along the top of the wall.
   constructor(renderer, scene, { field, bare, roofs }) {
@@ -28,18 +60,21 @@ export class Snow {
     // Ground: a plain sheet with a window cut out around you, and the fine mesh that fills the window.
     const top = `diffuseColor.rgb = texture2D(uColor, vAt / ${(HALF * 2).toFixed(1)} + 0.5).rgb; if (texture2D(uColor, vAt / ${(HALF * 2).toFixed(1)} + 0.5).a < 0.5) discard; vec4 laid = pressed(vAt); float press = laid.r; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.76, 0.83, 0.95), nick(laid.g, press)) * (mix(vec3(1.0), vec3(0.68, 0.77, 0.94), sunk(press)) + 0.06 * lip(press)) * (1.0 - vec3(0.34, 0.28, 0.17) * lean(vAt, vec4(1.0, 0.0, 0.0, 0.0)));`;
     const sheet = this.ground = new THREE.Mesh(field, this.material('sheet', `transformed.y += ${DEEP.toFixed(3)};`, `if (max(abs(vAt.x - uWin.x), abs(vAt.y - uWin.y)) < uWin.z - 0.25) discard; ${top}`));
-    const n = Math.round(NEAR * 2 / CELL), g = new THREE.PlaneGeometry(NEAR * 2, NEAR * 2, n, n).rotateX(-Math.PI / 2), patch = this.patch = new THREE.Mesh(g, this.material('patch', `vec2 wander = hash(floor(vAt / ${CELL.toFixed(2)} + 0.5)) - 0.5; transformed.xz += wander * ${(CELL * 0.75).toFixed(3)}; vAt += wander * ${(CELL * 0.75).toFixed(3)}; float k = pressed(vAt).r * (1.0 - smoothstep(uWin.z - 6.0, uWin.z - 0.6, max(abs(vAt.x - uWin.x), abs(vAt.y - uWin.y)))); transformed.y += ${DEEP.toFixed(3)} * (1.0 - 0.9 * sunk(k)) + 0.06 * lip(k) * lumps(vAt) - 0.07 * nick(pressed(vAt).g, k);`, top, true));
+    const n = Math.round(NEAR * 2 / CELL), g = new THREE.PlaneGeometry(NEAR * 2, NEAR * 2, n, n).rotateX(-Math.PI / 2), patch = this.patch = new THREE.Mesh(g, this.material('patch', `vec2 wander = hash(floor(vAt / ${CELL.toFixed(2)} + 0.5)) - 0.5; transformed.xz += wander * ${(CELL * 0.75).toFixed(3)}; vAt += wander * ${(CELL * 0.75).toFixed(3)}; float k = pressed(vAt).r * (1.0 - smoothstep(uWin.z - 6.0, uWin.z - 0.6, max(abs(vAt.x - uWin.x), abs(vAt.y - uWin.y)))); transformed.y += ${DEEP.toFixed(3)} * (1.0 - 0.9 * sunk(k)) + 0.1 * lip(k) * lumps(vAt) - 0.07 * nick(pressed(vAt).g, k);`, top, true));
     patch.frustumCulled = sheet.frustumCulled = false; sheet.receiveShadow = patch.receiveShadow = true; scene.add(sheet, patch);
     const snowy = this.material('roof', `float k = pressed(vAt).g;  transformed += fall * (0.1 * lip(k) * lumps(vAt) - sunk(k));`, 'vec4 laid = pressed(vAt); float press = laid.g; diffuseColor.rgb *= mix(vec3(1.0), vec3(0.78, 0.85, 0.96), nick(laid.r, press)) * mix(vec3(1.0), vec3(0.72, 0.8, 0.95), sunk(press)) * (1.0 - vec3(0.32, 0.26, 0.15) * lean(vAt, vec4(0.0, 1.0, 0.0, 0.0)));', true, true);
     this.roofs = roofs.map(({ fine, plain, at }) => { const [f, p] = [fine, plain].map((q) => { const m = new THREE.Mesh(q, snowy); m.receiveShadow = true; m.castShadow = q === plain; scene.add(m); return m; }); return { fine: f, plain: p, at }; });
 
     // Presses: capsule shapes drawn into the map, keeping the deepest.
     const quad = flatQuad(), G = new THREE.InstancedBufferGeometry(); G.index = quad.index; G.setAttribute('position', quad.attributes.position); this.most = 96;
-    this.line = new THREE.InstancedBufferAttribute(new Float32Array(this.most * 4), 4); this.how = new THREE.InstancedBufferAttribute(new Float32Array(this.most * 3), 3); G.setAttribute('line', this.line); G.setAttribute('how', this.how);
+    this.line = new THREE.InstancedBufferAttribute(new Float32Array(this.most * 4), 4); this.how = new THREE.InstancedBufferAttribute(new Float32Array(this.most * 4), 4); G.setAttribute('line', this.line); G.setAttribute('how', this.how);
     const over = { depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor };
-    this.press = new THREE.Mesh(G, new THREE.ShaderMaterial({ ...over, blendEquation: THREE.MaxEquation, vertexShader: `attribute vec4 line; attribute vec3 how; varying vec2 vP; varying vec4 vLine; varying vec3 vHow;
+    this.press = new THREE.Mesh(G, new THREE.ShaderMaterial({ ...over, blendEquation: THREE.MaxEquation, vertexShader: `attribute vec4 line; attribute vec4 how; varying vec2 vP; varying vec4 vLine; varying vec4 vHow;
       void main() { vec2 d = line.zw - line.xy; float l = length(d); d = l > 0.001 ? d / l : vec2(1.0, 0.0); vec2 p = (line.xy + line.zw) * 0.5 + d * position.x * (l * 0.5 + how.x) + vec2(-d.y, d.x) * position.y * how.x; vP = p; vLine = line; vHow = how; gl_Position = vec4(p / ${HALF.toFixed(1)}, 0.0, 1.0); }`,
-      fragmentShader: `varying vec2 vP; varying vec4 vLine; varying vec3 vHow; void main() { vec2 d = vLine.zw - vLine.xy, a = vP - vLine.xy; float t = clamp(dot(a, d) / max(dot(d, d), 0.0001), 0.0, 1.0), k = vHow.y * (1.0 - smoothstep(0.3, 1.0, length(a - d * t) / vHow.x)); gl_FragColor = vHow.z > 0.5 ? vec4(0.0, k, 0.0, 0.0) : vec4(k, 0.0, 0.0, 0.0); }`, side: THREE.DoubleSide })); this.press.frustumCulled = false;
+      fragmentShader: `varying vec2 vP; varying vec4 vLine; varying vec4 vHow; ${FOOT}
+      void main() { vec2 d = vLine.zw - vLine.xy, a = vP - vLine.xy; float t = clamp(dot(a, d) / max(dot(d, d), 0.0001), 0.0, 1.0), seed = fract(vHow.w) * 40.0, k;
+        if (vHow.w >= 2.0) k = vHow.y * foot(a, d, seed, vHow.w >= 3.0 ? 1.0 : -1.0); else { if (vHow.w >= 1.0) a += (wob(vP * 1.6 + seed) - 0.5) * vHow.x * 0.6; k = vHow.y * (1.0 - smoothstep(0.3, 1.0, length(a - d * t) / vHow.x)); }
+        gl_FragColor = vHow.z > 0.5 ? vec4(0.0, k, 0.0, 0.0) : vec4(k, 0.0, 0.0, 0.0); }`, side: THREE.DoubleSide })); this.press.frustumCulled = false;
     this.fill = new THREE.Mesh(flatQuad(), new THREE.ShaderMaterial({ ...over, blendEquation: THREE.ReverseSubtractEquation, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'void main() { gl_FragColor = vec4(1.0 / 255.0); }' })); this.fill.frustumCulled = false; this.clear();
   }
   material(name, vertex, fragment, flat = false, colored = false) {
@@ -54,7 +89,13 @@ export class Snow {
     for (const m of [new THREE.Mesh(field, shader(`vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`)), new THREE.Mesh(bare, shader('vec3(0.8, 0.88, 0.95)', '0.0'))]) { m.frustumCulled = false; this.into(this.color, m); m.material.dispose(); }
   }
   // Something r wide went from a to b. k: how deep, 0 to 1. `roof` when it's up on a house.
-  stamp(a, b, r, k = 1, roof = false) { if (this.stamps.length < this.most) this.stamps.push([a.x, a.z, b.x, b.z, r, k, roof ? 1 : 0]); }
+  // kind: 0 is a clean round edge, 1 and up a ragged one, 2 a giant's left foot, 3 its right. What's after the point makes each one a little different.
+  stamp(a, b, r, k = 1, roof = false, kind = 0) { if (this.stamps.length < this.most) this.stamps.push([a.x, a.z, b.x, b.z, r, k, roof ? 1 : 0, kind]); }
+  // A giant's foot comes down, heel to toe: a print of its own shape, turned and worn a bit differently every time.
+  print(heel, toe, right) {
+    const d = toe.clone().sub(heel).setY(0).applyAxisAngle(UP, (Math.random() - 0.5) * 0.24).multiplyScalar(0.95 + Math.random() * 0.12), a = heel.clone().add(V(Math.random() - 0.5, 0, Math.random() - 0.5).multiplyScalar(0.12 * d.length()));
+    this.stamp(a, a.clone().add(d), d.length(), 0.88 + Math.random() * 0.12, false, (right ? 3 : 2) + Math.random() * 0.99);
+  }
   // A thin, shallow line, such as an axe leaves.
   scratch(a, b, roof = false) { this.stamp(a, b, 0.14, 0.6, !roof); }
   clear() { const r = this.renderer, was = r.getRenderTarget(), c = r.getClearColor(new THREE.Color()), a = r.getClearAlpha(); r.setRenderTarget(this.map); r.setClearColor(0, 0); r.clear(true, false, false); r.setClearColor(c, a); r.setRenderTarget(was); this.stamps.length = 0; }
@@ -62,7 +103,7 @@ export class Snow {
     const step = CELL * 4, x = clamp(Math.round(at.x / step) * step, -HALF, HALF), z = clamp(Math.round(at.z / step) * step, -HALF, HALF); this.patch.position.set(x, 0, z); this.uniforms.uWin.value.set(x, z, NEAR);
     for (const r of this.roofs) { r.fine.visible = Math.hypot(r.at.x - at.x, r.at.z - at.z) < 46; r.plain.visible = !r.fine.visible; } // only the roofs round you are worth the detail
     if ((this.heal += dt) > HEAL) { this.heal %= HEAL; this.into(this.map, this.fill); }
-    if (!this.stamps.length) return; this.stamps.forEach((s, i) => { this.line.setXYZW(i, s[0], s[1], s[2], s[3]); this.how.setXYZ(i, s[4], s[5], s[6]); }); this.line.needsUpdate = this.how.needsUpdate = true; this.press.geometry.instanceCount = this.stamps.length; this.into(this.map, this.press); this.stamps.length = 0;
+    if (!this.stamps.length) return; this.stamps.forEach((s, i) => { this.line.setXYZW(i, s[0], s[1], s[2], s[3]); this.how.setXYZW(i, s[4], s[5], s[6], s[7]); }); this.line.needsUpdate = this.how.needsUpdate = true; this.press.geometry.instanceCount = this.stamps.length; this.into(this.map, this.press); this.stamps.length = 0;
   }
 }
 
