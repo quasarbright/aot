@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/game.js';
 import { ChaseCamera } from '../src/camera.js';
-import { World, prism } from '../src/world.js';
+import { World, prism, closestOnSegment } from '../src/world.js';
 import { city, V, fresh } from './help.js';
 
 // Walks the camera sideways past one solid standing behind the hero, and says the biggest jump and the closest it came.
@@ -12,8 +12,19 @@ const pass = (kind, w) => {
   for (let i = 0; i < 250; i++) { c.tick(at(-20 + i * 0.16), look, 1 / 50); const d = c.now.dist; if (last !== null) jump = Math.max(jump, Math.abs(d - last)); last = d; if (i > 25) close = Math.min(close, d); }
   return { jump, close };
 };
-test('a mast passing behind you does not move the camera', () => { const a = pass('mast', 1.5); assert.ok(a.jump < 0.2 && a.close > 2.9, JSON.stringify(a)); });
-test('a house passing behind you brings the camera in without one big jump, and never too close to see yourself', () => { const a = pass('hall', 12); assert.ok(a.close < 2.5 && a.close >= 2, JSON.stringify(a)); assert.ok(a.jump < 0.6, JSON.stringify(a)); });
+test('a mast passing behind you does not move the camera', () => { const a = pass('mast', 1.5); assert.ok(a.jump < 0.35 && a.close > 2.9, JSON.stringify(a)); });
+test('a house passing behind you brings the camera in without one big jump, and never into it', () => { const a = pass('hall', 12); assert.ok(a.close > 0.9 && a.close < 1.1, JSON.stringify(a)); assert.ok(a.jump < 0.6, JSON.stringify(a)); });
+test('a wall that hides you for only a moment does not move the camera, and one that stays does', () => {
+  const world = new World([prism({ x: 0, z: 1.4, w: 8, d: 0.6, y1: 40 })], []), c = new ChaseCamera(world), p = (x) => ({ pos: V(x, 20, 0), vel: V(40, 0, 0), speed: 40, speedXZ: 40, grounded: false, grabbed: null, hooks: [] });
+  c.reset(p(-10).pos); const seen = []; for (let i = 0; i < 30; i++) { c.tick(p(-10 + i * 0.8), V(0, 0, -1)); seen.push(c.now.dist); } assert.ok(seen.slice(6).every((d, i) => d >= seen[i + 5] - 0.02), seen.map((d) => d.toFixed(2)).join(' '));
+  const still = { ...p(0), vel: V(), speed: 0, speedXZ: 0 }; c.reset(still.pos); for (let i = 0; i < 60; i++) c.tick(still, V(0, 0, -1)); assert.ok(c.now.dist < 1.1, String(c.now.dist));
+});
+test('a giant or a post in between is left alone, but the camera is never inside one', () => {
+  const g = fresh(V(0, 60, 180)), t = g.addGiant(V(0, 0, 100)), p = g.player, c = new ChaseCamera(g.world); let between = 0;
+  for (let a = 0; a < 6.3; a += 0.05) for (const r of [2, 3.5, 5, 7]) { const at = V(Math.sin(a) * r, 7, 100 + Math.cos(a) * r); p.pos.copy(at); p.vel.set(0, 0, 0); c.reset(at, a + 1.6, 0); for (let i = 0; i < 4; i++) c.tick(p);
+    for (const s of t.capsules()) { const d = c.eye.distanceTo(closestOnSegment(c.eye, s.a, s.b)) - s.r; if (d < 0 && at.distanceTo(closestOnSegment(at, s.a, s.b)) > s.r + 0.9) assert.fail('inside at ' + [a, r, d]); } const d = c.eye.clone().sub(at), l = d.length(), h = g.world.raycast(at, d.divideScalar(l), l, 4); if (h) between++; }
+  assert.ok(between > 0);
+});
 test('the picture holds still once you die', () => { const g = new Game(city, { seed: 1, giants: false }), p = g.player; p.prevPos.copy(p.pos).add(V(3, 0, 0)); g.die('eaten'); assert.equal(p.prevPos.distanceTo(p.pos), 0); });
 test('beside a roof the camera never ends up inside it, where all you would see is black', () => {
   let bad = 0, n = 0;

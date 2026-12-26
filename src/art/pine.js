@@ -11,7 +11,7 @@ export const boughs = (u) => 0.15 * clamp01((1 - u) / 0.86) * +(u > 0.13);
 // how far down the snow has been knocked off. See pinesnow.js.
 export const MARKS = { value: Array.from({ length: 40 }, () => new THREE.Vector4(0, -99, 0, 0)) };
 export function pineSkin() {
-  const m = poly({ rim: 0.25, through: 'tree' }), was = m.onBeforeCompile;
+  const m = poly({ rim: 0.25 }), was = m.onBeforeCompile;
   m.onBeforeCompile = (s) => { was(s); s.uniforms.uMarks = MARKS;
     s.vertexShader = 'attribute vec2 aSnow; varying vec2 vSnow; varying vec4 vAt;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
       vSnow = aSnow; vAt = vec4(transformed, position.y);

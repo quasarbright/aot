@@ -2,15 +2,18 @@
 import { V, UP, clamp, clamp01, lerp, lerpPerFrame, rightOf, dir, flat, THREE } from './math.js';
 import { TICK, CAMERA, SPEED, LIMIT } from './config.js';
 import { wallLean } from './wallrun.js';
-import { SOLID, HOOKABLE, closestOnSegment } from './world.js';
+import { SOLID, HOOKABLE, OBSTACLE, GIANT, closestOnSegment, rayCapsule, rayConvex } from './world.js';
 
-// Masts, posts, vents and trees never block the camera. They thin out at the lens instead.
-const slim = (c) => c.kind === 'pine' || Math.min(c.w ?? 99, c.d ?? 99) < 4.5;
-const CLOSEST = 2.1; // backed against a wall it stops here, inside the wall if it has to, so you can always see yourself
+// The camera is a small ball on an arm behind her, like a spring arm in other games. It is never inside anything solid. Big things that stand still
+// shorten the arm once they've hidden her for a moment, so flying past a corner changes nothing. Things that move, and thin ones, may pass in between.
+// Nothing ever turns see-through. How big something is goes by the middle one of its three sides: a post is thin, a wall or a house isn't. Boughs taper.
+const ARM = { ball: 0.3, least: 0.35, big: 3, wait: 0.25, ahead: [0.1, 0.2, 0.3], in: 0.28, out: 0.045, aside: 1.4, over: 1.5, lift: 0.9, short: 2.6 };
+const across = (c) => { const k = c.taper ? 0.33 : 1; return c.across ??= [(c.w ?? c.max.x - c.min.x) * k, (c.d ?? c.max.z - c.min.z) * k, c.max.y - c.min.y].sort((a, b) => a - b)[1]; };
+const slim = (c) => across(c) < ARM.big;
 
 export class ChaseCamera {
   constructor(world) { this.world = world; this.yaw = 0; this.pitch = 0; this.reset(V()); }
-  reset(pos, yaw = 0, pitch = -0.2) { this.yaw = this.aimYaw = yaw; this.pitch = this.aimPitch = pitch; this.trail = pos.clone(); this.past = []; this.now = { lag: V(), slide: 0, dist: CAMERA.near, fov: CAMERA.fov, roll: 0, low: 0 }; this.was = this.now; this.dist = CAMERA.near; this.fov = CAMERA.fov; this.shake = 0; this.kick = 0; this.spring = { v: V(), at: V(), wide: 0, open: 0 }; this.eye = null; this.position = pos.clone(); this.target = pos.clone(); }
+  reset(pos, yaw = 0, pitch = -0.2) { this.yaw = this.aimYaw = yaw; this.pitch = this.aimPitch = pitch; this.trail = pos.clone(); this.past = []; this.now = { lag: V(), slide: 0, dist: CAMERA.near, fov: CAMERA.fov, roll: 0, low: 0, aside: V(), lift: 0, held: 1 }; this.hid = 0; this.was = this.now; this.dist = CAMERA.near; this.fov = CAMERA.fov; this.shake = 0; this.kick = 0; this.spring = { v: V(), at: V(), wide: 0, open: 0 }; this.eye = null; this.position = pos.clone(); this.target = pos.clone(); }
   // The mouse turns the aim one physics step at a time. The picture adds whatever moved since, so it never waits.
   turn(dx, dy) { [this.aimYaw, this.aimPitch] = this.turned(dx, dy); this.peek(0, 0); return this.look; }
   peek(dx, dy) { [this.yaw, this.pitch] = this.turned(dx, dy); }
@@ -30,29 +33,54 @@ export class ChaseCamera {
     // carries you out ahead of it. On the ground it catches up.
     const past = this.past, last = past[past.length - 1], n = Math.round(CAMERA.trail / dt);
     if (last && last.distanceTo(base) > 6.8) { past.length = 0; this.trail.copy(base); } // moved without flying
-    past.push(base); while (past.length > n + 1) past.shift();
+    past.push(base.clone()); while (past.length > n + 1) past.shift();
     this.trail.lerp(player.grounded ? base : past[0], lerpPerFrame(0.1, dt, 50));
     now.lag = this.trail.clone().sub(base).multiplyScalar(0.1);
-    const mask = this.mask = player.grabbed || player.dead ? SOLID : HOOKABLE, l = now.lag.length(), wall = l > 0.3 && this.world.raycast(base, dir(now.lag), l + 0.2, mask, slim); // never through a wall
-    if (wall) now.lag.setLength(Math.max(0, wall.dist - 0.2));
+    const mask = this.mask = player.grabbed || player.dead ? SOLID : HOOKABLE;
     // Slide in from the shoulder when a wall is close on that side.
-    const target = base.clone().add(now.lag), side = this.world.raycast(V(pos.x, target.y, pos.z), right, 1.1, mask), want = side ? Math.max(0, 1.1 - side.dist) : 0;
-    now.slide = lerp(was.slide, want, lerpPerFrame(want > was.slide ? 0.3 : 0.05, dt)); target.addScaledVector(right, -Math.min(now.slide, 0.75));
+    const side = this.world.raycast(V(pos.x, base.y, pos.z), right, 1.1, mask), want = side ? Math.max(0, 1.1 - side.dist) : 0;
+    now.slide = lerp(was.slide, want, lerpPerFrame(want > was.slide ? 0.3 : 0.05, dt)); base.addScaledVector(right, -Math.min(now.slide, 0.75));
+    const l = now.lag.length(), wall = l > 0.3 && this.world.raycast(base, dir(now.lag), l + 0.2, mask, slim); // never through a wall
+    now.held = lerp(was.held, wall ? Math.max(0, wall.dist - 0.2) / l : 1, lerpPerFrame(wall ? 0.3 : 0.06, dt)); now.lag.multiplyScalar(now.held);
+    const target = base.clone().add(now.lag);
     const s = player.speedXZ + Math.abs(player.vel.y) * 0.5, run = SPEED.run, max = LIMIT.horizontal, far = CAMERA.far, near = CAMERA.near;
     let d = s < run ? near : s < max / 3 ? near + (0.75 * far - near) * (s - run) / (max / 3 - run) : 0.75 * far + 0.75 * far / max * (s - max / 3);
     if (player.grabbed) d = 6.5; else if (player.wallRun || player.flip || player.grounded && player.sliding) d *= 0.72; // close enough to see it
     now.fov = lerp(was.fov, CAMERA.fov + CAMERA.fovExtra * clamp01((player.speed - run) / (max / 2 + run)), lerpPerFrame(0.08, dt));
     // It tips away from a wall you run along, sinks as you slide on your knees, and opens up a little for both.
-    const lean = this.calm ? 0 : wallLean(player); now.roll = lerp(was.roll, lean * 0.12, lerpPerFrame(0.09, dt)); now.low = lerp(was.low, player.grounded && player.sliding ? 0.45 : 0, lerpPerFrame(0.12, dt)); target.y -= now.low; if (!this.calm && (lean || player.sliding && player.grounded)) now.fov = Math.min(CAMERA.fov + CAMERA.fovExtra + 4, now.fov + 0.35);
-    // Pulls in quickly but never in one jump, and drifts back out. Aiming always starts from open air.
-    const open = this.clear(target, look, Math.max(d, was.dist)), room = player.grabbed || open < CLOSEST && this.underRoof(target.clone().addScaledVector(look, -CLOSEST)) ? open : Math.max(CLOSEST, open), want2 = Math.min(d, room);
-    now.dist = lerp(was.dist, want2, lerpPerFrame(want2 < was.dist && room < was.dist ? 0.28 : player.dash && want2 > was.dist ? 0.035 : 0.08, dt)); this.eye = this.place(player, target, look, Math.min(now.dist, open));
+    const lean = this.calm ? 0 : wallLean(player); now.roll = lerp(was.roll, lean * 0.12, lerpPerFrame(0.09, dt)); now.low = lerp(was.low, player.grounded && player.sliding && was.aside.y < 0.2 ? 0.45 : 0, lerpPerFrame(0.12, dt)); target.y -= now.low; if (!this.calm && (lean || player.sliding && player.grounded)) now.fov = Math.min(CAMERA.fov + CAMERA.fovExtra + 4, now.fov + 0.35);
+    // Pulls in quickly and drifts back out, so it doesn't pump along a row of houses.
+    const back = look.clone().negate(), wall2 = this.behind(target, back, d), graze = wall2 ? -back.dot(wall2.normal) : 1; // a wall she runs along: out from it instead of closer
+    const aside = V(), up2 = wall2 && wall2.normal.y > 0.3; // over a roof it goes up instead
+    if (wall2 && graze < 0.8 && wall2.normal.y > -0.3) { const n = up2 ? UP : wall2.normal, need = Math.min(up2 ? ARM.over : ARM.aside, (d - wall2.dist) * graze / (up2 ? n.dot(wall2.normal) : 1) + 0.4), hit = this.world.raycast(target, n, need + 0.4, mask); aside.copy(n).multiplyScalar(hit ? Math.max(0, hit.dist - 0.4) : need); }
+    now.aside = was.aside.clone().lerp(aside, lerpPerFrame(aside.lengthSq() > was.aside.lengthSq() ? 0.16 : 0.05, dt)); target.add(now.aside);
+    const hidden = this.behind(target, back, d); this.hid = hidden ? Math.min(ARM.wait + 0.1, this.hid + dt) : Math.max(0, this.hid - 2 * dt);
+    let room = this.free(target, back, d); if (this.hid >= ARM.wait && hidden) room = Math.min(room, Math.max(ARM.least, hidden.dist - ARM.ball));
+    let soon = room; if (!player.grabbed) for (const t of ARM.ahead) soon = Math.min(soon, lerp(this.free(target.clone().addScaledVector(player.vel, t), back, d), d, t)); // starts in before it has to
+    const eased = lerp(was.dist, soon, lerpPerFrame(soon < was.dist ? ARM.in : player.dash ? 0.035 : ARM.out, dt)); now.dist = this.free(target, back, eased);
+    // Very close, it rises a little, so she stays low in the picture and off the crosshair.
+    const up = clamp01((ARM.short - now.dist) / (ARM.short - ARM.least)) * Math.max(0, ARM.lift - now.aside.y), roof = up > 0.01 && this.world.raycast(target.clone().addScaledVector(back, now.dist), UP, up + ARM.ball, mask);
+    now.lift = lerp(was.lift, roof ? Math.max(0, roof.dist - ARM.ball) : up, lerpPerFrame(0.12, dt)); if (roof) now.lift = Math.min(now.lift, Math.max(0, roof.dist - ARM.ball));
+    this.eye = this.place(player, target, look, now.dist, now.lift);
   }
-  // Walls can be seen through from inside, but roofs can't, so the camera never goes up under one.
-  underRoof(at) { return this.world.convexes.some((c) => c.roof && at.x > c.min.x - 1.2 && at.x < c.max.x + 1.2 && at.z > c.min.z - 1.2 && at.z < c.max.z + 1.2 && at.y > c.y1 - 1.6 && at.y < c.max.y && c.planes.every((p) => p.n.dot(at) - p.d < (Math.abs(p.n.y) < 0.1 ? 1.2 : 0.3))); }
-  clear(target, look, dist) { const hit = this.world.raycast(target, look.clone().negate(), dist + 0.3, this.mask ?? HOOKABLE, slim); return hit ? Math.max(0.35, Math.min(dist, hit.dist - 0.3)) : dist; }
-  place(player, target, look, dist) {
-    const back = look.clone().negate(), at = target.clone().addScaledVector(back, dist); at.y = Math.max(0.25, at.y);
+  // The first big, still thing between her and the end of the arm.
+  behind(target, back, dist) { return this.world.raycast(target, back, dist + ARM.ball, OBSTACLE, slim); }
+  // The furthest the ball can sit, no further than `dist`, without being in anything. A thin thing it ends up in may leave it just behind instead.
+  free(target, back, dist) {
+    const r = ARM.ball - 0.01, touching = (d) => { const at = target.clone().addScaledVector(back, d), all = [];
+      this.world.collideSphere(at, r, (n, deep, c) => { if (c && c.planes) all.push(c); });
+      if (this.mask & GIANT) for (const g of this.world.giants) if (!g.dead && Math.hypot(g.pos.x - at.x, g.pos.z - at.z) < 14) for (const s of g.capsules()) if (at.distanceTo(closestOnSegment(at, s.a, s.b)) < s.r + r) all.push(s);
+      return all; };
+    for (let n = 0; n < 6 && dist > ARM.least; n++) {
+      const all = touching(dist); if (!all.length) break; let to = dist;
+      if (all.length === 1 && all[0].planes && slim(all[0])) { const from = dist + 1.2, h = rayConvex(target.clone().addScaledVector(back, from), back.clone().negate(), 1.2, all[0]), past = h ? from - h.dist + ARM.ball / Math.max(0.3, back.dot(h.normal)) : dist + 0.3; if (past - dist < 1 && !touching(past).length) return past; }
+      for (const c of all) if (c.planes) { const h = rayConvex(target, back, dist + ARM.ball, c); to = Math.min(to, h ? h.dist - ARM.ball / Math.max(0.3, -back.dot(h.normal)) : dist - 0.3); } else { const t = rayCapsule(target, back, dist + 1, c.a, c.b, c.r + ARM.ball); to = Math.min(to, t === null ? dist - 0.3 : t - 0.02); }
+      dist = Math.max(ARM.least, Math.min(to, dist - 0.02));
+    }
+    return Math.max(ARM.least, dist);
+  }
+  place(player, target, look, dist, lift = 0) {
+    const back = look.clone().negate(), at = target.clone().addScaledVector(back, dist); at.y = Math.max(0.3, at.y + lift);
     if (player.grabbed) for (const c of player.grabbed.giant.capsules()) { // stay outside the body that is holding you
       const q = closestOnSegment(at, c.a, c.b), n = at.clone().sub(q), l = n.length(); if (l < c.r + 0.7) at.addScaledVector(l > 0.01 ? n.divideScalar(l) : back, c.r + 0.7 - l);
     }
@@ -61,12 +89,12 @@ export class ChaseCamera {
   // The picture: between the last two steps, `part` of the way, looking where the mouse points right now.
   draw(player, pos, part, dt) {
     const look = this.look, { right, base } = this.base(pos, look), { was, now } = this, mix = (k) => lerp(was[k], now[k], part); base.y -= mix('low'); this.roll = mix('roll');
-    this.target.copy(base).addScaledVector(was.lag.clone().lerp(now.lag, part), 1).addScaledVector(right, -Math.min(mix('slide'), 0.75));
-    this.fov = mix('fov'); this.dist = mix('dist'); this.position.copy(this.place(player, this.target, look, this.dist));
+    this.target.copy(base).addScaledVector(was.lag.clone().lerp(now.lag, part), 1).addScaledVector(right, -Math.min(mix('slide'), 0.75)).add(was.aside.clone().lerp(now.aside, part));
+    this.fov = mix('fov'); this.dist = this.free(this.target, look.clone().negate(), mix('dist')); this.position.copy(this.place(player, this.target, look, this.dist, mix('lift')));
     this.kick *= Math.exp(-7 * dt); this.fov -= this.kick;
     const s = this.spring; if (s.wide > 0.001 || s.open > 0.001 || s.at.lengthSq() > 1e-6) { // each eases toward an impulse that is itself dying away
       const die = Math.exp(-9 * dt), go = 1 - Math.exp(-26 * dt); s.v.multiplyScalar(die); s.wide *= die; s.at.lerp(s.v, go); s.open = lerp(s.open, s.wide, go); this.fov += CAMERA.burst.fov * s.open; this.roll += CAMERA.burst.roll * s.at.dot(right);
-      const off = right.clone().multiplyScalar(-0.45 * s.at.dot(right)).add(s.at).multiplyScalar(CAMERA.burst.back), l = off.length(), hit = l > 0.01 && this.world.raycast(this.position, dir(off), l + 0.3, this.mask ?? HOOKABLE, slim); if (hit) off.setLength(Math.max(0, hit.dist - 0.3)); const was = this.position.distanceTo(pos), to = this.position.clone().add(off), near = to.distanceTo(pos), least = Math.min(was, CLOSEST + 0.6); this.position.copy(near < least ? to.sub(pos).setLength(least).add(pos) : to); // never pushed into you
+      const off = right.clone().multiplyScalar(-0.45 * s.at.dot(right)).add(s.at).multiplyScalar(CAMERA.burst.back), l = off.length(), hit = l > 0.01 && this.world.raycast(this.position, dir(off), l + 0.3, this.mask ?? HOOKABLE, slim); if (hit) off.setLength(Math.max(0, hit.dist - 0.3)); const was = this.position.distanceTo(pos), to = this.position.clone().add(off), near = to.distanceTo(pos), least = Math.min(was, 2.7); this.position.copy(near < least ? to.sub(pos).setLength(least).add(pos) : to); // never pushed into you
     }
     this.shake = Math.max(0, this.shake - dt * 2.5);
     if (this.shake > 0) { const t = performance.now() / 1000, a = this.shake * 0.12; this.position.addScaledVector(right, Math.sin(t * 71) * a).addScaledVector(UP, Math.sin(t * 83 + 1) * a); }

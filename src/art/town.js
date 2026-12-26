@@ -13,12 +13,12 @@ const [SNOW, BANK, TRIM, STONE, LIT, DARK, ROCK, ICE, GLOW, ROPE, OCHRE, TAR, GO
 
 // Collects flat faces into one mesh. Faces low down are a little darker and bluer.
 class Pile {
-  constructor() { this.pos = []; this.nrm = []; this.col = []; this.idx = []; this.far = []; this.loose = 0; }
-  face(pts, n, c, k = 1, raw = false) { const b = this.pos.length / 3; for (const p of pts) { this.pos.push(p.x, p.y, p.z); this.nrm.push(n.x, n.y, n.z); this.far.push(this.loose); const t = raw ? 1 : Math.min(1, Math.max(0, p.y / 16)) ** 0.8; this.col.push(c.r * k * (0.68 + 0.36 * t), c.g * k * (0.68 + 0.34 * t), c.b * k * (0.82 + 0.18 * t)); } for (let i = 2; i < pts.length; i++) this.idx.push(b, b + i - 1, b + i); }
+  constructor() { this.pos = []; this.nrm = []; this.col = []; this.idx = []; }
+  face(pts, n, c, k = 1, raw = false) { const b = this.pos.length / 3; for (const p of pts) { this.pos.push(p.x, p.y, p.z); this.nrm.push(n.x, n.y, n.z); const t = raw ? 1 : Math.min(1, Math.max(0, p.y / 16)) ** 0.8; this.col.push(c.r * k * (0.68 + 0.36 * t), c.g * k * (0.68 + 0.34 * t), c.b * k * (0.82 + 0.18 * t)); } for (let i = 2; i < pts.length; i++) this.idx.push(b, b + i - 1, b + i); }
   auto(pts, c, k = 1, raw = false) { this.face(pts, dir(pts[1].clone().sub(pts[0]).cross(pts[2].clone().sub(pts[0]))), c, k, raw); }
   // The same, turned so the side you see is the one away from `core` (or toward it, with sign -1).
   off(pts, core, c, k = 1, raw = false, sign = 1) { const n = pts[1].clone().sub(pts[0]).cross(pts[2].clone().sub(pts[0])), m = pts.reduce((a, q) => a.add(q), V()).divideScalar(pts.length).sub(core); this.auto(n.dot(m) * sign < 0 ? pts.slice().reverse() : pts, c, k, raw); }
-  mesh(shadow = true) { const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', this.pos], ['normal', this.nrm], ['color', this.col]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); g.setAttribute('aLoose', new THREE.Float32BufferAttribute(this.far, 1)); g.setIndex(this.idx); const m = new THREE.Mesh(g, poly({ flat: false, rim: 0.12, loose: true, through: 'town' })); m.castShadow = shadow; m.receiveShadow = true; return m; }
+  mesh(shadow = true) { const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', this.pos], ['normal', this.nrm], ['color', this.col]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); g.setIndex(this.idx); const m = new THREE.Mesh(g, poly({ flat: false, rim: 0.12 })); m.castShadow = shadow; m.receiveShadow = true; return m; }
 }
 
 LIT.multiplyScalar(3); // brighter than white, so it shines by itself (see look.js)
@@ -60,9 +60,9 @@ export function buildTown(city) {
     const long = a.distanceTo(b); if (col === SNOW && Math.abs(b.y - a.y) < long * 0.5) { const n = Math.max(1, Math.round(long / 1.7)); for (let i = 0; i < n; i++) { const A = a.clone().lerp(b, i / n), B = a.clone().lerp(b, (i + 1) / n); clump(pile, A, B, r, () => timber(A, B, r, col, pile, r, k)); } } else timber(a, b, r, col, pile, r2, k); // snow lying along a beam comes off in lumps
   };
   const timber = (a, b, r, col, pile, r2, k) => {
-    const d = dir(b.clone().sub(a)), u = dir(d.clone().cross(Math.abs(d.y) > 0.9 ? V(1, 0, 0) : UP)), v = dir(d.clone().cross(u)), q = [u.clone().add(v), u.clone().sub(v), u.clone().add(v).negate(), v.clone().sub(u)], A = q.map((o) => a.clone().addScaledVector(o, r)), B = q.map((o) => b.clone().addScaledVector(o, r2)), raw = col === SNOW; pile.loose = Math.max(r, r2) < 0.65 && a.distanceTo(b) > 1 ? 1 : 0;
+    const d = dir(b.clone().sub(a)), u = dir(d.clone().cross(Math.abs(d.y) > 0.9 ? V(1, 0, 0) : UP)), v = dir(d.clone().cross(u)), q = [u.clone().add(v), u.clone().sub(v), u.clone().add(v).negate(), v.clone().sub(u)], A = q.map((o) => a.clone().addScaledVector(o, r)), B = q.map((o) => b.clone().addScaledVector(o, r2)), raw = col === SNOW;
     q.forEach((o, i) => { const j = (i + 1) % 4; pile.auto([A[j], A[i], B[i], B[j]], col, k * (i % 2 ? 0.94 : 1.03), raw); });
-    if (r > 0.09) { pile.face([...A], d.clone().negate(), col, k * 1.1, raw); pile.face([...B].reverse(), d, col, k * 1.1, raw); } pile.loose = 0;
+    if (r > 0.09) { pile.face([...A], d.clone().negate(), col, k * 1.1, raw); pile.face([...B].reverse(), d, col, k * 1.1, raw); }
   };
   const icicles = (a, b, n, long = 1) => { for (let i = 0; i < n; i++) { const o = a.clone().lerp(b, (i + rand() * 0.8) / n), h = pick(0.4, 1.5) * long, r = 0.09 + h * 0.06, q = [0, 2.1, 4.2].map((t) => V(o.x + Math.cos(t) * r, o.y, o.z + Math.sin(t) * r)), tip = o.clone().setY(o.y - h); for (let k = 0; k < 3; k++) fine.auto([q[k], q[(k + 1) % 3], tip], ICE, 1.1); } };
 

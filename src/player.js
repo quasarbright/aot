@@ -1,14 +1,13 @@
 // The player's movement: running, jumping, the hook, reeling, air gas, bursts and wall runs.
 // The rules and their order follow the reference game step by step, because the order is part of
 // the feel. No drawing here.
-import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards, curve } from './math.js';
+import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards } from './math.js';
 import { STRUGGLE, HANDS, TICK, GRAVITY, SPEED, PULL, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, STUN, CAMERA, REST, FLAT_HOOK, FEEL, EASE, AIR, KNEE, SNAP, CHOP } from './config.js';
 import { SOLID, OBSTACLE, GIANT, HOOKABLE, nearestToRay } from './world.js';
-import { hanging, pushOff, skim, tickWallRun, wallToJump } from './wallrun.js';
+import { hanging, pushOff, skim, tickSlam, tickWallRun, wallToJump } from './wallrun.js';
 
-const wallStopCurve = curve([[0, 0, 3.203, 3.203], [1, 1, 0, 0]]);
 
-export const WALL = { none: 0, run: 1, jump: 2, stop: 3 };
+export const WALL = { none: 0, run: 1, stop: 2 };
 
 // How hard reeling pulls at a given speed: strong from a standstill, weak near top speed,
 // a little stronger when you are moving away from the hook.
@@ -63,7 +62,7 @@ export class Player {
     this.axisX = 0; this.lowPass = 0; this.gasTime = 0;
     this.tank = BURST.tank; this.tankWait = 0; this.heldVertical = 0;
     this.burst = this.dash = this.chop = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
-    this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
+    this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
     this.primed = this.charged = this.heavy = false; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false]; this.form = 'axe'; this.heldSlash = false; this.cutHands = [false, false];
     this.wedged = 0; this.hopped = -9; this.stoodAt = V(0, -99, 0); this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
@@ -307,37 +306,13 @@ export class Player {
     this.accel.copy(this.rest).sub(this.pos).multiplyScalar(w * w).addScaledVector(v, -2 * w);
   }
   wallState() {
-    const { input, dt } = this;
-    if (this.wallJump) {
-      const hit = this.findWall() || this.wallHit;
-      if (!hit) { this.wallJump = null; return WALL.none; }
-      if (this.wallJump.ticks++ >= this.wallJump.wait) {
-        const up = clamp01(this.wallJump.up);
-        const v = hit.normal.clone().addScaledVector(UP, up).addScaledVector(dir(this.vel), 1 - up);
-        this.vel.addScaledVector(v, 3 + 4 * (1 - up));
-        this.wallJump = null; this.wallHit = null; this.emit('walljump');
-      }
-      return WALL.jump;
-    }
-    if (this.wallStop) {
-      const s = this.wallStop;
-      if (this.hooked) { this.wallStop = null; return WALL.none; }
-      if (input.jumpPressed) { this.jumpUsed = true; this.wallStop = null; this.wallJump = { ticks: 0, wait: 16, up: 1 }; return WALL.jump; }
-      this.vel.copy(s.from.clone().lerp(V(), clamp01(wallStopCurve(s.ticks / 28))));
-      this.face(s.normal.clone().negate(), 5);
-      if (s.ticks++ >= 28) { this.wallStop = null; return WALL.none; }
-      return WALL.stop;
-    }
+    if (tickSlam(this)) return WALL.stop;
     if (tickWallRun(this)) return WALL.run;
     if (this.grounded || this.perched) return WALL.none;
     const hit = this.findWall();
     if (!hit || Math.abs(hit.normal.y) > 0.5) return WALL.none;
-    this.wallHit = hit; this.wallNormal = hit.normal;
-    // Straight into a wall with no key held: you thump against it and hang there a moment.
-    const v = dir(this.vel), hard = Math.max(Math.abs(this.vel.y) / LIMIT.vertical, this.speedXZ / LIMIT.horizontal) > 0.4 && v.y > -0.7;
-    if (!hard || (this.hooked && input.reel) || angle(v, hit.normal) < 160) return WALL.none;
-    this.wallStop = { ticks: 0, from: this.vel.clone().multiplyScalar(0.5), normal: hit.normal.clone() }; this.emit('land', { fall: 12 });
-    return WALL.stop;
+    this.wallNormal = hit.normal;
+    return WALL.none;
   }
 
   // --- moving in the air, and bursts --------------------------------------------------------
@@ -351,10 +326,10 @@ export class Player {
   // A press while you're still crouching, or before a burst is allowed again, does nothing.
   checkDoubleJump() {
     const { input } = this, crouching = !!this.jump && !this.jump.fired;
-    if (input.jumpPressed && !this.jumpUsed && !this.grounded && !crouching && this.wall !== WALL.jump) this.input = { ...input, vertical: 1 };
+    if (input.jumpPressed && !this.jumpUsed && !this.grounded && !crouching) this.input = { ...input, vertical: 1 };
   }
   // Whether the jump key would jump now, off the ground or a wall. If not, it bursts up. The on-screen button says which.
-  get wouldJump() { if (this.grounded) return !this.jump || this.jump.fired; return !!(this.wallStop && !this.hooked || this.perched || wallToJump(this)); }
+  get wouldJump() { if (this.grounded) return !this.jump || this.jump.fired; return !!(this.slammed || this.perched || wallToJump(this)); }
   // A burst is one kick, all at once. Up and down take a single press, the movement keys a double tap.
   checkBurstKeys() {
     const { input, time } = this, press = input.vertical !== this.heldVertical ? input.vertical : 0; this.heldVertical = input.vertical;
@@ -737,7 +712,7 @@ export class Player {
   // A kick or a wild arm throws you, a stomp flattens you. You lie there for a moment and can't do anything about it.
   get canStun() { return !this.stun && !this.grabbed && !this.evade && !this.dead && this.time >= this.stunSafe; }
   knock(kind, out) {
-    this.dropHooks(); this.wallRun = this.skim = this.flip = this.kick = this.leftWall = null; this.burst = this.dash = this.chop = this.jump = this.landing = this.wallStop = this.wallJump = null; this.wall = WALL.none; this.perched = this.takeOff = this.sliding = false; this.primed = false; this.slash = -1;
+    this.dropHooks(); this.wallRun = this.skim = this.flip = this.kick = this.leftWall = null; this.burst = this.dash = this.chop = this.jump = this.landing = this.slammed = null; this.wall = WALL.none; this.perched = this.takeOff = this.sliding = false; this.primed = false; this.slash = -1;
     if (kind === 'stomp') { this.vel.set(0, Math.min(0, this.vel.y), 0); this.runSpeed = 0; } else { this.vel.copy(dir(flat(out))).multiplyScalar(STUN.out).setY(STUN.up); this.grounded = false; this.pos.y += 0.15; this.next.copy(this.pos); }
     this.stun = { kind, t: 0, time: STUN[kind], down: kind === 'stomp', air: 0 }; if (this.stun.down) this.emit('dazed', { time: this.stun.time });
   }
@@ -765,7 +740,7 @@ export class Player {
   grab(by) {
     this.dropHooks(); this.hooks.forEach((h) => { h.state = 'idle'; });
     this.grabbed = by; this.stun = null; this.vel.set(0, 0, 0); this.accel.set(0, 0, 0);
-    this.wallRun = this.skim = this.flip = this.kick = null; this.burst = this.dash = this.chop = this.jump = this.landing = this.wallStop = this.wallJump = null; this.wall = WALL.none; this.primed = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.reeling = this.steering = false;
+    this.wallRun = this.skim = this.flip = this.kick = null; this.burst = this.dash = this.chop = this.jump = this.landing = this.slammed = null; this.wall = WALL.none; this.primed = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.reeling = this.steering = false;
     this.emit('grabbed');
   }
   // Out of a giant's hand: away from it, still facing it while the axe comes round to the front.
