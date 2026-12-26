@@ -2,7 +2,7 @@
 import { THREE, V, clamp, clamp01, lerp, dir, flat, rng } from '../math.js';
 import { reach } from '../giant.js';
 import { footing, FEET } from '../player.js';
-import { OBSTACLE } from '../world.js';
+import { OBSTACLE, GIANT } from '../world.js';
 import { SLASH, TICK, GRAVITY, BURST, CHOP } from '../config.js';
 import { pace } from '../wallrun.js';
 import { Skin, Body, mirror, around } from './body.js';
@@ -414,7 +414,7 @@ export class PlayerArt {
     { const b = this.brace, h = hung && p.rest ? p.hooks[0] : null, ease = (r) => 1 - Math.exp(-r * dt); b.k = lerp(b.k, h ? 1 : 0, ease(h ? 13 : 12)); if (b.k < 0.002 && !h) b.k = 0;
       if (h) { // what's in front of each foot there
         const beam = Math.abs(h.normal.y) > 0.6, n = dir(beam ? V(0, 0, 1).applyQuaternion(p.rot).setY(0) : V(h.normal.x, 0, h.normal.z)); b.n = n; this.wallward = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.atan2(n.x, n.z));
-        b.hit = beam || h.giant ? [null, null] : p.world ? footing(p.world, p.rest, n) : [0.78, 0.78]; b.hit.forEach((d, i) => { if (d !== null) b.far[i] = d; });
+        b.hit = beam ? [null, null] : p.world ? footing(p.world, p.rest, n, h.giant ? OBSTACLE | GIANT : undefined) : [0.78, 0.78]; b.hit.forEach((d, i) => { if (d !== null) b.far[i] = d; });
       }
       for (const i of [0, 1]) b.foot[i] = lerp(b.foot[i], b.hit[i] !== null ? b.k : 0, ease(14));
       b.t = h && b.k > 0.5 ? b.t + dt : 0; b.on = b.k ? Math.min(1, Math.max(...b.foot) / b.k) : 0; if (b.k) rot.slerp(this.wallward, b.k);

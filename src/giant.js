@@ -243,7 +243,8 @@ export class Giant {
         chase = true; if (this.tryAttack(player)) return;
         goal = flat(player.pos).setY(0);
         // Someone up on a roof is watched from the street below them.
-        if (!clear(this.world, this.pos, goal, 1.6)) goal = this.follow(goal);
+        // Its arms are long, so it only needs room to within a few steps of you, not right up to the wall you're standing by.
+        const by = goal.clone().sub(this.pos).setY(0), far = by.length(); if (!clear(this.world, this.pos, this.pos.clone().addScaledVector(by, Math.max(0, far - GIANT.nearEnough) / (far || 1)), 1.6)) goal = this.follow(goal);
         else this.path = null;
       }
     }

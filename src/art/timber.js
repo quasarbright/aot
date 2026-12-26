@@ -35,7 +35,7 @@ export class Timber {
   split(t, s) {
     const { c } = t, at = t.cut / c.h, turn = new THREE.Quaternion().setFromAxisAngle(UP, s.turn), local = t.way.clone().applyQuaternion(turn.clone().invert()), lean = [-local.x * 0.45, -local.z * 0.45]; // cut through a little higher on her side
     this.put(t.i, GONE);
-    const make = (stump) => { const m = new THREE.Mesh(pineGeometry({ at, lean, stump }), this.material); m.castShadow = m.receiveShadow = true; m.scale.setScalar(c.h); m.quaternion.copy(turn); return m; };
+    const make = (stump) => { const m = new THREE.Mesh(pineGeometry({ at, lean, stump, broken: !!t.by }), this.material); m.castShadow = m.receiveShadow = true; m.scale.setScalar(c.h); m.quaternion.copy(turn); return m; };
     const stump = make(true), top = make(false); stump.position.set(c.x, 0, c.z); top.position.y = -t.cut; s.tilt = new THREE.Group(); s.tilt.add(top); s.top = new THREE.Group(); s.top.add(s.tilt); this.scene.add(stump, s.top); s.parts.push(stump, s.top);
   }
   chips(at, way, n, speed, size = 0.16) { for (let i = 0; i < n * this.wounds.few; i++) { const k = size * (0.5 + Math.random()); this.wounds.chip(at.clone().add(jit(0.4)), way.clone().multiplyScalar(speed * (0.3 + Math.random())).add(jit(6)).add(V(0, 2 + Math.random() * 3, 0)), k, { color: any(WOOD), life: 1.2 + Math.random() }); } }

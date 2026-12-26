@@ -27,6 +27,8 @@ export class Touch {
   // One more button, for the tutorial. It keeps its touches to itself, so they never aim or hook.
   button(name, press) { const b = document.createElement('button'); b.className = 'extra'; b.textContent = name; for (const t of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove', 'touchend']) b.addEventListener(t, (e) => { e.stopPropagation(); if (t === 'touchend') e.preventDefault(); }, { passive: false }); const over = (e) => { const r = b.getBoundingClientRect(); return e.clientX > r.left - 10 && e.clientX < r.right + 10 && e.clientY > r.top - 10 && e.clientY < r.bottom + 10; }; // slide off it to change your mind
     for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) b.addEventListener(t, (e) => { b.classList.toggle('on', (t === 'pointerdown' || t === 'pointermove') && over(e)); if (t === 'pointerup' && over(e)) press(); }); b.addEventListener('click', (e) => { if (!e.detail) press(); }); this.el.append(b); }
+  // Whether one tap keeps you hooked, or only a finger on Hook.
+  auto(on) { this.tether.auto = on; this.tether.reset(); document.body.classList.toggle('hold-hook', !on); }
   use(on) { this.on = on; document.body.classList.toggle('touch', on); this.start(); }
   start() { this.clear(); this.tether.reset(); }
   clear() { this.fingers.clear(); this.dirs.clear(); this.lost = false; this.tether.pause(); this.pairs = new Pairs(); this.draw(); }
@@ -54,7 +56,7 @@ export class Touch {
     if (kind === 'arrow') {
       f.dirs = this.around(e.clientX, e.clientY); const id = f.dirs[0]; this.steer(t, id); if (id && this.pairs.down(id, t) === 'slow') { this.press(id, 'up', t); this.press(id, 'down', t); }
     } else if (kind === 'jump') { this.press('jump', 'down', t); this.press('jump', 'up', t); }
-    else if (kind === 'hook') this.tether.tap(t);
+    else if (kind === 'hook') { if (this.tether.auto) this.tether.tap(t); else this.tether.hold(true, t); }
     else if (kind === 'drop') this.press('burstDown', 'down', t);
     else if (kind === 'slice') this.press('slash', 'down', t);
     this.draw();
@@ -71,9 +73,10 @@ export class Touch {
   up(e, t) {
     const f = this.fingers.get(e.pointerId); if (!f) return; this.fingers.delete(e.pointerId); const gone = e.type === 'pointercancel';
     if (f.kind === 'arrow') { this.pairs.up(t); this.steer(t); }
+    if (f.kind === 'hook' && !this.tether.auto && ![...this.fingers.values()].some((o) => o.kind === 'hook')) this.tether.hold(false, t);
     if (f.kind === 'drop') this.press('burstDown', 'up', t);
     if (f.kind === 'slice') { this.press('slash', 'up', t); this.lost = gone; }
-    if (f.kind === 'aim' && !gone && t - f.at <= TOUCH.tapTime && f.far <= TOUCH.tapMove) this.tether.tap(t);
+    if (f.kind === 'aim' && !gone && this.tether.auto && t - f.at <= TOUCH.tapTime && f.far <= TOUCH.tapMove) this.tether.tap(t);
     if (f.kind === 'stop' && !gone && this.under(e.clientX, e.clientY) === 'stop') this.pause();
     this.draw();
   }

@@ -35,11 +35,11 @@ export function biteTurn(normal, came) {
 // The spot where you hang from a hook, with the hook off to the side of the hand that's on it, or null on top of something, where you'd stand.
 // How far it is to the wall in front of each foot when her hips rest at `at` by a wall facing `n`: null where there's nothing to stand on.
 export const FEET = [[-0.13, -0.46], [0.13, -0.16]]; // how far to the side and how high they go
-export function footing(world, at, n) { const right = V(n.z, 0, -n.x); return FEET.map(([x, y]) => { const hit = world.raycast(at.clone().addScaledVector(right, x).add(V(0, y, 0)), n.clone().negate(), 1); return hit ? hit.dist : null; }); }
+export function footing(world, at, n, on = SOLID) { const right = V(n.z, 0, -n.x); return FEET.map(([x, y]) => { const hit = world.raycast(at.clone().addScaledVector(right, x).add(V(0, y, 0)), n.clone().negate(), 1, on); return hit ? hit.dist : null; }); }
 function restAt(h, pos, ahead, world) {
   const n = h.normal; if (!n || n.y > 0.6 && !h.giant) return null; if (n.y < -0.6) return h.target.clone().addScaledVector(rightOf(dir(flat(ahead))), REST.free.side * 0.4).add(V(0, -REST.under, 0));
   const out = dir(flat(n.y > 0.6 ? pos.clone().sub(h.target) : n)), by = (r) => h.target.clone().addScaledVector(out, r.out).addScaledVector(rightOf(out), -r.side).add(V(0, -r.down, 0)), at = by(REST);
-  return at.distanceTo(pos) > REST.reach || !h.giant && footing(world, at, out).some((d) => d !== null) ? at : by(REST.free);
+  return at.distanceTo(pos) > REST.reach || footing(world, at, out, h.giant ? OBSTACLE | GIANT : SOLID).some((d) => d !== null) ? at : by(REST.free);
 }
 
 export class Player {

@@ -114,3 +114,13 @@ test('In an alley too tight to swing, the swinging lesson sends you to a roof, a
 test('Why a swing missed shows in the lesson, never over it', () => { const { g, t } = lesson('neck'), e = [{ type: 'miss', why: 'Too far away' }]; t.tick(g, input(g.player), e); assert.equal(e.length, 0); assert.match(t.note, /Too far away/); });
 test('The lessons say that giants bite, and where', () => { for (const touch of [false, true]) assert.ok(new Tutorial(new Game(city, { seed: 7, giants: false }), { touch }).steps.some((s) => /mouth.*bitten/.test(s.line.join(' ')))); });
 test('Standing where the giant can’t get to you says to go to it', () => { const { g, t, go } = lesson('cuthand'); t.giant.pos.copy(g.player.pos).add(V(0, 0, -30)); t.quiet = 9; t.step.tick(t, g, input(g.player), []); assert.match(t.note, /can’t get to you/); });
+test('With Auto-Hold Hook off, the lessons say to hold Hook, and letting go passes the lesson about it', () => {
+  const g = new Game(city, { seed: 7, giants: false }), t = new Tutorial(g, { touch: true, held: true }), words = t.steps.map((s) => s.line.filter((x) => typeof x === 'string').join(' ')).join(' '); assert.ok(!/until you slice/.test(words));
+  t.index = STEPS.findIndex((s) => s.id === 'stop'); t.enter(g); g.player.grounded = false; g.player.hooks[0].state = 'attached'; t.step.tick(t, g, input(g.player), []); assert.equal(t.ending, null); g.player.hooks[0].state = 'idle'; t.step.tick(t, g, input(g.player), []); assert.ok(t.ending !== null);
+});
+test('Where a hunting giant can’t walk to you, it comes from a street it can use', () => {
+  let came = 0, stuck = 0; for (const at of [V(-35, 1.03, -50), V(100, 1.03, 24), V(57, 1.03, 32), V(49, 1.03, 3), V(-106, 1.03, -8), V(-120, 1.03, 104)]) {
+    const { g, t } = lesson('cuthand'); g.player.reset(at); t.enter(g); let last = 0, most = 0; for (let i = 0; i < 1500; i++) { g.tick(input(g.player, { look: V(0, 0, -1) })); if (g.events.some((e) => e.type === 'attack')) { most = Math.max(most, i - last); last = i; } t.tick(g, input(g.player), g.events.splice(0)); } if (Math.max(most, 1500 - last) < 900) came++; else stuck++;
+  }
+  assert.ok(came >= 4, `${came} ${stuck}`);
+});
