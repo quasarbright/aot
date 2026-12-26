@@ -5,6 +5,7 @@ import { THREE, V } from '../src/math.js';
 import { depth, strain } from '../src/arms.js';
 import { YmirShow, MOMENTS, BREAKING, YARM, around } from '../src/art/ymirpose.js';
 import { YmirArt } from '../src/art/ymir.js';
+import { ice } from '../src/art/look.js';
 
 for (const [name, list] of [['Everything he does', MOMENTS], ['His armor coming off', BREAKING]]) test(`${name}: no arm goes through him, no beard through his chest, and nothing jumps`, () => {
   const y = new YmirShow(V(), 0, list), art = new YmirArt(new THREE.Scene()), total = list.reduce((s, [t]) => s + t, 0); let was = null, covered = 0, guarding = 0;
@@ -19,4 +20,8 @@ for (const [name, list] of [['Everything he does', MOMENTS], ['His armor coming 
     art.pressed.forEach((v, i) => assert.ok(v < 0.02, `${say}: beard, half ${i}, is ${v.toFixed(2)} m into his chest`)); was = y.local;
   }
   assert.ok(guarding > 0 && covered === guarding, `the guarding hand is over his neck, elbow up: ${covered} of ${guarding}`);
+});
+
+test('nothing melts until it is told to, so a walking face keeps its shape', () => {
+  assert.equal(ice().userData.melt.value.w, 0);
 });
