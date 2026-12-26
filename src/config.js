@@ -40,7 +40,7 @@ export const RUNWALL = {
   start: 8, along: 4, stop: 5, reach: 1, gap: 0.5, minHeight: 1.6, away: 0.35, hold: 0.77, // how fast to catch a wall, how much of it must already go along it to run that way with all of it, how far off it you may steer as you catch it (20 degrees), and how far once you're running along it (50)
   draw: { reach: 2.2, pull: 16, most: 3.5 }, // how near a wall draws you in (m), how hard (m/s each second), and the most speed toward it that gives you
   brake: { slow: 35, look: 0.5 }, // running along a wall and pressing back the way she came, she loses this much speed a second (m/s) until she only slides. Turning just the camera round, with the same keys held, does nothing for the first `look` seconds
-  slam: { speed: 16, straight: 0.95, steer: 0.5, fall: 0.6, time: 1.1, window: 0.8, aimed: { from: 0.15, out: 0.3, rise: 0.25 }, gap: 0.6, hardest: 45, most: 40 }, // hitting a wall this fast, within 18 degrees of straight on, not steering more than `steer` along it, and falling no steeper than `fall` of that speed, you slam into it and hold on for `time`. A jump within `window` is the big flip, later it's the plain one. The big one gives back all the speed she came in with, up to `most`, and a burst's surge on top. Slower than a burst, there's no big one
+  slam: { speed: 16, straight: 0.95, steer: 0.5, fall: 0.6, time: 1.1, window: 0.8, aimed: { from: 0.15, out: 0.3, rise: 0.25 }, gap: 0.6, hardest: 45, most: 90 }, // hitting a wall this fast, within 18 degrees of straight on, not steering more than `steer` along it, and falling no steeper than `fall` of that speed, you slam into it and hold on for `time`. A jump within `window` is the big flip, later it's the plain one. The big one gives back all the speed she came in with, up to `most`, and a burst's surge on top. Slower than a burst, there's no big one
   slide: { touch: 0.75, down: 5, fall: 0.6, ease: 2.2, steer: 22, drag: 1.2, tilt: 0.35 }, // against a wall in any other way you slide down it: how near counts, the speed it settles at, the gravity until then, how fast a faster fall eases off, how hard the keys push you along it, and how fast that dies. A slam coming down at more than `tilt` of its speed into the wall goes straight into this
   corner: { ahead: 0.9, lean: 0.2, free: 0.5 }, // running off an outside corner while leaning this much round it, you carry on along the next wall, and needn't look that way for `free` seconds
   next: { step: 1.2, gap: 1, time: 0.5, ahead: 0.24 }, // another wall further on that faces the same way, at most `step` m further in or out and `gap` m (or `time` seconds) beyond the end of this one: the run carries on along it. A step out starts `ahead` seconds before it
@@ -95,7 +95,7 @@ export const CHOP = { rise: 0.22, hit: 0.36, leave: 0.44, after: 0.4, back: 0.8,
 
 export const JUMP = { idleTime: 0.42, runTime: 0.82 };
 
-export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2, hold: 0.05, jump: { window: 0.8, rise: 0.64, most: 40 } }; // `jump`: Space this soon after a hard landing is the same big flip as off a wall slam: the way the keys say, or where you look with none held, but never flatter than `rise` (40 degrees), with the speed she landed with (up to `most`) and a burst's surge. `hold`: how long the picture stops as a hard one hits (s)
+export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2, hold: 0.05, jump: { window: 0.8, rise: 0.64, most: 90 } }; // `jump`: Space this soon after a hard landing is the same big flip as off a wall slam: the way the keys say, or where you look with none held, but never flatter than `rise` (40 degrees), with the speed she landed with (up to `most`) and a burst's surge. `hold`: how long the picture stops as a hard one hits (s)
 
 // Her right arm is wood and ends in a three-bladed axe. The right mouse button throws it: the blades open into a hook, and it's gone from her arm until she lets go. The left axe cuts eyes, legs and hands meanwhile. A neck takes both, so a full charge calls it back.
 export const HANDS = {
@@ -136,7 +136,8 @@ export const SCORE = {
   speed: { from: 30, to: 45, top: 60, points: 600, bend: 0.4, extra: 150 }, // the speed you had: nothing up to `from`, which is what a sprint, a jump and a burst give, all the points at `to`, and `extra` on top at `top`
   accuracy: { points: 300, spacing: [0.4, 2.5], from: 8, to: 25 }, // for passing this close to the center of the neck, in meters. It grows with speed too, so hanging there slowly can't earn it
   hook: { giant: 400, none: 1000, time: 5 }, // `giant` for no hook on the one you kill for `time` seconds, `none` on top of that for no hook on anything
-  air: { from: 2, points: 100, most: 500 }, // Pure Airtime: this many points a second for flying with no hook and no burst, once it's lasted `from` seconds
+  air: { from: 2, points: 100, most: 500, burst: 0.5 }, // `burst`: this much of it, called just Airtime, when bursts helped. The better of the two counts
+  // Pure Airtime: this many points a second for flying with no hook and no burst, once it's lasted `from` seconds
   shove: { speed: 5, top: 85 }, // a kill throws you on this much faster (m/s) the way you're going, up to `top`
   super: 300, // for a kill with a Supercharged slash, for each giant it kills
   frenzy: 300, // for killing it while it's blinded and thrashing about

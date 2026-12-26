@@ -36,7 +36,7 @@ const HELD = {
 export { clock };
 
 // Each bonus worth naming, the no-hook ones first.
-const BONUS = { none: 'No hook', giant: 'No hook on giant', air: 'Pure Airtime', frenzy: 'Frenzied', speed: 'Speed', accuracy: 'Accuracy', super: 'Supercharged' };
+const BONUS = { none: 'No hook', giant: 'No hook on giant', air: 'Pure Airtime', flown: 'Airtime', frenzy: 'Frenzied', speed: 'Speed', accuracy: 'Accuracy', super: 'Supercharged' };
 const RANKS = ['killed', 'melted', 'iced', 'shattered']; // from the lamest up
 // The speed one says how fast it was, in m/s, the same number that's scored.
 export const bonusLines = (b = {}, speed = 0) => Object.entries(b).map(([k, v]) => [k === 'speed' && speed ? `Speed ${Math.round(speed)} m/s` : BONUS[k], Math.round(v / 10) * 10]).filter(([, v]) => v >= SCORE.show);
@@ -54,7 +54,7 @@ export class Hud {
   note(t) { const e = $('note'); e.textContent = t; e.className = ''; void e.offsetWidth; e.className = 'on'; }
   flash(id) { const e = $(id); e.classList.remove('flash'); void e.getBoundingClientRect(); e.classList.add('flash'); }
   react(e, game) {
-    const cut = e.again ? null : { chip: 'One more cut to the neck kills it', knee: e.both ? 'Both heels! It’s on its hands' : 'It can’t walk', eyes: 'It can’t see you', evade: 'It can’t use that hand', sever: 'It can’t use that hand' }[e.type]; if (cut && !e.more) this.report = null; if (cut && e.more && this.report) { /* the same swing killed another one: that stays up */ } else if (cut || e.type === 'kill') { $('shout').className = ''; if (cut) this.effects.hit(e.type, 'cut', e.points ? `${cut}  +${e.points}` : cut); else this.reportKill(e); } else if (e.type === 'miss') this.shout('', e.why, 'why'); else if (e.type === 'escape' && !e.dropped) this.shout('You Broke Free', '', 'fine'); else if (e.type === 'grabbed') this.shout('Grabbed', '', 'bad'); else if (e.type === 'stun') this.shout('You’re Stunned', '', 'bad held'); else if (e.type === 'up') { if ($('shout').classList.contains('held')) $('shout').className = ''; } else if (e.type === 'dead') this.shout('Eaten', '', 'bad');
+    const cut = e.again ? null : { chip: 'Not fully charged. One more cut kills it', knee: e.both ? 'Both heels! It’s on its hands' : 'It can’t walk', eyes: 'It can’t see you', evade: 'It can’t use that hand', sever: 'It can’t use that hand' }[e.type]; if (cut && !e.more) this.report = null; if (cut && e.more && this.report) { /* the same swing killed another one: that stays up */ } else if (cut || e.type === 'kill') { $('shout').className = ''; if (cut) this.effects.hit(e.type, 'cut', e.points ? `${cut}  +${e.points}` : cut); else this.reportKill(e); } else if (e.type === 'miss') this.shout('', e.why, 'why'); else if (e.type === 'escape' && !e.dropped) this.shout('You Broke Free', '', 'fine'); else if (e.type === 'grabbed') this.shout('Grabbed', '', 'bad'); else if (e.type === 'stun') this.shout('You’re Stunned', '', 'bad held'); else if (e.type === 'up') { if ($('shout').classList.contains('held')) $('shout').className = ''; } else if (e.type === 'dead') this.shout('Eaten', '', 'bad');
     else if (e.type === 'slamlate') { if (!this.lesson && this.slams < 3) { this.slams = e.used ? 3 : this.slams + 1; this.keep('slams', this.slams); if (!e.used) this.tip(thumbs() ? 'Jump sooner, while the blue ghost shows, for a big flip' : `Press ${keyName('jump')} sooner, while the blue ghost shows, for a big flip`, 3.5); } } // said once the chance is gone, for the next time
     else if (e.type === 'nohook') this.flash('mark'); else if (e.type === 'noburst') { if (e.ground) this.tip('You can only burst in the air'); else this.flash('burst'); }
     if (e.type === 'burst' && ['up', 'down'].includes(e.key) && !this.quiet) { $('burst').classList.add('known'); try { localStorage.setItem('jotunheim.burst', 1); } catch { /* private mode */ } } // its keys show until you've used it
@@ -68,7 +68,7 @@ export class Hud {
   reportKill(e) {
     const r = this.report = e.more && this.report || { gains: [], bonuses: {}, top: e, great: false, speed: 0, best: false, fast: false }; r.gains.push(`+${e.points.toLocaleString('en-US')}`); r.great ||= e.great; r.speed = Math.max(r.speed, e.speed); r.best ||= e.best; r.fast ||= e.fast; for (const [k, v] of Object.entries(e.bonuses || {})) r.bonuses[k] = (r.bonuses[k] || 0) + v;
     if (RANKS.indexOf(e.rank) > RANKS.indexOf(r.top.rank)) r.top = e; const { rank, frenzy } = r.top;
-    this.effects.hit(frenzy && rank !== 'shattered' ? 'chilled' : rank, rank, r.gains.join('\u2003'), e.streak, r.great, [...(r.best ? [['New Best Kill']] : []), ...(r.fast ? [['New Fastest Kill']] : []), ...bonusLines(r.bonuses, r.speed)]);
+    this.effects.hit(frenzy && rank !== 'shattered' ? 'chilled' : rank, rank, r.gains.join('\u2003'), e.streak, r.great, [...(r.top.light ? [['Not fully charged']] : []), ...(r.best ? [['New Best Kill']] : []), ...(r.fast ? [['New Fastest Kill']] : []), ...bonusLines(r.bonuses, r.speed)]);
   }
   keep(k, v) { if (this.remember) try { localStorage.setItem('jotunheim.' + k, v); } catch { /* private mode */ } }
   nextHint() { this.hint++; if (this.remember) try { localStorage.setItem('jotunheim.hint', this.hint); } catch { /* private mode */ } }
