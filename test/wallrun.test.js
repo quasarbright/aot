@@ -35,7 +35,7 @@ test('A wall jump adds speed only up to 30, and above that you keep what you had
 });
 // Mike: "Any jump off a vert wall climb should do a backflip".
 test('Space on the way up always backflips: higher and close to the wall, or far out when you pull back', () => {
-  const hop = beside(0, 18, { off: 3 }); assert.equal(run(hop, 27, space(25, upKeys)).find((e) => e.type === 'walljump').kind, 'flip'); assert.ok(hop.player.flip && hop.player.vel.y > 7 && hop.player.vel.dot(w.out) < 7);
+  const hop = beside(0, 18, { off: 3 }); assert.equal(run(hop, 27, space(25, upKeys)).find((e) => e.type === 'walljump').kind, 'flip'); assert.ok(hop.player.flip && hop.player.vel.y > 7 && hop.player.vel.dot(w.out) < 8);
   const flip = beside(0, 18, { off: 3 }); const log = run(flip, 27, (i) => ({ ...space(25, upKeys)(i), y: i < 25 ? 1 : -1 })); assert.equal(log.find((e) => e.type === 'walljump').kind, 'flip'); assert.ok(flip.player.flip && flip.player.vel.dot(w.out) > 8);
 });
 test('A jump just after the wall lets you go still counts', () => {

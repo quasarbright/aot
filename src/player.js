@@ -724,7 +724,7 @@ export class Player {
     this.stun = { kind, t: 0, time: STUN[kind], down: kind === 'stomp', air: 0 }; if (this.stun.down) this.emit('dazed', { time: this.stun.time });
   }
   tickStun(input) {
-    const s = this.stun; this.landing = null; if (!s.down) { s.air += TICK; if (this.grounded && s.air > 0.15 || s.air > STUN.longest) { s.down = true; this.emit('land', { fall: 20 }); this.emit('dazed', { time: s.time }); } } else s.t += TICK;
+    const s = this.stun; this.landing = null; if (!s.down) { s.air += TICK; if (this.grounded && s.air > 0.15 || s.air > STUN.longest) { s.down = true; this.emit('land', { fall: 24, hard: true }); this.emit('dazed', { time: s.time }); } } else s.t += TICK;
     if (s.t >= s.time) { this.stun = null; this.stunSafe = this.time + STUN.safe; this.emit('up'); return input; }
     if (s.down) this.runSpeed *= 0.85; this.heldHooks = [...input.hooks];
     return { ...input, x: 0, y: 0, reel: true, stop: false, jumpPressed: false, hooks: [false], vertical: 0, taps: [], slash: false, slashTap: false };

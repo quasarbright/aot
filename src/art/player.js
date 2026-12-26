@@ -417,7 +417,7 @@ export class PlayerArt {
       }
       for (const i of [0, 1]) b.foot[i] = lerp(b.foot[i], b.hit[i] !== null ? b.k : 0, ease(14));
       b.t = h && b.k > 0.5 ? b.t + dt : 0; b.on = b.k ? Math.min(1, Math.max(...b.foot) / b.k) : 0; if (b.k) rot.slerp(this.wallward, b.k);
-      const free = b.k * (1 - b.on); b.sway = free * smooth(b.t / 0.6) * (0.085 + 0.12 * Math.exp(-0.9 * b.t)); b.phase = b.t * 2.7; // like a pendulum, wide at first as her arm goes tight
+      const free = b.k * (1 - b.on); b.sway = free * smooth(b.t / 0.6) * (0.12 + 0.1 * Math.exp(-0.9 * b.t)); b.phase = b.t * 2.7; // like a pendulum, wide at first as her arm goes tight
       if (h && b.sway) { const ring = ropeRing(h), turn = new THREE.Quaternion().setFromAxisAngle(X.clone().applyQuaternion(this.wallward), Math.sin(b.phase) * b.sway).multiply(new THREE.Quaternion().setFromAxisAngle(b.n, Math.sin(b.phase * 0.5 + 0.6) * b.sway * 0.35)); pos.sub(ring).applyQuaternion(turn).add(ring); rot.premultiply(turn); } }
     const bare = rot.clone().invert(); roped.forEach((on, i) => { const r = this.ropes[i]; if (!on) { r.far = null; return; } const v = ropeRing(p.hooks[i]).sub(pos).add(V(0, -0.35, 0)), d = v.length(); r.long = d; if (r.far && d < 2.4 && !p.rest) return; /* flying past a hook, the arm keeps the way it had: the rope is too short to follow */ v.normalize(); if (wr && p.wallNormal) v.addScaledVector(p.wallNormal, Math.max(0, 0.25 - v.dot(p.wallNormal))).normalize(); r.far = r.far && d < 4 ? dir(r.far.lerp(v, 1 - Math.exp(-20 * dt))) : v; });
     const wayTo = (i) => this.ropes[i].far.clone().applyQuaternion(bare); // as the body stood before it hung
