@@ -2,7 +2,7 @@
 import { ACTIONS, codeOf, label, bind, resetKeys, isDefault, onKeys } from '../src/keys.js';
 
 const HOW = { hook: 'hold', jump: 'again in the air bursts up', slash: 'hold, then let go', stop: 'hold' }; // how the key is used, where a tap isn't enough
-const TOUCH = [['Arrows', 'Move. Tap one twice in the air to burst that way.'], ['Hook', '<span class="auto">Shoot your hook. Tapping the screen does it too.</span><span class="by-finger">Hold to stay hooked. Let go to unhook.</span>'], ['Slice', 'Hold, then let go to cut.<span class="auto"> It also unhooks you.</span>'], ['Jump', 'Jump off the ground or a wall. In the air it says Up, and bursts you up.'], ['Down', 'Burst down.'], ['Drag', 'Look around and aim, from anywhere but the arrows.']]; // src/touch.js
+const TOUCH = [['Arrows', 'Move. Tap one twice in the air to burst that way.'], ['Hook', '<span class="auto">Shoot your hook. Tapping the screen does it too.</span><span class="by-finger">Hold to stay hooked. Let go to unhook.</span>'], ['Slice', 'Hold, then let go to cut.<span class="auto"> It also unhooks you.</span>'], ['Jump', 'Jump. In the air it says Up, and bursts you up.'], ['Down', 'Burst down.'], ['Drag', 'Look around and aim, from anywhere but the arrows.']]; // src/touch.js
 const body = document.body, $ = (q) => document.querySelector(q), cap = (code) => `<kbd>${label(code).replace(/[<&]/g, '')}</kbd>`;
 export function keysScreen() {
   const list = $('.keys'), bursts = $('.bursts'), said = $('.said'), ASK = 'Click a key to change it.'; let asking = null, since = 0; said.textContent = ASK;
