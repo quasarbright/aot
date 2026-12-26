@@ -68,3 +68,9 @@ test('A blind giant’s arm or a body falling dead knocks a tree over, the way i
   const near = (set, ticks) => { let n = 0; const was = []; for (let i = 0; i < 24; i += 3) { const c = city.pines[i], g = fresh(V(0, 60, 200)), t = g.addGiant(V(c.x + 2.6, 0, c.z + 2), i); set(t); const log = run(g, ticks, () => { g.player.pos.set(0, 60, 200); g.player.vel.set(0, 0, 0); return {}; }), hit = log.find((e) => e.type === 'treehit' && e.by === t); if (hit) { n++; was.push(hit.tree); } } return { n, was }; };
   assert.ok(near((t) => t.hurtEyes(), 200).n >= 5); assert.ok(near((t) => t.kill(), 150).n >= 3); assert.equal(near((t) => { t.roam = () => { t.speed = 5; t.pos.x -= 0.1; }; }, 60).n, 0);
 });
+test('A grab, a low swat, a kick, a stomp or a bite that hits a tree at speed knocks it over', () => {
+  for (const kind of ['grab', 'low', 'kick', 'stomp', 'bite']) { let n = 0; for (const i of [0, 10, 20, 30]) for (const x of [-1.5, 1.5]) {
+    const c = city.pines[i], g = fresh(V(0, 60, 200)), t = g.addGiant(V(c.x + x, 0, c.z + 3.5), 0); t.notice = t.roam = () => {}; t.attack = { kind, side: x < 0 ? 'R' : 'L', aim: t.in(V(c.x, ['grab', 'bite'].includes(kind) ? 7 : 1, c.z)), hit: false, kneeling: false }; t.go('attack');
+    if (run(g, 100, () => { g.player.pos.set(0, 60, 200); g.player.vel.set(0, 0, 0); return {}; }).some((e) => e.type === 'treehit' && e.by === t)) n++;
+  } assert.ok(n >= 2, `${kind} ${n} of 8`); }
+});
