@@ -1,7 +1,7 @@
 // What the town looks like: a Viking town of longhouses, longships and watch fires under deep snow, inside a
 // ring of tree trunks. It is built from the same shapes the rules use, so nothing you can see is missing from the world.
 import { THREE, V, rng, dir } from '../math.js';
-import { WALL_HEIGHT, WALL_THICK, INWARD, RING, SHORE, RINGSTONES, CAVE, CRAGS, SEAGATE, offIce, joint, crags, mouth, arch } from '../layout.js';
+import { WALL_HEIGHT, WALL_THICK, POSTS, FLANK, INWARD, RING, SHORE, RINGSTONES, CAVE, CRAGS, SEAGATE, offIce, joint, crags, mouth, arch } from '../layout.js';
 import { poly, NEW } from './look.js';
 import { pineTrees } from './pine.js';
 import { RoofSnow, ROOF_DEEP, DEEP } from './snow.js';
@@ -222,7 +222,7 @@ export function buildTown(city) {
   const mid0 = (a, b) => a[0].clone().add(a[1]).add(b[0]).add(b[1]).multiplyScalar(0.25);
   const caves = city.giantSpawns.map((v) => { const side = RING.map(([ax, az], i) => (v.x - ax) * inward[i].x + (v.z - az) * inward[i].z).reduce((b, d, i, l) => (d < l[b] ? i : b), 0); return { side, n: inward[side], o: v.clone().addScaledVector(inward[side], 3) }; });
   RING.forEach((_, i) => { // one thick post at every corner, so the two sides meet without a gap
-    for (const [o, r] of [[T - 1.6, 3.6], [-T + 1.2, 3.8]]) { const c = joint(i, o), P = (k, y, q) => V(c.x + Math.cos(k / 9 * 6.283) * r * q, y, c.z - Math.sin(k / 9 * 6.283) * r * q); for (let k = 0; k < 9; k++) { p.auto([P(k, 0, 1.05), P(k + 1, 0, 1.05), P(k + 1, H - 0.5, 0.96), P(k, H - 0.5, 0.96)], STAKE[i % 5], k % 2 ? 0.88 : 1.02); p.auto([P(k, H - 0.5, 1.02), P(k + 1, H - 0.5, 1.02), V(c.x, H + (o < 0 ? 6 : 0.45), c.z)], o < 0 ? TRIM : SNOW, k % 2 ? 0.9 : 1, o > 0); for (const y of [13, 45.4]) p.auto([P(k, y - 0.6, 1.08), P(k + 1, y - 0.6, 1.08), P(k + 1, y + 0.6, 1.08), P(k, y + 0.6, 1.08)], IRON, 1.1); } }
+    for (const [o, r] of POSTS) { const c = joint(i, o), P = (k, y, q) => V(c.x + Math.cos(k / 9 * 6.283) * r * q, y, c.z - Math.sin(k / 9 * 6.283) * r * q); for (let k = 0; k < 9; k++) { p.auto([P(k, 0, 1.05), P(k + 1, 0, 1.05), P(k + 1, H - 0.5, 0.96), P(k, H - 0.5, 0.96)], STAKE[i % 5], k % 2 ? 0.88 : 1.02); p.auto([P(k, H - 0.5, 1.02), P(k + 1, H - 0.5, 1.02), V(c.x, H + (o < 0 ? 6 : 0.45), c.z)], o < 0 ? TRIM : SNOW, k % 2 ? 0.9 : 1, o > 0); for (const y of [13, 45.4]) p.auto([P(k, y - 0.6, 1.08), P(k + 1, y - 0.6, 1.08), P(k + 1, y + 0.6, 1.08), P(k, y + 0.6, 1.08)], IRON, 1.1); } }
   });
   for (let i = 0; i < N; i++) {
     const n = inward[i], out = n.clone().negate(), a = joint(i, T), b = joint(i + 1, T), l = a.distanceTo(b), ax = dir(b.clone().sub(a)), south = Math.abs(n.z + 1) < 0.01; let u = 0;
