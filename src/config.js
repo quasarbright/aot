@@ -23,7 +23,7 @@ export const REEL_CURVE = { max: 45, quadratic: 3, linear: 0.25 };
 // In a giant it pulls as hard as those two did together, straight to it.
 export const PULL = { world: { pull: 2.97, sink: 6, keep: [0.97, 0.97] }, giant: { pull: 3.15, sink: 4, keep: [0.92, 0.925] } };
 // Touching a giant's body: you keep this share of your speed as you glance off it. Straighter in than `straight` (45 degrees) you lose half, unless you're cutting it: from readying the slash to `after` seconds past it, or this `near` (m) the neck.
-export const BUMP = { keep: 0.97, straight: 0.7, after: 0.5, near: 6 };
+export const BUMP = { keep: 0.97, straight: 0.7, after: 0.5, near: 6, dead: 0.8, broken: 0.22 };
 // Swinging past a hook in the town: the angles off the hook (degrees) between which the rope goes taut and starts to turn her, the time on the reel (s) over which that looseness winds in, so you still get to the hook, and how much it tightens then (1/s), the nearest it counts as (m), and the angle where she's flying away and it only stretches.
 export const SWING = { taut: [70, 110], winds: [0.5, 1], tighten: 1, least: 4, away: 125 };
 // The gym's feel page changes these while you fly. `world` and `giant` are how strong each reel is: stronger also swings and sinks less. For terrain only: `across` is how much of the reel is left where it would drag her
@@ -42,7 +42,7 @@ export const RUNWALL = {
   slam: { speed: 16, straight: 0.95, steer: 0.5, fall: 0.6, time: 0.9, window: 0.45, gap: 0.6, hardest: 45, most: 40 }, // hitting a wall this fast, within 18 degrees of straight on, not steering more than `steer` along it, and falling no steeper than `fall` of that speed, you slam into it and hold on for `time`. A jump within `window` is the big flip, later it's the plain one. The big one gives back all the speed she came in with, up to `most`, and a burst's surge on top. Slower than a burst, there's no big one
   slide: { touch: 0.75, down: 5, fall: 0.6, ease: 2.2, steer: 22, drag: 1.2, tilt: 0.35 }, // against a wall in any other way you slide down it: how near counts, the speed it settles at, the gravity until then, how fast a faster fall eases off, how hard the keys push you along it, and how fast that dies. A slam coming down at more than `tilt` of its speed into the wall goes straight into this
   corner: { ahead: 0.9, lean: 0.2, free: 0.5 }, // running off an outside corner while leaning this much round it, you carry on along the next wall, and needn't look that way for `free` seconds
-  next: { step: 1.2, gap: 7.6, time: 0.5, ahead: 0.24 }, // another wall further on that faces the same way, at most `step` m further in or out and `gap` m (or `time` seconds) beyond the end of this one: the run carries on along it. A step out starts `ahead` seconds before it
+  next: { step: 1.2, gap: 1, time: 0.5, ahead: 0.24 }, // another wall further on that faces the same way, at most `step` m further in or out and `gap` m (or `time` seconds) beyond the end of this one: the run carries on along it. A step out starts `ahead` seconds before it
   above: 0.35, lip: { ahead: 0.2, most: 10, speed: 20, dive: 14 }, // a hook this far above her (the sine of the angle) pulls her up a wall she reaches, key or no key, and out round anything that sticks out of it by up to `most` m
   early: 0.12, // Space this long before you touch a wall still jumps off it
   kick: { speed: 13, out: [0.75, 0.88] }, // a jump off a side run: a burst gives 16. `out` is how much of it goes away from the wall, more the further you look away
@@ -60,7 +60,7 @@ export const RUNWALL = {
   grace: 0.3, up: 8, hopUp: 11, hopOut: 3, leap: 18, leapMore: 7, leapTop: 26, leapOut: 9, flipOut: 14, flipNear: 11, flipUp: 8.5, slamOut: 16, slamUp: 15, flipTime: 0.5,
   pace: { side: [4.8, 2.6, 3.8], up: [3.6, 2, 3.4] }, // steps: meters each, and the fewest and most a second
 };
-export const KNEE = { start: 19, end: 11.5, steer: 85, brake: 3, coast: 0.8, ramp: 18 }; // over a roof's ridge at `ramp` or more you fly on the way you were going, and slower you slide down the far side. landing this fast slides you on your knees down to a run. Keys turn it up to `steer` degrees a second, holding back brakes, holding on along it goes a little further
+export const KNEE = { start: 19, end: 11.5, steer: 85, drag: 0.0165, brake: 5, coast: 0.8, ramp: 18 }; // over a roof's ridge at `ramp` or more you fly on the way you were going, and slower you slide down the far side. landing this fast slides you on your knees down to a run. Keys turn it up to `steer` degrees a second, `drag` is what the snow takes (0.0275 until 2026-12-26), holding back brakes, holding on along it goes a little further
 
 // Every jump but the plain one off the ground is a punchy jump: all its speed on the first step, the camera left behind and opened up, a shake, a blast off whatever she jumped from. This is how hard each one is, with the wall jump as 1.
 export const PUNCH = { side: 1, flip: 1, slam: 1.3, leap: 0.85, hop: 0.85, slide: 0.75 };

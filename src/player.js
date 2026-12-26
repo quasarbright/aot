@@ -254,7 +254,7 @@ export class Player {
     let rate = target === 0 ? 0.2 : this.runSpeed >= SPEED.run ? 0.04 : 0.1;
     if (slideAnim) {
       const face = this.landDir.clone().applyAxisAngle(UP, this.slideTurn || 0);
-      rate = 0.0275 * grip;
+      rate = KNEE.drag * grip;
       this.rot.copy(lookRotation(rotateTowards(dir(flat(this.forward)), face, THREE.MathUtils.degToRad(120) * dt)));
     }
     if (slideAnim && !this.sliding) rate /= 4;

@@ -219,7 +219,7 @@ export class Game {
     this.playerContact = Math.max(0, this.playerContact - TICK);
     if (p.grabbed || p.evade) return;
     for (const t of this.giants) {
-      if (t.dead) continue;
+      if (t.dead) { if (t.deadFor < (t.rank === 'shattered' ? BUMP.broken : BUMP.dead)) this.bumpInto(t); continue; }
       if (t.biting && t.joints.mouth.distanceTo(closestOnSegment(t.joints.mouth, p.prevPos, p.pos)) < (t.attack.low && t.in(p.pos).z < t.local.neckSpot.z ? GIANT.biteLow : REACH.mouth)) return this.die('eaten', t, 'bitten');
       const s = t.stomping;
       if (s && p.pos.y < 2.2) { const f = closestOnSegment(p.pos, t.joints['heel' + s], t.joints['toe' + s]); if (Math.hypot(f.x - p.pos.x, f.z - p.pos.z) < REACH.foot && f.y < 1.6 && p.canStun) return this.knock('stomp', t); }
@@ -240,11 +240,11 @@ export class Game {
   // Readying a slash, slashing, just done, or near enough to the neck to start.
   cutting(t) { const p = this.player; return p.primed || p.attacking || p.time - p.releasedAt < BUMP.after || t.point('neckSpot', p.pos).distanceTo(p.pos) < BUMP.near; }
   knock(kind, t, out) { this.player.knock(kind, out); this.emit('stun', { kind, giant: t, point: this.player.pos.clone() }); }
-  // Bodies are solid. You glance off along them, and only flying straight in costs half your speed. Around a cut nothing does, except its face and chest.
+  // Bodies are solid. You glance off along them, and only flying straight in costs half your speed. Around a cut nothing does, except its face and chest. One you just killed is as solid until it falls apart, so you pass beside it.
   bumpInto(t) {
     const p = this.player, riding = p.wallRun || p.wallSlide ? !!(p.wallRun || p.wallSlide).on && (p.wallRun || p.wallSlide).on.giant === t : p.rest && p.hooks[0].giant === t;
     if (Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) > 11 || p.stun && p.stun.down) return; // flat on the ground, a foot lifting off you doesn't push you up
-    const parts = t.capsules(), step = p.prevPos.distanceTo(p.pos), jumps = Math.ceil(step / 0.6); // so fast she could step right over a body: she stops at the first place she'd touch it
+    const parts = t.dead ? t.capsules().filter((c) => !/head|jaw/i.test(c.bone)) : t.capsules(), step = p.prevPos.distanceTo(p.pos), jumps = Math.ceil(step / 0.6); // so fast she could step right over a body: she stops at the first place she'd touch it
     if (step > 1.2 && !riding) for (let i = 1; i < jumps; i++) { const at = p.prevPos.clone().lerp(p.pos, i / jumps); if (parts.some((c) => at.distanceTo(closestOnSegment(at, c.a, c.b)) < c.r + 0.38)) { p.pos.copy(at); break; } }
     for (const c of parts) {
       const q = closestOnSegment(p.pos, c.a, c.b), n = p.pos.clone().sub(q), d = n.length(), gap = c.r + 0.38;
@@ -254,10 +254,10 @@ export class Game {
       const into = p.vel.dot(n), speed = p.speed;
       if (into < 0) {
         p.vel.addScaledVector(n, -into);
-        const cut = this.cutting(t) && n.dot(t.forward) < 0.5, first = t.bump <= 0, glances = cut || -into < speed * BUMP.straight || t.bumpKept && !first;
+        const cut = !t.dead && this.cutting(t) && n.dot(t.forward) < 0.5, hard = t.dead && !t.struck && -into >= speed * BUMP.straight, first = t.bump <= 0 || hard, glances = cut || -into < speed * BUMP.straight || t.bumpKept && !first;
         if (glances) { if (p.speed < 1) p.vel.copy(UP.clone().projectOnPlane(n)); p.vel.setLength(speed * (first ? BUMP.keep : 1)); }
-        else if (first) p.vel.multiplyScalar(0.5);
-        if (first) { t.bump = 0.5; t.bumpKept = glances; this.emit('bump', { giant: t }); }
+        else if (first) { p.vel.multiplyScalar(0.5); if (t.dead) t.struck = true; }
+        if (first) { t.bump = 0.5; t.bumpKept = glances; this.emit('bump', { giant: t, hard: !glances }); }
       }
     }
   }
