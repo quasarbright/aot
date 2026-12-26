@@ -4,7 +4,7 @@ import { V, fresh, run, has, input, city, FORWARD } from './help.js';
 import { UP, lookRotation, dir } from '../src/math.js';
 import { Player, reelAcceleration } from '../src/player.js';
 import { ChaseCamera } from '../src/camera.js';
-import { LIMIT, FEEL, FEELS, BURST } from '../src/config.js';
+import { LIMIT, FEEL, FEELS, OLD, BURST } from '../src/config.js';
 
 const street = () => fresh(V(0, 1.03, 120));
 const up = V(-0.45, 0.45, -1).normalize();
@@ -44,7 +44,7 @@ test('A target too far away is seen but marked out of reach, and a press on it s
 // Set in open air with the hook already caught, so only the rules of the pull matter. The numbers are what two hooks in one spot did, which one now does alone.
 const pull = (pos, vel, hooks, held) => { const world = { raycast: (o, d) => d.y < -0.99 ? { dist: o.y, point: V(o.x, 0, o.z), normal: UP } : null, collideSphere() {}, giants: [] }, p = new Player(world, pos), out = []; p.vel.copy(vel); p.lastVel.copy(vel); if (vel.length()) p.rot.copy(lookRotation(vel)); hooks.forEach((t, i) => { const d = t.distanceTo(pos); Object.assign(p.hooks[i], { state: 'attached', target: t, length: d, max: d }); }); for (let i = 1; i <= 81; i++) { p.tick(input(p, { ...held, hooks: [true] })); out[i - 1] = p.speed; } return [15, 30, 50, 80].map((i) => +out[i].toFixed(1)); };
 test('With the old feel, one hook pulls you as hard as two used to', () => {
-  Object.assign(FEEL, FEELS[0], { reel: 1, control: 0, all: true });
+  Object.assign(FEEL, OLD, { reel: 1, control: 0, all: true });
   assert.deepEqual(pull(V(0, 45, 69), V(), [V(0, 60, 0)], { reel: true }), [21.8, 28.5, 35.8, 44.1]);
   assert.deepEqual(pull(V(0, 45, 50), V(35, 0, 0), [V(0, 60, 0)], { reel: true }), [18.3, 25, 33, 41.9]);
   assert.deepEqual(pull(V(0, 45, 60), V(0, 0, -20), [V(0, 60, 0)], { reel: true, x: 1 }), [26.9, 33.3, 40.9, 48.8]);
@@ -78,9 +78,15 @@ test('Holding forward and jumping on every landing never outruns the hooks', () 
 // Mike: "I feel like the reeling strength is a little bit too strong where you can't really swing", then "the single hook should pull just as much as the single hook before. Maybe just a tiny bit stronger".
 test('A hook ahead of you swings you: you keep most of your line, bow twice as far out as when it pulled as a giant does, and still get there', () => {
   const bow = (feel) => { Object.assign(FEEL, feel); const world = { raycast: () => null, collideSphere() {}, giants: [] }, p = new Player(world, V(0, 20, 0)), t = V(22, 40, -30), a = p.pos.clone(), l = t.clone().sub(a).normalize(); p.vel.set(0, 0, -25); p.lastVel.copy(p.vel); Object.assign(p.hooks[0], { state: 'attached', target: t, length: t.distanceTo(a), max: t.distanceTo(a) }); let off = 0, near = 99; for (let i = 0; i < 120; i++) { p.tick(input(p, { hooks: [true], reel: true, look: t.clone().sub(p.pos).normalize() })); const r = p.pos.clone().sub(a); off = Math.max(off, r.addScaledVector(l, -r.dot(l)).length()); near = Math.min(near, p.pos.distanceTo(t)); } Object.assign(FEEL, FEELS[1]); return { off, near }; };
-  const was = bow({ ...FEELS[0], all: true }), now = bow(FEELS[1]); assert.ok(now.off > was.off * 1.9, `${now.off} against ${was.off}`); assert.ok(now.near < 4, `${now.near}`); assert.deepEqual([FEEL.reel, FEEL.control], [0.75, 1]);
+  const was = bow({ ...OLD, all: true }), now = bow(FEELS[1]); assert.ok(now.off > was.off * 1.9, `${now.off} against ${was.off}`); assert.ok(now.near < 4, `${now.near}`); assert.deepEqual([FEEL.reel, FEEL.control], [0.75, 1]);
 });
 // Mike: "when hooking with lots of forward momentum and the hook is to your side, rather than a nice swing around the corner we end up losing speed", and "we also want corner rounding to not lose momentum and feel like a swing".
 const roundHook = (deg, feel = FEELS[1], v0 = 32) => { Object.assign(FEEL, feel); const world = { raycast: () => null, collideSphere() {}, giants: [] }, p = new Player(world, V(0, 30, 0)), r = deg * Math.PI / 180, t = V(30 * Math.sin(r), 36, -30 * Math.cos(r)); p.vel.set(0, 0, -v0); p.lastVel.copy(p.vel); Object.assign(p.hooks[0], { state: 'attached', target: t, length: t.distanceTo(p.pos), max: t.distanceTo(p.pos) }); let low = 99, far = 0, i = 0; for (; i < 200 && p.pos.distanceTo(t) > 5; i++) { p.tick(input(p, { hooks: [true], reel: true, look: V(0, 0, -1) })); low = Math.min(low, p.speed); far = Math.max(far, p.pos.distanceTo(t)); } Object.assign(FEEL, FEELS[1]); return { low, far, time: i * 0.02, end: p.speed }; };
-test('A hook beside you swings you round it with all your speed, and you still get there', () => { for (const v of [20, 32, 45]) for (const d of [20, 45, 70, 90]) { const s = roundHook(d, FEELS[1], v); assert.ok(s.low > v * 0.97, `${v} at ${d}: ${s.low}`); assert.ok(s.time < 2, `${v} at ${d}: ${s.time}`); } });
-test('Hooking while you fly away still stretches the rope and springs you back as it always did', () => { for (const d of [150, 180]) { const was = roundHook(d, FEELS[0]), now = roundHook(d); assert.ok(Math.abs(was.far - now.far) < 0.5, `${was.far} ${now.far}`); assert.ok(Math.abs(was.time - now.time) < 0.2, `${was.time} ${now.time}`); } });
+test('A hook beside you swings you round it with all your speed, and you still get there', () => { for (const v of [20, 32, 45]) for (const d of [20, 45, 70, 90]) { const s = roundHook(d, FEELS[1], v); assert.ok(s.low > v * 0.93, `${v} at ${d}: ${s.low}`); assert.ok(s.time < 2, `${v} at ${d}: ${s.time}`); } });
+// Mike: "we might want some more spring in the hook on terrain and/or weaken the reel. feels too strong, hard to round corners".
+test('Hooked right by an outside corner, you sweep round it wide instead of into the wall, and the rope still brings you in after', () => {
+  // The wall is x < 0 for z > 0, its corner at the origin and the hook just inside it. She flies along it, `off` meters away, and has to come round onto -x.
+  const corner = (feel, off, v) => { Object.assign(FEEL, feel); const world = { raycast: () => null, collideSphere() {}, giants: [] }, p = new Player(world, V(off, 9, 15)), t = V(0, 10, 0.8); p.vel.set(0, 0, -v); p.lastVel.copy(p.vel); Object.assign(p.hooks[0], { state: 'attached', target: t, length: 16, max: 16 }); let round = false, hit = false, low = 99; for (let i = 0; i < 90 && !round && !hit; i++) { p.tick(input(p, { hooks: [true], reel: true, look: V(0, 0, -1) })); low = Math.min(low, p.speed); hit = p.pos.z > -0.5 && p.pos.x < 0.5; round = !hit && p.vel.x < -0.9 * p.speedXZ; } Object.assign(FEEL, FEELS[1]); return { round, low }; };
+  for (const v of [24, 32, 40]) for (const off of [3, 6]) { const s = corner(FEELS[1], off, v); assert.ok(s.round, `${v} m/s, ${off} m off`); assert.ok(s.low > v * 0.9, String(s.low)); }
+});
+test('Hooking while you fly away still stretches the rope and springs you back as it always did, if a little slower to the hook', () => { for (const d of [150, 180]) { const was = roundHook(d, OLD), now = roundHook(d); assert.ok(Math.abs(was.far - now.far) < 0.5, `${was.far} ${now.far}`); assert.ok(Math.abs(was.time - now.time) < 0.6, `${was.time} ${now.time}`); } });

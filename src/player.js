@@ -61,7 +61,7 @@ export class Player {
     this.stationary = false; this.stillTicks = 0;
     this.jump = null; this.landing = null; this.slide = null; this.sliding = false; this.slideRise = 0; this.uphill = null; this.launched = -9;
     this.runSpeed = 0; this.landDir = V(0, 0, -1); this.wasGrounded = false;
-    this.axisX = 0; this.lowPass = 0; this.gasTime = 0;
+    this.axisX = 0; this.lowPass = 0; this.gasTime = this.reeled = 0;
     this.tank = BURST.tank; this.tankWait = 0; this.heldVertical = 0;
     this.burst = this.dash = this.chop = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
     this.single = this.spent = false; this.recalledAt = -9; this.recall = this.leapt = this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
@@ -569,7 +569,7 @@ export class Player {
       const dist = h.target.distanceTo(this.pos);
       if (h.state === 'flying') {
         h.length += step - this.vel.dot(dir(h.target.clone().sub(this.pos))) * this.dt; // the tip flies at its own speed, however fast you follow it
-        if (h.length >= dist) { h.state = 'attached'; h.length = h.max = dist; h.current = dist; h.turn.copy(biteTurn(h.normal, h.target.clone().sub(this.pos))); if (h.giant) h.localTurn = h.giant.turnOf(h.bone).invert().multiply(h.turn); this.slipped[i] = null; if (!this.wallRun) this.wallUsed = null; this.emit('attach', { side: i, point: h.target.clone(), normal: h.normal, giant: h.giant, kind: h.kind }); }
+        if (h.length >= dist) { h.state = 'attached'; this.reeled = 0; h.length = h.max = dist; h.current = dist; h.turn.copy(biteTurn(h.normal, h.target.clone().sub(this.pos))); if (h.giant) h.localTurn = h.giant.turnOf(h.bone).invert().multiply(h.turn); this.slipped[i] = null; if (!this.wallRun) this.wallUsed = null; this.emit('attach', { side: i, point: h.target.clone(), normal: h.normal, giant: h.giant, kind: h.kind }); }
       } else if (h.state === 'returning') { h.length = Math.min(h.length, dist) - step; if (h.length <= 0) h.state = 'idle'; } else {
         h.length = dist; if (this.height < 1.3 && !h.giant && !h.moving && h.normal.y > FLAT_HOOK.up && dist < FLAT_HOOK.near) { this.slipped[i] = dir(this.vel.lengthSq() > 1 ? this.vel : this.forward); this.releaseHook(i); } // standing right over a hook in the ground, it would only tie you there
       }
@@ -592,8 +592,10 @@ export class Player {
     this.vel.copy(across.add(along));
     if (!swing) return;
     // Round a corner the rope turns her instead of slowing her: all her speed, bent toward the hook, more the nearer it is.
+    // Coming up to the hook the rope hangs loose. It goes taut as she passes, and gives a little first (`spring`), so she swings wide. It never bounces.
+    const taut = clamp01((angle(was, steer) - SWING.taut[0]) / (SWING.taut[1] - SWING.taut[0])), give = lerp(1, taut * taut * (3 - 2 * taut), FEEL.spring * (1 - this.winding)), tighten = Math.max(FEEL.tighten, SWING.tighten * this.winding);
     const sin = Math.sqrt(Math.max(0, 1 - (was.dot(steer) / speed) ** 2)), near = Math.max(SWING.least, this.hooks[0].target.distanceTo(this.pos));
-    this.vel.lerp(rotateTowards(was, steer.multiplyScalar(speed), (speed / near + SWING.tighten) * sin * this.dt), swing);
+    this.vel.lerp(rotateTowards(was, steer.multiplyScalar(speed), (speed / near + tighten) * sin * give * this.dt), swing);
   }
   // Flying toward the hook or past it is all swing. Flying away the rope stretches and springs back as ever.
   swingShare(steer) { return clamp01((SWING.away - angle(this.vel, steer)) / (SWING.away - 90)); }
@@ -602,16 +604,24 @@ export class Player {
 
   hookForces() {
     const { input } = this;
+    this.reeled = input.reel ? this.reeled + this.dt : 0;
     this.gasTime = clamp(this.gasTime + (input.reel ? this.dt : -2 * this.dt), 0, EASE.time);
     if (this.perched || this.burst) return;
     if (input.reel) {
       const pull = reelAcceleration(this.pullSpeed, this.pullAngle) * this.reelShare() * (input.y < 0 ? 1 - Math.min(0.9, AIR.brake * FEEL.control) : 1);
-      this.push(this.steerDirection(), pull * this.pull.pull);
+      this.haul(this.steerDirection(), pull * this.pull.pull);
       this.airKeys(1);
     } else this.airKeys(AIR.free);
     this.accel.y -= !input.reel ? SPEED.reelGravBrake : this.pull.sink;
   }
 
+  // How far the rope has wound in, 0 to 1. Until then it's loose enough to sweep her round a corner, and after that it brings her to the hook.
+  get winding() { return ratio(this.reeled, ...SWING.winds); }
+  // The reel hauls her in. In the town the part of it that would bend her path sideways is softer, so she sweeps past a corner instead of into it. Along the way she's going, and up, it pulls in full.
+  haul(steer, pull) {
+    const v = flat(this.vel), l = v.length(), soft = this.pull.swing ? (1 - FEEL.across) * clamp01(l / 8) * this.swingShare(steer) * (1 - this.winding) : 0; if (!soft) return this.push(steer, pull);
+    const side = flat(steer).addScaledVector(v, -flat(steer).dot(v) / (l * l)); this.push(steer.addScaledVector(side, -soft), pull); // what's left of the pull once her own line is taken out of it
+  }
   // A reel softer than the reference also builds up over its first moments instead of kicking.
   reelShare() { const soft = clamp01((1 - FEEL.reel) * 4); return FEEL.reel * lerp(lerp(1, EASE.from, soft), 1, this.gasTime / EASE.time); }
   // The movement keys push where you're looking, less the closer you are to top speed that way.
