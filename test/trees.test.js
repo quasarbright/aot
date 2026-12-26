@@ -74,3 +74,16 @@ test('A grab, a low swat, a kick, a stomp or a bite that hits a tree at speed kn
     if (run(g, 100, () => { g.player.pos.set(0, 60, 200); g.player.vel.set(0, 0, 0); return {}; }).some((e) => e.type === 'treehit' && e.by === t)) n++;
   } assert.ok(n >= 2, `${kind} ${n} of 8`); }
 });
+// Mike: "Big shit should knock the snow off a tree. Brushing against is should just imprint that snow".
+import { PineSnow } from '../src/art/pinesnow.js';
+import { pineTrees, MARKS } from '../src/art/pine.js';
+test('A tree falling through another shakes it, and standing trees nowhere near are left alone', () => {
+  const g = fresh(), near = city.pines.findIndex((c, i) => city.pines.some((o, k) => k !== i && Math.hypot(o.x - c.x, o.z - c.z) < 11)), c = city.pines[near], o = city.pines.find((q, k) => k !== near && Math.hypot(q.x - c.x, q.z - c.z) < 11), way = V(o.x - c.x, 0, o.z - c.z).normalize();
+  const t = { i: near, c, cut: 1.2, way }; g.trees.careless = true; g.trees.cut.push(t); g.trees.fell(g, t, way); const log = run(g, 200).filter((e) => e.type === 'treeshakes'); assert.ok(log.some((e) => e.c === o)); assert.equal(new Set(log.map((e) => e.i)).size, log.length, 'once each'); assert.ok(log.every((e) => Math.hypot(e.c.x - c.x, e.c.z - c.z) < c.h + 4));
+});
+test('A shake takes all the snow off, a brush only marks it, and it settles again once you are gone', () => {
+  const pines = city.pines.slice(0, 3), c = pines[0], s = new PineSnow(pineTrees(pines.map((q) => ({ x: q.x, z: q.z, h: q.h }))), pines), a = () => [...s.mesh.geometry.attributes.aSnow.array.slice(0, 2)], stand = () => true, here = V(c.x, 1, c.z);
+  assert.ok(s.brush('her', V(c.x + 0.09 * c.h, 0.47 * c.h, c.z), 1.7)); assert.deepEqual(a(), [0, 1]); assert.ok(MARKS.value.some((m) => m.w > 0)); assert.ok(!s.brush('her', V(c.x + 30, 5, c.z), 1.7), 'not in the open');
+  assert.ok(s.knock(0, V(1, 0, 0))); for (let i = 0; i < 40; i++) s.update(0.02, here, stand); assert.deepEqual(a(), [1, 0]); assert.ok(!s.knock(0), 'nothing left to fall');
+  s.update(100, here, stand); assert.ok(s.bare(0), 'not while you watch'); s.update(1, V(500, 0, 0), stand); assert.deepEqual(a(), [0, 0]); s.clear(); assert.ok(MARKS.value.every((m) => m.w === 0));
+});

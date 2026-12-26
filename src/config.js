@@ -45,7 +45,7 @@ export const RUNWALL = {
   grace: 0.2, push: 2, off: 9, up: 7.5, hopUp: 8.5, hopOut: 2, leap: 14, leapMore: 4, leapOut: 4.5, flipOut: 14, flipNear: 7.5, flipUp: 8.5, flipTime: 0.7,
   pace: { side: [4.8, 2.6, 3.8], up: [3.6, 2, 3.4] }, // steps: meters each, and the fewest and most a second
 };
-export const KNEE = { start: 19, end: 11.5, steer: 85, brake: 3, coast: 0.8 }; // landing this fast slides you on your knees down to a run. Keys turn it up to `steer` degrees a second, holding back brakes, holding on along it goes a little further
+export const KNEE = { start: 19, end: 11.5, steer: 85, brake: 3, coast: 0.8, ramp: 18 }; // over a roof's ridge at `ramp` or more you fly on the way you were going, and slower you slide down the far side. landing this fast slides you on your knees down to a run. Keys turn it up to `steer` degrees a second, holding back brakes, holding on along it goes a little further
 
 export const HOOK = { speed: 250 };
 // Reeled all the way in you come to rest: feet on the wall, hips this far `out` from it and this far `down` from the hook and to the `side` of it, so it's never by her head. Where there's no wall for either foot she hangs under the hook by a straight arm instead (`free`), or this far `under` a beam.

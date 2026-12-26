@@ -24,7 +24,7 @@ export function pineSkin() {
         vec3 q = vAt.xyz; float rough = 0.16 * (abs(fract(dot(q, vec3(1.1, 0.7, 0.4))) - 0.5) + abs(fract(dot(q, vec3(-0.6, 1.3, 1.7))) - 0.5) + abs(fract(dot(q, vec3(2.3, -1.9, 0.8))) - 0.5) - 0.75), deep = 0.0;
         if (vSnow.x * 1.25 > 1.0 - vAt.w + rough) deep = 2.0;
         else if (vSnow.y > 0.0) for (int i = 0; i < 40; i++) { float w = uMarks[i].w; if (w > 0.0) deep = max(deep, 1.0 - distance(q, uMarks[i].xyz) / w + rough); }
-        vec3 bough = vec3(0.024, 0.13, 0.087); if (deep > 1.5) diffuseColor.rgb = bough; else if (deep > 0.26) diffuseColor.rgb = bough * 1.15; else if (deep > 0.0) diffuseColor.rgb *= vec3(0.62, 0.7, 0.84); }`); };
+        vec3 bough = vec3(0.024, 0.13, 0.087); if (deep > 1.5) diffuseColor.rgb = bough; else if (deep > 0.26) diffuseColor.rgb = bough * 1.15; else if (deep > 0.0) diffuseColor.rgb *= vec3(0.46, 0.56, 0.76); }`); };
   m.customProgramCacheKey = () => 'pine'; return m;
 }
 // `cut` parts it: { at, lean, stump, broken } gives the stump or everything above it, with bare wood where the axe went through. `at` is how high, and

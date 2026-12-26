@@ -54,7 +54,7 @@ export class Timber {
   }
   // She, or a giant walking by, only leaves a mark in the snow it goes through, and knocks a little of it loose.
   passing(game) {
-    const p = game.player; if (!p.dead) this.brushed(this.white.brush(p, p.pos, 1.7), p.pos, p.vel, 5);
+    const p = game.player; if (!p.dead) this.brushed(this.white.brush(p, p.pos, 2), p.pos, p.vel, 5);
     for (const g of game.giants) if (!g.dead && g.pos.distanceTo(p.pos) < 90) g.capsules().forEach((c, k) => { if (c.a.y > 2) this.brushed(this.white.brush(g.id + ':' + k, c.b, c.r + 0.7), c.b, V(), 6); });
   }
   brushed(c, at, vel, n) { if (!c) return; const to = V(c.x - at.x, 0, c.z - at.z).normalize().multiplyScalar(0.4); for (let i = 0; i < n * this.wounds.few; i++) { const p = at.clone().add(to).add(jit(1)); if (i % 2) this.lump(p, vel.clone().multiplyScalar(0.15).add(jit(2))); else this.puffs.add(p, vel.clone().multiplyScalar(0.2).add(jit(2)), { size: 0.08, grow: 0.25, life: 0.7, color: 0xffffff, alpha: 0.5, puff: true, drop: 5, drag: 1 }); } if (this.onBrush && vel.lengthSq()) this.onBrush(); }

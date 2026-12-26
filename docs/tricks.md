@@ -27,4 +27,7 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Burst up a wall.** Fly at a wall while you're rising, or burst up next to one, and you run up it with all of that upward speed. No key needed.
 - **Hook into a wall and keep W held.** Reeling into a wall turns your speed along it or up it. Run past your hook and it lets go when the wall ends, so the next one fires ahead of you. With no key held you come to rest at the hook instead.
 - **Slide out.** Landing fast puts you on your knees, still quick. Jump or hook out of the slide to keep the speed.
+- **Roof ramp.** Slide up a roof fast and its ridge throws you on into the sky. The slope turns level speed into height.
+- **Kick off mid-pull.** Hooked and up against a wall, Space throws you off it.
+- **Cut for runes.** A cut lights one rune and a kill lights all three, so bursts can go on as long as you keep hitting.
 - **Fell a tree.** One slash at a bare trunk brings a pine down the way you cut. It's solid once it lies still, and it goes to pieces on a giant without hurting it.

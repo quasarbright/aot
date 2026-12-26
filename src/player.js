@@ -58,7 +58,7 @@ export class Player {
     this.aim = [{ ok: false, inRange: false }];
     this.grounded = false; this.sloped = false; this.height = 99; this.takeOff = false; this.takeOffTimer = 0;
     this.stationary = false; this.stillTicks = 0;
-    this.jump = null; this.landing = null; this.slide = null; this.sliding = false; this.slideRise = 0;
+    this.jump = null; this.landing = null; this.slide = null; this.sliding = false; this.slideRise = 0; this.uphill = null; this.launched = -9;
     this.runSpeed = 0; this.landDir = V(0, 0, -1); this.wasGrounded = false;
     this.axisX = 0; this.lowPass = 0; this.gasTime = 0;
     this.tank = BURST.tank; this.tankWait = 0; this.heldVertical = 0;
@@ -143,7 +143,7 @@ export class Player {
     this.lowPass = lerp(this.lowPass, want, lerpPerFrame(0.1, dt));
     if ((want === 0 && this.lowPass <= 0.05) || (want === 1 && this.lowPass >= 0.95)) this.lowPass = want;
 
-    let air = !!this.jump && this.jump.t > this.jump.leave || !!this.stun && !this.stun.down && this.vel.y > 0;
+    let air = this.time - this.launched < 0.2 || !!this.jump && this.jump.t > this.jump.leave || !!this.stun && !this.stun.down && this.vel.y > 0;
     if (this.hooked && this.takeOff) {
       if (this.height > 2 || !input.reel) { this.takeOffTimer += dt; if (this.takeOffTimer > 0.25) this.takeOff = false; }
       air = true;
@@ -210,6 +210,7 @@ export class Player {
     const v = dir(flat(this.vel)).lengthSq() ? dir(flat(this.vel)) : this.landDir;
     this.slide = a <= 60 ? 'front' : a <= 120 ? (angle(this.side, v) > 90 ? 'right' : 'left') : 'back';
     this.runSpeed = this.speedXZ;
+    const roof = this.world.raycast(this.pos, V(0, -1, 0), 2, SOLID), along = roof && roof.normal && roof.normal.y < 0.99 && this.vel.clone().addScaledVector(roof.normal, -this.vel.dot(roof.normal)); if (along && along.y > 0) { this.runSpeed = along.length(); this.uphill = dir(along); } // onto a roof and up it, the climb is part of your speed
     if (this.runSpeed < this.slideStart()) this.runSpeed *= a <= 135 ? 1 - a / 135 : 0;
   }
   slideStart() { return KNEE.start; }
@@ -252,7 +253,10 @@ export class Player {
       const b = this.world.raycast(this.pos.clone().addScaledVector(n, -0.25), down, 2, SOLID);
       if (a && b) d = a.point.clone().sub(b.point);
     }
-    this.vel.copy(dir(d).multiplyScalar(this.runSpeed));
+    // Over the top of a roof with speed: straight on, like off a ramp.
+    d = dir(d); const up = this.uphill; this.uphill = this.sliding && (d.y > 0.2 || up && d.y > up.y - 0.2) ? (up && up.y > d.y ? up : d.clone()) : null;
+    if (up && !this.uphill && this.sliding && this.runSpeed >= KNEE.ramp) { d = up; this.launched = this.time; this.sliding = this.grounded = false; this.emit('launch', { speed: this.runSpeed }); }
+    this.vel.copy(d).multiplyScalar(this.runSpeed);
     const f = dir(flat(this.forward)), x = rightOf(f); this.room = this.runSpeed > 1 && !slideAnim ? Math.min(...[-0.2, 0, 0.2].map((k) => { const h = this.world.raycast(this.pos.clone().addScaledVector(x, k).setY(this.pos.y + 0.6), f, 2, OBSTACLE); return h ? h.dist : 9; })) : 9; // how far it is to what's in front of her face, so she doesn't lean into it
   }
   onSlope() { const h = this.world.raycast(this.pos, V(0, -1, 0), 2, SOLID); return !!h && h.normal.y < 0.99; }
