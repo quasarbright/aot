@@ -6,6 +6,7 @@ import { TICK } from '../config.js';
 import { PARTS, EAT, restPose, solvePose } from '../giant.js';
 import { Skin, Body } from './body.js';
 import { ice, spotColor, Halos, SPOTS } from './look.js';
+import { SIMPLE, simpleGiant } from './simple.js'; // mock
 
 const bindPose = () => ({ ...restPose(), pitch: 0, handL: V(-4.9, 8.3, 0), handR: V(4.9, 8.3, 0), footL: V(-1.3, 0, 0), footR: V(1.3, 0, 0), curl: 0 });
 const C = Object.fromEntries(Object.entries({ deep: 0x24609c, mid: 0x4c9bcd, pale: 0xa6dbec, snow: 0xf1f6fb, glow: 0x7ff3ff, dark: 0x0d2140 }).map(([k, v]) => [k, new THREE.Color(v)]));
@@ -67,6 +68,7 @@ const cache = []; // the three giants, built once
 function build(look) {
   const j = solvePose(bindPose()), skin = new Skin(BONES.map((q) => q[0])), rand = rng(look.seed), { slab, shard, icicles, spot } = maker(skin, rand);
   const P = (x, y, z) => j.pelvis.clone().add(V(x, y, z)), hips = { pelvis: 1 }, chest = { chest: 1 }, mid = { pelvis: 0.5, chest: 0.5 }, [cw, cd] = look.chest, [bw, bd] = look.belly, [hw, hd] = look.hips;
+  if (SIMPLE.giant) simpleGiant({ skin, j, look, spot, spotColor, SPIN: inHead }); else {
   // The light inside, seen wherever two slabs don't quite meet.
   const core = (cuts) => slab(cuts, { rough: 0.05, color: GLOW });
 
@@ -132,6 +134,7 @@ function build(look) {
     for (let i = 0; i < 3; i++) { const x = (i - 1) * l * 0.6, c = (z, w, t) => ({ w: wf, pts: [[-w, -0.53], [-w, t - 0.53], [w, t - 0.53], [w, -0.53]].map(([a, y]) => f(a + x + 0.05, y, z)) }); skin.loft([c(-0.8, l * 0.29, 0.5), c(-1.65 + Math.abs(i - 1) * 0.15, l * 0.2, 0.26)], () => C.mid); }
   }
   const neckSpot = P(0, 4.62, 0.11), clear = look.neck + 0.45; frost(skin, look, rng(look.seed + 1), (a, b, c) => [a, b, c].some((v) => v.distanceTo(neckSpot) < clear)); // no snow over the neck
+  }
   return { look, geometry: skin.geometry(), bind: j, at: { neckSpot: P(0, 4.62, 0.11), ...Object.fromEntries(['L', 'R'].map((s) => ['calf' + s, j['knee' + s].clone().lerp(j['ankle' + s], 0.6).add(V(0, 0, look.leg + 0.15))])) }, jaw: jaw(look), eyes: eyes(look), lids: eyes(look, true) };
 }
 

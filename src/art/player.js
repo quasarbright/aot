@@ -7,6 +7,7 @@ import { SLASH, TICK, GRAVITY, BURST, CHOP } from '../config.js';
 import { pace } from '../wallrun.js';
 import { Skin, Body, mirror, around } from './body.js';
 import { poly } from './look.js';
+import { SIMPLE, simpleHero } from './simple.js'; // mock
 import { stowed, ringAt as ropeRing } from './hook.js';
 import { nearest, part as untangle } from './apart.js';
 import { hang, pointing, clear, miss, strain, ARM } from './ropes.js';
@@ -153,6 +154,7 @@ let shared = null;
 function build() {
   const j = joints({ ...rest(), y: 0, pitch: 0, twist: 0, handL: V(-0.7, -0.05, 0), handR: V(0.7, -0.05, 0), footL: V(-0.15, -1, 0), footR: V(0.15, -1, 0) }), skin = new Skin(PLAYER_PARTS.map((p) => p[0])), rand = rng(9);
   const vary = (c, k = 1) => c.clone().multiplyScalar(k * (0.94 + rand() * 0.12)), spine = (y) => (y < 0.09 ? { pelvis: 1 } : y < 0.2 ? { pelvis: 0.45, chest: 0.55 } : { chest: 1 }), P = (x, y, z) => j.pelvis.clone().add(V(x, y, z));
+  if (SIMPLE.hero) { simpleHero({ skin, j, mirror, limb: around, C, hex, ngon, HORN }); for (const s of ['L', 'R']) j['thumb' + s] = V(0, 0, -1); return { geometry: skin.geometry(), bind: j }; }
   skin.loft(HIPS.map(([y, h]) => mirror(h, y, { pelvis: 1 }, 1, j.pelvis)), () => vary(C.cloth));
   skin.loft([mirror(HIPS[2][1], 0.012, { pelvis: 1 }, 1.12, j.pelvis), mirror(HIPS[2][1], 0.05, { pelvis: 1 }, 1.12, j.pelvis)], () => C.belt); // belt
   // The coat is closed, with a flared skirt trimmed in fur.

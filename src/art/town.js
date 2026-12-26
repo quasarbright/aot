@@ -3,6 +3,7 @@
 import { THREE, V, rng, dir } from '../math.js';
 import { WALL_HEIGHT, WALL_THICK, INWARD, RING, SHORE, RINGSTONES, CAVE, CRAGS, SEAGATE, offIce, joint, crags, mouth, arch } from '../layout.js';
 import { poly } from './look.js';
+import { SIMPLE, simpleHouse } from './simple.js'; // mock
 import { pineTrees } from './pine.js';
 import { RoofSnow, ROOF_DEEP, DEEP } from './snow.js';
 
@@ -134,6 +135,8 @@ export function buildTown(city) {
     gable(c, tile, 0.9, store ? 2.2 : c.tint < 0.55 ? 1.35 : 0);
   };
 
+  // Mock: the real house is still worked out, so everything after it stays where it was, then a simple one is drawn in its place.
+  const plainHall = (c) => { const piles = [p, fine].map((q) => [q, ['pos', 'nrm', 'col', 'idx', 'far'].map((k) => [k, q[k].length])]), n = loose.length, sheet = deep.sheet; deep.sheet = () => {}; hall(c); deep.sheet = sheet; for (const [q, l] of piles) for (const [k, len] of l) q[k].length = len; loose.length = n; simpleHouse(c, { p, fine, frame, sides, at, beam, beast, LIT }); };
   const beacon = (c) => { // a log watchtower with a fire burning on top
     const col = LOG[Math.floor(c.tint * 6)], f = frame(c), y = c.y1, w = c.w / 2, near = Math.hypot(c.x, c.z) < 90;
     block(c, 0.3, 0, 2.2, STONE, 1, false, SNOW); logs(c, 2.2, y - 1.4, col, 1.2); for (const h of [11, 20]) block(c, 0.15, h, h + 0.5, TRIM, 0.85, true, SNOW);
@@ -195,7 +198,7 @@ export function buildTown(city) {
     O.forEach((a, i) => { const b = O[(i + 1) % O.length]; if (!i) return; const K = (v, s) => f(v[0], v[1], s * d * (1 - v[1] * 0.03)); p.off([K(a, -1), K(b, -1), K(b, 1), K(a, 1)], hub, i > 1 && i < 5 ? SNOW : STONE, 0.95, i > 1 && i < 5); });
   };
 
-  const draw = { hall, store: hall, beacon, stave, ship, lintel, pillar, stone, jetty, berg, mound, menhir,
+  const draw = { hall: SIMPLE.house ? plainHall : hall, store: SIMPLE.house ? plainHall : hall, beacon, stave, ship, lintel, pillar, stone, jetty, berg, mound, menhir,
     vent: (c) => { bit(c, V(c.x, 0, c.z), c.w - 0.5, c.d - 0.6, c.y0, c.y1, DARK, 1.1); for (const u of [-1, 0, 1]) for (const v of [-1, 1]) beam(frame(c)(u * (c.w / 2 - 0.2), c.y0, v * (c.d / 2 - 0.2)), frame(c)(u * (c.w / 2 - 0.2), c.y1, v * (c.d / 2 - 0.2)), 0.12, TRIM); const f = frame(c); for (const s of [-1, 1]) { const q = [f(-c.w / 2 - 0.2, c.y1 - 0.1, s * (c.d / 2 + 0.3)), f(c.w / 2 + 0.2, c.y1 - 0.1, s * (c.d / 2 + 0.3)), f(c.w / 2 + 0.2, c.y1 + c.roof, 0), f(-c.w / 2 - 0.2, c.y1 + c.roof, 0)]; p.off(q, V(c.x, c.y0, c.z), SNOW, 1, true); p.off(q, V(c.x, c.y0, c.z), DARK, 1.2, false, -1); } },
     mast: (c) => { beam(V(c.x, 2.6, c.z), V(c.x, c.y1, c.z), 0.62, TRIM, p, 0.36); for (const y of [9, 18, 27, 34]) beam(V(c.x, y, c.z), V(c.x, y + 0.5, c.z), 0.66 - y * 0.006, IRON); beam(V(c.x, c.y1, c.z), V(c.x, c.y1 + 0.5, c.z), 0.5, GOLD, p, 0.2); const f = frame(c); for (const k of [0, 1]) p.auto((k ? (q) => q.reverse() : (q) => q)([f(0.2, c.y1 + 0.4, 0), f(3.4, c.y1 + 0.7, 0), f(2.6, c.y1 + 1.7, 0), f(0.2, c.y1 + 2.4, 0)]), GOLD, 1); beam(V(c.x, c.y1, c.z), V(c.x, c.y1 + 2.6, c.z), 0.1, IRON); }, // a gilded weather vane at the top
     yard: (c) => { const f = frame(c), n = 8, W = c.w - 1; beam(f(-c.w / 2, c.y1 - 0.45, 0), f(0, c.y1 - 0.4, 0), 0.2, TRIM, p, 0.34); beam(f(0, c.y1 - 0.4, 0), f(c.w / 2, c.y1 - 0.45, 0), 0.34, TRIM, p, 0.2); for (let i = 0; i < n; i++) { const a = -W / 2 + W * i / n, b = a + W / n, y = (u) => c.y1 - 1.25 - 0.28 * (1 - (u / W * 2) ** 2); beam(f(a, y(a), 0), f((a + b) / 2, y(a) - 0.12, 0), 0.5, i % 2 ? PAINT[3] : PAINT[0], p, 0.68); beam(f((a + b) / 2, y(a) - 0.12, 0), f(b, y(b), 0), 0.68, i % 2 ? PAINT[3] : PAINT[0], p, 0.5); beam(f(b, y(b) - 0.6, 0), f(b, c.y1 - 0.05, 0), 0.1, ROPE2); } beam(f(-c.w / 2 + 1, c.y1 - 0.08, 0), f(c.w / 2 - 1, c.y1 - 0.08, 0), 0.22, SNOW); for (const e of [-1, 1]) beam(f(e * (c.w / 2 - 0.6), c.y1 - 0.3, 0), V(c.x, 35, c.z), 0.06, ROPE); } }; // the sail, furled and tied

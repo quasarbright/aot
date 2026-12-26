@@ -2,12 +2,14 @@
 // so any number of them can be drawn at once at any size.
 import { THREE, V, rng } from '../math.js';
 import { poly } from './look.js';
+import { SIMPLE, simplePine } from './simple.js'; // mock
 
 const TRUNK = new THREE.Color(0x5a4038), GREEN = [0x23564a, 0x2b6553, 0x1d4a42].map((c) => new THREE.Color(c)), SNOW = new THREE.Color(0xf1f6fd);
 const PALE = new THREE.Color(0xf0cf98), HEART = new THREE.Color(0xc48b52);
 // `cut` parts it: { at, lean, stump } gives the stump or everything above it, with bare wood where the axe went through. `at` is how high, and
 // `lean` tips the cut, as [x, z] slopes.
 export function pineGeometry(cut = null) {
+  if (SIMPLE.pine && !cut) return simplePine();
   const pos = [], col = [], r = rng(5), tri = (a, b, c, k, s = 1) => { for (const p of [a, b, c]) { pos.push(p.x, p.y, p.z); col.push(k.r * s, k.g * s, k.b * s); } };
   const ring = (n, rad, y, turn, wave = 0) => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2 + turn, q = rad * (1 + (i % 2 ? -wave : wave)); return V(Math.cos(a) * q, y - (i % 2 ? 0 : wave * 0.05), -Math.sin(a) * q); });
   const A = ring(5, 0.022, 0, 0), B = ring(5, 0.016, 0.2, 0), M = cut && A.map((a, i) => { const p = a.clone().lerp(B[i], cut.at / 0.2); p.y += p.x * cut.lean[0] + p.z * cut.lean[1]; return p; }), low = cut && !cut.stump ? M : A, high = cut && cut.stump ? M : B;
