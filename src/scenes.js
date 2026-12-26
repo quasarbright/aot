@@ -3,7 +3,7 @@ import { Giant } from './giant.js';
 import { plainWall } from './wallrun.js';
 import { V } from './math.js';
 import { MOVES } from './moves.js';
-import { TICK } from './config.js';
+import { SLASH, TICK } from './config.js';
 import { YmirShow, MOMENTS, BREAKING } from './art/ymirpose.js';
 const spot = (g, chase, pos, look = 0, pitch = 0) => { g.spawning = false; g.giants.length = 0; g.boss = null; g.player.reset(pos, look); if (chase) chase.reset(g.player.pos, look, pitch); };
 const giant = (g, x, z, yaw = 0, alert = 0) => { const t = g.addGiant(V(x, 0, z), yaw); t.alert = alert; return t; };
@@ -31,12 +31,18 @@ function drill(g, id) {
 
 // One slice in each direction, over and over: a straight flight past a giant's neck, slash held on the way in and let go close by.
 // [from the neck to where it passes, how it flies, seconds of flight before that, which way the camera looks (turn, up)]
-const SLICE = { fast: [V(-1.5, 0.2, 1.2), V(0, 1, -30), 1.1, [0, -0.03]], side: [V(-1.5, 0.2, 1.2), V(0, 1, -22), 0.9, [0, -0.08]], left: [V(1.5, 0.2, 1.2), V(0, 1, -22), 0.9, [0, -0.08]], slantup: [V(-1.3, 0, 1.4), V(3, 11, -15), 0.8, [0, 0.25]], slantdown: [V(-1.3, 0.4, 1.4), V(3, -13, -15), 0.9, [0, -0.5]], down: [V(0, 0.6, 1.7), V(0, -23, -3), 0.95, [0, -0.75]], up: [V(0, -0.4, 2), V(0, 15, -0.8), 0.72, [0, 0.35]] };
+const SLICE = { super: [V(-1.5, 0.2, 1.2), V(0, 1, -17), 2.6, [0, -0.08]], fast: [V(-1.5, 0.2, 1.2), V(0, 1, -30), 1.1, [0, -0.03]], side: [V(-1.5, 0.2, 1.2), V(0, 1, -22), 0.9, [0, -0.08]], left: [V(1.5, 0.2, 1.2), V(0, 1, -22), 0.9, [0, -0.08]], slantup: [V(-1.3, 0, 1.4), V(3, 11, -15), 0.8, [0, 0.25]], slantdown: [V(-1.3, 0.4, 1.4), V(3, -13, -15), 0.9, [0, -0.5]], down: [V(0, 0.6, 1.7), V(0, -23, -3), 0.95, [0, -0.75]], up: [V(0, -0.4, 2), V(0, 15, -0.8), 0.72, [0, 0.35]] };
 // A cut to one heel, or both, with everything that comes with it.
 function hurt(g, t, side) { if (!t.hurtKnee(side)) return; for (const s of side === 'both' ? ['L', 'R'] : [side]) g.emit('knee', { giant: t, point: t.point('calf' + s), dir: V(0, 0, -1), side: s, both: side === 'both' }); }
+// Until the rule for it is in the game (`p.super`), the gallery works it out for itself: held 0.7 s past a full charge with no hook out.
+function supercharge(g) {
+  const p = g.player; if (SLASH.super) return; if (!g.overcharged) { g.overcharged = true; const emit = g.emit; g.emit = (type, d) => emit.call(g, type, type === 'kill' && p.super ? { ...d, super: true, bonuses: { ...d.bonuses, super: 300 } } : d); }
+  p.superAt = p.primed && p.charged && !p.hooked ? Math.min(1, (p.wound - SLASH.charge) / 0.7) : 0; const on = p.superAt >= 1 || !!p.super && (p.primed || p.attacking); if (on && !p.super) p.emit('supercharged'); p.super = on;
+}
+function superRun(g, streak) { if (streak) { g.streak = streak; g.streakLeft = 5; } supercharge(g); return sliceRun(g, 'super', 1.6); }
 function sliceRun(g, id, hold = 0.4) {
   const p = g.player, [by, vel, lead, [turn, up]] = SLICE[id], look = V(-Math.sin(turn) * Math.cos(up), Math.sin(up), -Math.cos(turn) * Math.cos(up)); let r = g.run;
-  if (!r || g.time - r.at > 3 + (r.t ? 3.9 : 0)) { g.giants.length = 0; const t = giant(g, 0, 4); t.roam = () => {}; r = g.run = { at: g.time, end: t.point('neckSpot').clone().add(by) }; p.reset(r.end.clone().addScaledVector(vel, -lead)); }
+  if (!r || g.time - r.at > Math.max(3, lead + 2.4) + (r.t ? 3.9 : 0)) { g.giants.length = 0; const t = giant(g, 0, 4); t.roam = () => {}; r = g.run = { at: g.time, end: t.point('neckSpot').clone().add(by) }; p.reset(r.end.clone().addScaledVector(vel, -lead)); }
   const n = g.time - r.at; if (n < lead) { p.pos.copy(r.end).addScaledVector(vel, n - lead); p.vel.copy(vel); } return { look, slash: n > lead - 0.1 - hold && n < lead - 0.1 };
 }
 // The same for Ymir, once: he's worn down, on one knee, and nothing covers his neck.
@@ -106,6 +112,8 @@ export const SCENES = [
     if (!t.chipped) { t.chip(t.point('neckSpot')); g.emit('chip', { giant: t, point: t.point('neckSpot').clone(), dir: V(0, 0, -1) }); return; } if (full) return kill(t, speed, off);
     const emit = g.emit; g.emit = (type, d) => emit.call(g, type, type === 'kill' ? { ...d, rank: 'killed', points: 0 } : d); kill(t, speed, off); g.emit = emit; }; }, act(g) {
     const n = g.time % 7, back = n > 3, r = g.run; if (r && r.t && back && !r.again) { r.again = true; r.at = g.time; g.player.reset(r.end.clone().addScaledVector(SLICE.side[1], -SLICE.side[2])); } const k = sliceRun(g, 'side', back && full ? 0.7 : 0.3); g.run.t = g.giants[0]; if (g.time - g.run.at > 1.6 && !back) g.player.vel.y = Math.max(g.player.vel.y, 2); return k; } })),
+  { id: 'supercharged', name: 'Supercharged: held past a full charge with no hook out, and both axes turn blue', states: [], events: ['charged', 'supercharged', 'kill'], set(g, c) { spot(g, c, V(0, 14, 45), ...SLICE.super[3]); superRun(g); }, act(g) { return superRun(g); } },
+  { id: 'supercharged-fire', name: 'Supercharged inside the blue fire', states: [], events: ['charged', 'supercharged', 'kill'], set(g, c) { spot(g, c, V(0, 14, 45), ...SLICE.super[3]); superRun(g, 5); }, act(g) { return superRun(g, 5); } },
   { id: 'slice-charged', name: 'Slice: fully charged, one glowing pulse and a bigger cut', states: [], events: ['charged', 'kill'], set(g, c) { spot(g, c, V(0, 14, 29), ...SLICE.side[3]); sliceRun(g, 'side', 0.7); }, act(g) { return sliceRun(g, 'side', 0.7); } },
   ...[['cross', 'Slice: the cross slice in a knee slide', 0], ['beside', 'Slice: a side slice in a knee slide, the leg beside you', 3.1]].map(([id, name, x]) => ({ id: `slide-${id}`, name, states: [], events: ['slide', 'knee'], set(g, c) { spot(g, c, V(x, 2.2, 33), 0, -0.1); slideRun(g, x); }, act(g) { return slideRun(g, x); } })),
   // Staged until one swing can take both heels, and the second leg can be cut while it kneels: the slide, the swing and the fall are the game's.

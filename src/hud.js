@@ -36,7 +36,7 @@ const HELD = {
 export { clock };
 
 // Each bonus worth naming, the no-hook ones first.
-const BONUS = { none: 'No hook', giant: 'No hook on giant', frenzy: 'Frenzied', speed: 'Speed', accuracy: 'Accuracy' };
+const BONUS = { none: 'No hook', giant: 'No hook on giant', frenzy: 'Frenzied', speed: 'Speed', accuracy: 'Accuracy', super: 'Supercharged' };
 export const bonusLines = (b = {}) => Object.entries(b).map(([k, v]) => [BONUS[k], Math.round(v / 10) * 10]).filter(([, v]) => v >= SCORE.show);
 // Hanging still on a giant with its neck out of reach.
 export function stuckOn(p) { const h = p.hooks.find((k) => k.state === 'attached' && k.giant && !k.giant.dead); return !!h && !p.grounded && !p.grabbed && p.speed < 3 && h.giant.point('neckSpot', p.pos).distanceTo(p.pos) > REACH.neckSpot + 0.5 && h.giant.capsules().some((c) => closestOnSegment(p.pos, c.a, c.b).distanceTo(p.pos) < c.r + 3); }
