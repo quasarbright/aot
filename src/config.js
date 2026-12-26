@@ -32,7 +32,7 @@ export const OLD = { name: 'Old', world: 1, giant: 1, all: false, swing: 0, acro
 export const FEELS = [{ ...OLD, name: 'Before', swing: 1 }, { name: 'Now', world: 0.85, giant: 1, all: false, swing: 1, across: 0.2, spring: 1, tighten: 0 }, { name: 'Softer', world: 0.65, giant: 1, all: false, swing: 1, across: 0, spring: 1, tighten: 0 }];
 export const FEEL = { reel: 0.75, control: 1, ...FEELS[1] };
 export const EASE = { time: 0.3, from: 0.45 };  // a softer reel also starts gently: this share of the pull at first, all of it after `time`
-export const AIR = { push: 11, brake: 0.3, steer: 1, free: 0.5, bend: 45, top: 16, after: 1 }; // keys while gassing on a hook: extra push, how much of the pull S takes off, how much wider A and D bend the path, the share of the push without a hook or while you hold the reel, and how many degrees a second the keys turn your path in free air. Keys alone only take you up to `top`, except for `after` seconds off a hook
+export const AIR = { push: 11, brake: 0.3, steer: 1, free: 0.5, bend: 45, top: 16, after: 1 }; // keys while gassing on a hook: extra push, how much of the pull S takes off, how much wider A and D bend the path, the share of the push without a hook or while you hold the reel, and how many degrees a second the keys turn your path in free air. Keys alone only take you up to `top`, except for `after` seconds off a hook. With a full charge in your arms they do `charged` of all this, so you line up first and fill the charge last
 
 // Wall running, wall jumps and the knee slide. These are ours: the reference has only a plain wall slide.
 export const RUNWALL = {
@@ -62,8 +62,8 @@ export const KNEE = { start: 19, end: 11.5, steer: 85, brake: 3, coast: 0.8, ram
 
 // Every jump but the plain one off the ground is a punchy jump: all its speed on the first step, the camera left behind and opened up, a shake, a blast off whatever she jumped from. This is how hard each one is, with the wall jump as 1.
 export const PUNCH = { side: 1, flip: 1, slam: 1.3, leap: 0.85, hop: 0.85, slide: 0.75 };
-// A jump out of a knee slide, on the ground or a roof: this much more speed (m/s) the way she's going, less of it from the first of `fades` and none past the second. It comes back `again` seconds after the last one, so sliding and jumping over and over doesn't beat the hooks.
-export const SLIDEJUMP = { speed: 10, fades: [22, 40], again: [1, 3.5] };
+// A jump out of a knee slide, on the ground or a roof: `up` more than a plain jump (m/s), and this much more speed the way she's going, less of it from the first of `fades` and none past the second. It comes back `again` seconds after the last one, so sliding and jumping over and over doesn't beat the hooks.
+export const SLIDEJUMP = { speed: 10, up: 2.5, fades: [22, 40], again: [1, 3.5] };
 
 // Reeled along the ground: how low counts (m), to start and to stop, how slow is only hanging there, and how fast she can rise and still be on her feet.
 export const DRAG = { near: 1.15, lose: 1.35, slow: 3, up: 2 };
@@ -91,7 +91,7 @@ export const JUMP = { idleTime: 0.42, runTime: 0.82 };
 
 export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2, hold: 0.05 }; // `hold`: how long the picture stops as a hard one hits (s)
 
-// Her right arm is wood and ends in a three-bladed axe. The right mouse button throws it: the blades open into a hook, and it's gone from her arm until she lets go. The left axe cuts eyes, legs and hands meanwhile. A neck takes both.
+// Her right arm is wood and ends in a three-bladed axe. The right mouse button throws it: the blades open into a hook, and it's gone from her arm until she lets go. The left axe cuts eyes, legs and hands meanwhile. A neck takes both, so a full charge calls it back.
 export const HANDS = {
   hook: 1,     // by hand, 0 left and 1 right
   late: 0.2,   // letting go of the hook this long (s) after the slash still counts: the axe snaps back onto her arm and joins the swing
@@ -101,6 +101,8 @@ export const HANDS = {
 export const SLASH = {
   releaseTime: 0.32,       // how long the cut itself lasts
   windup: 0.18, charge: 0.5, bigger: 1.3, // no swing before this long a wind-up, and a tap finishes it by itself. Held this long it's charged, and reaches this much further
+  taps: false,             // whether a quick slash kills a neck in one go when both axes are on her arms. Off: only a full charge does, and anything less chips it (Mike, 2026-12-26)
+  nearly: 0.1,             // let go this long (s) before the full charge, and it finishes charging and then swings
   late: 0.2, lateReach: 16, // a cut lands if you're in reach at any moment of it, or were this long before, and no further than this from it now
   evadeFrames: 6, evadeGap: 0.75, // no hand cut if you slashed just before (a wind-up and a swing take 0.5), so mashing doesn't work
   slideTurn: 45, slideSide: 1.5, // sliding on your knees the body turns no further than this, and a target you'll pass this far to the side of (m) gets a side slice instead of the cross slice
@@ -118,8 +120,8 @@ export const TREE = { reach: 2.1, low: 1.3, under: 1.3, push: 0.09, pull: 95, li
 export const STUN = { out: 14, up: 6, kick: 2.6, stomp: 2.6, arm: 0.7, safe: 1.5, longest: 3 };
 
 // Killing giants one after the other. After a neck kill the axes stay charged for `hot` seconds, so the next slash is a full one the moment you press it.
-// And with another living giant within `reach` m and in sight, time runs at `rate` for `slow` real seconds, to aim a burst at it. The burst ends that.
-export const CHAIN = { hot: 1.5, reach: 45, slow: 0.35, rate: 0.4 };
+// And time runs at `rate` for `slow` real seconds. A forward burst in it takes all her speed to where you look, and ends it. One started up to `grace` seconds after it still does, for slower hands.
+export const CHAIN = { hot: 1.5, slow: 0.35, rate: 0.4, grace: 0.3 };
 
 // What a neck kill is worth: (base + speed + accuracy + no hook) × leg × streak. The first three alone set the rank.
 export const SCORE = {
@@ -134,7 +136,7 @@ export const SCORE = {
   cut: 30, // eyes, a leg and each hand, once each per giant
   show: 100, great: 900, // a bonus this big is named on screen, and a total this big, without the streak, `giant` and `frenzy`, turns the number gold
 };
-export const RANK = { iced: 500, shattered: 900, hold: { killed: 0, melted: 0.06, iced: 0.1, shattered: 0.14, cut: 0.025, hooked: 0.05 } };
+export const RANK = { iced: 500, shattered: 900, hold: { killed: 0, melted: 0.06, iced: 0.1, shattered: 0.14, cut: 0.025 } };
 // Breaking out of a hand: taps of the slash key, more with each time you've done it. That fades a level in `fade` seconds.
 export const STRUGGLE = { after: 0.5, taps: (level) => 8 + 12 * level + 2 * level * level, fade: 60 };
 
@@ -155,6 +157,7 @@ export const GIANT = {
   eatTime: 5.417 * 0.85,
   biteWindup: 0.5, biteCooldown: 1.5, bitePath: 2, biteSees: 24, biteFeels: 16, throat: 2.5, biteLunge: 4.5, biteLow: 3.2, // head back and mouth open, then it snaps
   swipeBack: 0.32, swipeEnd: 0.72, swipeGap: 0.1, bothArms: 0.45, // a blind swing draws back this long, then hits until here
+  chipGap: 0.3, stiff: 0.45, // after a chip this long before the neck can be hit again. A chipped giant bites no further off straight ahead than this (radians), since its head can't turn
   clutch: 0.8, flail: 5, // after an eye cut: holding its face, then going wild
   kickWindup: 0.95, kickEnd: 1.19, grabInstead: 0.35, // the foot drawn back, the kick, and how often it reaches down for you instead of kicking or stomping
   close: 3, closeFor: 3.5, closeFree: 5, back: 2, backGrab: [0.6, 0.75], // hang this near its body this long and it reaches back for you, over `back` seconds, catching you in this part of them

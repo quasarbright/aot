@@ -39,8 +39,8 @@ test('With the target nearly behind the camera the swing still goes forward, and
 test('A swing bends smoothly toward what it really hit', () => {
   const { g, p } = flying(V(0, 0, -20)); run(g, 1); assert.ok(p.attacking); const from = p.slice.pitch; p.aimSlice(p.pos.clone().add(V(0, 3, -3))); let last = from; for (let i = 0; i < 12; i++) { p.vel.set(0, 0, 0); run(g, 1); assert.ok(Math.abs(p.slice.pitch - last) < 0.2); last = p.slice.pitch; } assert.ok(last > 0.5, String(last));
 });
-test('Readying and swinging never changes where you fly', () => {
-  const path = (slash) => { const g = fresh(V(6, 30, 150)), p = g.player; g.addGiant(V(0, 0, 120), 0).roam = () => {}; p.vel.set(-4, 4, -18); run(g, 45, (i) => ({ slash: slash && i < 25, x: 1, y: 1 })); return p.pos.clone(); }; assert.ok(path(true).distanceTo(path(false)) < 0.02);
+test('Readying and swinging never changes where you fly, until the charge is full', () => {
+  const path = (slash) => { const g = fresh(V(6, 30, 150)), p = g.player; g.addGiant(V(0, 0, 120), 0).roam = () => {}; p.vel.set(-4, 4, -18); run(g, 45, (i) => ({ slash: slash && i < 18, x: 1, y: 1 })); return p.pos.clone(); }; assert.ok(path(true).distanceTo(path(false)) < 0.02);
 });
 test('In every direction the neck breaks when the axes get to it, not before', () => {
   for (const s of SCENES.filter((x) => /^slice-(?!hold)/.test(x.id))) { const g = fresh(), art = new PlayerArt(new THREE.Scene()); s.set(g); let neck, near = [], at = -1;

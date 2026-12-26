@@ -1,17 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { V, fresh, run, has, input as inputOf } from './help.js';
+import { V, fresh, run, has, charge, input as inputOf } from './help.js';
 import { rng } from '../src/math.js';
 import { gradeKill, cutsNow } from '../src/game.js';
 import { bonusLines } from '../src/hud.js';
 
 // Flies level past the neck and lets go `off` seconds after the closest point (before it when negative).
-const past = (speed, off, dx = 0.9, dy = 0.4, hold = 9) => { const g = fresh(), t = g.addGiant(V(0, 0, 85), 0), n = t.point('neckSpot').clone(), p = g.player; t.roam = () => {}; p.reset(V(n.x + dx, n.y + dy, n.z + speed * 0.7)); p.vel.set(0, 0, -speed); g.events.length = 0; const when = Math.round((0.7 + off) * 50), log = []; for (let i = 0; i < 80; i++) { if (p.pos.z > n.z - 1) p.vel.y = 0.26; log.push(...run(g, 1, () => ({ slash: i < when && i >= when - hold * 50 }))); } return log; };
+const past = (speed, off, dx = 0.9, dy = 0.4, hold = 9) => { const g = fresh(), t = g.addGiant(V(0, 0, 85), 0), n = t.point('neckSpot').clone(), p = g.player; t.roam = () => {}; p.reset(V(n.x + dx, n.y + dy, n.z + speed * 0.7)); p.vel.set(0, 0, -speed); g.events.length = 0; if (hold > 1) charge(p); const when = Math.round((0.7 + off) * 50), log = []; for (let i = 0; i < 80; i++) { if (p.pos.z > n.z - 1) p.vel.y = 0.26; log.push(...run(g, 1, () => ({ slash: i < when && i >= when - hold * 50 }))); } return log; };
 test('A neck cut counts if you come close enough during the swing, or were up to 0.2 s before it', () => { for (const v of [22, 35, 55]) { for (const off of [-0.3, -0.2, -0.1, 0, 0.06, Math.min(0.17, 7.6 / v)]) assert.ok(has(past(v, off), 'kill'), `${v} m/s, ${off} s`); for (const off of [-0.6, -0.54, 0.32, 0.4]) assert.ok(!has(past(v, off), 'kill'), `${v} m/s, ${off} s`); } });
 test('A miss is only ever about where you were, never about when you let go or what you bumped', () => { const said = new Set(); for (const v of [22, 35, 55]) for (const off of [-0.7, -0.5, 0.3, 0.45]) for (const dx of [0, 0.9, 3]) for (const e of past(v, off, dx)) if (e.type === 'miss') said.add(e.why); assert.ok(said.size); for (const w of said) assert.ok(['Too far away', 'Too far to the side', 'Too high', 'Too low'].includes(w), w); });
 test('A late release can’t save a pass that was too wide', () => { assert.ok(!has(past(35, 0.06, 3.1, 0, 0.3), 'kill')); assert.ok(!has(past(35, 0.06, 3.7, 0), 'kill')); });
 // Hangs at a spot, not moving at all, and lets go.
-const still = (spot, prep = () => {}) => { const g = fresh(), t = g.addGiant(V(0, 0, 85), 0), p = g.player; t.roam = () => {}; prep(t, g); p.reset(spot(t)); g.events.length = 0; const at = p.pos.clone(), log = []; for (let i = 0; i < 20; i++) { p.pos.copy(at); p.vel.set(0, 0, 0); log.push(...run(g, 1, () => ({ slash: i < 5 }))); } return { log, g, t }; };
+const still = (spot, prep = () => {}) => { const g = fresh(), t = g.addGiant(V(0, 0, 85), 0), p = g.player; t.roam = () => {}; prep(t, g); p.reset(spot(t)); g.events.length = 0; charge(p); const at = p.pos.clone(), log = []; for (let i = 0; i < 20; i++) { p.pos.copy(at); p.vel.set(0, 0, 0); log.push(...run(g, 1, () => ({ slash: i < 5 }))); } return { log, g, t }; };
 test('A cut needs no speed at all', () => { assert.ok(has(still((t) => t.point('neckSpot').add(V(0.4, 0.3, 1.6))).log, 'kill')); assert.ok(has(still((t) => t.point('eyes').add(V(0, 0.4, -1.4)), (t) => { t.tryBite = () => false; }).log, 'eyes')); assert.ok(has(still((t) => t.point('calfR').add(V(0.3, 0, 1.3))).log, 'knee')); });
 test('On foot you can cut a heel from behind or beside, and nothing higher', () => {
   for (const [x, z] of [[1.2, 2], [-1.2, 2], [2.8, 0.8], [0, 2.2]]) { const g = fresh(V(x, 1.03, 85 + z)), t = g.addGiant(V(0, 0, 85), 0); t.roam = () => {}; const log = run(g, 25, (i) => ({ slash: i > 8 && i < 14, look: V(-x, 0, -z).normalize() })); assert.ok(g.player.grounded); assert.ok(has(log, 'knee'), `${x},${z}`); assert.ok(!has(log, 'kill') && !has(log, 'eyes')); }

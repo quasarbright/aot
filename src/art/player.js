@@ -227,7 +227,7 @@ class Glow {
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); this.t = 9;
     this.parts = blades.map((b) => { const add = (o) => new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, ...o }), lit = new THREE.Mesh(b.geometry, add({ color: 0xffa63d })), halo = new THREE.Mesh(g, add({ color: 0xff9a2e, vertexColors: true, side: THREE.DoubleSide })); lit.scale.setScalar(1.004); halo.position.set(0, -0.08, -0.79); b.add(lit, halo); return { b, lit, halo }; });
   }
-  update(dt, on, hot, free, face) { // `hot`: seconds the charge from a kill has left. They glow for all of it
+  update(dt, on, hot, free, face) { // `hot`: seconds of charge left, from a kill or a full wind-up. They glow for all of it
     if (on && !this.on) this.t = 0; this.on = on; this.t += dt; const t = this.t; let k = t < 0.07 ? smooth(t / 0.07) : (1 - clamp01((t - 0.07) / 0.38)) ** 2, warm = 0.6 * clamp01(hot / 0.3); this.k = k = Math.max(k, warm);
     this.parts.forEach(({ b, lit, halo }, i) => { const shown = k > 0.003 && free[i]; lit.visible = halo.visible = shown; if (!shown) return; lit.material.opacity = 0.95 * k; halo.material.opacity = 0.8 * k; halo.scale.setScalar(0.4 + 0.4 * Math.sqrt(clamp01(t / 0.3))); halo.quaternion.copy(b.quaternion).invert().multiply(face); });
   }
@@ -606,7 +606,7 @@ export class PlayerArt {
     const clearAxes = p.world && !cutting && !p.primed && !held && !p.grabbed && !st && !p.landing && !p.sliding && this.brace.k < 0.3; this.gripping = clamp01((this.gripping || 0) + (winding || cutting ? 8 : -5) * dt); const shown = { ...o, planted: this.slab.k, gripping: this.gripping, taut: this.brace.k * (1 - this.brace.on) * this.ropes[HANDS.hook].on, soleL: lerp(o.sole, 1, this.brace.foot[0]), soleR: lerp(o.sole, 1, this.brace.foot[1]) }, chest = new THREE.Quaternion().setFromEuler(new THREE.Euler(-o.pitch, o.twist, o.roll, 'YXZ')), hips = V(0, B.pelvis + o.y, 0);
     const ways = roped.map((on, i) => { if (!on) return false; const way = pointing(i ? 1 : -1, wayTo(i).applyQuaternion(this.ahead.clone().invert()).applyQuaternion(chest.clone().invert())); if (!this.brace.k) return way; /* dangling, the arm goes straight to the hook, wherever a rope would have looked best */ const to = ropeRing(p.hooks[0]).sub(pos).applyQuaternion(bare).applyQuaternion(this.ahead.clone().invert()).sub(hips).applyQuaternion(chest.clone().invert()).sub(V((i ? 1 : -1) * B.shoulder, B.spine, -0.03)); this.ropes[i].near = to.length(); return dir(way.lerp(dir(to), smooth(this.brace.k))); }); if (hung && this.joints) { const head = this.body.bones.head.matrix, back = chest.clone().invert(), horns = [-1, 1].map((e) => HORN.map(([x, y, z]) => V(x * e, y, z).multiplyScalar(SKULL).applyMatrix4(head).sub(hips).applyQuaternion(back))); ways.forEach((w, i) => { if (w) ways[i] = miss(w, V((i ? 1 : -1) * B.shoulder, B.spine, -0.03), horns); }); }
     this.ropes.forEach((r, i) => {
-      const s = i ? 'R' : 'L', side = i ? 1 : -1; r.out = roped[i] || !!p.recall && i === HANDS.hook || !loose && i === HANDS.hook && !!p.hooks && !!p.hooks[0] && p.hooks[0].state === 'returning' && !(p.attacking && p.cutHands && p.cutHands[i]); r.on = p.recall && i === HANDS.hook && p.recall.t < p.recall.time * 0.5 ? r.on : clamp01(r.on + (roped[i] ? dt / 0.05 : -dt / (cutting ? 0.06 : 0.2))); // `out`: that axe is at the end of the rope
+      const s = i ? 'R' : 'L', side = i ? 1 : -1; r.out = roped[i] || !loose && i === HANDS.hook && !!p.hooks && !!p.hooks[0] && p.hooks[0].state === 'returning' && !(p.attacking && p.cutHands && p.cutHands[i]); r.on = clamp01(r.on + (roped[i] ? dt / 0.05 : -dt / (cutting ? 0.06 : 0.2))); // `out`: that axe is at the end of the rope
       if (roped[i]) { const way = ways[i]; r.way = r.way && r.on > 0.2 ? dir(r.way.lerp(way, k(32))) : way; }
       if (!r.on || !r.way) return; const at = V(side * B.shoulder, B.spine, -0.03).addScaledVector(r.way, r.reach = clamp(this.brace.k ? clamp(r.near - 0.08, 0.3, ARM) : ARM, (r.reach || ARM) - 2.6 * dt, (r.reach || ARM) + 2.6 * dt)).applyQuaternion(chest).add(hips);
       if (wr && p.wallNormal) { const n = p.wallNormal.clone().applyQuaternion(rot.clone().invert()); at.addScaledVector(n, Math.max(0, -0.34 - at.dot(n))); } // never into the wall she's running on
@@ -648,7 +648,7 @@ export class PlayerArt {
       }
       const out = V(0, 0, -1).applyQuaternion(g.quaternion); this.tips[i].copy(g.position).addScaledVector(out, 0.98).applyQuaternion(rot).add(pos); this.hands[i].copy(g.position).addScaledVector(out, 0.35).applyQuaternion(rot).add(pos);
     });
-    this.glow.update(dt, !!p.primed && !!p.charged || p.hot > 0, p.hot || 0, p.free ? [p.free(0), p.free(1)] : [true, true], rot.clone().invert().multiply(this.eye || rot)); // the halo faces the camera
+    this.glow.update(dt, !!p.primed && !!p.charged || p.hot > 0, p.primed && p.charged || p.attacking && p.heavy ? 9 : p.hot || 0, p.free ? [p.free(0), p.free(1)] : [true, true], rot.clone().invert().multiply(this.eye || rot)); // the halo faces the camera
     this.strands.update(p, dt);
     this.belt.update({ p, dt }); this.ghost.update({ slammed: p.slammed, big: !!(p.flip && p.flip.slam), dead: p.dead || !this.group.visible }, dt, this.still); p.haunted = this.ghost.k;
     this.world = (v) => v.clone().applyQuaternion(rot).add(pos);
