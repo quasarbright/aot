@@ -11,7 +11,7 @@
 - Something to do while you hang fully reeled in on a wall.
 - A falling tree shoves you aside instead of passing through you.
 - The lesson about stopping the reel should last long enough to feel a swing.
-- The Ymir fight calls `game.win()` when he falls. That plays the victory scene and Mike’s song; it’s in the gym as `victory`.
+- The Ymir fight calls `game.win()` when he falls. That plays the victory scene and Mike’s song; it’s in the gallery as `victory`.
 
 ## Maybe
 - An ice level where you skate for extra speed.
