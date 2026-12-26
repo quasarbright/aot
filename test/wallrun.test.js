@@ -1,4 +1,5 @@
 // Wall runs, wall jumps and the knee slide, on a long flat wall somewhere in the town.
+import { RING, INWARD } from '../src/layout.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { V, fresh, run, has, city, input as inputFor } from './help.js';
@@ -255,7 +256,7 @@ test('Thrown at every kind of thing in town, you never rub against a wall in pla
   let seed = 7; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647, kinds = {}; for (const c of city.world.convexes) (kinds[c.kind] ??= []).push(c);
   for (const [kind, list] of Object.entries(kinds)) if (!['yard', 'jetty'].includes(kind)) for (let n = 0; n < 6; n++) {
     const c = list[Math.floor(rand() * list.length)], a = rand() * 6.283, mid = c.min.clone().add(c.max).multiplyScalar(0.5), y = Math.max(2, c.min.y + (c.max.y - c.min.y) * rand() * 0.9), from = V(mid.x + Math.sin(a) * (Math.hypot(c.max.x - c.min.x, c.max.z - c.min.z) / 2 + 6), y, 0); from.z = mid.z + Math.cos(a) * (Math.hypot(c.max.x - c.min.x, c.max.z - c.min.z) / 2 + 6);
-    let bad = Math.hypot(from.x, from.z) > 190; city.world.collideSphere(from, 0.8, () => { bad = true; }); if (bad) continue;
+    let bad = RING.some(([x, z], i) => (from.x - x) * INWARD[i].x + (from.z - z) * INWARD[i].z < 0); /* outside the town */ city.world.collideSphere(from, 0.8, () => { bad = true; }); if (bad) continue;
     const g = fresh(from), p = g.player, aim = dir(mid.clone().sub(from).setY(0)); p.vel.copy(aim).multiplyScalar([10, 20, 32][n % 3]).setY(n % 2 ? -8 : 2); let rub = 0, most = 0;
     run(g, 60, () => { let on = false; if (!p.grounded && !p.wall && p.height > 1.7) for (const q of [-0.2, 0.35]) city.world.collideSphere(p.pos.clone().add(V(0, q, 0)), 0.35, (v) => { on ||= Math.abs(v.y) < 0.3; }); rub = on ? rub + 1 : 0; most = Math.max(most, rub); return { y: n % 3 ? 1 : 0, look: aim }; }); assert.ok(most < 9, `${kind}: ${most} steps`);
   }
@@ -291,6 +292,7 @@ test('Hooked high up a wall she is flying at, she runs up it with most of her sp
     assert.ok(there && least > Math.min(v, 36) - 3, `from ${d} m at ${v}, hooked ${up} up, key ${y}: slowest ${least.toFixed(1)}`); assert.ok(!has(log, 'wallslam'));
   }
 });
-test('Hooked above one of the ice caves from inside it, she gets out under its edge and on up the wall', () => {
-  const g = fresh(V(0, 8, -186)), p = g.player, hook = V(0, 34, -199); p.vel.set(0, 2, -15); let high = 0; run(g, 260, () => { high = Math.max(high, p.pos.y); return { look: dir(hook.clone().sub(p.pos)), reel: true, stop: false, hooks: [true, false] }; }); assert.ok(high > 30, `only ${high.toFixed(1)} m up`);
+test('Hooked above something that sticks out of a wall, from under it, she gets out round its edge and on up', () => {
+  const g = fresh(V(0, 6, 14)), p = g.player, hook = V(0, 34, 0); p.world = new World([prism({ kind: 'wall', x: 0, z: -10, w: 100, d: 20, y1: 60 }), prism({ kind: 'wall', x: 0, z: 1.4, w: 14, d: 2.8, y0: 17, y1: 21 })]); p.vel.set(0, 2, -15); let high = 0;
+  run(g, 260, () => { high = Math.max(high, p.pos.y); return { look: dir(hook.clone().sub(p.pos)), reel: true, stop: false, hooks: [true, false] }; }); assert.ok(high > 30, `only ${high.toFixed(1)} m up`);
 });

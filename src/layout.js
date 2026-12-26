@@ -5,10 +5,9 @@ import { prism } from './world.js';
 import { PLAN } from './town-plan.js';
 
 // The wall round the town, as the corners of their inner face's middle line, going west to east by the north.
-export const RING = [[-118, 210], [-166, 152], [-182, 44], [-162, -72], [-106, -160], [-20, -206], [72, -198], [142, -142], [180, -42], [178, 72], [150, 162], [94, 210]];
-// Where ice giants come in: glowing caves of ice that broke through the wall at the ends of the lanes.
-export const CAVES = [[-104, -136], [130, -122], [2, -184], [-160, 8], [160, 36]];
-export const CAVE = { half: 7.4, high: 19, deep: 7.5 }; // the hole each one leaves in the wall
+export const RING = [[-146, 189], [-166, 152], [-182, 44], [-162, -72], [-106, -160], [-20, -206], [72, -198], [142, -142], [180, -42], [178, 72], [150, 162], [123, 193], [85, 210], [-110, 210]]; // no bend sharper than 34 degrees, so a run goes round it
+// Where ice giants turn up, at the foot of the wall at the ends of the lanes, always while you can't see it.
+export const ENTRIES = [[-104, -136], [130, -122], [2, -184], [-160, 8], [160, 36]];
 
 // Where rock and ice break through the wall: which side of the ring, how far along it, and how wide.
 export const CRAGS = [[1, 60, 60], [4, 48, 52], [5, 66, 40], [7, 68, 54], [9, 48, 56]];
@@ -47,15 +46,12 @@ export const SHORE = [[176, 80], [150, 60], [128, 54], [98, 50], [74, 58], [60, 
 // The burial ground: open snow on the west side with mounds, a ring of standing stones, and pines round the edge.
 export const GRAVES = [[-60, -6], [-100, -9], [-113, -58], [-100, -114], [-74, -98], [-54, -52], [-38, -18]], RINGSTONES = { x: -85, z: -46, r: 17 };
 
-// The frame of ice round a cave's mouth, from outside in. o: the middle of the mouth on the wall's face, n: the way out of it.
-export const mouth = (o, n) => [[2.1, -0.8, 1], [1.42, 1.0, 0.6], [1, 1.5, 0.4], [0.97, -1.2, 0.5], [0.93, -4, 0.4], [0.84, -7.2, 0.3]].map((q) => arch(o, n, ...q));
-export const arch = (o, n, r, d, rough = 0) => [[-1, 0], [-0.98, 0.34], [-0.86, 0.68], [-0.5, 0.92], [0, 1.02], [0.52, 0.93], [0.88, 0.66], [0.99, 0.32], [1, 0]].map(([u, y], k) => o.clone().addScaledVector(V(n.z, 0, -n.x), u * 8.4 * r * (1 + rough * (k % 2 ? 0.09 : -0.03))).addScaledVector(n, d).setY(y * 18.6 * r * (1 + rough * (k % 2 ? 0.08 : -0.04))));
 // The rock itself: rows of points, each going up the town's side of the wall, over the top and down the far side. Both what you see and what you bump into come from these.
 export function crags() {
   const rand = rng(31), pick = (a, b) => a + (b - a) * rand(), M = 11, H = WALL_HEIGHT, T = WALL_THICK / 2;
   return CRAGS.filter(([side]) => side !== SEAGATE).map(([side, u, w]) => {
     const n = INWARD[side], a = joint(side, 0), ax = dir(joint(side + 1, 0).sub(a));
-    return { side, u, w, n, ax, a, rows: Array.from({ length: M + 1 }, (_, i) => { const t = i / M * 2 - 1, env = Math.max(0, 1 - Math.abs(t) ** 2.4), out = Math.cos(t * Math.PI / 2) ** 2, x = u + t * w / 2, crest = 16 + env * (H + pick(-2, 20) - 16) + (Math.abs(t) < 0.75 ? 9 : 0); return [[T + 3 * out - 0.3, -0.5], [T + 2.8 * out - 0.3 + pick(0, 0.5) * out, crest * pick(0.22, 0.3)], [T + 1.9 * out - 0.3, crest * pick(0.52, 0.62)], [T - 1 + env * 0.8, crest * pick(0.8, 0.88)], [pick(-3, 0), crest], [-T - 10 * env - 1, crest * 0.55], [-T - 26 * env - 2, -1]].map(([d, y], j) => a.clone().addScaledVector(ax, x + (j && j < 5 && i && i < M ? pick(-1.4, 1.4) : 0)).addScaledVector(n, d).setY(y)); }) };
+    return { side, u, w, n, ax, a, rows: Array.from({ length: M + 1 }, (_, i) => { const t = i / M * 2 - 1, env = Math.max(0, 1 - Math.abs(t) ** 2.4), out = Math.cos(t * Math.PI / 2) ** 2, x = u + t * w / 2, crest = 16 + env * (H + pick(-2, 20) - 16) + (Math.abs(t) < 0.75 ? 9 : 0); return [[T + 1.5 * out - 0.3, -0.5], [T + 1.4 * out - 0.3 + pick(0, 0.3) * out, crest * pick(0.22, 0.3)], [T + 1 * out - 0.3, crest * pick(0.52, 0.62)], [T - 1 + env * 0.8, crest * pick(0.8, 0.88)], [pick(-3, 0), crest], [-T - 10 * env - 1, crest * 0.55], [-T - 26 * env - 2, -1]].map(([d, y], j) => a.clone().addScaledVector(ax, x + (j && j < 5 && i && i < M ? pick(-1.4, 1.4) : 0)).addScaledVector(n, d).setY(y)); }) };
   });
 }
 
