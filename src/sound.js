@@ -38,8 +38,8 @@ export class Sound {
     s.buffer = buf; s.playbackRate.setValueAtTime(rate, t); if (bend !== 1) s.playbackRate.linearRampToValueAtTime(rate * bend, t + len); l.type = 'lowpass'; l.frequency.value = low; h.type = 'highpass'; h.frequency.value = high; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + attack); g.gain.setValueAtTime(gain, t + Math.max(attack, len * 0.35)); g.gain.linearRampToValueAtTime(0.0001, t + len);
     s.connect(l).connect(h).connect(g).connect(into); s.start(t, from); s.stop(t + len + 0.02);
   }
-  // Where a cable's own sound goes, off to its side. Kept so the bite can cut it short.
-  run(side) { const c = this.ctx, stop = c.createGain(), pan = c.createStereoPanner(); pan.pan.value = side ? 0.35 : -0.35; stop.connect(pan).connect(this.out); this.cable[side || 0] = stop.gain; return stop; }
+  // Where the cable's own sound goes, off to her right, where the hook is. Kept so the bite can cut it short.
+  run(side) { const c = this.ctx, stop = c.createGain(), pan = c.createStereoPanner(); pan.pan.value = 0.35; stop.connect(pan).connect(this.out); this.cable[side || 0] = stop.gain; return stop; }
   // The shot: a snap and a push of compressed air at once, then a long airy tail while the cable runs out.
   shoot(side, r) {
     const now = this.ctx.currentTime, loud = 1.36 * (now - (this.shotAt ?? -9) < 0.06 ? 0.5 : 1), into = this.run(side), c = (name, o) => this.clip(name, { ...o, gain: o.gain * loud }); this.shotAt = now; // when both hooks fire at once the second is half as loud

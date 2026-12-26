@@ -40,7 +40,7 @@ export const RUNWALL = {
   lift: 0.45, hop: 7, climb: 18, climbGravity: 1.25, vault: 5, // up: your speed turned into height, then it runs out
   topJump: 30, // a wall jump only adds speed up to here, so bouncing between two walls never beats the hooks
   touch: 0.4, towLift: 0.62, towClimb: 28, tow: 16, towTop: 34, // reeling into a wall: how close counts as touching it, how much speed turns upward, and how much the cable adds
-  grace: 0.2, push: 2, off: 9, up: 7.5, hopUp: 8.5, hopOut: 2, hopMore: 3, flipOut: 14, flipNear: 7.5, flipUp: 8.5, flipTime: 0.7,
+  grace: 0.2, push: 2, off: 9, up: 7.5, hopUp: 8.5, hopOut: 2, leap: 14, leapMore: 4, leapOut: 4.5, flipOut: 14, flipNear: 7.5, flipUp: 8.5, flipTime: 0.7,
   pace: { side: [4.8, 2.6, 3.8], up: [3.6, 2, 3.4] }, // steps: meters each, and the fewest and most a second
 };
 export const KNEE = { start: 19, end: 11.5, steer: 85, brake: 3, coast: 0.8 }; // landing this fast slides you on your knees down to a run. Keys turn it up to `steer` degrees a second, holding back brakes, holding on along it goes a little further
@@ -63,8 +63,9 @@ export const JUMP = { idleDelay: 0.327, runDelay: 0.308, idleTime: 0.42, runTime
 
 export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2, hold: 0.05 }; // `hold`: how long the picture stops as a hard one hits (s)
 
-// The hook comes out of her left wrist, and the left axe hangs on her back until it's let go. The right one cuts eyes, legs and hands meanwhile. A neck takes both.
+// The hook comes out of her right wrist, since the right mouse button fires it, and the right axe hangs on her back until it's let go. The left one cuts eyes, legs and hands meanwhile. A neck takes both.
 export const HANDS = {
+  hook: 1,     // by hand, 0 left and 1 right
   late: 0.15,  // letting go of the hook this long (s) after the slash still counts: the axe jumps to the hand and joins the swing
   busy: 0.12,  // in the middle of a two-handed swing the hook only goes out this long after it began
 };

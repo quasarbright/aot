@@ -7,7 +7,7 @@ import { TICK } from './config.js';
 import { fire } from './art/town.js';
 
 export const SHOT = {
-  giant: [-1.9, 47.2, -0.5], hero: [-5.73, 13.98, 51.47], turn: -1.28, dive: -0.55, side: 1, tilt: -1, pitch: 0, vel: [16, -8, -14], hook: [-0.25, -0.2, 0.27], // where each stands and faces, and where in the neck the hook bites
+  giant: [-1.9, 47.2, -0.5], hero: [-5.73, 13.98, 51.47], turn: -1.28, dive: -0.55, side: -1, tilt: -1, pitch: 0, vel: [16, -8, -14], hook: [-0.25, -0.2, 0.27], // where each stands and faces, and where in the neck the hook bites
   eye: [-6.2, 13, 55.2], to: [-5.45, 15.35, 46], fov: 55, beat: 1, size: 1.3,
 };
 const at = (a) => V(...a);
