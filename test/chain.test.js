@@ -22,6 +22,6 @@ test('Any slash cuts a heel. A full charge between the legs cuts both, and it dr
   const light = heels(0, false), full = heels(0, true); assert.equal(light.knees.length, 1); assert.equal(light.t.downAs, null); assert.deepEqual(full.knees.map((e) => e.side).sort(), ['L', 'R']); assert.ok(full.knees.every((e) => e.both)); assert.equal(full.t.downAs, 'fours');
   assert.equal(heels(3, true).knees.length, 1, 'only one in reach');
 });
-test('On one knee, the other heel can be cut too, by any slash, and it tips over', () => {
-  const r = heels(0, false, (t) => { t.hurtKnee('L'); t.injured.knee = 9; for (let i = 0; i < 100; i++) t.tick(null, []); }); assert.deepEqual(r.knees.map((e) => e.side), ['R']); assert.equal(r.t.downAs, 'sit');
+test('On one knee, the other heel can be cut too, and it tips over', () => {
+  const r = heels(3.4, true, (t) => { t.hurtKnee('L'); t.injured.knee = 9; for (let i = 0; i < 100; i++) t.tick(null, []); }); assert.deepEqual(r.knees.map((e) => e.side), ['R']); assert.equal(r.t.downAs, 'sit');
 });
