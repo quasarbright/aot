@@ -10,7 +10,7 @@ const ICE = C(0x5f97c4), DEEP = C(0x3f75a8), PALE = C(0x86b3d0), HELM = C(0xa9c4
 // w: half width, f: depth in front, b: depth behind. gut and pecs swell the front.
 const KIND = [null,
   { name: 'Brawler', arms: [2.35, 2.75, 2.75, 1.5, 0.5, 1], seed: 5, waist: [2.35, 2.05, 1.5], hip: [2.0, 1.35, 1.3], ribs: [2.5, 1.75, 1.6], chest: [2.85, 1.65, 1.6], arm: 0.98, wrist: 0.74, leg: 1.12, neck: 1.12, head: [0.98, 0.92, 1.5], hide: 2.5, helm: 'horns', nose: 1.2, jaw: 0.95, ice: [0x5f97c4, 0x4377a6, 0x86b3d0], hump: 0.15, rough: 0.08 },
-  { name: 'Raider', arms: [2.6, 2.7, 2.0, 1.5, 0.5, 1], seed: 9, waist: [1.65, 1.1, 1.1], hip: [1.6, 1.05, 1.05], ribs: [2.35, 1.5, 1.45], chest: [3.2, 1.7, 1.5], arm: 1.08, wrist: 0.72, leg: 1.02, neck: 1.05, head: [0.9, 0.9, 1.5], hide: 2.9, helm: 'nose', nose: 0.95, jaw: 0.9, ice: [0x4c7fa3, 0x355f86, 0x739fbb], hump: 0, rough: 0.075 },
+  { name: 'Raider', arms: [2.6, 2.05, 1.6, 1, 0.4, 0.4], seed: 9, waist: [1.5, 1.1, 1.1], hip: [1.55, 1.05, 1.05], ribs: [1.9, 1.5, 1.45], chest: [2.55, 1.7, 1.5], arm: 0.95, wrist: 0.72, leg: 1.02, neck: 1.05, head: [0.9, 0.9, 1.5], hide: 2.9, helm: 'nose', nose: 0.95, jaw: 0.9, ice: [0x4c7fa3, 0x355f86, 0x739fbb], hump: 0, rough: 0.075 },
   { name: 'Old Boulder', arms: [2.65, 3.0, 2.7, 1.6, 0.5, 1], seed: 14, waist: [2.25, 1.45, 1.7], hip: [1.85, 1.15, 1.3], ribs: [2.75, 1.55, 2.0], chest: [3.35, 1.5, 2.35], arm: 1.2, wrist: 0.95, leg: 1.22, neck: 1.18, head: [1.05, 0.95, 1.45], hide: 0, helm: 'broken', nose: 1.45, jaw: 1.0, ice: [0x86aabd, 0x5f86a3, 0xa9c6d2], hump: 0.9, rough: 0.11 },
 ];
 export const NORSE = KIND[pick] || null;
@@ -26,7 +26,7 @@ export function norseGiant({ skin, j, look, spotColor, SPIN }) {
   const N0 = NORSE, rand = rng(N0.seed), ring = ringer(rand, N0.rough), P = (x, y, z) => j.pelvis.clone().add(V(x, y, z)), hips = { pelvis: 1 }, chest = { chest: 1 }, mix = (a) => ({ pelvis: 1 - a, chest: a }), o = j.pelvis;
   const mean = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   // Trunk: hips, belly, ribs, chest and the slope of the shoulders, one skin. A groove runs down the middle of the chest.
-  const T = [[-1.15, mean(N0.hip, [0.5, 0.5, 0.6], 0.55), 1, hips], [-0.3, N0.hip, 1, hips], [0.55, mean(N0.hip, N0.waist, 0.7), 1, mix(0.1)], [1.35, N0.waist, 0.98, mix(0.45)], [2.15, N0.ribs, 0.95, mix(0.85)], [2.55, mean(N0.ribs, N0.chest, 0.5).map((v, i) => (i === 1 ? v * 0.8 : v)), 0.9, chest], [2.95, N0.chest.map((v, i) => (i === 1 ? v * 1.24 : v)), 0.7, chest], [3.55, N0.chest.map((v, i) => (i === 1 ? v * 1.08 : v)), 0.76, chest], [4.0, N0.chest.map((v, i) => v * [0.84, 0.92, 0.88][i]), 0.95, chest], [4.28, [look.neck * 1.4, look.neck * 1.22, look.neck * 1.35 + N0.hump * 0.3], 1, chest]];
+  const T = [[-1.15, mean(N0.hip, [0.5, 0.5, 0.6], 0.55), 1, hips], [-0.3, N0.hip, 1, hips], [0.55, mean(N0.hip, N0.waist, 0.7), 1, mix(0.1)], [1.35, N0.waist, 0.98, mix(0.45)], [2.15, N0.ribs, 0.95, mix(0.85)], [2.55, mean(N0.ribs, N0.chest, 0.5).map((v, i) => (i === 1 ? v * 0.8 : v)), 0.9, chest], [2.95, N0.chest.map((v, i) => (i === 1 ? v * 1.12 : v)), 0.75, chest], [3.55, N0.chest.map((v, i) => (i === 1 ? v * 1.08 : v)), 0.76, chest], [4.0, N0.chest.map((v, i) => v * [0.84, 0.92, 0.88][i]), 0.95, chest], [4.28, [look.neck * 1.4, look.neck * 1.22, look.neck * 1.35 + N0.hump * 0.3], 1, chest]];
   skin.loft(T.map(([y, s, cut, w]) => ring(body(s, cut), y, w, o)), (i) => (i < 2 ? DEEP : ICE));
   // The neck: short, thick, bare all the way round, and the ice of it glows.
   const nw = { chest: 0.4, neck: 0.6 }, round = (y, r, w) => ({ w, pts: Array.from({ length: 8 }, (_, i) => { const q = (i + 0.5) / 8 * 6.283; return P(Math.cos(q) * look.neck * r, y, 0.08 + Math.sin(q) * look.neck * r); }) });
@@ -50,7 +50,7 @@ export function norseGiant({ skin, j, look, spotColor, SPIN }) {
     for (let i = 0; i < EDGE.length - 1; i++) for (const e of [-1, 1]) { const [u, x] = EDGE[i], [v, y] = EDGE[i + 1], j = e > 0 ? 0 : 0.05, m = [at(u, 0, 0.06), at(v, 0, 0.06), at(Math.min(1, v + j), e * y, 0.04), at(Math.min(1, u + j), e * x, 0.04)]; skin.patch(m, w, spotColor(name, 1), inside); skin.patch([m[3], m[2], at(Math.min(1, v + j), e * (y + 0.24), -0.25), at(Math.min(1, u + j), e * (x + 0.24), -0.25)], w, PALE, inside); } };
   for (const s of ['L', 'R']) {
     const k = s === 'L' ? -1 : 1, U = 'upperArm' + s, A = 'foreArm' + s, H = 'hand' + s, Th = 'thigh' + s, S = 'shin' + s, X = 'foot' + s, J = (n) => j[n + s], sh = J('shoulder'), el = J('elbow'), wr = J('wrist'), a = N0.arm, r = N0.wrist;
-    limb(P(k * look.neck * 0.75, 4.12, 0.15), P(k * (N0.arms[0] + a * 0.5), 3.62, 0.05), [[-0.05, 0.42, 0.75, { chest: 1 }], [0.4, 0.62, 0.95, { chest: 1 }], [0.75, 0.72, 1.0, { chest: 0.8, [U]: 0.2 }], [1, 0.45, 0.7, { chest: 0.6, [U]: 0.4 }]], () => ICE); // the slope from neck to shoulder
+    limb(P(k * look.neck * 0.75, 4.12, 0.15), P(k * (N0.arms[0] + a * 0.5), 3.62, 0.05), [[-0.05, 0.5, 0.85, { chest: 1 }], [0.4, 0.74, 1.08, { chest: 1 }], [0.75, 0.8, 1.05, { chest: 0.8, [U]: 0.2 }], [1, 0.45, 0.7, { chest: 0.6, [U]: 0.4 }]], () => ICE); // the slope from neck to shoulder
     limb(sh, el, [[-0.34, a * 0.4, a * 0.45, { chest: 0.9, [U]: 0.1 }], [-0.1, a * 1.12, a * 1.2, { chest: 0.7, [U]: 0.3 }], [0.16, a * 1.4, a * 1.4, { chest: 0.25, [U]: 0.75 }], [0.42, a * 1.0, a * 1.08, { [U]: 1 }], [0.66, a * 1.0, a * 1.12, { [U]: 1 }], [0.9, a * 0.74, a * 0.82, { [U]: 0.8, [A]: 0.2 }], [1.08, a * 0.66, a * 0.7, { [U]: 0.4, [A]: 0.6 }]], () => ICE);
     limb(el, wr, [[-0.12, a * 0.62, a * 0.66, { [U]: 0.45, [A]: 0.55 }], [0.12, a * 0.88, a * 0.9, { [A]: 1 }], [0.36, a * 1.0, a * 0.98, { [A]: 1 }], [0.6, (a + r) * 0.44, (a + r) * 0.44, { [A]: 1 }], [0.74, r * 0.86, r * 0.86, { [A]: 1 }], [0.88, r * 0.8, r * 0.82, { [A]: 1 }], [1.02, r * 0.76, r * 0.86, { [A]: 0.7, [H]: 0.3 }]], () => ICE); for (const e of [1, -1]) split('hand' + s, el, wr, 0.5, 1.0, V(e * k, 0, 0.35), (t) => (t < 0.62 ? (a + r) * 0.46 : r * 0.86) * 1.06 + 0.03, 0.52, { [A]: 1 });
     // Hand: a broad palm, three thick fingers and a thumb.
@@ -71,8 +71,33 @@ export function norseGiant({ skin, j, look, spotColor, SPIN }) {
   finish(skin, look, rng(N0.seed + 1), P(0, 4.62, 0.11), look.neck + 0.5);
 }
 
+// The Raider's helmet, two to pick from (?helm=1 or 2; 0 is the tall one it had). Low and tight on the skull, the rim down on the brow, chipped, frozen on.
+// 1: a plain old war helmet, a small bent point and a short nose guard with its end broken off. 2: no point and no guard, two bands crossing over the top and plates down the cheeks.
+const HELMET = typeof location !== 'undefined' ? +(new URLSearchParams(location.search).get('helm') ?? 1) : 1;
+const OLD = C(0x93b3c6);
+function frozenHelmet(skin, h, W, rand) {
+  const n = 12, two = HELMET === 2, chip = Array.from({ length: n }, (_, i) => (rand() - 0.5) * 0.05 + (({ 1: 0.1, 5: 0.09, 7: 0.1, 10: 0.08 })[i] || 0));
+  // y of the rim: low on the brow in front, over the ears, low again behind.
+  const rim = (a) => { const f = -Math.sin(a); return f > 0 ? 1.24 - 0.15 * f : 1.27 - 0.33 * f * f; };
+  const at = (i, y, k) => { const a = (i + 0.5) / n * 6.283, x = Math.cos(a), z = Math.sin(a); return h(x * 1.06 * k, y, (z < 0 ? z * 1.15 : z * 1.09) * k); }, loop = (f) => ({ w: W, pts: Array.from({ length: n }, (_, i) => f(i, rim((i + 0.5) / n * 6.283))) });
+  const dent = (i, r) => (i === 9 && r > 0 ? 0.92 : 1), rows = two ? [[0, 1.03], [1.45, 0.99], [1.62, 0.83], [1.74, 0.5], [1.77, 0.12]] : [[0, 1.03], [1.45, 0.99], [1.63, 0.8], [1.78, 0.44], [1.87, 0.08]];
+  skin.loft(rows.map(([u, k], r) => loop((i, y) => at(i, u || y + 0.12, k * dent(i, r) * (1 + (rand() - 0.5) * 0.05)))), () => OLD, { capStart: false });
+  skin.loft([loop((i, y) => at(i, y + 0.02 + chip[i], 1.0)), loop((i, y) => at(i, y + chip[i], 1.1)), loop((i, y) => at(i, y + 0.17, 1.13)), loop((i, y) => at(i, y + 0.22, 1.02))], () => BAND, { capStart: false, capEnd: false }); // heavy rim, bitten along its lower edge
+  const spike = (x, y, z, r, tip, col = PALE) => { const c = V(x, y, z); skin.loft([[0, 1], [0.55, 0.62], [1, 0.05]].map(([u, k]) => ({ w: W, pts: Array.from({ length: 5 }, (_, m) => { const a = m / 5 * 6.283; const q = c.clone().lerp(V(...tip), u); return Math.abs(tip[1] - y) > 0.05 ? h(q.x + Math.cos(a) * r * k, q.y, q.z + Math.sin(a) * r * k) : h(q.x, q.y + Math.cos(a) * r * k, q.z + Math.sin(a) * r * k); }) })), () => col); };
+  for (const [a, l] of [[0.25, 0.3], [0.62, 0.2], [2.6, 0.24], [2.95, 0.34], [1.2, 0.26], [1.75, 0.2]]) { const x = Math.cos(a) * 1.12, z = Math.sin(a) * 1.16; spike(x, rim(a) + 0.08, z, 0.09, [x * 0.99, rim(a) - l, z]); } // icicles off the rim, behind the eyes, so they never hide the face
+  // A band over the dome, from the rim on one side to the rim on the other: turn 0 is front to back.
+  const strap = (turn, wide) => { const arc = [...rows.map(([y, k]) => [y || 1.3, k, -1]), ...[...rows].reverse().slice(1).map(([y, k]) => [y || 1.3, k, 1])]; skin.loft(arc.map(([y, k, d]) => { const p = (o, up) => { const z = d * (d < 0 && !turn ? 1.15 : turn ? 1.06 : 1.09) * k; return turn ? h(z + d * up, y + up, o) : h(o, y + up, z + d * up); }; return { w: W, pts: [p(-wide, -0.02), p(-wide * 0.8, 0.055), p(wide * 0.8, 0.055), p(wide, -0.02)] }; }), () => BAND); };
+  if (two) {
+    for (const turn of [0, Math.PI / 2]) strap(turn, 0.17); // two heavy bands crossing over the top
+    for (const k of [-1, 1]) skin.loft([[1.3, 0.66, 1.02], [0.95, 0.62, 1.0], [0.66, 0.5, 0.98], [k > 0 ? 0.42 : 0.56, 0.26, 0.95]].map(([y, d, x]) => ({ w: W, pts: [h(k * x, y, -0.62), h(k * (x + 0.09), y, -0.6), h(k * (x + 0.1), y, -0.62 + d * 0.8), h(k * x, y, -0.62 + d * 0.8)] })), () => BAND); // cheek plates, one broken short
+  } else {
+    strap(0, 0.14);
+    skin.loft([[1.3, 0.17, 1.24], [1.0, 0.15, 1.2], [0.74, 0.17, 1.3]].map(([y, w, z], i) => ({ w: W, pts: [h(-w, y + (i === 2 ? 0.1 : 0), -z + 0.1), h(-w * 0.5, y, -z - 0.05), h(w * 0.5, y + (i === 2 ? 0.07 : 0), -z - 0.05), h(w, y + (i === 2 ? -0.05 : 0), -z + 0.1)] })), () => BAND);
+  }
+}
 // The helmet: a cap of clear pale ice that sits over the brow, with a rim band. h works in head sizes.
 function helmet(skin, h, W, K, rand) {
+  if (K.helm === 'nose' && HELMET) return frozenHelmet(skin, h, W, rand);
   const cap = (y, k, front = 1) => ({ w: W, pts: Array.from({ length: 10 }, (_, i) => { const a = (i + 0.5) / 10 * 6.283, x = Math.cos(a), z = Math.sin(a); return h(x * 1.12 * k, y, 0.02 + z * (z < 0 ? 1.16 * front : 1.12) * k); }) });
   const tall = K.helm === 'nose' ? 0.98 : 0.7, rows = K.helm === 'nose' ? [[1.42, 1], [1.7, 0.9], [2.0, 0.62], [2.22, 0.3], [1.42 + tall, 0.05]] : [[1.42, 1], [1.66, 0.94], [1.88, 0.74], [2.04, 0.42], [2.1, 0.06]];
   skin.loft(rows.map(([y, k]) => cap(y, k)), () => HELM, { capStart: false }); skin.loft([cap(1.24, 0.98), cap(1.22, 1.07), cap(1.46, 1.08), cap(1.5, 0.98)], () => BAND, { capStart: false, capEnd: false }); // band
