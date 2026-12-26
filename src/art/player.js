@@ -383,7 +383,9 @@ export class PlayerArt {
     const pos = p.prevPos.clone().lerp(p.pos, alpha), rot = p.prevRot.clone().slerp(p.rot, alpha);
     // The whole body tips on walls and turns over in a backflip. The poses below are drawn inside that.
     const onWall = p.wallRun || p.skim, wall = p.wall || (p.skim ? 1 : 0), wr = !p.grabbed && !p.grounded && onWall, side = wr && wr.kind === 'side' ? wr.side : 0, climb = wr && wr.kind === 'up' ? 1 : 0, flipping = !p.grabbed && p.flip ? clamp01((p.flip.t + (alpha - 1) * TICK) / p.flip.time) : -1, kick = !p.grabbed && !p.flip && p.kick ? clamp01(p.kick.t / p.kick.time) : -1;
-    const lean = this.lean, ease = 1 - Math.exp(-13 * dt); lean.z = lerp(lean.z, side * 0.46, ease); lean.x = lerp(lean.x, climb * 0.3, ease); const over = flipping < 0 ? 0 : (flipping * 0.45 + 0.55 * flipping * flipping * (3 - 2 * flipping)) * Math.PI * 2;
+    const lean = this.lean, ease = 1 - Math.exp(-13 * dt); lean.z = lerp(lean.z, side * 0.46, ease); lean.x = lerp(lean.x, climb * 0.3, ease); 
+    // The backflip whips round and is upright again before it's over, so she opens out of it ready. Cut short, she snaps the rest of the way round, or back if she'd barely begun.
+    const spun = clamp01(flipping / 0.84), turned = this.turned || 0; this.turned = flipping >= 0 ? 0.45 * spun + 0.55 * smooth(spun) : turned ? (turned > 0.3 ? Math.min(1, turned + dt * Math.max(2.4, 14 * (1 - turned))) % 1 : Math.max(0, turned - dt * 5)) : 0; const over = this.turned * Math.PI * 2;
     // Knocked down: thrown head over heels, then flat in the snow, then up again.
     if (!p.landing) this.slam = 0; const st = !p.grabbed && p.stun; let felled = 0, rise = 0; if (st) {
       if (!this.fell) this.fell = { way: p.vel.clone().applyQuaternion(rot.clone().invert()).z < -2 ? -1 : 1, turn: 0, flat: 0, up: Math.max(0.5, 2 * p.vel.y / GRAVITY) }; // over once, and on her back as she comes down
@@ -457,9 +459,9 @@ export class PlayerArt {
       feet = 30; this.phase = (wr.steps + (alpha - 1) * TICK * pace(wr, p.speed) + 0.5) * Math.PI; const w = Math.sin(this.phase), step = (k) => { const a = this.phase + (k > 0 ? Math.PI : 0), up = Math.sin(a), off = Math.max(0, Math.cos(a)); return wallAt(k * 0.12, -0.7 + 0.42 * up, -0.41 - this.out + 0.34 * off * (0.6 - 0.4 * up)); };
       q.footL = step(-1); q.footR = step(1); for (const n of ['footL', 'footR']) q[n].set(q[n].x * 0.88, q[n].y - 0.16, q[n].z * 0.9); q.sole = 1; q.y = 0.05 * Math.abs(w); q.pitch = 0.4; q.twist = 0.18 * w; q.hips = 0.4; q.head = 0.36;
       q.handL.set(-0.36, -0.06, 0.3 + 0.1 * w); q.handR.set(0.36, -0.06, 0.3 - 0.1 * w); q.bladeL.set(-0.3, -0.72, 0.62); q.bladeR.set(0.3, -0.72, 0.62);
-    } else if (flipping >= 0) { // a backflip: thrown open off the wall, tucked over the top, open again to land
-      feet = 22; fast = 20; const tuck = Math.sin(clamp01((flipping - 0.06) / 0.8) * Math.PI) ** 0.7; q.twist = 0; q.pitch = lerp(-0.25, 0.75, tuck); q.head = lerp(0.5, -0.1, tuck); q.toe = 0.7;
-      q.footL.set(-0.12, lerp(-0.96, -0.38, tuck), lerp(-0.12, -0.3, tuck)); q.footR.set(0.13, lerp(-0.9, -0.44, tuck), lerp(0.2, -0.24, tuck)); arms([lerp(0.5, 0.36, tuck), lerp(0.5, -0.02, tuck), lerp(-0.2, -0.24, tuck)], [0.85, lerp(0.3, -0.25, tuck), lerp(-0.4, 0.45, tuck)]);
+    } else if (flipping >= 0) { // a backflip: she snaps into a tight tuck right off the wall, whips over, and kicks open at the end
+      feet = 46; fast = 44; rate = 40; const tuck = smooth((flipping - 0.02) / 0.16) * (1 - smooth((flipping - 0.62) / 0.16)); q.twist = 0; q.pitch = lerp(-0.2, 1, tuck); q.head = lerp(0.5, -0.1, tuck); q.toe = 0.7;
+      q.footL.set(-0.12, lerp(-0.96, -0.32, tuck), lerp(-0.14, -0.3, tuck)); q.footR.set(0.13, lerp(-0.92, -0.35, tuck), lerp(0.2, -0.27, tuck)); arms([lerp(0.5, 0.36, tuck), lerp(0.5, -0.02, tuck), lerp(-0.2, -0.24, tuck)], [0.85, lerp(0.3, -0.25, tuck), lerp(-0.4, 0.45, tuck)]);
     } else if (kick >= 0 && wall === 0) { // off a side run: the wall-side leg drives straight, the other knee comes up and the arms open
       const s = p.kick.side > 0 ? 'R' : 'L', o = s === 'R' ? 'L' : 'R', k = p.kick.side > 0 ? 1 : -1, go = clamp01((kick - 0.16) / 0.3), out = go * go * (3 - 2 * go), done = clamp01((kick - 0.7) / 0.3); feet = 24; fast = lerp(20, 11, out); rate = 16;
       q.y = -0.12 * (1 - out); q.twist = -k * lerp(-0.1, 0.35, out); q.roll = k * lerp(-0.12, 0.3, out) * (1 - done); q.pitch = lerp(0.6, 0.22, out); q.toe = 0.9 * out; q.head = 0.05;
