@@ -6,8 +6,8 @@ import { Skin } from './body.js';
 import { poly } from './look.js';
 
 const C = Object.fromEntries(Object.entries({ steel: 0xc3d0dc, shade: 0x66748a, iron: 0x3b4152, edge: 0xffb14a, wood: 0xb67c4a, belt: 0x6b4830, scarf: 0xff8a2a, ring: 0xff7a1f, rope: 0xd8452c, fur: 0xf3eee4 }).map(([k, v]) => [k, new THREE.Color(v)]));
-const W = { a: 1 }, HEAD = -0.66, K = 0.86, RING = 0.02, SINK = 0.36; // where the blades sit on the handle, their size, the ring for the rope, and how deep the point goes in
-export const POINT = 0.99, BLADE = [[0, -POINT], [-0.283, HEAD - 0.1], [-0.285, HEAD + 0.1], [-0.225, HEAD + 0.35]]; // its reach, and the corners that could touch something, as [y, z]
+const W = { a: 1 }, HEAD = -0.6, K = 0.86, RING = 0.02, SINK = 0.36; // where the blades sit on the handle, their size, the ring for the rope, and how deep the point goes in
+export const POINT = 0.93, BLADE = [[0, -POINT], [-0.283, HEAD - 0.1], [-0.285, HEAD + 0.1], [-0.225, HEAD + 0.35]]; // its reach, and the corners that could touch something, as [y, z]
 const at = (z, pts) => ({ w: W, pts: pts.map(([x, y]) => V(x, y, z)) }), ngon = (n, r, ry = r) => Array.from({ length: n }, (_, i) => { const a = (i + 0.5) / n * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * ry]; });
 const drum = (s, list, color) => s.loft(list.map(([z, r]) => at(z, ngon(8, r))), typeof color === 'function' ? color : () => color);
 // One blade as three lines of [y, z]: where it leaves the head, where the grinding starts, and the cutting edge.

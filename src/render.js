@@ -277,11 +277,11 @@ export class View {
   }
   render() { this.renderer.render(this.scene, this.camera); }
   // A red rope with a slight sag that goes straight under load, with her axe at its end, open as a hook. Its own smooth length `c.long`
-  // follows the hook's, which moves 5 m a step. The blades open in 0.13 s on the way out and close in 0.16 s, the last bit on her arm.
+  // follows the hook's, which moves 5 m a step. It leaves once her arm is up, slowly at first so you see it open, then catches up. The blades open in 0.07 s on the way out, while you can still see them, and close in 0.16 s, the last bit on her arm.
   cable(c, h, from, p, dead, dt) {
     const { m, hook } = c, to = h.target.clone().sub(from), L = to.length() || 1, out = h.state === 'flying' || h.state === 'attached', step = HOOK.speed * dt;
-    if (dead || !out && this.player.cutting && p.cutHands && p.cutHands[HANDS.hook]) c.long = 0; else if (out) c.long = !c.was && h.state === 'attached' ? L : Math.min(L, (c.was === 'out' ? c.long : 0) + step); else if (c.long > 0) c.long = Math.max(0, Math.min(c.long, L) - step);
-    c.was = out ? 'out' : 'in'; const on = c.long > 0, stuck = h.state === 'attached' && c.long >= L - 1e-6; hook.u = clamp01((hook.u || 0) + (out ? dt / 0.13 : -dt / 0.16)); if (out && !dt || h.size) hook.u = 1; if (dead || !out && this.player.cutting) hook.u = 0;
+    if (dead || !out && this.player.cutting && p.cutHands && p.cutHands[HANDS.hook]) c.long = 0; else if (out) { c.t = c.was === 'out' ? c.t + (this.player.ropes[HANDS.hook].on > 0.6 ? dt : 0) : 0; c.long = !c.was && h.state === 'attached' ? L : Math.min(L, (c.was === 'out' ? c.long : 0) + (c.t ? step * (c.t < 0.045 ? 0.3 : 2) : 0)); } else if (c.long > 0) c.long = Math.max(0, Math.min(c.long, L) - step);
+    c.was = out ? 'out' : 'in'; const on = c.long > 0, stuck = h.state === 'attached' && c.long >= L - 1e-6; hook.u = clamp01((hook.u || 0) + (!out ? -dt / 0.16 : on ? dt / 0.07 : -1)); if (out && !dt || h.size) hook.u = 1; if (dead || !out && this.player.cutting) hook.u = 0;
     this.player.fold(on, hook.u); m.visible = on; if (!on) return hook.hide();
     const d = dir(to), end = hook.place(from, from.clone().addScaledVector(to, c.long / L), d, h, this.camera.position, stuck), k = c.long / L, sag = (!out ? 0.05 : p.input && p.input.reel ? 0 : 0.012) * L * k, a = m.geometry.attributes.position, b = m.geometry.userData.base;
     const x = d.clone().cross(V(0, 1, 0.001)).normalize(), y = x.clone().cross(d);

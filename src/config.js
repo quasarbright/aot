@@ -48,7 +48,7 @@ export const KNEE = { start: 19, end: 11.5, steer: 85, brake: 3, coast: 0.8 }; /
 export const HOOK = { speed: 250 };
 // Reeled all the way in you come to rest: feet on the wall, hips this far `out` from it and this far `down` from the hook and to the `side` of it, so it's never by her head. Where there's no wall for either foot she hangs under the hook by a straight arm instead (`free`), or this far `under` a beam.
 // `pull` is how firmly (1/s). It takes hold at the distance it needs to stop you, never further than `reach`, and with a key held or on a giant only when you're `slow` and `near`.
-export const REST = { out: 0.78, down: 0.86, side: 0.6, free: { out: 0.84, down: 1.12, side: 0.31 }, under: 1.75, pull: 14, reach: 4.5, near: 1.4, slow: 6, turn: 14 };
+export const REST = { out: 0.78, down: 0.86, side: 0.6, free: { out: 0.78, down: 1.12, side: 0.31 }, under: 1.69, pull: 14, reach: 4.5, near: 1.4, slow: 6, turn: 14 };
 // Hooks snap a little: to the neck, or else to any part of a giant, when you aim this many degrees off it, and no more than this many meters. With a building in reach under the crosshair, the `wall` pair is used for the body. `keep` holds on a bit longer so it doesn't flicker.
 export const SNAP = { neck: 4, neckMost: 2.2, body: 3, bodyMost: 1.5, wall: 1.5, wallMost: 0.5, keep: 1.35 };
 

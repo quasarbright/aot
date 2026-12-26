@@ -1,7 +1,7 @@
 // Keeps her arms and axes from passing through each other, or through the rest of her.
 import { V, clamp01, dir } from '../math.js';
 
-const THICK = { up: 0.05, fore: 0.045, haft: 0.02, head: 0.02, skull: 0.15, torso: 0.12, thigh: 0.07 }, ROOM = 0.012, AXES = [[0.12, -0.8, 0.2], [0, -0.63, 0.25]]; // each axe: how far it goes back past the hand, where the head is, and how far out it reaches
+const THICK = { up: 0.05, fore: 0.045, haft: 0.02, head: 0.02, skull: 0.15, torso: 0.12, thigh: 0.07 }, ROOM = 0.012, AXES = [[0.12, -0.8, 0.2], [0, -0.57, 0.25]]; // each axe: how far it goes back past the hand, where the head is, and how far out it reaches
 // The nearest points of two straight pieces.
 export function nearest([p, q], [a, b]) {
   const u = q.clone().sub(p), v = b.clone().sub(a), r = p.clone().sub(a), A = u.dot(u), E = v.dot(v), f = v.dot(r), c = u.dot(r), B = u.dot(v), D = A * E - B * B;
@@ -11,7 +11,7 @@ export function nearest([p, q], [a, b]) {
 // Everything as straight pieces, from the joints and from how each axe is held ({ position, quaternion }, or null for one that's out on the rope).
 export function pieces(j, axes) {
   const o = { skull: [j.skullAt, j.skullAt.clone().add(V(0, 0.001, 0))], torso: [j.pelvis.clone().lerp(j.chest, 0.15), j.pelvis.clone().lerp(j.chest, 0.8)], thighL: [j.hipL, j.kneeL], thighR: [j.hipR, j.kneeR] };
-  ['L', 'R'].forEach((s, k) => { o['up' + s] = [j['shoulder' + s], j['elbow' + s]]; o['fore' + s] = [j['elbow' + s], j['wrist' + s]]; const g = axes[k]; if (!g) return; const at = (y, z) => V(0, y, z).applyQuaternion(g.quaternion).add(g.position); const [end, z, y] = AXES[k]; o['haft' + s] = [at(0, end), at(0, -1)]; o['head' + s] = [at(0, z), at(-y, z)]; });
+  ['L', 'R'].forEach((s, k) => { o['up' + s] = [j['shoulder' + s], j['elbow' + s]]; o['fore' + s] = [j['elbow' + s], j['wrist' + s]]; const g = axes[k]; if (!g) return; const at = (y, z) => V(0, y, z).applyQuaternion(g.quaternion).add(g.position); const [end, z, y] = AXES[k]; o['haft' + s] = [at(0, end), at(0, k ? -0.94 : -1)]; o['head' + s] = [at(0, z), at(-y, z)]; });
   return o;
 }
 const ARMS = ['up', 'fore', 'haft', 'head'], PAIRS = [...ARMS.flatMap((a) => ARMS.map((b) => [a + 'L', b + 'R'])), ...['L', 'R'].flatMap((s) => ['fore', 'haft', 'head'].flatMap((a) => ['skull', 'torso', 'thighL', 'thighR'].map((b) => [a + s, b])))], kind = (n) => n.replace(/[LR]$/, '');
