@@ -464,14 +464,14 @@ export class Giant {
   // Inward across the front, or back out the other way. Each arm's angles are set here (see arms.js), so the hand never goes behind its back.
   sweepHand(q, s) {
     if (this.injured[s] > 0) return; const w = this.swipe, { t, aim, back, side } = w, k = s === 'L' ? -1 : 1, W = GIANT.swipeBack, D = Math.PI / 180, arm = this.pose.arms[s], from = (w.from = w.from || {})[s] || (w.from[s] = [...arm.c]);
-    const body = trunk(this.pose), sh = body.out(V(k * BODY.shoulder, BODY.spine - BODY.shoulderDrop, 0)), at = body.in(V(aim.x, s === side ? aim.y : Math.min(14, aim.y + 1.5), aim.z)).sub(body.in(sh)), up = clamp(Math.asin(clamp(at.y / Math.max(at.length(), 1), -1, 1)), -80 * D, 50 * D), slant = aim.x * k * 0.35; // slant: down across, or up across
+    const body = trunk(this.pose), sh = body.out(V(k * BODY.shoulder, BODY.spine - BODY.shoulderDrop, 0)), at = body.in(V(aim.x, s === side ? aim.y : Math.min(14, aim.y + 1.5), aim.z)).sub(body.in(sh)), up = clamp(Math.asin(clamp(at.y / Math.max(at.length(), 1), -1, 1)), -80 * D, 50 * D), slant = aim.x * k * 0.35, low = clamp01((9.5 - aim.y) / 8.5); // slant: down across, or up across
     const pose = (u) => { // u: 0 coiled, 1 followed through
       const go = smooth(u / 0.8), whip = smooth((u - 0.12) / 0.45), end = smooth((u - 0.72) / 0.28), a = up + slant * (1 - 2 * go);
-      return back ? [a, lerp(-98, 0, go) * D, lerp(8, 25, go) * D, lerp(lerp(112, 14, whip), 38, end) * D] : [a, lerp(24, s === side ? -100 : -72, go) * D, lerp(62, 4, whip) * D, lerp(lerp(108, 14, whip), 58, end) * D];
+      return back ? [a, lerp(-98, lerp(-12, -45, low), go) * D, lerp(8, 25, go) * D, lerp(lerp(112, 14, whip), 38, end) * D] : [a, lerp(lerp(24, -25, low), s === side ? -100 : -72, go) * D, lerp(lerp(62, 5, low), 4, whip) * D, lerp(lerp(108, 14, whip), 58, end) * D];
     };
     const u = clamp01((t - W) / (GIANT.swipeEnd - W)), c = pose(u); if (t < W) { const m = smooth(t / (W * 0.85)); c.forEach((v, i) => { c[i] = lerp(from[i], v, m); }); } w.arms = { ...w.arms, [s]: c };
     if (s === side) { const turn = t < W ? -smooth(t / W) : lerp(-1, 1, smooth(u / 0.7)); q.twist = (back ? -1 : 1) * k * 0.62 * turn; q.roll += (back ? 0.2 : -0.2) * k * Math.sin(u * Math.PI); q.curl = t < W ? 0.35 : 0.5; }
-    const low = clamp01((9.5 - aim.y) / 8.5); q.pitch = Math.max(q.pitch, 0.1 + low); q.pelvisY -= low * (this.down ? 0.8 : 3); q.pelvisZ = low * -0.4;
+    q.pitch = Math.max(q.pitch, 0.1 + low); q.pelvisY -= low * (this.down ? 0.8 : 3); q.pelvisZ = low * -0.4;
   }
   animateAttack(q, handRate, setRate) {
     const a = this.attack, t = this.swingTime, s = a.side, x = s === 'L' ? -1 : 1, aim = a.aim;
