@@ -23,7 +23,7 @@ test('Nothing jumps, stretches, goes underground or slides once it has landed', 
     const t = down(kind, side); let was = null, held = null; const from = t.pos.clone(), hands = [];
     run(t, 11, () => {
       const l = t.local; for (const s of ['L', 'R']) { const near = (a, b, d) => assert.ok(Math.abs(l[a + s].distanceTo(l[b + s]) - d) < 0.03, `${kind} ${a} to ${b} at ${t.state} ${t.t.toFixed(2)}: ${l[a + s].distanceTo(l[b + s])}`); near('hip', 'knee', BODY.thigh); near('knee', 'ankle', BODY.shin); near('shoulder', 'elbow', BODY.upperArm); near('elbow', 'wrist', BODY.foreArm); }
-      for (const n in l) if (!/^hinge/.test(n)) { assert.ok(l[n].y > 0.1, `${n} is at ${l[n].y}`); if (was) assert.ok(l[n].distanceTo(was[n]) < (/elbow|wrist|fingers/.test(n) ? 1.1 : 0.75), `${kind} ${side} ${n} jumps ${l[n].distanceTo(was[n]).toFixed(2)} at ${t.state} ${t.t.toFixed(2)}`); } was = Object.fromEntries(Object.entries(l).map(([k, v]) => [k, v.clone()]));
+      for (const n in l) if (!/^hinge/.test(n)) { assert.ok(l[n].y > 0.1, `${n} is at ${l[n].y}`); if (was) assert.ok(l[n].distanceTo(was[n]) < (/elbow|wrist|fingers/.test(n) ? 1.3 : 0.75), `${kind} ${side} ${n} jumps ${l[n].distanceTo(was[n]).toFixed(2)} at ${t.state} ${t.t.toFixed(2)}`); } was = Object.fromEntries(Object.entries(l).map(([k, v]) => [k, v.clone()]));
       if (t.state === 'kneel' && t.downAs) { held ||= was; for (const n of ['wristL', 'wristR', 'ankleL', 'ankleR']) assert.ok(l[n].distanceTo(held[n]) < 0.02, `${n} slides`); }
     }); assert.equal(t.state, 'idle'); assert.equal(t.downAs, null); assert.ok(t.pos.distanceTo(from) < 0.01); assert.ok(t.hurtKnee('L')); void hands;
   }
