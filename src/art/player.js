@@ -225,7 +225,7 @@ class Glow {
   constructor(blades) {
     const g = new THREE.RingGeometry(0, 1, 24, 8), at = g.attributes.position, c = new Float32Array(at.count * 3); for (let i = 0; i < at.count; i++) c.fill((1 - Math.min(1, Math.hypot(at.getX(i), at.getY(i)))) ** 3, i * 3, i * 3 + 3); // soft to nothing at the rim
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); this.t = 9; this.w = 0;
-    this.parts = blades.map((b) => { const add = (o) => { const m = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, ...o }); m.userData.shine = true; return m; }, lit = new THREE.Mesh(b.geometry, add({ color: 0xffa63d })), halo = new THREE.Mesh(g, add({ color: 0xff9a2e, vertexColors: true, side: THREE.DoubleSide })); lit.scale.setScalar(1.004); halo.position.set(0, -0.08, -0.79); b.add(lit, halo); return { b, lit, halo }; });
+    this.parts = blades.map((b) => { const add = (o) => { const m = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, ...o }); m.userData.shine = true; return m; }, lit = new THREE.Mesh(b.geometry, add({ color: 0xffa63d })), halo = new THREE.Mesh(g, add({ color: 0xff9a2e, vertexColors: true, side: THREE.DoubleSide })); halo.material.userData.shine = false; lit.scale.setScalar(1.004); halo.position.set(0, -0.08, -0.79); b.add(lit, halo); return { b, lit, halo }; });
   }
   // A bright pulse the moment she's fully charged, then a small steady warmth for as long as the next cut is a full one: while she holds it, through the swing, and for a while after a kill.
   update(dt, on, warm, free, face) {
