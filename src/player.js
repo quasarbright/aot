@@ -12,7 +12,7 @@ export const WALL = { none: 0, run: 1, stop: 2, slide: 3 };
 // How hard reeling pulls at a given speed: strong from a standstill, weak near top speed,
 // a little stronger when you are moving away from the hook.
 const reelCurve = (() => {
-  const { max: B, quadratic, linear: L1 } = REEL_CURVE, M = LIMIT.horizontal;
+  const { max: B, quadratic, linear: L1 } = REEL_CURVE, M = LIMIT.reel;
   const Q = quadratic * quadratic * B / (M * M), L2 = 1 / (L1 * B) - 1;
   const b = L1 * L2 * B / M, c = L1 * B - B;
   const cross = (-b + Math.sqrt(b * b - 4 * Q * c)) / (2 * Q);
@@ -649,7 +649,7 @@ export class Player {
   airKeys(share) {
     const { input } = this; if (!FEEL.control || (!input.x && !input.y)) return;
     const look = dir(flat(input.look)), want = dir(look.clone().multiplyScalar(input.y).addScaledVector(rightOf(look), input.x));
-    this.push(want, AIR.push * share * FEEL.control * clamp01(1.25 - this.vel.dot(want) / (0.8 * LIMIT.horizontal)));
+    this.push(want, AIR.push * share * FEEL.control * clamp01(1.25 - this.vel.dot(want) / (0.8 * LIMIT.reel)));
   }
 
   // Caught in a crack in the rock with nothing to stand on: a small hop the way you're steering, so nothing ever holds you there.
@@ -660,7 +660,7 @@ export class Player {
   // It only pushes up to `AIR.top`, so the hooks are what's fast. Just off a hook it still helps at speed.
   airPush() {
     if (this.burst) return;
-    const l = dir(flat(this.input.look)), want = dir(l.clone().multiplyScalar(this.input.y).addScaledVector(rightOf(l), this.input.x)), v = flat(this.vel), top = this.time - this.hookedAt < AIR.after ? 0.8 * LIMIT.horizontal : AIR.top;
+    const l = dir(flat(this.input.look)), want = dir(l.clone().multiplyScalar(this.input.y).addScaledVector(rightOf(l), this.input.x)), v = flat(this.vel), top = this.time - this.hookedAt < AIR.after ? 0.8 * LIMIT.reel : AIR.top;
     if (v.lengthSq() > 1 && v.dot(want) > -0.2 * v.length()) this.setXZ(rotateTowards(v, want, THREE.MathUtils.degToRad(AIR.bend) * this.dt));
     this.push(want, (LIMIT.freeGas + AIR.push * AIR.free * FEEL.control) * clamp01(1 - v.dot(want) / top));
   }

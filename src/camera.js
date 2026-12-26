@@ -52,7 +52,7 @@ export class ChaseCamera {
     const l = now.lag.length(), wall = l > 0.3 && this.world.raycast(base, dir(now.lag), l + 0.2, mask, slim); // never through a wall
     now.held = lerp(was.held, wall ? Math.max(0, wall.dist - 0.2) / l : 1, lerpPerFrame(wall ? 0.3 : 0.06, dt)); now.lag.multiplyScalar(now.held);
     const target = base.clone().add(now.lag);
-    const s = player.speedXZ + Math.abs(player.vel.y) * 0.5, run = SPEED.run, max = LIMIT.horizontal, far = CAMERA.far, near = CAMERA.near;
+    const s = player.speedXZ + Math.abs(player.vel.y) * 0.5, run = SPEED.run, max = LIMIT.reel, far = CAMERA.far, near = CAMERA.near;
     let d = s < run ? near : s < max / 3 ? near + (0.75 * far - near) * (s - run) / (max / 3 - run) : 0.75 * far + 0.75 * far / max * (s - max / 3);
     if (player.grabbed) d = 6.5; else if (player.wallRun || player.flip || player.grounded && player.sliding) d *= 0.72; // close enough to see it
     now.fov = lerp(was.fov, CAMERA.fov + CAMERA.fovExtra * clamp01((player.speed - run) / (max / 2 + run)), lerpPerFrame(0.08, dt));

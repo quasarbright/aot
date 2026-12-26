@@ -1,6 +1,6 @@
 // Running on walls, the way parkour games do it: along a wall, straight up one, and jumping off either.
 import { V, UP, clamp, clamp01, lerp, ratio, dir, flat, rightOf, perFrame, lerpPerFrame } from './math.js';
-import { TICK, GRAVITY, RUNWALL as R } from './config.js';
+import { TICK, GRAVITY, LIMIT, RUNWALL as R } from './config.js';
 import { OBSTACLE, GIANT, closestOnSegment } from './world.js';
 
 // A giant's body is a wall too, on whatever part of it is upright. Its hands aren't: they're what grabs you.
@@ -108,7 +108,7 @@ export function tickWallRun(p) {
     } else {
       if (a < R.start) return false;
       const vy = p.vel.y; // you keep what you came up with, once per wall, and a level start gets a little hop
-      p.vel.copy(dir(along)).multiplyScalar(Math.min(Math.hypot(v.length(), Math.min(0, p.vel.y) * R.fall) * R.keep, 55)).setY(same ? Math.min(vy, 0) : vy > -2 ? Math.max(vy, R.pop) : vy);
+      p.vel.copy(dir(along)).multiplyScalar(Math.min(Math.hypot(v.length(), Math.min(0, p.vel.y) * R.fall) * R.keep, LIMIT.horizontal)).setY(same ? Math.min(vy, 0) : vy > -2 ? Math.max(vy, R.pop) : vy);
     }
     const heading = up ? t.n.clone().negate() : dir(along);
     const had = p.speedXZ, more = up ? 0 : Math.max(R.least, had + R.boost * (1 - ratio(had, ...R.fades)));

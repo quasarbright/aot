@@ -11,7 +11,8 @@ export const SPEED = {
 };
 
 export const LIMIT = {
-  horizontal: 60, vertical: 50, freeGas: 25,
+  horizontal: 90, vertical: 90, freeGas: 25, // nothing takes you past these (m/s), but for a burst's surge
+  reel: 60, // where the hook's pull and the keys run out, as Mike likes it. It isn't a cap: speed from elsewhere stays
   hookRange: 70, burstCooldown: 0.25, takeOffHeight: 1,
 };
 
@@ -130,7 +131,7 @@ export const SCORE = {
   accuracy: { points: 300, spacing: [0.4, 2.5], from: 8, to: 25 }, // for passing this close to the center of the neck, in meters. It grows with speed too, so hanging there slowly can't earn it
   hook: { giant: 400, none: 1000, time: 5 }, // `giant` for no hook on the one you kill for `time` seconds, `none` on top of that for no hook on anything
   air: { from: 2, points: 100, most: 500 }, // Pure Airtime: this many points a second for flying with no hook and no burst, once it's lasted `from` seconds
-  shove: { speed: 5, top: 55 }, // a kill throws you on this much faster (m/s) the way you're going, up to `top`
+  shove: { speed: 5, top: 85 }, // a kill throws you on this much faster (m/s) the way you're going, up to `top`
   frenzy: 300, // for killing it while it's blinded and thrashing about
   leg: 0.5, // a kneeling giant is easier, so it pays less. A cut hand changes nothing
   cut: 30, // eyes, a leg and each hand, once each per giant

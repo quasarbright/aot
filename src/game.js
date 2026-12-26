@@ -235,7 +235,9 @@ export class Game {
   bumpInto(t) {
     const p = this.player, riding = p.wallRun || p.wallSlide ? !!(p.wallRun || p.wallSlide).on && (p.wallRun || p.wallSlide).on.giant === t : p.rest && p.hooks[0].giant === t;
     if (Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) > 11 || p.stun && p.stun.down) return; // flat on the ground, a foot lifting off you doesn't push you up
-    for (const c of t.capsules()) {
+    const parts = t.capsules(), step = p.prevPos.distanceTo(p.pos), jumps = Math.ceil(step / 0.6); // so fast she could step right over a body: she stops at the first place she'd touch it
+    if (step > 1.2 && !riding) for (let i = 1; i < jumps; i++) { const at = p.prevPos.clone().lerp(p.pos, i / jumps); if (parts.some((c) => at.distanceTo(closestOnSegment(at, c.a, c.b)) < c.r + 0.38)) { p.pos.copy(at); break; } }
+    for (const c of parts) {
       const q = closestOnSegment(p.pos, c.a, c.b), n = p.pos.clone().sub(q), d = n.length(), gap = c.r + 0.38;
       if (d >= gap || d < 1e-4) continue;
       n.divideScalar(d); if (riding) { const out = Math.hypot(n.x, n.z); if (out > 0.3) p.pos.add(V(n.x, 0, n.z).multiplyScalar(Math.min(gap - d, 0.15) / out)); continue; } // running on it, a knee or a hip only moves her out, and never stops her

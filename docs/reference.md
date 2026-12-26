@@ -12,7 +12,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 |---|---|---|---|
 | Physics step | 0.02 | 0.02 | |
 | Gravity | 13 | 13 | |
-| Top speed, level / vertical | 60 / 50 | 60 / 50 | |
+| Top speed, level / vertical | 60 / 50 | 90 / 90. The hook’s pull and the keys still run out as they did at 60 | Mike: "raise to 90" (2026-12-26). `LIMIT.reel` |
 | Run speed | 10 | 10 | |
 | Jump speed, standing / running | 7 / 8 | 7 / 8 | |
 | Jump windup, standing / running | 0.33 / 0.31 | 0.327 / 0.308 | |
