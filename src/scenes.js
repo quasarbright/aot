@@ -1,4 +1,5 @@
 // Small staged moments in the real game, one link each. gym.html lists them, and a test opens every one.
+import { Giant } from './giant.js';
 import { plainWall } from './wallrun.js';
 import { V } from './math.js';
 import { MOVES } from './moves.js';
@@ -31,6 +32,8 @@ function drill(g, id) {
 // One slice in each direction, over and over: a straight flight past a giant's neck, slash held on the way in and let go close by.
 // [from the neck to where it passes, how it flies, seconds of flight before that, which way the camera looks (turn, up)]
 const SLICE = { fast: [V(-1.5, 0.2, 1.2), V(0, 1, -30), 1.1, [0, -0.03]], side: [V(-1.5, 0.2, 1.2), V(0, 1, -22), 0.9, [0, -0.08]], left: [V(1.5, 0.2, 1.2), V(0, 1, -22), 0.9, [0, -0.08]], slantup: [V(-1.3, 0, 1.4), V(3, 11, -15), 0.8, [0, 0.25]], slantdown: [V(-1.3, 0.4, 1.4), V(3, -13, -15), 0.9, [0, -0.5]], down: [V(0, 0.6, 1.7), V(0, -23, -3), 0.95, [0, -0.75]], up: [V(0, -0.4, 2), V(0, 15, -0.8), 0.72, [0, 0.35]] };
+// A cut to one heel, or both, with everything that comes with it.
+function hurt(g, t, side) { if (!t.hurtKnee(side)) return; for (const s of side === 'both' ? ['L', 'R'] : [side]) g.emit('knee', { giant: t, point: t.point('calf' + s), dir: V(0, 0, -1), side: s, both: side === 'both' }); }
 function sliceRun(g, id, hold = 0.4) {
   const p = g.player, [by, vel, lead, [turn, up]] = SLICE[id], look = V(-Math.sin(turn) * Math.cos(up), Math.sin(up), -Math.cos(turn) * Math.cos(up)); let r = g.run;
   if (!r || g.time - r.at > 3) { g.giants.length = 0; const t = giant(g, 0, 4); t.roam = () => {}; r = g.run = { at: g.time, end: t.point('neckSpot').clone().add(by) }; p.reset(r.end.clone().addScaledVector(vel, -lead)); }
@@ -44,8 +47,8 @@ function lastRun(g, c, fresh) {
   if (n < LAST.lead) { p.pos.copy(g.last.end).addScaledVector(LAST.vel, n - LAST.lead); p.vel.copy(LAST.vel); } else g.win(); return { look: V(0, 0, -1), slash: n > 0.4 && n < LAST.lead - 0.1 };
 }
 // A knee slide past a giant's heels, over and over. `x` is how far to the side of its middle you go: between the legs, or past the outside of one.
-function slideRun(g, x) {
-  const p = g.player; let r = g.run; if (!r || g.time - r.at > 3.2) { g.giants.length = 0; const t = giant(g, 0, 4); t.roam = () => {}; r = g.run = { at: g.time, t }; p.reset(V(x, 2.2, 33)); p.vel.set(0, -5, -34); }
+function slideRun(g, x, every = 3.2) {
+  const p = g.player; let r = g.run; if (!r || g.time - r.at > every) { g.giants.length = 0; const t = giant(g, 0, 4); t.roam = () => {}; r = g.run = { at: g.time, t }; p.reset(V(x, 2.2, 33)); p.vel.set(0, -5, -34); }
   const near = p.pos.z - r.t.point('calfL').z; if (near < (x ? 0.4 : 1.8)) r.let = true; return { x: 0, y: 1, look: V(0, -0.1, -0.995), slash: !r.let && g.time - r.at > 0.25 };
 }
 
@@ -75,6 +78,8 @@ export const SCENES = [
   { id: 'bite', name: 'Hanging in front of its mouth', states: ['attack'], set(g, c) { spot(g, c, V(0, 12.6, -0.2), Math.PI, 0); giant(g, 0, 4, 0, 0); g.player.vel.set(0, 6.5, 0); } },
   { id: 'blind', name: 'Cut eyes: holds its face, then flails', states: ['clutch', 'flail', 'idle'], set(g, c) { spot(g, c, V(0, 1.03, -19), Math.PI, 0.2); giant(g, 0, 4, 0, 100).hurtEyes(); } },
   { id: 'blindhand', name: 'Blind with one hand cut', states: ['clutch', 'flail'], set(g, c) { spot(g, c, V(0, 1.03, -19), Math.PI, 0.2); const t = giant(g, 0, 4, 0, 100); t.hurtHand('L'); t.hurtEyes(); } },
+  { id: 'fours', name: 'Both heels cut at once: down on all fours, then up', states: ['fall', 'kneel', 'rise'], events: ['drop'], set(g, c) { spot(g, c, V(-13, 1.03, 14), -1.2, 0.1); const t = giant(g, 0, 4); hurt(g, t, 'both'); t.injured.knee = 4; } },
+  { id: 'sit', name: 'The second heel cut while it kneels: tips over and sits, then up', states: ['fall', 'kneel', 'rise'], events: ['drop'], set(g, c) { spot(g, c, V(-13, 1.03, -8), -2.2, 0.1); const t = giant(g, 0, 4); hurt(g, t, 'L'); t.injured.knee = 4; }, act(g) { const t = g.giants[0]; if (t && t.state === 'kneel' && !t.downAs && t.t > 0.3) { hurt(g, t, 'R'); t.injured.knee = 4; } return {}; } },
   { id: 'blindknee', name: 'Blind and on its knee', states: ['fall', 'flail', 'kneel'], set(g, c) { spot(g, c, V(0, 1.03, -19), Math.PI, 0.2); const t = giant(g, 0, 4, 0, 100); t.hurtEyes(); t.blind = 5; t.hurtKnee('R'); } },
   { id: 'eyes', name: 'Cutting its eyes', states: ['clutch', 'flail'], events: ['eyes'], set(g, c) { spot(g, c, V(0, 12.5, -24), Math.PI, 0); g.player.vel.set(0, 6.5, 28); giant(g, 0, 4); }, act(g, i) { const t = g.giants[0], p = g.player; if (g.time > 2 || !t || t.blind > 0) return { slash: i.slash }; const to = t.point('eyes').add(V(0.8, 0.5, 0)).sub(p.pos), d = to.length(); if (d > 2) p.vel.copy(to.setLength(28)).setY(p.vel.y + 0.26); return { slash: d > 5, look: t.point('eyes').sub(p.pos).normalize().setZ(1).normalize() }; } },
   { id: 'handcut', name: 'Cutting the hand that grabs you', states: ['attack'], events: ['evade'], set(g, c) { spot(g, c, V(0, 11, -3), Math.PI, 0); giant(g, 0, 4, 0, 100); }, act(g, i) { const t = g.giants[0], p = g.player; if (!t || t.injured.L > 0 || t.injured.R > 0 || g.time > 6) return { slash: i.slash }; p.pos.set(0, 11, -3); p.vel.set(0, 0, 0); const h = t.activeHand; return { slash: !(h && t.hand(h).distanceTo(p.pos) < 4.2) }; } },
@@ -89,13 +94,16 @@ export const SCENES = [
   { id: 'gas', name: 'Over a street, to hook and burst', states: [], set(g, c) { spot(g, c, V(0, 22, 170), 0, 0.12); g.player.vel.set(0, 6, -12); } },
   { id: 'wall', name: 'Flying into a wall run', states: [], set(g, c) { atWall(g, c, 5, 5, 0.9); g.player.vel.addScaledVector(plain(g).along, 20).addScaledVector(plain(g).out, -8).setY(4); } },
   ...[['side', 'Slice: flying level, the neck on your right'], ['left', 'Slice: flying level, the neck on your left'], ['slantup', 'Slice: climbing at a slant'], ['slantdown', 'Slice: swooping down at a slant'], ['down', 'Slice: straight down, the overhead X'], ['up', 'Slice: straight up, the rising X']].map(([id, name]) => ({ id: `slice-${id}`, name, states: [], events: ['kill'], set(g, c) { spot(g, c, V(0, 14, 29), ...SLICE[id][3]); sliceRun(g, id); }, act(g) { return sliceRun(g, id); } })),
-  // Staged: she's hooked to its neck, and the charged slash calls the hook back so both axes land.
-  { id: 'hookkill', name: 'Slice: hooked to the neck, the hook flies back and both axes land', states: [], events: ['attach', 'recall', 'kill'], set(g, c) { spot(g, c, V(0, 14, 29), ...SLICE.fast[3]); g.emit = (type, d = {}) => { g.events.push({ type, ...d, ...(type === 'kill' ? { hooked: true } : {}) }); }; sliceRun(g, 'fast', 0.7); if (c) c.reset(g.player.pos, ...SLICE.fast[3]); }, act(g) {
-    const p = g.player, k = sliceRun(g, 'fast', 0.7), t = g.giants[0], n = g.time - g.run.at, h = p.hooks[0], go = n > 0.91, to = t.point('neckSpot').sub(p.pos).normalize();
-    if (n < 0.03) g.called = null; if (go && !g.called) { g.called = { t: 0, time: 0.1, from: h.target.clone() }; p.recall = g.called; g.emit('recall', { point: h.target.clone(), side: 0 }); } else if (p.recall && (p.recall.t += TICK) >= p.recall.time - 1e-6) p.recall = null;
-    return { ...k, look: n < 0.9 ? to : k.look, hooks: [n > 0.05 && !go], slash: n > 0.25 && !go }; } },
+  // Staged until the rule is in: she's hooked to its neck and winding up with one axe. The moment the charge is full the hook flies home, and she holds both until she's there.
+  { id: 'hookkill', name: 'Slice: hooked, the full charge calls the hook home, both axes land', states: [], events: ['attach', 'charged', 'recall', 'kill'], set(g, c) { spot(g, c, V(0, 14, 29), ...SLICE.fast[3]); g.emit = (type, d = {}) => { g.events.push({ type, ...d, ...(type === 'kill' ? { hooked: true } : {}) }); }; sliceRun(g, 'fast', 0.7); if (c) c.reset(g.player.pos, ...SLICE.fast[3]); }, act(g) {
+    const p = g.player, k = sliceRun(g, 'fast', 0.7), t = g.giants[0], n = g.time - g.run.at, h = p.hooks[0], to = t.point('neckSpot').sub(p.pos).normalize(); if (n < 0.03) g.called = null;
+    if (p.charged && !g.called && n > 0.1) { g.called = { t: 0, time: 0.1, from: h.target.clone() }; p.recall = g.called; g.emit('recall', { point: h.target.clone(), side: 0 }); } else if (p.recall && (p.recall.t += TICK) >= p.recall.time - 1e-6) p.recall = null;
+    return { ...k, look: n < 0.75 ? to : k.look, hooks: [n > 0.03 && !g.called], slash: n > 0.05 && n < 1 }; } },
   { id: 'slice-charged', name: 'Slice: fully charged, one glowing pulse and a bigger cut', states: [], events: ['charged', 'kill'], set(g, c) { spot(g, c, V(0, 14, 29), ...SLICE.side[3]); sliceRun(g, 'side', 0.7); }, act(g) { return sliceRun(g, 'side', 0.7); } },
   ...[['cross', 'Slice: the cross slice in a knee slide', 0], ['beside', 'Slice: a side slice in a knee slide, the leg beside you', 3.1]].map(([id, name, x]) => ({ id: `slide-${id}`, name, states: [], events: ['slide', 'knee'], set(g, c) { spot(g, c, V(x, 2.2, 33), 0, -0.1); slideRun(g, x); }, act(g) { return slideRun(g, x); } })),
+  // Staged until one swing can take both heels, and the second leg can be cut while it kneels: the slide, the swing and the fall are the game's.
+  { id: 'slide-both', name: 'Slice: a double in a knee slide takes both heels', states: ['fall', 'kneel', 'rise'], events: ['slide', 'knee', 'drop'], set(g, c) { spot(g, c, V(0, 2.2, 33), 0, -0.1); g.run = null; slideRun(g, 0, 11); }, act(g) { const k = slideRun(g, 0, 11), t = g.run.t; if (!t.down && t.hurtKnee === Giant.prototype.hurtKnee) t.hurtKnee = function () { delete this.hurtKnee; const at = this.point('calfR').clone(), ok = this.hurtKnee('both'); this.injured.knee = 3.2; g.emit('knee', { giant: this, point: at, dir: V(0, 0, -1), side: 'R', both: true }); return ok; }; else if (t.down) t.hurtKnee = Giant.prototype.hurtKnee; return k; } },
+  { id: 'slide-second', name: 'Slice: the other heel, while it is down on one knee', states: ['fall', 'kneel', 'rise'], events: ['slide', 'knee', 'drop'], set(g, c) { spot(g, c, V(3.4, 2.2, 33), 0, -0.1); g.run = null; slideRun(g, 3.4, 12); }, act(g) { const k = slideRun(g, 3.4, 12), t = g.run.t, p = g.player; if (!t.down && !t.once) { t.once = true; t.hurtKnee('L'); t.go('kneel'); t.injured.knee = 30; for (let i = 0; i < 100; i++) t.tick(null, []); t.events.length = 0; } if (!t.downAs && t.once !== 2 && p.pos.z < t.point('calfR').z + 0.6) { t.once = 2; hurt(g, t, 'R'); t.injured.knee = 3.2; } return { ...k, slash: g.time - g.run.at > 0.25 && p.pos.z > t.point('calfR').z + 3.4 && !t.downAs }; } },
   { id: 'slice-hold', name: 'Slice: held through a dive and a climb', states: [], set(g, c) { spot(g, c, V(0, 60, 150), 0, -0.1); }, act(g) { const p = g.player, a = Math.sin(g.time * 1.4) * 1.45; p.vel.set(0, Math.sin(a) * 14, -Math.cos(a) * 14); if (p.pos.z < -60) p.pos.set(0, 60, 150); return { look: V(0, -0.1, -0.995), slash: g.time % 4.5 < 4 }; } },
   // Ymir's model on its own: nothing here can hurt you, and you can't hurt him yet.
   { id: 'ymir', name: 'Ymir: stands, walks, roars, grabs, kneels, falls', states: [], set(g, c) { spot(g, c, V(0, 1.03, 60), Math.PI, 0.35); g.boss = new YmirShow(V(0, 0, 125), 0, MOMENTS); }, act(g) { g.boss.tick(TICK); } },
