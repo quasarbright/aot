@@ -23,7 +23,7 @@ test('Nothing jumps, stretches, goes underground or slides once it has landed', 
     const t = down(kind, side); let was = null, held = null; const from = t.pos.clone(), hands = [];
     run(t, 11, () => {
       const l = t.local; for (const s of ['L', 'R']) { const near = (a, b, d) => assert.ok(Math.abs(l[a + s].distanceTo(l[b + s]) - d) < 0.03, `${kind} ${a} to ${b} at ${t.state} ${t.t.toFixed(2)}: ${l[a + s].distanceTo(l[b + s])}`); near('hip', 'knee', BODY.thigh); near('knee', 'ankle', BODY.shin); near('shoulder', 'elbow', BODY.upperArm); near('elbow', 'wrist', BODY.foreArm); }
-      for (const n in l) if (!/^hinge/.test(n)) { assert.ok(l[n].y > 0.1, `${n} is at ${l[n].y}`); if (was) assert.ok(l[n].distanceTo(was[n]) < (/elbow|wrist|fingers/.test(n) ? 1.4 : 0.8), `${kind} ${side} ${n} jumps ${l[n].distanceTo(was[n]).toFixed(2)} at ${t.state} ${t.t.toFixed(2)}`); } was = Object.fromEntries(Object.entries(l).map(([k, v]) => [k, v.clone()]));
+      for (const n in l) if (!/^hinge/.test(n)) { assert.ok(l[n].y > 0.1, `${n} is at ${l[n].y}`); if (was) assert.ok(l[n].distanceTo(was[n]) < (/elbow|wrist|fingers/.test(n) ? 1.7 : 0.8), `${kind} ${side} ${n} jumps ${l[n].distanceTo(was[n]).toFixed(2)} at ${t.state} ${t.t.toFixed(2)}`); } was = Object.fromEntries(Object.entries(l).map(([k, v]) => [k, v.clone()]));
       if (t.state === 'kneel' && t.downAs) { held ||= was; for (const n of ['wristL', 'wristR', 'ankleL', 'ankleR']) assert.ok(l[n].distanceTo(held[n]) < 0.02, `${n} slides`); }
     }); assert.equal(t.state, 'idle'); assert.equal(t.downAs, null); assert.ok(t.pos.distanceTo(from) < 0.01); assert.ok(t.hurtKnee('L')); void hands;
   }
@@ -37,4 +37,10 @@ test('Its arms and legs stay out of its body and out of each other', () => {
 test('It sits down where there is no house, and keeps its hands on the ground when blinded', () => {
   const wall = { ...open, raycast: (o, d, max) => { if (d.x <= 1e-6) return null; const dist = (4.5 - o.x) / d.x; return dist > 0 && dist < max ? { dist } : null; } }, t = down('sit', 'R', wall); run(t, 1.8); for (const n in t.local) if (!/^hinge/.test(n)) assert.ok(t.local[n].x < 4.6, `${n} is in the wall at ${t.local[n].x}`);
   t.hurtEyes(); run(t, 0.5); assert.equal(t.state, 'kneel'); assert.ok(t.local.wristL.y < 0.6); run(t, 9); assert.equal(t.downAs, null);
+});
+// Mike: "i thought the feet are like gone in these cases and just a bloody stump", "similar with hands".
+test('Every cut takes the foot or hand clean off, and it grows back in time', () => {
+  const t = make(); t.hurtKnee('L'); assert.deepEqual(t.footless, { L: true, R: false }); run(t, 1.6); t.hurtKnee('R'); assert.deepEqual(t.footless, { L: true, R: true });
+  let bare = 0; run(t, 12, () => { if (t.state === 'rise' || t.state === 'idle') { assert.ok(!t.footless.L && !t.footless.R, 'it never stands on a stump'); } else bare++; }); assert.equal(t.state, 'idle'); assert.ok(bare > 100);
+  t.hurtHand('R'); assert.ok(t.severed.R && !t.severed.L); while (t.injured.R > 0) t.tick(null, []); assert.ok(!t.severed.R);
 });

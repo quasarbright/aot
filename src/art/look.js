@@ -24,7 +24,7 @@ export function poly({ rim = 0.35, flat = true, near = false, ...o } = {}) {
 
 // Cracks spread out from up to five wounds, along jagged lines fixed in the ice. Each is a center (as the
 // body stands at rest) and how far it has run.
-const CRACKS = `varying vec3 vRest; uniform vec4 uCracks[5]; uniform vec4 uRime;
+const CRACKS = `varying vec3 vRest; uniform vec4 uCracks[5]; uniform vec4 uRime; uniform vec4 uBite; uniform vec2 uBiteWay;
 float zig(float x) { return abs(fract(x) - 0.5) * 2.0 - 0.5; }
 float vein(vec3 p, vec3 n, float k) { float d = dot(p, n) * k + 0.34 * zig(dot(p, n.zxy) * 0.62) + 0.13 * zig(dot(p, n.yzx) * 1.9); return abs(fract(d) - 0.5) / k; }
 float cracked(vec3 p) { float on = 0.0; for (int i = 0; i < 5; i++) { float r = uCracks[i].w; if (r <= 0.0) continue; if (i == 2 && p.x * uCracks[i].x < 0.0) continue; /* a cut leg never cracks the other one */ float d = distance(p, uCracks[i].xyz) / r; if (d < 1.0) on = max(on, 1.0 - d * d); } if (on <= 0.0) return 0.0;
@@ -54,15 +54,18 @@ export class Halos {
   dispose() { this.geometry.dispose(); this.points.material.dispose(); }
 }
 
+export const BITE = 0.78; // how steep the sides of the notch are
 // Ice: light comes through from behind, and any face colored brighter than white shines on its own.
 export function ice() {
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }), glow = { value: 1 }, frost = { value: 0 }, near = { value: 1.6 }, cracks = { value: Array.from({ length: 5 }, () => new THREE.Vector4(0, 0, 0, 0)) }, rime = { value: new THREE.Vector4(0, 0, 0, 0) }; const weak = { value: SPOTS.map(() => 1) }, melt = { value: new THREE.Vector4(0, 0, 0, 0) }; m.userData = { melt, glow, frost, cracks, rime, near, weak };
-  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uGlow: glow, uFrost: frost, uNear: near, uCracks: cracks, uRime: rime, uWeak: weak, uMelt: melt, uBeat: beat, uSun: { value: SUN } }); s.vertexShader = 'varying vec3 vRest;\nuniform vec4 uMelt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position;').replace('#include <project_vertex>', `#include <project_vertex>
+  const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }), glow = { value: 1 }, frost = { value: 0 }, near = { value: 1.6 }, cracks = { value: Array.from({ length: 5 }, () => new THREE.Vector4(0, 0, 0, 0)) }, rime = { value: new THREE.Vector4(0, 0, 0, 0) }; const weak = { value: SPOTS.map(() => 1) }, melt = { value: new THREE.Vector4(0, 0, 0, 0) }, bite = { value: new THREE.Vector4(0, 0, 0, 0) }, biteWay = { value: new THREE.Vector2(0, 1) }; m.userData = { bite, biteWay, melt, glow, frost, cracks, rime, near, weak };
+  m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uGlow: glow, uFrost: frost, uNear: near, uCracks: cracks, uRime: rime, uBite: bite, uBiteWay: biteWay, uWeak: weak, uMelt: melt, uBeat: beat, uSun: { value: SUN } }); s.vertexShader = 'varying vec3 vRest;\nuniform vec4 uMelt;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vRest = position;').replace('#include <project_vertex>', `#include <project_vertex>
     if (uMelt.w > 0.0) { // melting: where it stands, and how far along it is. The ice runs down in tongues, and spreads where it meets the puddle.
       vec4 at = modelMatrix * vec4(transformed, 1.0); vec3 off = at.xyz - uMelt.xyz; float up = max(off.y, 0.0), run = sin(off.x * 1.7 + off.y * 0.25) * sin(off.z * 1.6 - off.y * 0.2 + 1.0), skirt = exp(-up * 0.9) * uMelt.w * (1.0 - smoothstep(3.0, 5.0, length(off.xz))); // not the head that rolled off
       at.y -= uMelt.w * (0.35 + 0.75 * run * run) * min(up * 0.45, 1.1); at.xz = uMelt.xz + off.xz * (1.0 + 0.55 * skirt);
       mvPosition = viewMatrix * at; gl_Position = projectionMatrix * mvPosition; }`); s.fragmentShader = CRACKS + 'uniform float uWeak[6]; uniform float uBeat; uniform float uGlow; uniform float uFrost; uniform float uNear; uniform vec3 uSun;\n' + s.fragmentShader.replace('#include <opaque_fragment>', `
     if (length(vViewPosition) < uNear * (0.8 + 0.4 * fract(sin(dot(floor(gl_FragCoord.xy / 1.5), vec2(12.9, 78.2))) * 43758.5))) discard; // melts away right at the lens
+    if (uBite.w > 0.0) { // a wedge knocked out of the neck: its middle, how wide the neck is, and the side it's on
+      vec3 q = vRest - uBite.xyz; float d = dot(q.xz, uBiteWay), side = dot(q.xz, vec2(-uBiteWay.y, uBiteWay.x)), deep = d + uBite.w * 0.12 + 0.08 * zig(side * 2.7 + q.y); if (d < uBite.w * 1.6 && deep > 0.0 && abs(q.y + 0.07 * zig(side * 2.9 + 0.4)) < deep * ${BITE.toFixed(2)}) discard; }
     vec3 toEye = normalize(vViewPosition), sunV = normalize((viewMatrix * vec4(uSun, 0.0)).xyz);
     float edge = pow(1.0 - clamp(dot(toEye, normal), 0.0, 1.0), 2.0), through = pow(clamp(dot(-toEye, sunV), 0.0, 1.0), 2.0);
     float glint = pow(clamp(dot(reflect(-sunV, normal), toEye), 0.0, 1.0), 24.0);

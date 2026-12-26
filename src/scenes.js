@@ -36,7 +36,7 @@ const SLICE = { fast: [V(-1.5, 0.2, 1.2), V(0, 1, -30), 1.1, [0, -0.03]], side: 
 function hurt(g, t, side) { if (!t.hurtKnee(side)) return; for (const s of side === 'both' ? ['L', 'R'] : [side]) g.emit('knee', { giant: t, point: t.point('calf' + s), dir: V(0, 0, -1), side: s, both: side === 'both' }); }
 function sliceRun(g, id, hold = 0.4) {
   const p = g.player, [by, vel, lead, [turn, up]] = SLICE[id], look = V(-Math.sin(turn) * Math.cos(up), Math.sin(up), -Math.cos(turn) * Math.cos(up)); let r = g.run;
-  if (!r || g.time - r.at > 3) { g.giants.length = 0; const t = giant(g, 0, 4); t.roam = () => {}; r = g.run = { at: g.time, end: t.point('neckSpot').clone().add(by) }; p.reset(r.end.clone().addScaledVector(vel, -lead)); }
+  if (!r || g.time - r.at > 3 + (r.t ? 3.9 : 0)) { g.giants.length = 0; const t = giant(g, 0, 4); t.roam = () => {}; r = g.run = { at: g.time, end: t.point('neckSpot').clone().add(by) }; p.reset(r.end.clone().addScaledVector(vel, -lead)); }
   const n = g.time - r.at; if (n < lead) { p.pos.copy(r.end).addScaledVector(vel, n - lead); p.vel.copy(vel); } return { look, slash: n > lead - 0.1 - hold && n < lead - 0.1 };
 }
 // The same for Ymir, once: he's worn down, on one knee, and nothing covers his neck.
@@ -99,6 +99,11 @@ export const SCENES = [
     const p = g.player, k = sliceRun(g, 'fast', 0.7), t = g.giants[0], n = g.time - g.run.at, h = p.hooks[0], to = t.point('neckSpot').sub(p.pos).normalize(); if (n < 0.03) g.called = null;
     if (p.charged && !g.called && n > 0.1) { g.called = { t: 0, time: 0.1, from: h.target.clone() }; p.recall = g.called; g.emit('recall', { point: h.target.clone(), side: 0 }); } else if (p.recall && (p.recall.t += TICK) >= p.recall.time - 1e-6) p.recall = null;
     return { ...k, look: n < 0.75 ? to : k.look, hooks: [n > 0.03 && !g.called], slash: n > 0.05 && n < 1 }; } },
+  // Staged until the rule is in: a light cut chips the neck, she comes round, and the second cut kills. Light again is the lamest kill, a full charge counts like any other.
+  ...[['chip-chip', 'Neck: a light cut chips it, a second one drops the head', false], ['chip-full', 'Neck: a light cut chips it, then a full charge', true]].map(([id, name, full]) => ({ id, name, states: [], events: ['chip', 'kill'], set(g, c) { spot(g, c, V(0, 14, 29), ...SLICE.side[3]); g.run = null; const kill = g.killGiant.bind(g); g.killGiant = (t, speed, off) => {
+    if (!t.chipped) { t.chip(t.point('neckSpot')); g.emit('chip', { giant: t, point: t.point('neckSpot').clone(), dir: V(0, 0, -1) }); return; } if (full) return kill(t, speed, off);
+    const emit = g.emit; g.emit = (type, d) => emit.call(g, type, type === 'kill' ? { ...d, rank: 'killed', points: 0 } : d); kill(t, speed, off); g.emit = emit; }; }, act(g) {
+    const n = g.time % 7, back = n > 3, r = g.run; if (r && r.t && back && !r.again) { r.again = true; r.at = g.time; g.player.reset(r.end.clone().addScaledVector(SLICE.side[1], -SLICE.side[2])); } const k = sliceRun(g, 'side', back && full ? 0.7 : 0.3); g.run.t = g.giants[0]; if (g.time - g.run.at > 1.6 && !back) g.player.vel.y = Math.max(g.player.vel.y, 2); return k; } })),
   { id: 'slice-charged', name: 'Slice: fully charged, one glowing pulse and a bigger cut', states: [], events: ['charged', 'kill'], set(g, c) { spot(g, c, V(0, 14, 29), ...SLICE.side[3]); sliceRun(g, 'side', 0.7); }, act(g) { return sliceRun(g, 'side', 0.7); } },
   ...[['cross', 'Slice: the cross slice in a knee slide', 0], ['beside', 'Slice: a side slice in a knee slide, the leg beside you', 3.1]].map(([id, name, x]) => ({ id: `slide-${id}`, name, states: [], events: ['slide', 'knee'], set(g, c) { spot(g, c, V(x, 2.2, 33), 0, -0.1); slideRun(g, x); }, act(g) { return slideRun(g, x); } })),
   // Staged until one swing can take both heels, and the second leg can be cut while it kneels: the slide, the swing and the fall are the game's.
