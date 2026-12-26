@@ -26,7 +26,7 @@ export class Trees {
     w.trunks = pines.map((c) => ({ x: c.x, z: c.z, r: trunkRadius(c.h), top: trunkTop(c.h) })); this.cut = []; this.passed = null; this.careless = false; // cut: every tree a blade has touched. careless: it doesn't look out for giants, for the gym
   }
   of(i) { return this.cut.find((t) => t.i === i); }
-  standing(i) { const t = this.of(i); return !t || t.state === 'standing'; }
+  standing(i) { return !this.of(i); }
 
   // The nearest trunk a swing would reach along this step, out ahead of you and with your arms low enough to get under the boughs.
   near(p, reach = TREE.reach * p.reach) {
@@ -38,7 +38,7 @@ export class Trees {
     });
     return best;
   }
-  height(c, p) { const t = this.of(this.city.pines.indexOf(c)); return t ? t.cut : clamp(p.pos.y + 0.25, TREE.low, Math.max(TREE.low, 0.115 * c.h)); } // every blow lands in the same notch
+  height(c, p) { return clamp(p.pos.y + 0.25, TREE.low, Math.max(TREE.low, 0.115 * c.h)); }
 
   // After the giants have had their pick of this swing. What it reaches is settled at once and breaks when the blades get there, like every cut.
   swing(game) {
@@ -46,15 +46,15 @@ export class Trees {
     const near = this.near(p); if (near) this.passed = { near, at: game.time };
     if (!p.attacking || !s) return;
     if (!s.wood) { if (s.hit || s.sure || s.scraped) return; const late = this.passed && game.time - this.passed.at <= SLASH.late + p.waited + 0.025 && this.standing(this.passed.near.i) && p.slash < 0.03 && this.passed.near; s.wood = near || late || null; if (!s.wood) return; p.aimSlice(s.wood.point); }
-    if (p.slash < SLASH.lands - 1e-6 || s.chopped) return; s.chopped = true; this.hit(game, s.wood, p.heavy ? TREE.hits : 1);
+    if (p.slash < SLASH.lands - 1e-6 || s.chopped) return; s.chopped = true; this.hit(game, s.wood, p.heavy);
   }
-  hit(game, { i, c, point }, force) {
-    const p = game.player; let t = this.of(i); if (t && t.state !== 'standing') return;
+  hit(game, { i, c, point }, big = false) {
+    const p = game.player; if (!this.standing(i)) return;
     const away = dir(flat(point).sub(flat(p.pos))), out = away.lengthSq() ? away : dir(flat(p.forward)), across = rightOf(dir(flat(p.input ? p.input.look : p.forward))).multiplyScalar(-(p.slashSide || 1) * Math.cos(p.slice.tilt));
     const way = dir(out.clone().multiplyScalar(0.8).addScaledVector(across, 0.6)); // on past her, and the way the blades went
-    if (!t) this.cut.push(t = { i, c, cut: point.y, hits: 0, state: 'standing', t: 0, th: 0, was: 0, w: 0, notches: [] });
-    t.hits += force; t.shaken = game.time; t.way = way; t.notches.push(out.clone().negate()); const at = point.clone().addScaledVector(out, -trunkRadius(c.h));
-    game.emit('treehit', { tree: t, point: at, dir: way.clone(), big: force > 1 }); if (t.hits >= TREE.hits) this.fell(game, t, way);
+    const t = { i, c, cut: point.y, way }; this.cut.push(t);
+    const at = point.clone().addScaledVector(out, -trunkRadius(c.h));
+    game.emit('treehit', { tree: t, point: at, dir: way.clone(), big }); this.fell(game, t, way);
   }
 
   // --- coming down ---------------------------------------------------------------------------------
@@ -80,7 +80,7 @@ export class Trees {
   }
   tick(game) {
     for (const t of this.cut) {
-      t.was = t.th; if (t.state !== 'standing' && !t.stump) this.stump(t, game.player); if (t.state === 'standing' || t.state === 'gone') continue; t.t += TICK;
+      t.was = t.th; if (!t.stump) this.stump(t, game.player); if (t.state === 'gone') continue; t.t += TICK;
       if (t.state !== 'sinking' && this.meets(t, game.giants)) { this.smash(game, t); continue; }
       if (t.state === 'falling') {
         t.w += t.pull * Math.sin(t.th + 0.02) * TICK; t.th += t.w * TICK;

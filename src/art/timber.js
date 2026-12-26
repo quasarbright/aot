@@ -1,4 +1,4 @@
-// A pine being chopped: the bite in its trunk, the shiver and the snow it drops, the fall, and the stump. What it does is in trees.js.
+// A pine being chopped: the chips and the snow it drops, the fall, and the stump. What it does is in trees.js.
 import { THREE, V, UP, clamp01, lerp } from '../math.js';
 import { TREE } from '../config.js';
 import { lying } from '../trees.js';
@@ -20,16 +20,9 @@ export class Timber {
   update(game, alpha, dt) {
     const cut = game.trees.cut; for (const [t, s] of [...this.shown]) if (!cut.includes(t)) this.drop(t, s);
     for (const t of cut) {
-      let s = this.shown.get(t); if (!s) this.shown.set(t, s = { parts: [], notched: null, hidden: false, turn: t.c.tint * 6, due: 0 });
-      const { c } = t, stands = t.state === 'standing', now = game.time - (1 - alpha) * 0.02, since = now - t.shaken, th = lerp(t.was, t.th, alpha);
-      // It shivers after a blow, away from the axe and back.
-      const sway = stands && since < 0.9 ? 0.022 * Math.sin(since * 26) * (1 - since / 0.9) ** 2 : 0, lean = new THREE.Quaternion().setFromAxisAngle(UP.clone().cross(t.way).normalize(), sway);
-      if (stands && t.notches.length && !s.notched) { // the same pine, with a wedge out of its trunk
-        const turn = new THREE.Quaternion().setFromAxisAngle(UP, s.turn), m = s.notched = new THREE.Mesh(pineGeometry({ at: t.cut / c.h, notch: t.notches[0].clone().applyQuaternion(turn.invert()) }), this.material); m.castShadow = m.receiveShadow = true; m.position.set(c.x, 0, c.z); m.scale.setScalar(c.h); this.scene.add(m); s.parts.push(m); this.put(t.i, GONE);
-      }
-      if (stands && s.notched) s.notched.quaternion.copy(lean).multiply(new THREE.Quaternion().setFromAxisAngle(UP, s.turn));
-      if (!stands && !s.hidden) this.split(t, s);
-      if (!s.top) continue;
+      let s = this.shown.get(t); if (!s) this.shown.set(t, s = { parts: [], turn: t.c.tint * 6, due: 0 });
+      const { c } = t, th = lerp(t.was, t.th, alpha);
+      if (!s.top) this.split(t, s);
       s.top.visible = t.state !== 'gone'; if (t.state === 'gone') continue;
       const { foot, along } = lying(t, th), sunk = t.state === 'sinking' ? smooth(clamp01((t.t - (1 - alpha) * 0.02) / TREE.sinks)) * 0.17 * c.h : 0, down = t.stop < FLAT ? 0 : smooth(clamp01((th - 1.05) / (FLAT - 1.05)));
       s.top.position.copy(foot).setY(foot.y - sunk); s.top.scale.y = 1 - 0.5 * down; s.tilt.quaternion.setFromUnitVectors(UP, along); // the boughs under it fold as it lands
@@ -40,7 +33,7 @@ export class Timber {
   // From one standing tree to a stump and everything above it.
   split(t, s) {
     const { c } = t, at = t.cut / c.h, turn = new THREE.Quaternion().setFromAxisAngle(UP, s.turn), local = t.way.clone().applyQuaternion(turn.clone().invert()), lean = [-local.x * 0.45, -local.z * 0.45]; // cut through a little higher on her side
-    if (s.notched) { this.scene.remove(s.notched); s.notched.geometry.dispose(); } s.parts = []; s.hidden = true; this.put(t.i, GONE);
+    this.put(t.i, GONE);
     const make = (stump) => { const m = new THREE.Mesh(pineGeometry({ at, lean, stump }), this.material); m.castShadow = m.receiveShadow = true; m.scale.setScalar(c.h); m.quaternion.copy(turn); return m; };
     const stump = make(true), top = make(false); stump.position.set(c.x, 0, c.z); top.position.y = -t.cut; s.tilt = new THREE.Group(); s.tilt.add(top); s.top = new THREE.Group(); s.top.add(s.tilt); this.scene.add(stump, s.top); s.parts.push(stump, s.top);
   }
