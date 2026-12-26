@@ -80,6 +80,6 @@ export const ARMS = Object.fromEntries([['wrist', 0.5, 1.04], ['shaft', 0.2, 1]]
     s.loft([c + 0.12, c + 0.1, c - 0.1, c - 0.13].map((z, i) => at(z, ngon(8, i % 3 ? 0.052 : 0.036))), (i) => (i === 1 ? C.iron : C.steelDark)); for (const z of [c + 0.075, c - 0.075]) s.loft([z - 0.012, z + 0.012].map((q) => at(q, ngon(8, 0.058))), () => C.ring); spike(s, c - 0.14, c - 0.33, 0.026);
   });
   const leaves = [0, 1, 2].map((i) => { const x = (i - 1) * 0.0145, g = new THREE.Group(); g.add(solid((s) => { blade(s, b.inner, b.mid, b.outer, { x, thick: 0.0075, edgeX: (i - 1) * 0.002 }); for (const [y, z, dy, dz] of [[-0.15, -0.715, 0.035, 0.05], [-0.208, -0.625, 0.045, 0.035], [-0.238, -0.52, 0.045, 0.02]]) { const [[Y, Z]] = m([[y, z]]); s.spike([V(x - 0.006, Y - 0.012, Z - 0.035), V(x + 0.006, Y - 0.012, Z - 0.035), V(x + 0.006, Y - 0.012, Z + 0.03), V(x - 0.006, Y - 0.012, Z + 0.03)], V(x, Y + dy, Z + dz), W, C.steel); } })); return g; });
-  const g = group([core, ...leaves], { nose: c - 0.33, sink: 0.4, ring: -0.1 }); g.open = (u) => leaves.forEach((l, i) => { l.rotation.z = (i - 1) * u * Math.PI * 2 / 3; }); g.open(0); return g;
+  const g = group([core, ...leaves], { nose: c - 0.33, sink: 0.33, ring: -0.1 }); g.open = (u) => leaves.forEach((l, i) => { l.rotation.z = (i - 1) * u * Math.PI * 2 / 3; }); g.open(0); return g;
 }]));
 export const rope = () => new THREE.MeshLambertMaterial({ color: 0xc8321e, flatShading: true });
