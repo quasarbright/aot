@@ -87,12 +87,19 @@ vec3 storybook(vec3 albedo, vec3 direct, vec3 sunIn, vec3 n) {
   float gaze = max(dot(normalize(p - cameraPosition), tSunAt), 0.0); vec3 air = tBeam * gaze * gaze * smoothstep(12.0, 110.0, distance(p, cameraPosition)); // the air between you and far things warms toward the sun. Close things keep their own colors
   #ifdef BAKED
   vec4 b = baked(p, n); vec2 q = min(p.xz - uBox.xy, uBox.zw - p.xz); float known = smoothstep(1.0, 14.0, min(q.x, q.y)); vec3 done = vec3(0.0); if (b.a > 0.5) {
-    float lit = min(vis * 1.45, 1.0); vec3 light = b.rgb * (1.0 - 0.5 * foot);
+    float lit = min(vis * 1.45, 1.0); vec3 light = b.rgb * (1.0 - 0.75 * foot * foot);
+    #if BAKED == 1
+    light *= clamp(1.0 + 1.5 * dot(n.xz, tToSun.xz) - 0.4 * (1.0 - n.y), 0.45, 1.6); // steps and craters in the snow keep a bright side and a dark side
+    #endif
+    #if (BAKED == 0 || BAKED == 3) && !defined(USE_SKINNING)
+    if (full > 0.3 && albedo.b > albedo.r) light *= vec3(0.68, 0.96, 1.09); // snow stays blue, whatever stands around it
+    #endif
+    vec3 glowing = vec3(0.0);
     #ifdef USE_SKINNING
-    light = mix(light, vec3(dot(light, vec3(0.3, 0.5, 0.2))), 0.35) * 1.25 + tSkin * 0.7 + (light + 0.05) * 1.4 * pow(1.0 - clamp(dot(normalize(vViewPosition), normalize((viewMatrix * vec4(n, 0.0)).xyz)), 0.0, 1.0), 2.5);
+    float heat = max(b.r - b.b * 0.8, 0.0); light = mix(light, vec3(dot(light, vec3(0.3, 0.5, 0.2))), 0.35 * (1.0 - min(heat * 3.0, 1.0))) * 1.25 + heat * vec3(1.5, 0.6, 0.18) + tSkin * 0.7 + (light + 0.05) * 1.4 * pow(1.0 - clamp(dot(normalize(vViewPosition), normalize((viewMatrix * vec4(n, 0.0)).xyz)), 0.0, 1.0), 2.5); glowing = heat * vec3(0.30, 0.11, 0.03);
     #endif
     vec3 warm = tSun * lit; warm = mix(warm, warm * tBlush, 4.0 * vis * (1.0 - vis) * 0.45);
-    done = air + body * (light + warm) + tLift * 1.1 * (1.0 - lit) * (1.0 - full) * (1.0 - smoothstep(0.05, 0.75, max(b.r, max(b.g, b.b)))); // deep shade goes violet, never brown if (known > 0.99) return done;
+    done = air + body * (light + warm) + glowing + tLift * 1.1 * (1.0 - lit) * (1.0 - full) * (1.0 - smoothstep(0.05, 0.75, max(b.r, max(b.g, b.b)))); // deep shade goes violet, never brown if (known > 0.99) return done;
   } else known = 0.0;
   #else
   float known = 0.0; vec3 done = vec3(0.0);
@@ -118,6 +125,7 @@ const SHADOWS = THREE.ShaderChunk.shadowmap_pars_fragment.replace('float getShad
 const BAKE = typeof location !== 'undefined' && new URLSearchParams(location.search).has('bake'), kinds = new WeakMap(); // which light picture each material reads: 0 the town's faces, 1 the ground, 2 snow on roofs, 3 the air around things that move
 const done = new WeakSet(), still = new WeakSet(); // `still` is what the town and the snow are made of. Everything else moves, and lamps light it from their own side
 function change(m, name, f) { const before = m.onBeforeCompile, key = m.customProgramCacheKey.call(m); m.onBeforeCompile = (s, r) => { before.call(m, s, r); f(s); }; m.customProgramCacheKey = () => 'new' + name + key; m.needsUpdate = true; }
+if (BAKE) Object.assign(HOURS.late, { at: [-0.36, 0.50, 0.80], sun: [1.30, 1.10, 0.92] }); // higher and along the street, so half of the street lies in the sun
 const END = '#include <opaque_fragment>', flame = (m) => m.isMeshBasicMaterial && m.vertexColors && !m.transparent && m.side === THREE.FrontSide && m.fog;
 function paint(m) {
   if (done.has(m)) return; done.add(m);
