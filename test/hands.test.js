@@ -25,3 +25,11 @@ test('A hook pressed in the middle of a swing waits for the swing, then fires', 
   const g = fresh(V(0, 20, 150)), log = run(g, 40, (i) => ({ slash: i < 10, hooks: [i > 10], look: V(-0.8, 0, -0.6) })), fired = log.find((e) => e.type === 'fire')?.i ?? -1, cut = log.find((e) => e.type === 'slash').i; assert.ok(fired >= 0 && (fired - cut) / 50 >= HANDS.busy - 0.021 && (fired - cut) / 50 < HANDS.busy + 0.05, `slash ${cut}, fire ${fired}`);
 });
 test('On a touch screen a slice lets go of the hook and uses both axes', () => { const c = at('neckSpot', NECK); rope(c.p); const log = run(c.g, 20, (i, p) => { p.pos.copy(c.spot()); p.vel.set(0, 0, 0); return { slash: i < 4, hooks: [i < 4], cutDrops: true }; }); assert.ok(has(log, 'kill')); assert.ok(!c.p.hooked); });
+test('Her arm stays a hook after a throw until she swings, then stays an axe until she throws, and nothing waits for it', () => {
+  const g = fresh(V(0, 20, 150)), p = g.player, shapes = []; assert.equal(p.form, 'axe');
+  const plan = (i) => ({ hooks: [i >= 5 && i < 40 || i >= 160 && i < 190], slash: i >= 100 && i < 102, look: V(-0.8, 0, -0.6) }), log = run(g, 230, (i) => { shapes.push(p.form); return plan(i); });
+  const at = (type, n = 0) => log.filter((e) => e.type === type)[n]; assert.equal(shapes[99], 'hook', 'it closed by itself'); assert.equal(shapes[159], 'axe'); assert.equal(shapes[225], 'hook');
+  assert.equal(log.filter((e) => e.type === 'reshape').length, 3); assert.ok(at('fire') && at('fire', 1) && at('slash'));
+  const twin = fresh(V(0, 20, 150)); twin.player.reshape = () => {}; const other = run(twin, 230, plan), only = (l) => l.filter((e) => e.type === 'slash' || e.type === 'fire').map((e) => e.type + (e.tick ?? e.i ?? '')); assert.deepEqual(only(log), only(other));
+  assert.ok(p.pos.distanceTo(twin.player.pos) < 1e-9);
+});

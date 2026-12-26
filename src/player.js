@@ -65,7 +65,7 @@ export class Player {
     this.burst = this.dash = this.chop = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
     this.rest = this.hang = this.wallRun = this.flip = this.kick = this.wallUsed = this.leftWall = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.wallStop = null; this.wallJump = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
     this.primed = this.charged = this.heavy = false; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.jumpAgain = false; this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
-    this.heldHooks = [false]; this.heldSlash = false; this.cutHands = [false, false];
+    this.heldHooks = [false]; this.form = 'axe'; this.heldSlash = false; this.cutHands = [false, false];
     this.wedged = 0; this.hopped = -9; this.stoodAt = V(0, -99, 0); this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
   }
@@ -100,7 +100,7 @@ export class Player {
     this.time += dt;
     this.prevPos.copy(this.pos); this.prevRot.copy(this.rot);
     if (this.dead) return;
-    if (this.grabbed) { this.prevPos.copy(this.pos); return; }
+    if (this.grabbed) { this.prevPos.copy(this.pos); if (this.grabbed.chop) this.reshape('axe'); return; }
     if (this.turned && this.rot.equals(this.turned)) this.rot.copy(this.base); // see faceCut
     if (this.stun) input = this.tickStun(input);
     this.input = input; this.dt = dt; this.jumpUsed = false; if (this.hooked) this.hookedAt = this.time;
@@ -122,8 +122,12 @@ export class Player {
     this.capSpeed();
     this.next.copy(this.pos).addScaledVector(this.vel, dt);
     this.lastVel.copy(this.vel);
-    this.faceCut();
+    this.faceCut(); this.foldArm();
   }
+  // Her right arm stays whatever she last used it as: a throw makes it a hook, and winding up a swing with it makes it an axe.
+  // Only the look and the sound follow this. No cut or throw ever waits for it.
+  foldArm() { const out = this.hooks[0].state !== 'idle'; if (this.hooked || this.hooks[0].state === 'flying') this.reshape('hook'); else if (this.chop || this.attacking && this.cutHands[HANDS.hook] || !out && (this.primed || this.heldSlash)) this.reshape('axe'); }
+  reshape(form) { if (this.form === form) return; this.form = form; this.emit('reshape', { form }); }
 
   // --- standing, jumping, landing -----------------------------------------------------------
   checkGround() {

@@ -7,7 +7,7 @@ import { SLASH, TICK, GRAVITY, BURST, CHOP, HANDS } from '../config.js';
 import { pace } from '../wallrun.js';
 import { Skin, Body, mirror, around } from './body.js';
 import { poly } from './look.js';
-import { closedAxe, foldingAxe, forearm, ringAt as ropeRing, POINT, BLADE } from './hook.js';
+import { closedAxe, foldingAxe, forearm, HUB, ringAt as ropeRing, POINT, BLADE } from './hook.js';
 import { nearest, offLegs, part as untangle } from './apart.js';
 import { hang, pointing, clear, miss, strain, ARM } from './ropes.js';
 
@@ -603,9 +603,10 @@ export class PlayerArt {
     this.world = (v) => v.clone().applyQuaternion(rot).add(pos);
     this.gasPoint = this.world(j.pelvis.clone().add(V(0, 0.0, 0.42)));
     // The end of her wooden arm, where the rope comes out.
+    this.headPoint = this.world(V(0, 0, HUB).applyQuaternion(this.blades[HANDS.hook].quaternion).add(this.blades[HANDS.hook].position));
     this.reelPoint = [this.world(j['grip' + 'LR'[HANDS.hook]])];
   }
-  // Whether the blades are on her arm (`far` false), and how far open they are. They finish closing there.
+  // Whether the blades are on her arm (`far` false), and how far open they are. It stays a hook there until she swings it.
   fold(far, open) { const b = this.blades[HANDS.hook], moving = !far && open > 0; this.fan.visible = moving; if (moving) this.fan.open(open); b.visible = !far; b.geometry = moving ? EMPTY : this.whole;
   }
   setVisible(v) { this.group.visible = v; }
