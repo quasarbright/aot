@@ -103,7 +103,7 @@ export function tickWallRun(p) {
     }
     const heading = up ? t.n.clone().negate() : dir(along);
     const had = p.speedXZ, more = up ? 0 : Math.max(R.least, had + R.boost * (1 - ratio(had, ...R.fades)));
-    w = p.wallRun = { more, kind: up ? 'up' : 'side', again, loose: !want, n: t.n, into, t: 0, steps: 0.5, heading, side: Math.sign(rightOf(heading).dot(t.n)) * -1 || 1 }; // side 1: the wall is on your right
+    w = p.wallRun = { more, kind: up ? 'up' : 'side', again, loose: !want, n: t.n, into, t: 0, steps: 0.5, heading, side: Math.sign(rightOf(heading).dot(t.n)) * -1 || 1 }; if (p.wallSlide && !up) w.steps = w.side > 0 ? 0 : 1; /* out of a slide the first step starts from the legs' place in it */ // side 1: the wall is on your right
     p.emit('wallrun', { kind: w.kind, giant: t.hit.giant || null }); ride(p, w, t.hit);
   }
   carry(p, w);
@@ -145,6 +145,8 @@ function meetCorner(p, w) {
   const n = dir(flat(hit.normal)); if (n.dot(w.heading) > -0.3 || n.dot(w.n) > 0.95) return; const along = w.heading.clone().addScaledVector(n, -w.heading.dot(n)).addScaledVector(w.n, 0.3); along.addScaledVector(n, -along.dot(n)); if (along.lengthSq() < 1e-4) return;
   const s = p.speedXZ, y = p.vel.y; w.heading = dir(along); w.n = n; w.free = R.corner.free; w.side = Math.sign(rightOf(w.heading).dot(n)) * -1 || 1; p.vel.copy(w.heading).multiplyScalar(s).setY(y);
 }
+// How sideways she's sliding along a wall: 0 straight down it, 1 to her right as she faces it, -1 to her left. She turns from facing the wall to facing along it by this much.
+export const sideways = (w) => { const k = clamp((Math.atan2(Math.abs(w.along), w.speed + 1.5) - 0.26) / 0.52, 0, 1); return Math.sign(w.along) * k * k * (3 - 2 * k); };
 // Up against a wall in the air in any other way, you slide down it: never just air. The keys push you along it, and fast enough that's a run.
 export function tickSlide(p) {
   const had = p.wallSlide, want = wish(p); p.wallSlide = null;
@@ -156,7 +158,7 @@ export function tickSlide(p) {
   if (!had) { p.dash = null; p.emit('wallslide', { point: best.hit.point.clone(), n: n.clone() }); } else carry(p, w);
   const along = v.addScaledVector(n, -v.dot(n)).multiplyScalar(Math.exp(-(want ? 0 : R.slide.drag) * TICK)); if (want) along.addScaledVector(want.clone().addScaledVector(n, -want.dot(n)), R.slide.steer * TICK);
   const y = p.vel.y, down = -R.slide.down; p.vel.copy(along).setY(y > down ? Math.max(down, y - GRAVITY * R.slide.fall * TICK) : down + (y - down) * Math.exp(-R.slide.ease * TICK)); w.speed = Math.max(0, -p.vel.y); w.along = p.vel.dot(rightOf(n.clone().negate()));
-  p.pos.addScaledVector(n, (R.slam.gap - best.dist) * lerpPerFrame(0.25, TICK)); ride(p, w, best.hit); p.wallNormal = n; p.face(n.clone().negate(), 12); return true;
+  p.pos.addScaledVector(n, (R.slam.gap - best.dist) * lerpPerFrame(0.25, TICK)); ride(p, w, best.hit); p.wallNormal = n; const k = sideways(w); p.face(dir(n.clone().multiplyScalar(-(1 - Math.abs(k))).addScaledVector(rightOf(n.clone().negate()), k)), 12); return true;
 }
 // About to touch a wall you're flying at, so Space waits for it instead of bursting.
 export function nearly(p) {
