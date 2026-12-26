@@ -5,6 +5,7 @@ import { BURST } from '../config.js';
 import { Skin } from './body.js';
 import { poly } from './look.js';
 
+const SHINE = { shine: true }; // these glow in the new look (storybook.js)
 const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); }, color = (h) => new THREE.Color(h);
 const solid = (draw) => { const s = new Skin(['a']); draw(s, { a: 1 }); const m = new THREE.Mesh(s.geometry(), poly()); m.castShadow = m.receiveShadow = true; return m; };
 const ngon = (n, a, b = a, turn = 0.5) => Array.from({ length: n }, (_, i) => { const t = (i + turn) / n * Math.PI * 2; return [Math.cos(t) * a, Math.sin(t) * b]; });
@@ -39,7 +40,7 @@ export class RuneBelt {
     art.body.attach('pelvis', belt, at);
     this.stones = AROUND.map((turn, i) => {
       const g = new THREE.Group(), disc = solid((s, w) => { const ring = (z, r) => ({ w, pts: ngon(8, r).map(([x, y]) => V(x, y, z)) }); s.loft([ring(-0.012, 0.082), ring(0.018, 0.084), ring(0.026, 0.074)], () => color(BRONZE)); s.loft([ring(0.02, 0.07), ring(0.04, 0.064)], () => color(STONE)); });
-      const mark = new THREE.Mesh(rune(RUNES[i], 0.3, 0.2), new THREE.MeshBasicMaterial({ color: DARK })); mark.scale.set(0.043, 0.043, 0.03); mark.position.z = 0.038;
+      const mark = new THREE.Mesh(rune(RUNES[i], 0.3, 0.2), new THREE.MeshBasicMaterial({ userData: SHINE, color: DARK })); mark.scale.set(0.043, 0.043, 0.03); mark.position.z = 0.038;
       const halo = new THREE.Mesh(glow(), new THREE.MeshBasicMaterial({ color: 0x35cfff, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); halo.position.z = 0.05;
       g.add(disc, mark, halo); g.position.set(Math.sin(turn) * 0.176, 0.048, Math.cos(turn) * 0.148); g.rotation.set(-0.1, turn, 0, 'YXZ'); belt.add(g); return { mark, halo, on: 1, flash: 0 };
     });
@@ -65,9 +66,9 @@ const FROST = [0x8fd0ea, 0xdff2fb, 0x5cc8ee], across = (d) => { const x = dir(Ma
 export class Kicks {
   constructor(scene, puffs, wounds) {
     this.puffs = puffs; this.wounds = wounds; this.left = 0; this.marks = [];
-    this.marks = RUNES.map((r) => { const g = new THREE.Group(), m = (w, deep, c) => new THREE.Mesh(rune(r, w, deep), new THREE.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })), edge = m(0.34, 0.02, 0x149fd6), core = m(0.17, 0.05, 0xf0fdff); core.renderOrder = 1; g.add(edge, core); g.visible = false; scene.add(g); return { g, parts: [edge, core], t: 9, r }; });
+    this.marks = RUNES.map((r) => { const g = new THREE.Group(), m = (w, deep, c) => new THREE.Mesh(rune(r, w, deep), new THREE.MeshBasicMaterial({ userData: SHINE, color: c, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })), edge = m(0.34, 0.02, 0x149fd6), core = m(0.17, 0.05, 0xf0fdff); core.renderOrder = 1; g.add(edge, core); g.visible = false; scene.add(g); return { g, parts: [edge, core], t: 9, r }; });
     // The blast: a flash and a ring of the runes' blue at her belt, on the side she's kicked away from.
-    const light = (g) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x35cfff, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })); m.visible = false; scene.add(m); return m; }; this.blast = { flash: light(glow()), ring: light(hoop()), t: 9, k: 1 };
+    const light = (g) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ userData: SHINE, color: 0x35cfff, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })); m.visible = false; scene.add(m); return m; }; this.blast = { flash: light(glow()), ring: light(hoop()), t: 9, k: 1 };
   }
   burst(p, d, calm) {
     { const b = this.blast; b.t = 0; b.k = calm ? 0.5 : 1; b.d = d.clone(); b.ring.quaternion.setFromUnitVectors(V(0, 0, 1), d); }

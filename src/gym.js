@@ -13,6 +13,8 @@ import { SCENES } from './scenes.js';
 import { ALSO, listed } from './moves.js';
 import { ANGLES, Orbit } from './orbit.js';
 import { keyName } from './keys.js';
+import { NEW } from './art/look.js';
+const keep = (to) => { const u = new URL(to, location.href); if (NEW !== null) u.searchParams.set('look', NEW); return u.href; }; // the new look stays on between the gym and the game
 
 const $ = (id) => document.getElementById(id), make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const ICONS = { prev: 'M19 5v14L9 12zM5 5v14', next: 'M5 5v14l10-7zM19 5v14', back: 'M15 6l-6 6 6 6', on: 'M9 6l6 6-6 6', play: 'M7 4l13 8-13 8z', pause: 'M8 5v14M16 5v14', again: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5', slower: 'M5 12h14', faster: 'M5 12h14M12 5v14', loud: 'M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14', quiet: 'M11 5L6 9H2v6h4l5 4zM22 9l-6 6M16 9l6 6', close: 'M6 6l12 12M18 6L6 18', list: 'M4 6h16M4 12h16M4 18h16', out: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6' };
@@ -142,7 +144,7 @@ function controls() {
   };
   box.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Escape') { if (box.value) { box.value = ''; box.oninput(); } else { box.blur(); document.body.classList.remove('listing'); } } else if (e.key === 'Enter' && box.value.trim()) { const b = $('groups').querySelector('details:not([hidden]) .moves > :is(button, a):not([hidden])'); if (b) { b.click(); box.blur(); } } };
   addEventListener('keydown', (e) => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape') { if (document.body.classList.contains('listing')) document.body.classList.remove('listing'); else if (!e.repeat) location.href = 'index.html'; return; }
+    if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Escape') { if (document.body.classList.contains('listing')) document.body.classList.remove('listing'); else if (!e.repeat) location.href = keep('index.html'); return; }
     const on = document.activeElement, does = { ' ': () => pause(), ArrowLeft: () => nudge(-1), ArrowRight: () => nudge(1), ArrowUp: () => go(-1), ArrowDown: () => go(1), '-': () => faster(-1), '=': () => faster(1), '+': () => faster(1), m: setSound, g: () => pick('Game'), 0: () => pick('Default'), 1: () => pick('Front'), 2: () => pick('Behind'), 3: () => pick('Left'), 4: () => pick('Right'), 5: () => pick('Above') }[e.key];
     if (!does || e.repeat && e.key === ' ' || (e.key === ' ' && on && /^(BUTTON|A|SUMMARY)$/.test(on.tagName) && document.body.classList.contains('tabbing'))) return; e.preventDefault(); does();
   });
@@ -154,7 +156,7 @@ function listSounds() {
   const clicks = new MenuSound(0.7), row = (e) => e.target.closest && e.target.closest('#list :is(a, button, summary), #top a, #own'); let over = null;
   addEventListener('pointerover', (e) => { const r = row(e); if (sound && r && r !== over && e.pointerType === 'mouse') clicks.play('move'); over = r; });
   addEventListener('click', (e) => {
-    const r = row(e); if (!sound || !r) return; clicks.play('choose');
+    const r = row(e); if (r && r.href && NEW !== null) r.href = keep(r.href); if (!sound || !r) return; clicks.play('choose');
     if (r.href && !r.target && !e.button && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); setTimeout(() => { location.href = r.href; }, 160); } // long enough to hear it
   }, true);
 }

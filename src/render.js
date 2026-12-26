@@ -13,7 +13,8 @@ import { EAT } from './giant.js';
 import { CHOP, TICK, HANDS, HOOK } from './config.js';
 import { closestOnSegment } from './world.js';
 import { Snow, LooseSnow, DEEP, ROOF_DEEP } from './art/snow.js';
-import { setBeat, SUN, LIGHT, addLights } from './art/look.js';
+import { setBeat, SUN, LIGHT, addLights, NEW } from './art/look.js';
+import { Storybook } from './art/storybook.js';
 import { Kicks } from './art/runes.js';
 
 const SKY = LIGHT.haze;
@@ -92,9 +93,9 @@ export class View {
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(60, 1, 0.2, 1100); this.scene.fog = new THREE.Fog(SKY, 60, 900); this.scene.background = new THREE.Color(SKY);
     this.sun = addLights(this.scene).sun; this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0008; this.sun.shadow.normalBias = 0.12;
     const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 1; c.far = 330; 
-    const town = buildTown(city); this.scene.add(sky(), town); this.snow = new Snow(this.renderer, this.scene, town.userData.snow); this.loose = new LooseSnow(town.userData.loose); this.player = new PlayerArt(this.scene); this.dizzy = new Dizzy(this.scene); this.giants = new Map(); this.puffs = new Puffs(this.scene); this.wisps = new Wisps(this.scene); this.wounds = new Wounds(this.scene, this.puffs, this.wisps); this.timber = new Timber(this.scene, town.getObjectByName('pines'), city.pines, this.wounds, this.puffs, this.snow); this.trails = [0xff7a1f, 0xffb52e].map((c) => new Ribbon(this.scene, 26, c, 0.15)); this.air = [0xffd21f, 0xffe95c].map((c) => new Ribbon(this.scene, 30, c, 0.24, true)); for (const a of this.air) a.mesh.material.opacity = 0.85;
+    const town = this.town = buildTown(city); this.scene.add(sky(), town); this.snow = new Snow(this.renderer, this.scene, town.userData.snow); this.loose = new LooseSnow(town.userData.loose); this.player = new PlayerArt(this.scene); this.dizzy = new Dizzy(this.scene); this.giants = new Map(); this.puffs = new Puffs(this.scene); this.wisps = new Wisps(this.scene); this.wounds = new Wounds(this.scene, this.puffs, this.wisps); this.timber = new Timber(this.scene, town.getObjectByName('pines'), city.pines, this.wounds, this.puffs, this.snow); this.trails = [0xff7a1f, 0xffb52e].map((c) => new Ribbon(this.scene, 26, c, 0.15)); this.air = [0xffd21f, 0xffe95c].map((c) => new Ribbon(this.scene, 30, c, 0.24, true)); for (const a of this.air) a.mesh.material.opacity = 0.85;
     this.sparks = new Sparks(this.scene); this.cables = [0].map(() => { const g = new THREE.CylinderGeometry(1, 1, 1, 5, 14, true).translate(0, 0.5, 0); g.userData = { base: g.attributes.position.array.slice() }; const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xc8321e })); m.frustumCulled = false; this.scene.add(m); return { m, hook: new Hook(this.scene) }; });
-    this.kicks = new Kicks(this.scene, this.puffs, this.wounds); this.scratch = [null, null]; this.snowfall = new Snowfall(this.scene);
+    this.kicks = new Kicks(this.scene, this.puffs, this.wounds); this.scratch = [null, null]; this.snowfall = new Snowfall(this.scene); if (NEW !== null) this.look = new Storybook(this);
   }
   resize(w, h, ratio) { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   // Fewer pieces and no flash, for people who want it calmer.
@@ -284,7 +285,7 @@ export class View {
       if (often(14 * k)) w.shards.add(at.clone().add(rand(0.5).setY(-0.1)), d.clone().multiplyScalar(p.runSpeed * 0.4).add(rand(2)).add(V(0, 1, 0)), { size: V(0.05, 0.06, 0.03), life: 0.5, color: BRIGHT[0], drop: 15, bounce: 0 });
     }
   }
-  render() { this.renderer.render(this.scene, this.camera); }
+  render() { if (this.look) this.look.draw(); else this.renderer.render(this.scene, this.camera); }
   // A red rope with a slight sag that goes straight under load, with her axe at its end, open as a hook. Its own smooth length `c.long`
   // follows the hook's, which moves 5 m a step. It leaves once her arm is up, slowly at first so you see it open, then catches up. The blades open in 0.07 s on the way out, while you can still see them, and close in 0.16 s, the last bit on her arm.
   cable(c, h, from, p, dead, dt) {
