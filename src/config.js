@@ -89,7 +89,7 @@ export const SLASH = {
 // drift round its foot, and `under` how far below you your arms get. It falls by `pull` / its height, from a first `push`. One lying across a street sinks after `lies` seconds.
 export const TREE = { reach: 2.1, low: 1.3, under: 1.3, push: 0.09, pull: 95, lies: 9, sinks: 2.5,
   slide: { wait: 0.3, grip: 0.3, pull: 0.5, top: 0.22 }, // leaning on a slope steeper than `grip` it slides off after `wait` seconds, turning round its foot no faster than `top` (rad/s)
-  knock: { hit: 7, fall: 5, push: 0.45 } }; // how fast (m/s) a part of a giant has to go to knock one over, when it's striking or falling down dead, and how fast the tree starts to tip
+  knock: { shake: 3, hit: 7, fall: 5, push: 0.45 } }; // how fast (m/s) a part of a giant has to go to knock one over, when it's striking or falling down dead, and how fast the tree starts to tip
 // Hit by a foot or a wild arm: thrown (out, up, in m/s) or flattened, then down for a while (s), a kick for as long as a stomp. `safe` is how long after it nothing can knock you down again.
 export const STUN = { out: 14, up: 6, kick: 2.6, stomp: 2.6, arm: 0.7, safe: 1.5, longest: 3 };
 

@@ -27,7 +27,7 @@ export class Trees {
   constructor(city) { this.city = city; this.world = city.world; this.reset(); }
   reset() {
     const w = this.world, pines = this.city.pines; w.whole ??= w.convexes; w.convexes = w.whole; w.trees = this;
-    w.trunks = pines.map((c) => ({ x: c.x, z: c.z, r: trunkRadius(c.h), top: trunkTop(c.h) })); this.cut = []; this.passed = null; this.were = new Map(); this.careless = false; // cut: every tree a blade has touched. careless: it doesn't look out for giants, for the gym
+    w.trunks = pines.map((c) => ({ x: c.x, z: c.z, r: trunkRadius(c.h), top: trunkTop(c.h) })); this.cut = []; this.passed = null; this.were = new Map(); this.shook = new Map(); this.careless = false; // cut: every tree a blade has touched. careless: it doesn't look out for giants, for the gym
   }
   of(i) { return this.cut.find((t) => t.i === i); }
   standing(i) { return !this.of(i); }
@@ -69,13 +69,23 @@ export class Trees {
         if (Math.abs(c.x - g.pos.x) > 18 || Math.abs(c.z - g.pos.z) > 18 || !this.standing(i)) return;
         for (const [k, part] of now.entries()) for (const [j, p] of part.entries()) {
           if (p.y > c.h * 0.8) continue; const v = flat(p.clone().sub(was[k][j])).divideScalar(TICK), to = V(c.x - p.x, 0, c.z - p.z);
-          if (v.length() < least || to.length() > g.capsules()[k].r + trunkRadius(c.h) * (1 - p.y / c.h) + 0.35 || v.dot(to) < 0) continue;
+          if (v.length() < TREE.knock.shake || to.length() > g.capsules()[k].r + trunkRadius(c.h) * (1 - p.y / c.h) + 0.35 || v.dot(to) < 0) continue;
+          if (v.length() < least) { this.shake(game, i, dir(v)); return; } // too slow to break it
           const way = dir(v), t = { i, c, cut: TREE.low, way, by: g }; this.cut.push(t);
           game.emit('treehit', { tree: t, point: V(c.x, Math.max(TREE.low, Math.min(p.y, 0.12 * c.h)), c.z).addScaledVector(way, -trunkRadius(c.h)), dir: way.clone(), big: true, by: g }); this.fell(game, t, way); t.w = TREE.knock.push; return;
         }
       });
     }
     for (const g of this.were.keys()) if (!game.giants.includes(g)) this.were.delete(g);
+  }
+
+  // Struck, but still standing: it trembles, and its snow comes down.
+  shake(game, i, way) { if (game.time - (this.shook.get(i) ?? -9) < 1) return; this.shook.set(i, game.time); const c = this.city.pines[i]; game.emit('treeshakes', { i, c, point: V(c.x, 0.4 * c.h, c.z), dir: way }); }
+  // The ones it hits on its way down.
+  sweeps(game, t) {
+    const at = spine(t), pts = [0.35, 0.6, 0.85, 1].map(at);
+    this.city.pines.forEach((c, i) => { if (Math.abs(c.x - t.c.x) > t.c.h + 4 || Math.abs(c.z - t.c.z) > t.c.h + 4 || !this.standing(i) || (t.swept ||= new Set()).has(i)) return;
+      if (pts.some((p) => p.y < c.h * 0.95 && Math.hypot(p.x - c.x, p.z - c.z) < 0.16 * (c.h - p.y) + 0.5)) { t.swept.add(i); this.shake(game, i, t.way.clone()); } });
   }
 
   // --- coming down ---------------------------------------------------------------------------------
@@ -118,7 +128,7 @@ export class Trees {
       t.was = t.th; t.wasWay = t.way; if (!t.stump) this.stump(t, game.player); if (t.state === 'gone') continue; t.t += TICK;
       if (t.state !== 'sinking' && this.meets(t, t.state === 'falling' ? game.giants.filter((g) => g !== t.by) : game.giants)) { this.smash(game, t); continue; }
       if (t.state === 'falling') {
-        t.w += t.pull * Math.sin(t.th + 0.02) * TICK; t.th += t.w * TICK;
+        t.w += t.pull * Math.sin(t.th + 0.02) * TICK; t.th += t.w * TICK; if (!t.landed) this.sweeps(game, t);
         if (t.th < t.stop) continue; t.th = t.stop; const hard = !t.landed;
         if (hard) { t.landed = true; const at = spine(t); game.emit('treelands', { tree: t, point: at(0.5), from: at(0.1), to: at(1), dir: t.way.clone(), flat: t.stop >= FLAT }); }
         if (hard && t.w > 0.6) t.w *= -0.13; else { t.state = 'down'; t.t = 0; t.w = 0; t.turn = 0; t.caught = false; } // one small bounce
