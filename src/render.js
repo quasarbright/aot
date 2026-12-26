@@ -113,9 +113,9 @@ export class View {
       const t = e.giant, rank = e.rank || 'iced', spurt = (time) => w.jet(() => (t.gone || !art || art.broken || art.melt > 0.6 ? null : art.cut), time); if (art) { art.die(rank, t, this.camera.position); w.behead(art.off, rank, way, p.vel); }
       if (rank === 'killed') w.cut(e.point, way, { k: 0.55, chips: 14, chunks: 3, drops: 8, up: 2, speed: 5 }); // the lamest one: no light, no burst, nothing flies along
       else w.slice(e.point, sweep, { melted: 2.5, iced: 6, shattered: 8 }[rank], cross);
-      if (rank === 'melted') { w.cut(e.point, way, { k: 0.9, chips: 4, drops: 46, up: 3, speed: 8 }); w.rush(e.point, p.vel, 34, { size: 0.2, spread: 5, wet: true, steam: 2 }); const at = t.pos.clone().addScaledVector(t.forward, 0.7); w.puddle(at, 5.4); this.snow.stamp(at, at, 8.4); spurt(0.9); }
+      if (rank === 'melted') { w.cut(e.point, way, { k: 0.7, chips: 0, drops: 16, up: 1, speed: 11 }); w.rush(e.point, p.vel, 34, { size: 0.2, spread: 5, wet: true, steam: 2 }); const at = t.pos.clone().addScaledVector(t.forward, 0.7); w.puddle(at, 5.4); this.snow.stamp(at, at, 8.4); }
       else if (rank === 'killed') spurt(0.35);
-      else if (rank === 'iced') { w.cut(e.point, way, { k: 1.1, chips: 30, drops: 40, up: 4, speed: 20 }); w.rush(e.point, p.vel, 30, { size: 0.3, spread: 9, steam: 8 }); w.bloom(e.point, 9, 1.5); spurt(1.3); }
+      else if (rank === 'iced') { w.cut(e.point, way, { k: 0.8, chips: 12, drops: 8, up: 1, speed: 24 }); w.rush(e.point, p.vel, 30, { size: 0.3, spread: 9, steam: 8 }); } // nothing hangs round the neck, so you see it's cut clean: what's thrown goes along with you
       else { w.cut(e.point, way, { k: 1.3, chips: 36, drops: 80, up: 4, speed: 22 }); w.rush(e.point, p.vel, 50, { size: 0.4, spread: 12, steam: 10 }); w.bloom(e.point, 10, 1.8); }
     } else if (e.type === 'eyes') { w.cut(e.point, dir(way.clone().add(e.giant.forward)), { k: 0.7, chips: 12, chunks: 4, drops: 56, up: 4, speed: 17 }); w.slice(e.point, sweep, 3, cross); if (art) { art.crack(1, 'eyes', 1.9, 0.25); art.roar(); }
     } else if (e.type === 'chip') { w.cut(e.point, way, { k: 0.8, chips: 26, chunks: 5, drops: 10, up: 4, speed: 10 }); w.slice(e.point, sweep, 1.6, cross); if (art) art.roar(true);
