@@ -15,7 +15,7 @@ export const HOURS = {
     haze: 0x52649e, cloud: [0.42, 0.44, 0.78], glow: 0xf0b8a8, sky: [[-0.1, 0xb48aa0], [0.02, 0xc093a4], [0.08, 0x8f82b4], [0.2, 0x4f63a8], [0.45, 0x2b4088], [1, 0x162560]] },
 };
 const TINTS = ['sun', 'up', 'side', 'away', 'warm', 'lift', 'deep', 'fire', 'skin', 'blush', 'low', 'rune', 'rim', 'beam', 'puff'], named = (k) => 't' + k[0].toUpperCase() + k.slice(1);
-const U = { uLow: { value: null }, uWide: { value: null }, uFire: { value: null }, uHigh: { value: null }, uBeside: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uReach: { value: [1, 1, 1, 1] }, uFacing: { value: Array.from({ length: 4 }, () => V()) }, uFeet: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 1)) }, tToSun: { value: V() }, tSunAt: { value: SUN }, uTown: { value: null }, uGround: { value: null }, uRoof: { value: null }, uAir: { value: null }, uAirAt: { value: new THREE.Vector4() }, uAirSize: { value: V(1, 1, 1) }, uBaked: { value: 0 }, tWash: { value: 0 }, tInner: { value: 0 }, ...Object.fromEntries(TINTS.map((k) => [named(k), { value: V() }])) };
+const U = { uLow: { value: null }, uWide: { value: null }, uFire: { value: null }, uHigh: { value: null }, uBeside: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, uReach: { value: [1, 1, 1, 1] }, uFacing: { value: Array.from({ length: 4 }, () => V()) }, uFeet: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 1)) }, tToSun: { value: V() }, tSunAt: { value: SUN }, uTown: { value: null }, uGround: { value: null }, uRoof: { value: null }, uAir: { value: null }, uAirAt: { value: new THREE.Vector4() }, uAirSize: { value: V(1, 1, 1) }, uBaked: { value: 0 }, uBox: { value: new THREE.Vector4() }, tWash: { value: 0 }, tInner: { value: 0 }, ...Object.fromEntries(TINTS.map((k) => [named(k), { value: V() }])) };
 
 const PARS = `
 uniform vec3 tSun, tUp, tSide, tAway, tWarm, tLift, tDeep, tFire, tSkin, tBlush, tLow, tRune, tToSun, tSunAt, tBeam; uniform float tWash, tInner; uniform sampler2D uLow, uWide, uFire, uHigh; uniform vec4 uFeet[6]; varying vec3 vSpot;
@@ -23,7 +23,7 @@ uniform vec3 tSun, tUp, tSide, tAway, tWarm, tLift, tDeep, tFire, tSkin, tBlush,
 uniform vec4 uBeside[4]; uniform float uReach[4]; uniform vec3 uFacing[4];
 #endif
 #ifdef BAKED
-uniform float uBaked;
+uniform float uBaked; uniform vec4 uBox;
 #if BAKED == 0
 uniform sampler2D uTown; varying vec2 vLit;
 #elif BAKED == 1
@@ -86,16 +86,18 @@ vec3 storybook(vec3 albedo, vec3 direct, vec3 sunIn, vec3 n) {
   float full = dot(albedo, vec3(0.3, 0.5, 0.2)); vec3 body = mix(vec3(full), albedo, 0.955);
   float gaze = max(dot(normalize(p - cameraPosition), tSunAt), 0.0); vec3 air = tBeam * gaze * gaze * smoothstep(12.0, 110.0, distance(p, cameraPosition)); // the air between you and far things warms toward the sun. Close things keep their own colors
   #ifdef BAKED
-  vec4 b = baked(p, n); if (b.a > 0.5) {
+  vec4 b = baked(p, n); vec2 q = min(p.xz - uBox.xy, uBox.zw - p.xz); float known = smoothstep(1.0, 14.0, min(q.x, q.y)); vec3 done = vec3(0.0); if (b.a > 0.5) {
     float lit = min(vis * 1.45, 1.0); vec3 light = b.rgb * (1.0 - 0.5 * foot);
     #ifdef USE_SKINNING
     light = mix(light, vec3(dot(light, vec3(0.3, 0.5, 0.2))), 0.35) * 1.25 + tSkin * 0.7 + (light + 0.05) * 1.4 * pow(1.0 - clamp(dot(normalize(vViewPosition), normalize((viewMatrix * vec4(n, 0.0)).xyz)), 0.0, 1.0), 2.5);
     #endif
     vec3 warm = tSun * lit; warm = mix(warm, warm * tBlush, 4.0 * vis * (1.0 - vis) * 0.45);
-    return air + body * (light + warm);
-  }
+    done = air + body * (light + warm); if (known > 0.99) return done;
+  } else known = 0.0;
+  #else
+  float known = 0.0; vec3 done = vec3(0.0);
   #endif
-  return air + body * (shade * (1.0 - 0.92 * day) * (1.0 - vec3(0.0, 0.075, 0.48) * min(lamp, 1.0)) + key + tFire * min(lamp, 1.2) * (1.0 - 0.75 * day)) + tLift * (1.0 - day) * (1.0 - 0.7 * dark) * (1.0 - full);
+  return known * done + (1.0 - known) * (air + body * (shade * (1.0 - 0.92 * day) * (1.0 - vec3(0.0, 0.075, 0.48) * min(lamp, 1.0)) + key + tFire * min(lamp, 1.2) * (1.0 - 0.75 * day)) + tLift * (1.0 - day) * (1.0 - 0.7 * dark) * (1.0 - full));
 }
 `;
 
@@ -204,7 +206,7 @@ export class Storybook {
   async light(name) {
     if (this.laid === name) return; this.laid = name; U.uBaked.value = 0; const get = async (f) => new Uint8Array(await (await fetch(`bake/${f}-${name}.rgba`)).arrayBuffer()), info = await (await fetch(`bake/${name}.json`)).json(), [a, b, c, d] = await Promise.all(['town', 'ground', 'roof', 'air'].map(get)); if (this.hour !== name) return;
     const flat = (px, w, h) => { const t = new THREE.DataTexture(px, w, h, THREE.RGBAFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }; U.uTown.value = flat(a, WIDTH, this.tall); U.uGround.value = flat(b, 2048, 2048); U.uRoof.value = flat(c, 2048, 2048);
-    const [x, y, z] = info.air, t = U.uAir.value = new THREE.Data3DTexture(d, x, y, z * 6); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; U.uAirAt.value.set(info.box[0], 0, info.box[2], 0); U.uAirSize.value.set(x, y, z); U.uBaked.value = 1;
+    const [x, y, z] = info.air, t = U.uAir.value = new THREE.Data3DTexture(d, x, y, z * 6); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; U.uAirAt.value.set(info.box[0], 0, info.box[2], 0); U.uAirSize.value.set(x, y, z); U.uBox.value.set(info.box[0], info.box[2], info.box[1], info.box[3]); U.uBaked.value = 1;
   }
   // A new run: late in the day or dusk, whichever the dice say, unless the address or `name` says which.
   start(name = HOURS[NEW] ? NEW : Math.random() < 0.5 ? 'late' : 'dusk') {
