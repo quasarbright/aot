@@ -21,10 +21,10 @@ export function pineSkin() {
       vAt.xyz = (modelMatrix * vec4(vAt.xyz, 1.0)).xyz;`);
     s.fragmentShader = 'varying vec2 vSnow; varying vec4 vAt; uniform vec4 uMarks[40];\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       if (vColor.b > 0.7 && vColor.r > 0.7 && (vSnow.x > 0.0 || vSnow.y > 0.0)) { // snow, and something has been at it
-        vec3 q = vAt.xyz; float rough = 0.16 * (abs(fract(dot(q, vec3(1.1, 0.7, 0.4))) - 0.5) + abs(fract(dot(q, vec3(-0.6, 1.3, 1.7))) - 0.5) + abs(fract(dot(q, vec3(2.3, -1.9, 0.8))) - 0.5) - 0.75), deep = 0.0;
+        vec3 q = vAt.xyz; float rough = 0.2 * (abs(fract(dot(q, vec3(0.31, 0.42, 0.2))) - 0.5) + abs(fract(dot(q, vec3(-0.24, 0.35, 0.47))) - 0.5) - 0.5), deep = 0.0;
         if (vSnow.x * 1.25 > 1.0 - vAt.w + rough) deep = 2.0;
         else if (vSnow.y > 0.0) for (int i = 0; i < 40; i++) { float w = uMarks[i].w; if (w > 0.0) deep = max(deep, 1.0 - distance(q, uMarks[i].xyz) / w + rough); }
-        vec3 bough = vec3(0.024, 0.13, 0.087); if (deep > 1.5) diffuseColor.rgb = bough; else if (deep > 0.26) diffuseColor.rgb = bough * 1.15; else if (deep > 0.0) diffuseColor.rgb *= vec3(0.46, 0.56, 0.76); }`); };
+        vec3 bough = vec3(0.024, 0.13, 0.087); if (deep > 1.5) diffuseColor.rgb = bough; else if (deep > 0.17) diffuseColor.rgb = bough * 1.15; else if (deep > 0.0) diffuseColor.rgb *= vec3(0.7, 0.78, 0.92); }`); };
   m.customProgramCacheKey = () => 'pine'; return m;
 }
 // `cut` parts it: { at, lean, stump, broken } gives the stump or everything above it, with bare wood where the axe went through. `at` is how high, and

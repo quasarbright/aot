@@ -59,7 +59,7 @@ export const STEPS = [
   { id: 'wallrun', thumb: { line: ['Hook a wall well ahead of you and keep holding the up arrow as you reach it to run on it'] }, line: ['Hook a wall well ahead of you and keep holding', k('forward'), 'as you reach it to run on it'],
     start(t) { t.ran = t.hung = 0; },
     tick(t, g) {
-      const p = g.player; if (p.wallRun && g.time - t.since > READ && (t.ran += t.dt) > RUN) t.done(0.8);
+      const p = g.player; if ((p.wallRun || p.skim) && g.time - t.since > READ && (t.ran += t.dt) > RUN) t.done(0.8);
       hanging(t, p);
     } }, // short, so you can be told to jump while you're still up there
   { id: 'walljump', thumb: { line: ['While you’re running on a wall, tap', k('jump', 'Jump'), 'to jump off it'] }, line: ['While you’re running on a wall, press', k('jump'), 'to jump off it'],
@@ -83,7 +83,7 @@ export const STEPS = [
       if (t.slip) t.slipAt ??= now; else t.slipAt = null;
       if (t.taps === 1 && now - t.tapAt > late) t.taps = 0;
     } },
-  { id: 'gas', thumb: { line: ['Tap', k('jump', 'Jump'), 'and then', k('jump'), 'to burst up in the air.', k('burstDown'), 'bursts down. Each burst uses a rune. They light up again on the ground or a wall. A cut lights one, a kill all three.'] }, line: ['In the air, press', k('jump'), 'again to burst up, and', k('burstDown'), 'to burst down. Each burst uses a rune. They light up again on the ground or a wall. A cut lights one, a kill all three.'], of: 2, count: 'bursts',
+  { id: 'gas', thumb: { line: ['Tap', k('jump', 'Jump'), 'and then', k('jump'), 'to burst up in the air.', k('burstDown'), 'bursts down. Each burst uses a rune. Runes light up again on the ground or a wall. Cutting a giant lights one, and a kill lights all three.'] }, line: ['In the air, press', k('jump'), 'again to burst up, and', k('burstDown'), 'to burst down. Each burst uses a rune. Runes light up again on the ground or a wall. Cutting a giant lights one, and a kill lights all three.'], of: 2, count: 'bursts',
     start(t) { t.count = 0; t.last = null; },
     tick(t, g, input, events) { for (const e of events) if (e.type === 'burst' && e.key === 's' && t.touch) t.tell('That arrow goes back. Use the Down button'); else if (e.type === 'burst' && ['up', 'down'].includes(e.key) && e.key !== t.last && t.count < 2) { t.last = e.key; if (++t.count === 2) t.done(REST); } } },
   { id: 'dodge', giant: true, awake: true, line: ['A giant has seen you. Fly up to it, and burst away when it reaches for you.'],

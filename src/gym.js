@@ -37,7 +37,7 @@ function restart() { stage.reset(); view.reset(); hud.reset(); clock.reset(); cl
 // The main moments, written over the line where they happen, as many as fit.
 function drawMarks() {
   const box = $('marks'), wide = box.clientWidth, n = scene.time * 50, flails = (e) => e.kind === 'swipe', first = info.log.find(flails); box.textContent = ''; const was = {};
-  const rank = (e) => (e.type === 'treeslides' ? -1 : ['kill', 'eyes', 'knee', 'evade', 'sever', 'grabbed', 'escape', 'dead', 'stun', 'treehit', 'treegoes', 'treelands', 'treebreaks'].includes(e.type) ? 0 : ['fire', 'release', 'attack', 'bump'].includes(e.type) ? 2 : 1), all = info.log.filter((e) => MARKS[e.type] && !(flails(e) && e !== first) && !(e.type === 'land' && e.tick < 5) && (e.tick - (was[e.type] ?? -99) > 6 && (was[e.type] = e.tick, true)));
+  const rank = (e) => (e.type === 'treeslides' ? -1 : ['kill', 'eyes', 'knee', 'evade', 'sever', 'grabbed', 'escape', 'dead', 'stun', 'treehit', 'treegoes', 'treelands', 'treebreaks', 'launch', 'treeshakes'].includes(e.type) ? 0 : ['fire', 'release', 'attack', 'bump'].includes(e.type) ? 2 : 1), all = info.log.filter((e) => MARKS[e.type] && !(flails(e) && e !== first) && !(e.type === 'land' && e.tick < 5) && (e.tick - (was[e.type] ?? -99) > 6 && (was[e.type] = e.tick, true)));
   const placed = []; for (const e of all.sort((a, b) => rank(a) - rank(b) || a.tick - b.tick)) { const x = e.tick / n * wide, t = make('span', { textContent: flails(e) ? 'Flails' : e.type === 'treehit' && e.by ? 'Knocks it' : MARKS[e.type] }); box.append(t); const half = t.offsetWidth / 2, at = clamp(x, half - 8, wide - half + 8); if (placed.some((p) => Math.abs(p.at - at) < p.half + half + 8)) { t.remove(); continue; } placed.push({ at, half }); t.style.left = at + 'px'; const i = make('i'); i.style.left = x + 'px'; box.append(i); }
 }
 
@@ -80,7 +80,7 @@ function centerPicture() { const cam = view.camera, w = innerWidth - side, h = i
 // Goes to a moment. Going back means playing it again from the start, without the sound.
 function seek(tick) {
   tick = clamp(tick, 0, lastTick()); if (tick < stage.ticks) restart(); clock.reset(); const from = stage.ticks;
-  while (stage.ticks < tick) { clockTime = (stage.ticks + 1) * TICK; step(true); if ((stage.ticks - from) % 3 === 0 && stage.ticks < tick) { focusOn(0.06); stage.chase.draw(stage.game.player, stage.game.player.pos, 1, 0.06); view.update(stage.game, inGame() ? stage.chase : orbit, 1, 0.06); windAnimations(); } }
+  let owed = 0; while (stage.ticks < tick) { clockTime = (stage.ticks + 1) * TICK; step(true); if (++owed < 3 && stage.ticks < tick) continue; const dt = owed * TICK; owed = 0; focusOn(dt); stage.chase.draw(stage.game.player, stage.game.player.pos, 1, dt); view.update(stage.game, inGame() ? stage.chase : orbit, 1, dt); windAnimations(); } // the last few ticks too, or a small step would leave her pose behind
   clockTime = stage.ticks * TICK; dirty = true;
 }
 function loop(now) {
