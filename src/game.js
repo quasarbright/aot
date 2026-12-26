@@ -1,6 +1,6 @@
 // The rules of a run: giants arriving, cuts, grabs, score, streak and the end. No drawing here.
 import { V, UP, clamp, clamp01, lookRotation, ratio, dir, flat, rng } from './math.js';
-import { TICK, SLASH, HANDS, GIANT, SPAWN, RANK, SCORE, STRUGGLE, CHOP } from './config.js';
+import { TICK, SLASH, HANDS, GIANT, SPAWN, RANK, SCORE, STRUGGLE, CHOP, BUMP } from './config.js';
 import { Player } from './player.js';
 import { Giant, EAT, sweepDistance } from './giant.js';
 import { closestOnSegment } from './world.js';
@@ -8,10 +8,10 @@ import { Trees } from './trees.js';
 
 export const REACH = { neckSpot: 2.5, calf: 1.6, eyes: 1.9, sure: 4.2, hand: 1.35, back: 2, swipe: 2.4, mouth: 1.2, foot: 1.9, kick: 2, step: 2.4 };
 // `off` is how far your line runs from the center of the neck. `free` says which no-hook bonuses you earned, see hookless.
-export function gradeKill({ speed, off, knee = false, free = {} }) {
-  const S = SCORE.speed, A = SCORE.accuracy, fast = S.points * ratio(speed, S.from, S.to) ** S.bend + S.extra * ratio(speed, S.to, S.top), near = A.points * (1 - ratio(off, ...A.spacing)) * ratio(speed, A.from, A.to), leg = knee ? SCORE.leg : 1, giant = free.giant ? SCORE.hook.giant : 0, none = free.none ? SCORE.hook.none : 0;
-  const worth = SCORE.base + fast + near, points = (worth + giant + none) * leg, bonuses = { none: none * leg, giant: giant * leg, speed: fast * leg, accuracy: near * leg };
-  return { points, bonuses, great: points - giant * leg >= SCORE.great, rank: worth >= RANK.shattered ? 'shattered' : worth >= RANK.iced ? 'iced' : 'melted' };
+export function gradeKill({ speed, off, knee = false, free = {}, frenzy = false }) {
+  const S = SCORE.speed, A = SCORE.accuracy, fast = S.points * ratio(speed, S.from, S.to) ** S.bend + S.extra * ratio(speed, S.to, S.top), near = A.points * (1 - ratio(off, ...A.spacing)) * ratio(speed, A.from, A.to), leg = knee ? SCORE.leg : 1, giant = free.giant ? SCORE.hook.giant : 0, none = free.none ? SCORE.hook.none : 0, wild = frenzy ? SCORE.frenzy : 0;
+  const worth = SCORE.base + fast + near, points = (worth + giant + none + wild) * leg, bonuses = { none: none * leg, giant: giant * leg, frenzy: wild * leg, speed: fast * leg, accuracy: near * leg };
+  return { points, bonuses, great: points - (giant + wild) * leg >= SCORE.great, rank: worth >= RANK.shattered ? 'shattered' : worth >= RANK.iced ? 'iced' : 'melted' };
 }
 
 // How fast giants arrive this far into a run.
@@ -158,7 +158,7 @@ export class Game {
       s.near = d; s.t = t;
     } }
     { const s = this.swing, neck = !p.twoHanded && !s.glanced && reached.find((x) => x.part === 'neckSpot' && x.t.contact <= 0); if (neck) s.scraped = neck.t; // one axe reached a neck. It only scratches it, unless the other hand comes free in time
-      if (s.scraped && !s.glanced && !s.hit && !s.scraped.dead && !p.twoHanded && p.slash > SLASH.lands + 0.02) { s.glanced = true; this.emit('glance', { giant: s.scraped, point: s.scraped.point('neckSpot', p.pos), dir: dir(p.vel) }); } }
+      if (s.scraped && !s.glanced && !s.hit && !s.scraped.dead && !p.twoHanded && p.slash > HANDS.late + 0.01) { s.glanced = true; this.emit('glance', { giant: s.scraped, point: s.scraped.point('neckSpot', p.pos), dir: dir(p.vel) }); } }
     const c = reached.filter((x) => can(x.part) && x.t.contact <= 0 && this.wanted(x)).sort((a, b) => this.closer(a.t)(a, b))[0]; if (c) { const w = this.passes.find((x) => x.t === c.t && x.part === c.part); this.land(c.t, c.part, w && this.time - w.at <= SLASH.late + 0.011 + frames / 60 ? Math.max(speed, w.speed) : speed); }
   }
   // How far from you this slash cuts: what it's going for decides, or what your axes could cut if it's going for nothing.
@@ -197,12 +197,12 @@ export class Game {
   miss(why) { this.emit('miss', { why }); }
   killGiant(t, speed, off) {
     if (off === null) { const p = this.player, to = t.point('neckSpot', p.pos).sub(p.pos), v = p.vel, ahead = to.dot(v) / Math.max(1, v.lengthSq()); off = to.addScaledVector(v, -Math.max(0, ahead)).length(); } // where your line will pass it
-    const { rank, great, bonuses, points: worth } = gradeKill({ speed, off, knee: t.down, free: this.hookless(t) });
+    const frenzy = t.blind > 0, { rank, great, bonuses, points: worth } = gradeKill({ speed, off, knee: t.down, free: this.hookless(t), frenzy });
     this.kills++; this.streak++; this.bestStreak = Math.max(this.bestStreak, this.streak);
     const points = Math.max(10, Math.round(worth * clamp(1 + 0.1 * Math.sqrt(this.streak ** 3), 1, 1.5) / 10) * 10);
     this.score += points; this.renew(15); this.player.earnRunes(3);
-    t.kill(); t.rank = rank;
-    this.emit('kill', { giant: t, points, rank, great, bonuses, streak: this.streak, point: t.point('neckSpot', this.player.pos), dir: dir(this.player.vel), speed });
+    t.kill(); t.rank = rank; { const p = this.player, v = p.speed; if (v > 1) p.vel.setLength(Math.max(v, Math.min(v + SCORE.shove.speed, SCORE.shove.top))); } // on to the next one
+    this.emit('kill', { giant: t, points, rank, great, bonuses, frenzy, streak: this.streak, point: t.point('neckSpot', this.player.pos), dir: dir(this.player.vel), speed });
   }
   renew(s) { if (this.streak) this.streakLeft = Math.min(30, this.streakLeft + s); }
 
@@ -230,8 +230,10 @@ export class Game {
       this.bumpInto(t);
     }
   }
+  // Readying a slash, slashing, just done, or near enough to the neck to start.
+  cutting(t) { const p = this.player; return p.primed || p.attacking || p.time - p.releasedAt < BUMP.after || t.point('neckSpot', p.pos).distanceTo(p.pos) < BUMP.near; }
   knock(kind, t, out) { this.player.knock(kind, out); this.emit('stun', { kind, giant: t, point: this.player.pos.clone() }); }
-  // Bodies are solid. The first touch costs half your speed.
+  // Bodies are solid. You glance off along them, and only flying straight in costs half your speed. Around a cut nothing does, except its face and chest.
   bumpInto(t) {
     const p = this.player, riding = p.wallRun || p.wallSlide ? !!(p.wallRun || p.wallSlide).on && (p.wallRun || p.wallSlide).on.giant === t : p.rest && p.hooks[0].giant === t;
     if (Math.hypot(t.pos.x - p.pos.x, t.pos.z - p.pos.z) > 11 || p.stun && p.stun.down) return; // flat on the ground, a foot lifting off you doesn't push you up
@@ -240,10 +242,13 @@ export class Game {
       if (d >= gap || d < 1e-4) continue;
       n.divideScalar(d); if (riding) { const out = Math.hypot(n.x, n.z); if (out > 0.3) p.pos.add(V(n.x, 0, n.z).multiplyScalar(Math.min(gap - d, 0.15) / out)); continue; } // running on it, a knee or a hip only moves her out, and never stops her
       p.pos.addScaledVector(n, gap - d);
-      const into = p.vel.dot(n);
+      const into = p.vel.dot(n), speed = p.speed;
       if (into < 0) {
         p.vel.addScaledVector(n, -into);
-        if (t.bump <= 0) { p.vel.multiplyScalar(0.5); t.bump = 0.5; this.emit('bump', { giant: t }); }
+        const cut = this.cutting(t) && n.dot(t.forward) < 0.5, first = t.bump <= 0, glances = cut || -into < speed * BUMP.straight || t.bumpKept && !first;
+        if (glances) { if (p.speed < 1) p.vel.copy(UP.clone().projectOnPlane(n)); p.vel.setLength(speed * (first ? BUMP.keep : 1)); }
+        else if (first) p.vel.multiplyScalar(0.5);
+        if (first) { t.bump = 0.5; t.bumpKept = glances; this.emit('bump', { giant: t }); }
       }
     }
   }

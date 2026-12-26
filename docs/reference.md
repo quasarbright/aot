@@ -21,7 +21,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Where a hook can go | ahead of the body | anywhere you aim, in range | |
 | Reel pull from a standstill | 45 | 34, starting at 45% of that and all there after 0.3 | My note: reeling pulled too hard |
 | Reeling | hold Space | by itself, hold C to stop | My ask |
-| Reel multiplier, two hooks / one | 3.15 / 2.7 | one hook: 3.15 in a giant, 2.97 in anything else | In the town a hook should swing her, and pull a tiny bit harder than one hook did (2026-12-26). A giant pulls her straight in |
+| Reel multiplier, two hooks / one | 3.15 / 2.7 | one hook: 3.15 in a giant, 2.97 in anything else | In the town a hook should swing her, and pull a tiny bit harder than one hook did (2026-12-26). A giant pulls her straight in. Swinging past a hook in the town keeps all your speed, turned toward it (`SWING`); flying away from it still stretches and springs back |
 | Downward pull while reeling, two hooks / one | 4 / 6 | 4 in a giant, 6 in anything else | Same |
 | Downward pull while hooked, not reeling | 15 | 15 | |
 | W and S while gassing on a hook | nothing | W adds up to 11 of push where you look, S takes 30% off the pull and pushes back | My note: more control of my airspeed, but not much. The `feel` gym page changes both |
@@ -99,7 +99,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 
 | | Reference | Ours | Why |
 |---|---|---|---|
-| Score for a kill | damage from speed | 100, up to 750 for speed, 300 for passing close, 400 for no hook on that giant in 5 seconds, 1,000 more for no hook at all in 5 seconds. Half on a kneeling giant, times the streak | My ask |
+| Score for a kill | damage from speed | 100, up to 750 for speed, 300 for passing close, 400 for no hook on that giant in 5 seconds, 1,000 more for no hook at all in 5 seconds, 300 while it's blinded and thrashing. Half on a kneeling giant, times the streak | My ask |
 | Score for other cuts | none | 30 for eyes, a leg or a hand, once each per giant | They should be worth something |
 | Giants at the start | not compared | 2, far apart, and only one comes for you until your first kill or 75 seconds | New players died before they learned to fly |
 

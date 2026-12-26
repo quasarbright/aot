@@ -59,7 +59,7 @@ test('The jump button says Jump exactly when a press would jump, and Up when it 
 });
 test('Touching down for an instant doesn’t change the jump button', () => { const l = new Label(); l.on = false; assert.ok(!l.step(true, 1)); assert.ok(!l.step(true, 1.06)); assert.ok(!l.step(false, 1.08)); assert.ok(!l.step(true, 1.1)); assert.equal(l.on, false); assert.ok(l.step(true, 1.21)); assert.equal(l.on, true); });
 test('A hook in flat ground lets go once you stand over it, and you can walk off while still holding it', () => {
-  for (const look of [V(0, -1, -0.1), V(0, -1, -1.2), V(0, -1, -5)]) { const p = new Player(city.world, V(0, 1.03, 120)); let from = 0; for (let k = 0; k < 200; k++) { if (k === 90) { assert.ok(!p.hooked && p.speed < 1); from = p.pos.z; } p.tick(input(p, { look: look.clone().normalize(), hooks: [k > 5], reel: true, y: k > 90 ? -1 : 0 })); } assert.ok(!p.hooked); assert.ok(p.pos.z > from + 10, `${p.pos.z - from}`); }
+  for (const look of [V(0, -1, -0.1), V(0, -1, -1.2), V(0, -1, -5)]) { const p = new Player(city.world, V(0, 1.03, 120)); let from = 0; for (let k = 0; k < 260; k++) { if (k === 90) assert.ok(!p.hooked && p.speed < 14); if (k === 150) from = p.pos.z; p.tick(input(p, { look: look.clone().normalize(), hooks: [k > 5], reel: true, y: k > 90 ? -1 : 0 })); } assert.ok(!p.hooked); assert.ok(p.pos.z > from + 10, `${p.pos.z - from}`); }
 });
 test('With Auto-Hold Hook off, she is hooked only while a finger is on Hook, and a slice doesn’t unhook her', () => {
   const p = new Player(city.world, V(0, 12, 120)), t = new Tether(); t.auto = false; p.vel.set(0, 0, -10); t.hold(true, 0.1); t.hold(false, 0.9); const on = [];

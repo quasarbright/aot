@@ -93,9 +93,9 @@ function feelPanel() {
   const parts = [], set = (f) => { Object.assign(FEEL, f); for (const p of parts) p(); };
   for (const box of document.querySelectorAll('.settings')) {
     const row = document.createElement('div'); row.className = 'feels';
-    FEELS.forEach((f, i) => { const b = document.createElement('button'), k = document.createElement('kbd'); k.textContent = i + 1; b.append(k, ` ${f.name}`); b.onclick = () => set(f); row.append(b); parts.push(() => b.classList.toggle('picked', ['world', 'giant', 'all'].every((k) => FEEL[k] === f[k]))); });
+    FEELS.forEach((f, i) => { const b = document.createElement('button'), k = document.createElement('kbd'); k.textContent = i + 1; b.append(k, ` ${f.name}`); b.onclick = () => set(f); row.append(b); parts.push(() => b.classList.toggle('picked', ['world', 'giant', 'swing'].every((k) => FEEL[k] === f[k]))); });
     box.append(row);
-    for (const [key, name, min, max] of [['world', 'World reel strength', 40, 160], ['giant', 'Giant reel strength', 40, 160], ['control', 'Air control', 0, 200]]) {
+    for (const [key, name, min, max] of [['world', 'Terrain reel strength', 40, 160], ['giant', 'Giant reel strength', 40, 160], ['control', 'Air control', 0, 200]]) {
       const l = document.createElement('label'), e = document.createElement('input'), o = document.createElement('output'); Object.assign(e, { type: 'range', min, max, step: 5, className: 'feel-' + key, oninput: () => set({ [key]: e.value / 100 }) });
       parts.push(() => { e.value = Math.round(FEEL[key] * 100); o.textContent = e.value + '%'; }); l.append(name, e, o); box.append(l);
     }
@@ -154,7 +154,7 @@ function happened(e) {
   if (size && !calm()) { steps.hold(RANK.hold[size] + (e.hooked ? RANK.hold.hooked : 0), e.type === 'kill'); chase.punch({ melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size] + (e.hooked ? 9 : 0)); }
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !calm()) { steps.hold(LAND.hold); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
   if (e.type === 'wallslam' && !calm()) { steps.hold(LAND.hold); chase.slam(0.8 + Math.min(0.5, e.speed / 80)); }
-  if (e.type === 'walljump' && !calm()) { chase.punch(e.kind === 'hop' ? 3 : 5); if (e.kind === 'side') chase.jolt(0.6); }
+  if (e.type === 'walljump' && !calm()) { if (e.kind === 'side') chase.leap(e.dir); else chase.punch(e.kind === 'hop' ? 3 : 5); }
   if (e.type === 'treehit') chase.jolt((e.big ? 0.7 : 0.4) * (e.by ? Math.max(0, 1 - e.point.distanceTo(p.pos) / 60) : 1)); else if (e.type === 'treelands' || e.type === 'treebreaks') chase.jolt(1.5 * Math.max(0, 1 - e.point.distanceTo(p.pos) / 60));
   if (e.type === 'step') { const d = e.giant.pos.distanceTo(p.pos); if (p.grounded && d < 70 && !quietFall(e)) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed' || e.type === 'stun') chase.jolt(1.4); else if (e.type === 'tug') chase.jolt(0.35);
 }
