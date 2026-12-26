@@ -94,7 +94,7 @@ export class Giant {
     this.pose = { ...restPose(), arms: { L: arm(), R: arm() } }; this.local = solvePose(this.pose); this.prevLocal = this.local;
     this.state = 'idle'; this.t = 0; this.speed = 0; this.phase = 0; this.walkRatio = 0.7 + 0.3 * rand();
     this.clock = { attack: 0, bite: 0, turn: 0, walk: 0.5 }; this.alert = 0; this.hiddenFor = 0; this.blockedFor = 0;
-    this.injured = { L: 0, R: 0, knee: 0 }; this.severed = { L: false, R: false }; this.blind = 0; this.down = false; this.swipe = null; this.felt = 0; this.only = null; this.eatAt = GIANT.eatTime; this.dead = false; this.gone = false; this.deadFor = 0;
+    this.injured = { L: 0, R: 0, knee: 0 }; this.severed = { L: false, R: false }; this.chipped = false; this.blind = 0; this.down = false; this.swipe = null; this.felt = 0; this.only = null; this.eatAt = GIANT.eatTime; this.dead = false; this.gone = false; this.deadFor = 0;
     this.attack = null; this.path = null; this.holding = null; this.bump = 0; this.contact = 0;
     this.events = []; this.sway = rand() * 9; this.refresh();
   }
@@ -215,9 +215,11 @@ export class Giant {
     const when = to.dot(v) / s2, off = (p) => { const d = p.clone().sub(player.pos); return d.addScaledVector(v, -clamp(d.dot(v) / s2, 0, 1.6)).length(); }, gap = off(spot); if (when < 0 || gap > GIANT.throat || gap > off(this.point('eyes'))) return null;
     return Math.max(0, when - GIANT.biteLunge / Math.sqrt(s2));
   }
+  // Whether its head can turn to you. With a chipped neck only what's straight ahead of its body is.
+  canFace(p) { return !this.chipped || Math.abs(this.facing(p)) < GIANT.stiff; }
   // Too close to the mouth, whether it had noticed you or not. Only from the front.
   tryBite(player) {
-    this.saving = false; if (this.clock.bite > 0 || player.grabbed || player.evade || player.stun) return false;
+    this.saving = false; if (this.clock.bite > 0 || player.grabbed || player.evade || player.stun || !this.canFace(player.pos)) return false;
     const low = this.aggro || this.point('neckSpot', player.pos).distanceTo(player.pos) < GIANT.biteFeels ? this.throatPass(player) : null; // one that hasn't noticed you still feels you right in front of its throat
     if (low !== null) { // going for the front of its neck: it snaps down at you just before you get there
       if (low > GIANT.biteWindup) { this.saving = true; return false; }
@@ -392,6 +394,7 @@ export class Giant {
   }
   hold(player, side) { this.holding = { player, side }; this.ate = side; this.attack = null; this.swipe = null; this.go('eat'); }
   letGo() { this.holding = null; }
+  chip() { this.chipped = true; this.contact = GIANT.chipGap; this.alert = 100; } // never heals
   hurtHand(side) { this.injured[side] = GIANT.handHeals; this.clock.attack = GIANT.attackCooldown; if (this.state === 'attack' || this.state === 'eat' || this.state === 'flail') { this.holding = null; this.settle(); } }
   sever(side) { this.hurtHand(side); this.severed[side] = true; } // cut clean off: the hand is gone until it heals
   hurtKnee(side) { if (this.injured.knee > 0) return false; this.injured.knee = GIANT.kneeHeals; this.kneeSide = side; this.down = true; this.attack = null; this.swipe = null; this.holding = null; this.go('fall'); return true; }
@@ -445,6 +448,7 @@ export class Giant {
     } else p.fall = 0;
     if (player && player.stun && player.stun.down && !this.dead && !(this.state === 'attack' && this.attack.kind === 'stomp' && this.t < 0.9)) { // with you flat on the ground it keeps its feet off you, and steps round
       const at = this.in(player.pos); if (Math.hypot(at.x, at.z) < 6) for (const [n, x] of [['footL', -1], ['footR', 1]]) { const f = q[n], out = V(f.x - at.x, 0, f.z - 0.5 - at.z), l = out.length(); if (l >= 2.7) continue; if (l > 0.3) out.divideScalar(l); else out.set(x, 0, 0); f.x = at.x + out.x * 2.7; f.z = at.z + 0.5 + out.z * 2.7; f.y = Math.max(f.y, Math.min(1.4, Math.hypot(f.x - p[n].x, f.z - p[n].z) * 0.7)); footRate = 0.2; } }
+    if (this.chipped && !this.dead) q.headYaw = q.headRoll = 0; // a chipped neck can't turn, so the whole body has to
     for (const n of ['pelvisY', 'pelvisX', 'pelvisZ', 'pitch', 'roll', 'twist', 'headPitch', 'headYaw', 'headRoll', 'jaw', 'curl']) { p[n] = lerp(p[n], q[n], k(rate)); }
     near(p.footL, q.footL, k(footRate)); near(p.footR, q.footR, k(footRate));
     this.moveArms(p, q, handRate, dt); this.local = solvePose(p);

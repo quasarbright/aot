@@ -5,7 +5,7 @@ import { word } from './letters.js';
 
 const $ = (id) => document.getElementById(id);
 // What each cut says. These lines are settled: don't add more puns.
-export const WORDS = { melted: 'Melted', iced: 'Sliced and Iced', shattered: 'Shattered', chilled: 'Chilled Out', eyes: 'Blinded', knee: 'Cold Feet', evade: 'Frostbite', sever: 'Frostbite' };
+export const WORDS = { killed: 'Killed', melted: 'Melted', iced: 'Sliced and Iced', shattered: 'Shattered', chilled: 'Chilled Out', eyes: 'Blinded', knee: 'Cold Feet', evade: 'Frostbite', sever: 'Frostbite' };
 const LENGTH = { melted: 1500, iced: 1700, shattered: 2100, cut: 1300 };
 const FROST = { melted: 0.45, iced: 0.75, shattered: 1, cut: 0.25 };
 

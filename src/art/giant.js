@@ -256,6 +256,7 @@ export class GiantArt {
     if (this.gulp >= 0) { this.gulp += dt; if (this.gulp > 2) this.gulp = -1; } const g = this.gulp >= 0 ? this.gulp : 9; nod += 0.45 * clamp01((0.75 - g) / 0.3) - 0.16 * clamp01((1.3 - g) / 0.3) * clamp01((g - 0.7) / 0.2);
     if (t.holding && t.state === 'eat') nod += 0.32 * clamp01((EAT.raise - (t.eatAt - t.t)) / 0.4); // head back, mouth up
     if (t.holding && t.eatAt - t.t > EAT.raise) { const s = t.holding.side, to = j['hand' + s] || j['fingers' + s], d = to.clone().sub(j.neck), near = clamp01((d.length() - 1.6) / 1.4); yaw = Math.max(-0.7, Math.min(0.7, Math.atan2(-d.x, -d.z) - p.twist - p.headYaw)) * near * 0.8; nod -= near * 0.22; } // looks at what it caught
+    if (t.chipped) yaw = 0;
     this.gaze = (this.gaze || 0) + (yaw - (this.gaze || 0)) * (1 - 0.85 ** (dt * 60)); this.nod = (this.nod || 0) + (nod - (this.nod || 0)) * (1 - (t.holding ? 0.88 : 0.6) ** (dt * 60));
     const face = p.twist + p.headYaw + this.gaze, tip = (n) => { if (j[n]) j[n].sub(j.neck).applyAxisAngle(V(Math.cos(face), 0, -Math.sin(face)), this.nod).add(j.neck); }; tip('headTop'); this.face = V(-Math.sin(face), 0.1 + this.nod * 0.6, -Math.cos(face));
     if (roar) for (const n of ['chest', 'shoulderL', 'shoulderR']) j[n].y += 0.16 * roar;
@@ -275,8 +276,8 @@ export class GiantArt {
     SPOTS.forEach((name, i) => { // a wounded spot goes dark until it heals
       const s = name.slice(-1), hurt = t.dead || (name === 'eyes' ? t.blind > 0 : /^calf/.test(name) ? t.injured.knee > 0 && t.kneeSide === s : /^hand/.test(name) && t.injured[s] > 0), on = this.spots[i] += ((hurt ? 0 : 1) - this.spots[i]) * Math.min(1, dt * (hurt ? 14 : 2.5)); this.material.userData.weak.value[i] = on;
       const wrist = /^hand/.test(name), at = name === 'eyes' ? this.on('head', this.bind.neck.clone().add(inHead(V(0, 0.85, -this.model.look.head[1] * 1.15)))) : wrist ? this.on('foreArm' + s, this.bind['elbow' + s].clone().lerp(this.bind['wrist' + s], 0.84)) : this.on(name === 'neckSpot' ? 'neck' : 'shin' + s, this.model.at[name]), out = name === 'eyes' ? look : wrist || name === 'neckSpot' ? null : back;
-      (this.now || (this.now = {}))[name] = at; this.halos.set(name, at, out, { neckSpot: 5.2, eyes: 1.9, calf: 3, hand: 2.4 }[name.replace(/[LR]$/, '')], { neckSpot: 0.85, eyes: 0.4, calf: 0.6, hand: 0.55 }[name.replace(/[LR]$/, '')] * on * this.lit); });
-    const live = [t.dead, t.blind > 0, t.injured.knee > 0, t.injured.L > 0, t.injured.R > 0]; // cracks heal with the wound
+      (this.now || (this.now = {}))[name] = at; this.halos.set(name, at, out, { neckSpot: 5.2, eyes: 1.9, calf: 3, hand: 2.4 }[name.replace(/[LR]$/, '')], { neckSpot: 0.85, eyes: 0.4, calf: 0.6, hand: 0.55 }[name.replace(/[LR]$/, '')] * on * (name === 'neckSpot' && t.chipped ? 0.35 : 1) * this.lit); });
+    const live = [t.dead || t.chipped, t.blind > 0, t.injured.knee > 0, t.injured.L > 0, t.injured.R > 0]; // cracks heal with the wound
     for (let i = 0; i < 5; i++) { const c = this.cracks[i], u = this.material.userData.cracks.value[i]; if (!c) continue; c.age += dt; const r = live[i] || t.dead ? c.reach * clamp01(c.age / c.time) ** 0.7 : u.w - dt * 2.5; u.set(c.at.x, c.at.y, c.at.z, Math.max(0, r)); if (r <= 0) this.cracks[i] = null; }
   }
   // A direction in the giant's own space, out in the world.

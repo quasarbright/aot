@@ -79,7 +79,7 @@ export const JUMP = { idleTime: 0.42, runTime: 0.82 };
 
 export const LAND = { soft: 0.36, hard: 1.2, hardSpeed: 20, fallSpeed: 35, down: 0.8, rise: 1.2, hold: 0.05 }; // `hold`: how long the picture stops as a hard one hits (s)
 
-// Her right arm is wood and ends in a three-bladed axe. The right mouse button throws it: the blades open into a hook, and it's gone from her arm until she lets go. The left axe cuts eyes, legs and hands meanwhile. A neck takes both.
+// Her right arm is wood and ends in a three-bladed axe. The right mouse button throws it: the blades open into a hook, and it's gone from her arm until she lets go. The left axe cuts eyes, legs and hands meanwhile. A neck takes both, so a full charge calls it back.
 export const HANDS = {
   hook: 1,     // by hand, 0 left and 1 right
   late: 0.2,   // letting go of the hook this long (s) after the slash still counts: the axe snaps back onto her arm and joins the swing
@@ -89,6 +89,9 @@ export const HANDS = {
 export const SLASH = {
   releaseTime: 0.32,       // how long the cut itself lasts
   windup: 0.18, charge: 0.5, bigger: 1.3, // no swing before this long a wind-up, and a tap finishes it by itself. Held this long it's charged, and reaches this much further
+  taps: false,             // whether a quick slash kills a neck in one go when both axes are on her arms. Off: only a full charge does, and anything less chips it (Mike, 2026-12-26)
+  nearly: 0.1,             // let go this long (s) before the full charge, and it finishes charging and then swings
+  recall: 0.1, fresh: 0.8, // a full charge calls the hook back onto her arm, this fast. A kill this soon after counts as cut straight off the hook
   late: 0.2, lateReach: 16, // a cut lands if you're in reach at any moment of it, or were this long before, and no further than this from it now
   evadeFrames: 6, evadeGap: 0.75, // no hand cut if you slashed just before (a wind-up and a swing take 0.5), so mashing doesn't work
   slideTurn: 45, slideSide: 1.5, // sliding on your knees the body turns no further than this, and a target you'll pass this far to the side of (m) gets a side slice instead of the cross slice
@@ -138,6 +141,7 @@ export const GIANT = {
   eatTime: 5.417 * 0.85,
   biteWindup: 0.5, biteCooldown: 1.5, bitePath: 2, biteSees: 24, biteFeels: 16, throat: 2.5, biteLunge: 4.5, biteLow: 3.2, // head back and mouth open, then it snaps
   swipeBack: 0.32, swipeEnd: 0.72, swipeGap: 0.1, bothArms: 0.45, // a blind swing draws back this long, then hits until here
+  chipGap: 0.3, stiff: 0.45, // after a chip this long before the neck can be hit again. A chipped giant bites no further off straight ahead than this (radians), since its head can't turn
   clutch: 0.8, flail: 5, // after an eye cut: holding its face, then going wild
   kickWindup: 0.95, kickEnd: 1.19, grabInstead: 0.35, // the foot drawn back, the kick, and how often it reaches down for you instead of kicking or stomping
   close: 3, closeFor: 3.5, closeFree: 5, back: 2, backGrab: [0.6, 0.75], // hang this near its body this long and it reaches back for you, over `back` seconds, catching you in this part of them

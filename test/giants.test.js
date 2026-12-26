@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { V, fresh, run, has, pass, city } from './help.js';
+import { V, fresh, run, has, pass, city, charge } from './help.js';
 import { Game } from '../src/game.js';
 import { STRUGGLE } from '../src/config.js';
 import { input } from './help.js';
@@ -9,7 +9,7 @@ const facing = (t, p) => t.forward.angleTo(p.pos.clone().sub(t.pos).setY(0)) * 1
 test('Cutting the neck kills, from a quick release to a slightly early one', () => { for (const speed of [25, 40, 60]) for (const frames of [1, 4, 8, 12]) { const r = pass({ speed, frames }); assert.ok(has(r.log, 'kill'), `${speed} m/s, ${frames} frames early`); assert.equal(r.g.kills, 1); } });
 test('Passing a little beside the neck still counts', () => { for (const [dx, dy] of [[1.4, 0], [-1.4, 0], [0, 1.4], [1, 1]]) assert.ok(has(pass({ dx, dy }).log, 'kill'), `${dx},${dy}`); });
 test('A release far too early misses, and so does never letting go', () => { assert.ok(!has(pass({ frames: 24 }).log, 'kill')); assert.ok(!has(pass({ frames: -60 }).log, 'kill')); });
-test('A quick tap of slash cuts too', () => assert.ok(has(pass({ tap: true }).log, 'kill')));
+test('A quick tap, or anything less than a full charge, only chips a neck', () => { for (const r of [pass({ tap: true }), pass({ full: false })]) { assert.ok(!has(r.log, 'kill')); assert.equal(r.log.filter((e) => e.type === 'chip').length, 1); assert.ok(!r.t.dead && r.t.chipped); assert.equal(r.g.score, 0); } });
 test('A slow pass kills too', () => assert.ok(has(pass({ speed: 14, frames: 3 }).log, 'kill')));
 test('One cut never kills the same giant twice', () => assert.equal(pass({}).log.filter((e) => e.type === 'kill').length, 1));
 test('Cutting a knee drops the giant without killing it', () => { const { log, t } = pass({ part: 'kneeL', speed: 35 }); assert.ok(has(log, 'knee')); assert.ok(!t.dead); assert.ok(t.injured.knee > 0); });
@@ -47,7 +47,7 @@ test('A giant takes a while to notice you in front, and hardly notices you behin
   const front = notice(-35); assert.ok(front > 1.5 && front < 5, String(front)); assert.equal(notice(35), Infinity);
 });
 test('Aiming at the throat cuts the neck from the front', () => {
-  const g = fresh(), t = g.addGiant(V(0, 0, 85), Math.PI), at = t.point('neckSpot'), p = g.player; t.roam = () => {}; p.reset(V(at.x, at.y, at.z + 16)); p.vel.set(0, 2.6, -40); g.events.length = 0;
+  const g = fresh(), t = g.addGiant(V(0, 0, 85), Math.PI), at = t.point('neckSpot'), p = g.player; t.roam = () => {}; p.reset(V(at.x, at.y, at.z + 16)); p.vel.set(0, 2.6, -40); g.events.length = 0; charge(p);
   const log = run(g, 40, () => ({ slash: p.pos.distanceTo(at) > 4.5, look: V(0, -0.02, -1).normalize() })); assert.ok(has(log, 'kill')); assert.ok(!has(log, 'eyes'));
 });
 // Flies straight at an alert giant's side of the face, bursting (or not) 0.2 seconds after it starts to reach.

@@ -49,7 +49,7 @@ export class Trees {
     const p = game.player, s = game.swing; if (p.grabbed || p.dead) return;
     const near = this.near(p); if (near) this.passed = { near, at: game.time };
     if (!p.attacking || !s) return;
-    if (!s.wood) { if (s.hit || s.sure || s.scraped) return; const late = this.passed && game.time - this.passed.at <= SLASH.late + p.waited + 0.025 && this.standing(this.passed.near.i) && p.slash < 0.03 && this.passed.near; s.wood = near || late || null; if (!s.wood) return; p.aimSlice(s.wood.point); }
+    if (!s.wood) { if (s.hit || s.sure) return; const late = this.passed && game.time - this.passed.at <= SLASH.late + p.waited + 0.025 && this.standing(this.passed.near.i) && p.slash < 0.03 && this.passed.near; s.wood = near || late || null; if (!s.wood) return; p.aimSlice(s.wood.point); }
     if (p.slash < SLASH.lands - 1e-6 || s.chopped) return; s.chopped = true; this.hit(game, s.wood, p.heavy);
   }
   hit(game, { i, c, point }, big = false) {
