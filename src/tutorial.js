@@ -34,12 +34,12 @@ const waiting = (t, g, time, words) => { t.quiet = t.giant.state === 'attack' ||
 // Between walls too close together to swing.
 const tight = (g) => { const at = g.player.pos.clone().setY(3), far = (a) => g.city.world.raycast(at, V(Math.cos(a), 0, Math.sin(a)), 20, OBSTACLE)?.dist ?? 20; return [0, 1, 2, 3].some((i) => far(i * Math.PI / 4) + far((i + 4) * Math.PI / 4) < 9); };
 // Stuck to a wall by a hook, instead of running on it.
-const hanging = (t, p) => { t.hung = p.hooked && !p.grounded && !p.wallRun && !p.skim && p.speed < 1 ? t.hung + t.dt : 0; if (t.hung > 1) t.tell(`${p.hooks.some((h) => h.state === 'attached' && h.target.y < 1.2) ? 'You hooked the ground' : 'You’re hanging, not running'}. Let go, then hook a wall well ahead of you and hold ${t.touch ? 'the up arrow' : 'the forward key'} as you fly in.`, 4); };
+const hanging = (t, p) => { t.hung = p.hooked && !p.grounded && !p.wallRun && !p.skim && p.speed < 4 ? t.hung + t.dt : 0; if (t.hung > 1) t.tell(`${p.hooks.some((h) => h.state === 'attached' && h.target.y < 1.2) ? 'You hooked the ground' : 'You’re hanging, not running'}. Let go, then hook a wall well ahead of you and hold ${t.touch ? 'the up arrow' : 'the forward key'} as you fly in.`, 4); };
 
 export const BUTTONS = { hook: 'Hook', jump: 'Up', burstDown: 'Down', slash: 'Slice' }; // what the on-screen buttons say
 // `thumb` is how a lesson goes on a touch screen, where it's different.
 export const STEPS = [
-  { id: 'hook', held: { line: ['Drag to look at a house. When a green mark shows, hold', k('hook'), 'to hook it.'] }, thumb: { line: ['Drag to look at a house. When a green mark shows, tap', k('hook'), 'to shoot a hook there.'] }, line: ['Look at a house until a green mark shows, then hold', k('hook'), 'to hook it'], ...hold() },
+  { id: 'hook', held: { line: ['Drag to look at a house. When a green mark shows, hold', k('hook'), 'for a second to hook it.'] }, thumb: { line: ['Drag to look at a house. When a green mark shows, tap', k('hook'), 'to shoot a hook there.'] }, line: ['Look at a house until a green mark shows, then hold', k('hook'), 'for a second to hook it'], ...hold() },
   { id: 'air', held: { line: ['Let go of', k('hook'), 'and hook another house down the street before you land. The arrows steer you in the air.'] }, thumb: { line: ['Tap', k('hook'), 'again to hook another house down the street before you land. The arrows steer you in the air.'] }, line: ['Hook a house down the street, let go, and hook another before you land.', k('forward'), k('left'), k('back'), k('right'), 'steer you in the air.'], of: HOOKS, count: 'hooks',
     start(t) { t.count = 0; t.last = null; },
     tick(t, g, input, events) { // each hook has to land somewhere new

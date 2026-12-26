@@ -31,3 +31,11 @@ test('A run of kills is named from the second on, burns orange from the third an
   assert.equal(at(3, 5).k, 1); assert.ok(at(3, 1).k < at(3, 2).k && at(3, 1).k > 0); assert.equal(at(5, 0).k, 0); assert.equal(at(5, 5, { time: 9 }).k, 0);
 });
 test('Every script can be read by the browser', () => { for (const dir of ['../src/', '../src/art/', '../ui/']) for (const f of readdirSync(new URL(dir, import.meta.url)).filter((n) => n.endsWith('.js'))) execFileSync(process.execPath, ['--check', fileURLToPath(new URL(dir + f, import.meta.url))], { stdio: 'pipe' }); });
+// Mike: "let's have footstep sounds for the character".
+test('A boot sounds each time it comes down: every step on snow and on a roof, none standing still, and never the same recording twice in a row', async () => {
+  const { Sound } = await import('../src/sound.js'), { PlayerArt } = await import('../src/art/player.js'), { THREE } = await import('../src/math.js'), { V, fresh, run } = await import('./help.js');
+  const steps = (at, keys) => { const g = fresh(at), p = g.player, art = new PlayerArt(new THREE.Scene()), heard = []; let was = null; run(g, 160, () => { art.update(p, 1, 1 / 50, false); if (p.footfall && p.footfall !== was) { was = p.footfall; heard.push(p.footfall.on); } return keys; }); return heard; };
+  const snow = steps(V(0, 1.1, 150), { y: 1, look: V(0, 0, -1) }); assert.ok(snow.length >= 10 && snow.length <= 17, `${snow.length} steps in 3.2 s`); assert.ok(snow.every((on) => on === 'snow'));
+  const roof = steps(V(-25.5, 27.2, 80), { y: 1, look: V(0, 0, 1) }); assert.ok(roof.length >= 8 && roof.every((on) => on === 'roof'), roof.join(' ')); assert.equal(steps(V(0, 1.1, 150), {}).length, 0);
+  const s = new Sound(), cuts = []; s.clip = (n, o) => cuts.push([n, o.from]); for (let i = 0; i < 60; i++) s.footstep('snow'); cuts.slice(1).forEach(([, from], i) => assert.notEqual(from, cuts[i][1])); assert.equal(new Set(cuts.map((c) => c[1])).size, 6);
+});
