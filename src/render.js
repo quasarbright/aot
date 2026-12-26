@@ -16,6 +16,7 @@ import { Snow, LooseSnow, Clods, DEEP, ROOF_DEEP } from './art/snow.js';
 import { setBeat, SUN, LIGHT, addLights, NEW } from './art/look.js';
 import { Storybook } from './art/storybook.js';
 import { Kicks } from './art/runes.js';
+import { Fire, BURN } from './art/fire.js';
 
 const SKY = LIGHT.haze;
 
@@ -66,6 +67,7 @@ class Wisps {
 }
 
 // The slash: a solid crescent swept by the blade, smooth along its edge and thinning to nothing at the tail.
+const TRAIL = { axe: [[0xff7a1f, 0xffb52e], [0x2a8cff, 0x7cc8ff]], air: [[0xffd21f, 0xffe95c], [0x6fc6ff, 0xe2f5ff]] }; // what the axes leave behind, and the wider sweep of a charged cut. The second of each is supercharged
 class Ribbon {
   constructor(scene, n, color, life, moon = false, smooth = 4) {
     this.n = n * smooth; this.smooth = smooth; this.life = life; this.moon = moon; this.points = []; this.geo = new THREE.BufferGeometry(); this.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.n * 6), 3));
@@ -93,14 +95,14 @@ export class View {
     this.scene = new THREE.Scene(); this.camera = new THREE.PerspectiveCamera(60, 1, 0.2, 1100); this.scene.fog = new THREE.Fog(SKY, 60, 900); this.scene.background = new THREE.Color(SKY);
     this.sun = addLights(this.scene).sun; this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0008; this.sun.shadow.normalBias = 0.12;
     const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 1; c.far = 330; 
-    const town = this.town = buildTown(city); this.scene.add(sky(), town); this.snow = new Snow(this.renderer, this.scene, town.userData.snow); this.loose = new LooseSnow(town.userData.loose); this.player = new PlayerArt(this.scene); this.dizzy = new Dizzy(this.scene); this.giants = new Map(); this.puffs = new Puffs(this.scene); this.wisps = new Wisps(this.scene); this.wounds = new Wounds(this.scene, this.puffs, this.wisps); this.timber = new Timber(this.scene, town.getObjectByName('pines'), city.pines, this.wounds, this.puffs, this.snow); this.trails = [0xff7a1f, 0xffb52e].map((c) => new Ribbon(this.scene, 26, c, 0.15)); this.air = [0xffd21f, 0xffe95c].map((c) => new Ribbon(this.scene, 30, c, 0.24, true)); for (const a of this.air) a.mesh.material.opacity = 0.85;
+    const town = this.town = buildTown(city); this.scene.add(sky(), town); this.snow = new Snow(this.renderer, this.scene, town.userData.snow); this.loose = new LooseSnow(town.userData.loose); this.player = new PlayerArt(this.scene); this.dizzy = new Dizzy(this.scene); this.giants = new Map(); this.puffs = new Puffs(this.scene); this.wisps = new Wisps(this.scene); this.wounds = new Wounds(this.scene, this.puffs, this.wisps); this.timber = new Timber(this.scene, town.getObjectByName('pines'), city.pines, this.wounds, this.puffs, this.snow); this.trails = TRAIL.axe[0].map((c) => new Ribbon(this.scene, 26, c, 0.15)); this.air = TRAIL.air[0].map((c) => new Ribbon(this.scene, 30, c, 0.24, true)); for (const a of this.air) a.mesh.material.opacity = 0.85;
     this.sparks = new Sparks(this.scene); this.cables = [0].map(() => { const g = new THREE.CylinderGeometry(1, 1, 1, 5, 14, true).translate(0, 0.5, 0); g.userData = { base: g.attributes.position.array.slice() }; const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xc8321e })); m.frustumCulled = false; this.scene.add(m); return { m, hook: new Hook(this.scene) }; });
-    this.kicks = new Kicks(this.scene, this.puffs, this.wounds); this.clods = new Clods(this.scene); this.scratch = [null, null]; this.snowfall = new Snowfall(this.scene); if (NEW !== null) { this.look = new Storybook(this); this.player.ghost.glow = true; }
+    this.kicks = new Kicks(this.scene, this.puffs, this.wounds); this.fire = new Fire(this.scene); this.clods = new Clods(this.scene); this.scratch = [null, null]; this.snowfall = new Snowfall(this.scene); if (NEW !== null) { this.look = new Storybook(this); this.player.ghost.glow = this.fire.glow = true; }
   }
   resize(w, h, ratio) { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   // Fewer pieces and no flash, for people who want it calmer.
   set calm(on) { this.still = this.player.still = on; this.wounds.few = on ? 0.3 : 1; }
-  reset() { this.sparks.clear(); this.timber.clear(); this.kicks.clear(); this.snow.clear(); this.clods.clear(); this.loose.clear(); this.puffs.clear(); this.wisps.clear(); this.wounds.clear(); [...this.trails, ...this.air].forEach((t) => { t.points = []; }); for (const a of this.giants.values()) a.dispose(); this.giants.clear(); }
+  reset() { this.sparks.clear(); this.timber.clear(); this.kicks.clear(); this.snow.clear(); this.clods.clear(); this.fire.clear(); this.loose.clear(); this.puffs.clear(); this.wisps.clear(); this.wounds.clear(); [...this.trails, ...this.air].forEach((t) => { t.points = []; }); for (const a of this.giants.values()) a.dispose(); this.giants.clear(); }
 
   // What just happened, as things to see.
   react(e, game) {
@@ -108,12 +110,12 @@ export class View {
     const art = e.giant && this.giants.get(e.giant), w = this.wounds, right = V(1, 0, 0).applyQuaternion(p.rot).setY(0).normalize(), streak = (a) => right.clone().multiplyScalar(-(p.slashSide || 1) * Math.cos(a)).add(V(0, Math.sin(a), 0)), tilt = p.slice.tilt, steep = Math.abs(tilt) > 1.2, sweep = streak(steep ? Math.sign(tilt) * 0.95 : tilt), cross = steep ? streak(Math.sign(tilt) * (Math.PI - 0.95)) : null, way = e.dir ? dir(e.dir.clone().multiplyScalar(0.45).addScaledVector(sweep, 0.9).add(V(0, 0.2, 0))) : UP; // forward, and the way the blades went
     if (e.punch > 0) this.shove(e, p);
     if (e.type === 'kill') { // the head comes off, water springs from the neck, a crack runs through the body and the light goes out
-      const t = e.giant, rank = e.rank || 'iced', spurt = (time) => w.jet(() => (t.gone || !art || art.broken || art.melt > 0.6 ? null : art.cut), time); if (art) { art.die(rank, t); w.behead(art.off, rank, way, p.vel); }
+      const t = e.giant, rank = e.rank || 'iced', spurt = (time) => w.jet(() => (t.gone || !art || art.broken || art.melt > 0.6 ? null : art.cut), time); if (art) { art.die(rank, t, this.camera.position); w.behead(art.off, rank, way, p.vel); }
       if (rank === 'killed') w.cut(e.point, way, { k: 0.55, chips: 14, chunks: 3, drops: 8, up: 2, speed: 5 }); // the lamest one: no light, no burst, nothing flies along
       else w.slice(e.point, sweep, { melted: 2.5, iced: 6, shattered: 8 }[rank], cross);
-      if (rank === 'melted') { w.cut(e.point, way, { k: 0.9, chips: 4, drops: 46, up: 3, speed: 8 }); w.rush(e.point, p.vel, 34, { size: 0.2, spread: 5, wet: true, steam: 2 }); const at = t.pos.clone().addScaledVector(t.forward, 0.7); w.puddle(at, 5.4); this.snow.stamp(at, at, 8.4); spurt(0.9); }
+      if (rank === 'melted') { w.cut(e.point, way, { k: 0.7, chips: 0, drops: 16, up: 1, speed: 11 }); w.rush(e.point, p.vel, 34, { size: 0.2, spread: 5, wet: true, steam: 2 }); const at = t.pos.clone().addScaledVector(t.forward, 0.7); w.puddle(at, 5.4); this.snow.stamp(at, at, 8.4); }
       else if (rank === 'killed') spurt(0.35);
-      else if (rank === 'iced') { w.cut(e.point, way, { k: 1.1, chips: 30, drops: 40, up: 4, speed: 20 }); w.rush(e.point, p.vel, 30, { size: 0.3, spread: 9, steam: 8 }); w.bloom(e.point, 9, 1.5); spurt(1.3); }
+      else if (rank === 'iced') { w.cut(e.point, way, { k: 0.8, chips: 12, drops: 8, up: 1, speed: 24 }); w.rush(e.point, p.vel, 30, { size: 0.3, spread: 9, steam: 8 }); } // nothing hangs round the neck, so you see it's cut clean: what's thrown goes along with you
       else { w.cut(e.point, way, { k: 1.3, chips: 36, drops: 80, up: 4, speed: 22 }); w.rush(e.point, p.vel, 50, { size: 0.4, spread: 12, steam: 10 }); w.bloom(e.point, 10, 1.8); }
     } else if (e.type === 'eyes') { w.cut(e.point, dir(way.clone().add(e.giant.forward)), { k: 0.7, chips: 12, chunks: 4, drops: 56, up: 4, speed: 17 }); w.slice(e.point, sweep, 3, cross); if (art) { art.crack(1, 'eyes', 1.9, 0.25); art.roar(); }
     } else if (e.type === 'chip') { w.cut(e.point, way, { k: 0.8, chips: 26, chunks: 5, drops: 10, up: 4, speed: 10 }); w.slice(e.point, sweep, 1.6, cross); if (art) art.roar(true);
@@ -137,6 +139,7 @@ export class View {
       for (let i = 0; i < 3 * hard * w.few; i++) w.chip(at, n.clone().multiplyScalar(1.5 + Math.random() * 3).addScaledVector(rand(), 4), 0.04 + Math.random() * 0.06, { color: WOOD[i % 3], life: 0.6 }); for (let i = 0; i < hard; i++) this.puffs.add(at, n.clone().multiplyScalar(1.2).addScaledVector(rand(), 2), { size: 0.03, grow: 0.09, life: 0.4, color: 0xffffff, alpha: 0.8, puff: true });
     }
     else if (e.type === 'drop') for (const at of e.points) { w.snow(at, 26 * e.k, 2.4 * e.k); w.ring(at, 7 * e.k, 0.5); w.spray(at, 2.2 * e.k); this.snow.stamp(at, at, 2.1 * e.k); }
+    else if (e.type === 'vaultoff') { const up = V(0, 1, 0), few = this.wounds.few ?? 1; this.kicks.shove(e.point.clone().addScaledVector(up, 0.05), up, 1.1, this.still); for (let i = 0; i < 22 * few; i++) { const a = i / (22 * few) * 6.28, out = V(Math.cos(a), 0.25, Math.sin(a)); this.puffs.add(e.point.clone().addScaledVector(out, 0.2), out.multiplyScalar(4 + Math.random() * 3).addScaledVector(e.dir, 3), { size: 0.06, grow: 0.3, life: 0.4 + Math.random() * 0.2, color: 0xffffff, alpha: 0.8, puff: true, drag: 5 }); } } // off her hand, with a ring of snow
     else if (e.type === 'vault') { // snow knocked off the edge by her hand, some of it going with her
       const n = e.n || V(0, 0, 1); for (let i = 0; i < 16 * w.few; i++) this.puffs.add(e.point.clone().addScaledVector(rand(), 0.3), n.clone().multiplyScalar(2 + Math.random() * 2.5).addScaledVector(rand(), 3).addScaledVector(p.vel, i % 2 ? 0.45 : 0).add(V(0, 1.2 + Math.random() * 1.5, 0)), { size: 0.09, grow: 0.3, life: 0.45 + Math.random() * 0.3, color: i % 2 ? 0xffffff : 0xdbe8f4, alpha: 0.85, puff: true, drag: 3 });
       for (let i = 0; i < 6 * w.few; i++) w.chip(e.point.clone().addScaledVector(rand(), 0.25), n.clone().multiplyScalar(2 + Math.random() * 3).addScaledVector(rand(), 3).add(V(0, 2, 0)), 0.06 + Math.random() * 0.07, { color: 0xf2f7fc, life: 0.8 });
@@ -148,6 +151,7 @@ export class View {
       for (let i = 0; i < 24 * few; i++) { const a = Math.random() * 6.28, out = side.clone().multiplyScalar(Math.cos(a)).setY(Math.sin(a)); w.chip(at.clone().addScaledVector(out, 0.35), out.multiplyScalar(3 + Math.random() * 6).addScaledVector(n, 3 + Math.random() * 6).add(V(0, 1.5, 0)), 0.06 + Math.random() * 0.13, { color: tones[i % tones.length], life: 0.8 + Math.random() * 0.6 }); }
     }
     else if (e.type === 'treehit') this.timber.hit(e); else if (e.type === 'treeshakes') this.timber.shakes(e); else if (e.type === 'treegoes') this.timber.goes(e); else if (e.type === 'treelands') this.timber.lands(e); else if (e.type === 'treebreaks') this.timber.breaks(e);
+    if (e.type === 'kill' && e.streak >= BURN.orange) this.fire.flash(this.still, e.streak);
     if (e.type === 'burst') this.kicks.burst(p, e.dir, this.still); else if (e.type === 'walljump' && e.how === 'slam') this.kicks.burst(p, e.dir, this.still, false); // the big flip off a slam goes off like a burst, but no rune is spent
   }
 
@@ -155,6 +159,7 @@ export class View {
   king(y, alpha, dt) {
     if (this.ymir && this.ymir.of !== y) { this.ymir.art.dispose(); this.ymir = null; } if (!y) return; const k = this.ymir || (this.ymir = { of: y, art: new YmirArt(this.scene), fresh: y.fresh, seen: 0, down: {} });
     if (k.fresh !== y.fresh) { k.fresh = y.fresh; k.seen = 0; k.art.restore(); }
+    if (y.bare) { for (const n in k.art.plates) if (n !== 'chest') k.art.plates[n].on = false; k.seen = y.broken.length; } // his armor was gone before you came
     while (k.seen < y.broken.length) k.art.crackOpen(y.broken[k.seen++], (parts, at) => { this.wounds.shatter(parts, at, { out: 7, lift: 6 }); this.wounds.snow(at, 24, 2.4); this.wounds.ring(at, 9, 0.5); });
     k.art.update(y, alpha, dt); const out = (v) => v.clone().applyAxisAngle(UP, y.yaw).add(y.pos);
     for (const s of ['L', 'R']) { const heel = out(y.local['heel' + s]), toe = out(y.local['toe' + s]), on = this.footfall(k.prints ||= {}, s, heel, toe, this.camera.position, 1); if (on && k.down[s] === false) { this.wounds.snow(toe, 14, 2.4); } k.down[s] = on; }
@@ -200,10 +205,11 @@ export class View {
     this.king(game.boss, alpha, dt);
     this.shades(game); this.timber.update(game, alpha, dt);
     this.kicks.update(p, dead, dt, this.camera.position, this.player.hands[HANDS.hook]);
+    this.fire.update(game, this.player, dt, this.wounds.few ?? 1, this.camera.position); if (this.fire.out) { this.fire.out = false; if (!dead) for (let i = 0; i < 7 * (this.wounds.few ?? 1); i++) this.puffs.add(this.player.hands[i % 2].clone().lerp(p.pos, Math.random()), p.vel.clone().multiplyScalar(0.7).add(V(Math.random() - 0.5, 1.5, Math.random() - 0.5)), { size: 0.07, grow: 0.2, life: 0.6, color: 0x8d93a3, alpha: 0.4, puff: true, drag: 1 }); } // a last bit of smoke
     if (!dead) this.scuff(p, dt); if (!dead && p.wallSlide) this.carve(p, dt);
     this.tread(game, p, dead);
     const spot = this.player.group.position, carry = spot.clone().sub(this.spot || spot); this.spot = spot.clone(); if (carry.length() > 5) carry.set(0, 0, 0);
-    const chop = p.chop || p.grabbed && p.grabbed.chop; this.trails.forEach((t, i) => { const on = !dead && !this.player.ropes[i].out && (this.player.cutting && !(p.attacking && p.slash > 0.2) || p.evade || chop && i === (chop.arm > 0 ? 1 : 0) && chop.t > CHOP.hit - 0.1 && chop.t < CHOP.hit + 0.03); const hand = this.player.hands[i], tip = this.player.tips[i], heavy = on && p.heavy && !p.evade && !chop; t.update(dt, on ? hand.clone().lerp(tip, 0.25) : null, tip, carry);
+    const chop = p.chop || p.grabbed && p.grabbed.chop; this.trails.forEach((t, i) => { const on = !dead && !this.player.ropes[i].out && (this.player.cutting && !(p.attacking && p.slash > 0.2) || p.evade || chop && i === (chop.arm > 0 ? 1 : 0) && chop.t > CHOP.hit - 0.1 && chop.t < CHOP.hit + 0.03); const hand = this.player.hands[i], tip = this.player.tips[i], heavy = on && p.heavy && !p.evade && !chop; if (on) { const blue = p.super ? 1 : 0; t.mesh.material.color.setHex(TRAIL.axe[blue][i]); this.air[i].mesh.material.color.setHex(TRAIL.air[blue][i]); t.life = blue ? 0.24 : 0.15; } t.update(dt, on ? hand.clone().lerp(tip, 0.25) : null, tip, carry);
       // A charged cut sweeps a blade of air past the axes along the same path. Its edge is as far out as the cut really reaches.
       const out = tip.clone().sub(spot), far = out.length(), { tilt, pitch, side } = p.slice, ahead = V(0, Math.sin(pitch), -Math.cos(pitch)).applyQuaternion(p.rot), over = V(-side * Math.cos(tilt), Math.sin(tilt), 0).applyQuaternion(p.rot);
       const off = ahead.cross(over).normalize(); out.addScaledVector(off, -out.dot(off) * 0.55 * (1 - this.player.steeped)).normalize(); // a level or slanted one stays in the plane of the slice, wherever the axe was held

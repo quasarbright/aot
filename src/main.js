@@ -27,13 +27,13 @@ import { keysScreen } from '../ui/keys-screen.js';
 const $ = (id) => document.getElementById(id), canvas = $('view'), params = new URLSearchParams(location.search), scene = SCENES.find((s) => s.id === params.get('scene')), dev = params.has('dev') || !!scene;
 const store = { get(k, d) { try { const v = localStorage.getItem('jotunheim.' + k); return v === null ? d : +v; } catch { return d; } }, set(k, v) { if (scene) return; try { localStorage.setItem('jotunheim.' + k, v); } catch { /* private mode */ } } };
 
-// A scene opened from the gym starts on its own name, and leads back to its place in the gym.
+// A scene opened from the gallery starts on its own name, and leads back to its place in the gallery.
 if (scene) {
-  const back = `gym.html#${scene.id}`, name = { ...scene, ...ABOUT[scene.id] }.name; document.body.classList.add('staged');
-  document.querySelector('.for-menu .goal').firstChild.replaceWith(name); document.querySelectorAll('.for-menu .goal br').forEach((e, i) => { e.nextSibling.remove(); if (i) e.remove(); else e.after('A scene from the gym, with you at the controls.'); });
-  $('tutorial').hidden = true; $('menu1').textContent = $('menu2').textContent = 'Gym'; for (const b of [$('menu1'), $('menu2'), document.querySelector('.for-menu [data-page]')]) b.dataset.page = back;
+  const back = `gallery.html#${scene.id}`, name = { ...scene, ...ABOUT[scene.id] }.name; document.body.classList.add('staged');
+  document.querySelector('.for-menu .goal').firstChild.replaceWith(name); document.querySelectorAll('.for-menu .goal br').forEach((e, i) => { e.nextSibling.remove(); if (i) e.remove(); else e.after('A scene from the gallery, with you at the controls.'); });
+  $('tutorial').hidden = true; $('menu1').textContent = $('menu2').textContent = 'Gallery'; for (const b of [$('menu1'), $('menu2'), document.querySelector('.for-menu [data-page]')]) b.dataset.page = back;
 }
-if (NEW !== null) for (const b of document.querySelectorAll('[data-page^="gym.html"]')) b.dataset.page = b.dataset.page.replace('gym.html', `gym.html?look${NEW && '=' + NEW}`); // the gym in the new look too
+if (NEW !== null) for (const b of document.querySelectorAll('[data-page^="gallery.html"]')) b.dataset.page = b.dataset.page.replace('gallery.html', `gallery.html?look${NEW && '=' + NEW}`); // the gym in the new look too
 keysScreen(); startMenus();
 
 let stale = new Set(); // keys held since before this menu opened, which must not press its buttons
@@ -137,6 +137,9 @@ const quiet = { x: 0, y: 0, stop: false, reel: true, jumpPressed: false, hooks: 
 const calm = () => !!settings.calm;
 function happened(e) {
   const p = game.player; view.react(e, game); sound.play(e, p); hud.react(e, game);
+  if (e.type === 'drop') { const d = e.giant.pos.distanceTo(p.pos); if (d < 70) chase.jolt((1 - d / 70) * 1.5 * e.k); }
+  if (e.type === 'vaultoff' && !calm()) { chase.punch(5); chase.jolt(0.6); } // the shove off her hand
+  if (e.type === 'drop') { const d = e.giant.pos.distanceTo(p.pos); if (d < 70) chase.jolt((1 - d / 70) * 1.5 * e.k); }
   // A hit stops time for an instant and nudges the zoom. Your keys, speed and steering are left alone.
   const size = e.type === 'kill' ? e.rank : ['eyes', 'knee', 'evade', 'sever', 'chip'].includes(e.type) ? 'cut' : null;
   if (size && !calm()) { steps.hold(RANK.hold[size], e.type === 'kill'); chase.punch({ killed: 0.6, melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }

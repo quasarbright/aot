@@ -31,3 +31,18 @@ domain, https://creativecommons.org/publicdomain/zero/1.0/), checked on its page
 | treecreak.wav | Tree Creaking | AntumDeluge | https://opengameart.org/node/132362 |
 | treecrack.wav | R22-44-Tree Falls and Hits Ground (the cracks before it goes) | craigsmith | https://freesound.org/s/486263/ |
 | treecrash.wav | R22-44-Tree Falls and Hits Ground (the crash) | craigsmith | https://freesound.org/s/486263/ |
+
+These two were generated for this game, not recorded:
+
+| File | Sound | Made with |
+|---|---|---|
+| chopice.wav | An axe biting into ice | ByteDance Seed Audio 1.5 |
+| shing.wav | A blade ringing as it leaves the cut | ByteDance Seed Audio 1.5 |
+
+# Music
+
+| File | Song | By |
+|---|---|---|
+
+It's Mike's own work and isn't Creative Commons Zero like the recordings above. The file is a smaller copy of the
+original, which isn't in this repo.
