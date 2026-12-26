@@ -65,7 +65,7 @@ function happened(e, quiet) {
   if (size && !calm) { if (!quiet) clock.hold((RANK.hold[size] + (e.hooked ? RANK.hold.hooked : 0)) * Math.min(1, speed), e.type === 'kill'); /* no longer to the eye in slow motion, where it would look stuck */ chase.punch({ killed: 0.6, melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size] + (e.hooked ? 9 : 0)); }
   if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !calm) { if (!quiet) clock.hold(LAND.hold * Math.min(1, speed)); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
   if (e.type === 'wallslam' && !calm) { if (!quiet) clock.hold(LAND.hold * Math.min(1, speed)); chase.slam(0.8 + Math.min(0.5, e.speed / 80)); }
-  if (e.type === 'walljump' && !calm) { if (e.kind === 'side') chase.leap(e.dir); else chase.punch(e.kind === 'hop' ? 3 : 5); }
+  if (e.punch && !calm) chase.leap(e.dir, e.punch);
   if (e.type === 'treehit') chase.jolt((e.big ? 0.7 : 0.4) * (e.by ? Math.max(0, 1 - e.point.distanceTo(p.pos) / 60) : 1)); else if (e.type === 'treelands' || e.type === 'treebreaks') chase.jolt(1.5 * Math.max(0, 1 - e.point.distanceTo(p.pos) / 60));
   if (e.type === 'drop') { const d = e.giant.pos.distanceTo(p.pos); if (d < 70) chase.jolt((1 - d / 70) * 1.5 * e.k); }
   if (e.type === 'step') { const d = e.giant.pos.distanceTo(p.pos); if (p.grounded && d < 70 && !quietFall(e)) chase.jolt((1 - d / 70) * (e.heavy ? 1.6 : 0.8)); } else if (e.type === 'grabbed' || e.type === 'stun') chase.jolt(1.4); else if (e.type === 'tug') chase.jolt(0.35);

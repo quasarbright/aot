@@ -110,7 +110,7 @@ export class Game {
     const neckSpot = by('neckSpot'); if (neckSpot <= REACH.neckSpot * p.reach && !t.covers(p.pos)) out.push({ part: 'neckSpot', d: neckSpot });
     const eyes = by('eyes'); if (t.blind <= 0 && eyes <= REACH.eyes * p.reach && p.vel.dot(t.forward) <= 0.4 * p.speed + 0.5 && Math.min(now, was) < t.local.eyes.z + 0.35) out.push({ part: 'eyes', d: eyes });
     // The back of the leg, from the knee down to the heel.
-    if (t.injured.knee <= 0 && !t.down) for (const s of ['L', 'R']) { const d = Math.min(by('knee' + s), by('calf' + s), by('heel' + s)); if (d <= (p.grounded ? REACH.step : REACH.calf) * p.reach && Math.max(now, was) > t.local['calf' + s].z - 1.2) out.push({ part: 'calf' + s, d }); }
+    if (t.injured.knee <= 0 && !t.down) for (const s of ['L', 'R']) if (!t.footless[s]) { const d = Math.min(by('knee' + s), by('calf' + s), by('heel' + s)); if (d <= (p.grounded ? REACH.step : REACH.calf) * p.reach && Math.max(now, was) > t.local['calf' + s].z - 1.2) out.push({ part: 'calf' + s, d }); }
     return out.sort(this.closer(t));
   }
   // Several parts at once: the one you're going for, the same one the ring shows, then the neck from behind, then the closest.
@@ -186,7 +186,7 @@ export class Game {
     if (p.slashTarget?.giant !== t || p.slashTarget?.part !== part) p.aimSlice(t.point(part)); // the axes go through whatever broke
     if (part === 'neckSpot') return this.killGiant(t, speed, off);
     if (part === 'eyes') t.hurtEyes(); else t.hurtKnee(part.slice(-1));
-    p.earnRunes(); this.renew(5); this.emit(part === 'eyes' ? 'eyes' : 'knee', { points: this.payCut(t, part === 'eyes' ? 'eyes' : 'knee'), giant: t, point: t.point(part).clone(), dir: dir(p.vel) });
+    p.earnRunes(); this.renew(5); this.emit(part === 'eyes' ? 'eyes' : 'knee', { ...(part === 'eyes' ? {} : { side: part.slice(-1) }), points: this.payCut(t, part === 'eyes' ? 'eyes' : 'knee'), giant: t, point: t.point(part).clone(), dir: dir(p.vel) });
   }
   // Each part pays once per giant, both legs counting as one.
   payCut(t, part) { t.paid ||= new Set(); if (t.paid.has(part)) return 0; t.paid.add(part); this.score += SCORE.cut; return SCORE.cut; }
