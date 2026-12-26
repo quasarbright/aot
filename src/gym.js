@@ -1,4 +1,4 @@
-// The gym page: plays any staged scene through the real rules and the real drawing, from any side and at any speed.
+// The gallery page (gallery.html, once the gym): plays any staged scene through the real rules and the real drawing, from any side and at any speed.
 // main.js runs a whole game; this runs one scene over and over. `happened` and `draw` do what main.js does with each step.
 import './saves.js';
 import { V, clamp, lerp } from './math.js';
@@ -195,4 +195,4 @@ async function boot() {
   window.gym = { events: () => info.log.filter((e) => MARKS[e.type] && e.tick > 5).map((e) => e.tick * TICK), get stage() { return stage; }, get scene() { return scene; }, view, orbit, seek: (t) => seek(Math.round(t * 50)), open: (id) => open(scenes.find((s) => s.id === id)), pick, pause, draw: () => { draw(0, 1); dirty = false; }, scenes }; // for checks
   wait(''); requestAnimationFrame(loop);
 }
-requestAnimationFrame(() => setTimeout(() => boot().catch((e) => { console.error(e); wait('The gym couldn’t start. Reload the page to try again.'); }), 30));
+requestAnimationFrame(() => setTimeout(() => boot().catch((e) => { console.error(e); wait('The gallery couldn’t start. Reload the page to try again.'); }), 30));
