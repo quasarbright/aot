@@ -14,7 +14,7 @@ const k = (key, says) => ({ key, says }); // `says` is for a button that says so
 export const SLIPS = {
   slow: 'Too slow. Tap twice, fast.',
   ground: 'You can only burst in the air. Jump or hook something first.',
-  empty: 'Out of gas. Land or hook something.',
+  empty: 'Out of runes. Land or hook something.',
 };
 
 const hold = () => ({ start(t) { t.held = 0; }, tick(t, g) { t.held = g.player.hooks.some((h) => h.state === 'attached') ? t.held + t.dt : 0; if (t.held > HOLD) t.done(); } });
@@ -83,7 +83,7 @@ export const STEPS = [
       if (t.slip) t.slipAt ??= now; else t.slipAt = null;
       if (t.taps === 1 && now - t.tapAt > late) t.taps = 0;
     } },
-  { id: 'gas', thumb: { line: ['Tap', k('jump', 'Jump'), 'and then', k('jump'), 'to burst up in the air.', k('burstDown'), 'bursts down. Bursts use gas, which refills on a hook, a wall or the ground.'] }, line: ['In the air, press', k('jump'), 'again to burst up, and', k('burstDown'), 'to burst down. Bursts use gas, which refills on a hook, a wall or the ground.'], of: 2, count: 'bursts',
+  { id: 'gas', thumb: { line: ['Tap', k('jump', 'Jump'), 'and then', k('jump'), 'to burst up in the air.', k('burstDown'), 'bursts down. Each burst uses a rune. They light up again on a hook, a wall or the ground.'] }, line: ['In the air, press', k('jump'), 'again to burst up, and', k('burstDown'), 'to burst down. Each burst uses a rune. They light up again on a hook, a wall or the ground.'], of: 2, count: 'bursts',
     start(t) { t.count = 0; t.last = null; },
     tick(t, g, input, events) { for (const e of events) if (e.type === 'burst' && e.key === 's' && t.touch) t.tell('That arrow goes back. Use the Down button'); else if (e.type === 'burst' && ['up', 'down'].includes(e.key) && e.key !== t.last && t.count < 2) { t.last = e.key; if (++t.count === 2) t.done(REST); } } },
   { id: 'dodge', giant: true, awake: true, line: ['A giant has seen you. Fly up to it, and burst away when it reaches for you.'],

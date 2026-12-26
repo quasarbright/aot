@@ -1,4 +1,4 @@
-// Draws a game: town, giants, player, cables, gas, blade trails and dust.
+// Draws a game: town, giants, player, cables, runes, blade trails and dust.
 import { THREE, V, UP, clamp01, dir, flat, lerp, rng } from './math.js';
 import { Hook, HUB, Sparks } from './art/hook.js';
 import { buildTown } from './art/town.js';
@@ -13,6 +13,7 @@ import { CHOP, TICK, HANDS, HOOK } from './config.js';
 import { closestOnSegment } from './world.js';
 import { Snow, LooseSnow, DEEP, ROOF_DEEP } from './art/snow.js';
 import { setBeat, SEE, SUN, LIGHT, addLights } from './art/look.js';
+import { Kicks } from './art/runes.js';
 
 const SKY = LIGHT.haze;
 
@@ -23,7 +24,7 @@ function facets(g) {
   g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g;
 }
 
-// Low poly puffs: steam, gas, dust and blood all come from one pool.
+// Low poly puffs: steam, frost, dust and blood all come from one pool.
 class Puffs {
   constructor(scene, n = 420) {
     this.n = n; this.i = 0; this.list = Array.from({ length: n }, () => ({ life: 0 }));
@@ -82,7 +83,6 @@ class Ribbon {
 }
 
 // Two directions square to this one, and to each other.
-const across = (d) => { const x = dir(Math.abs(d.y) > 0.9 ? V(1, 0, 0) : d.clone().cross(UP)); return [x, x.clone().cross(d)]; };
 const WOOD = [0xe8bd84, 0xc98d56, 0x8a5a36], BRIGHT = [new THREE.Color(1.3, 1.34, 1.4), new THREE.Color(1, 1.1, 1.25)];
 export class View {
   constructor(canvas, city, { quality = 1 } = {}) {
@@ -93,12 +93,12 @@ export class View {
     const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 1; c.far = 330; 
     const town = buildTown(city); this.scene.add(sky(), town); this.snow = new Snow(this.renderer, this.scene, town.userData.snow); this.loose = new LooseSnow(town.userData.loose); this.player = new PlayerArt(this.scene); this.dizzy = new Dizzy(this.scene); this.giants = new Map(); this.puffs = new Puffs(this.scene); this.wisps = new Wisps(this.scene); this.wounds = new Wounds(this.scene, this.puffs, this.wisps); this.timber = new Timber(this.scene, town.getObjectByName('pines'), city.pines, this.wounds, this.puffs, this.snow); this.trails = [0xff7a1f, 0xffb52e].map((c) => new Ribbon(this.scene, 26, c, 0.15)); this.air = [0xffd21f, 0xffe95c].map((c) => new Ribbon(this.scene, 30, c, 0.24, true)); for (const a of this.air) a.mesh.material.opacity = 0.85;
     this.sparks = new Sparks(this.scene); this.cables = [0].map(() => { const g = new THREE.CylinderGeometry(1, 1, 1, 5, 14, true).translate(0, 0.5, 0); g.userData = { base: g.attributes.position.array.slice() }; const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xc8321e })); m.frustumCulled = false; this.scene.add(m); return { m, hook: new Hook(this.scene) }; });
-    this.scratch = [null, null]; this.gasLeft = 0; this.snowfall = new Snowfall(this.scene);
+    this.kicks = new Kicks(this.scene, this.puffs, this.wounds); this.scratch = [null, null]; this.snowfall = new Snowfall(this.scene);
   }
   resize(w, h, ratio) { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   // Fewer pieces and no flash, for people who want it calmer.
   set calm(on) { this.still = on; this.wounds.few = on ? 0.3 : 1; }
-  reset() { this.sparks.clear(); this.timber.clear(); this.snow.clear(); this.loose.clear(); this.puffs.clear(); this.wisps.clear(); this.wounds.clear(); [...this.trails, ...this.air].forEach((t) => { t.points = []; }); for (const a of this.giants.values()) a.dispose(); this.giants.clear(); }
+  reset() { this.sparks.clear(); this.timber.clear(); this.kicks.clear(); this.snow.clear(); this.loose.clear(); this.puffs.clear(); this.wisps.clear(); this.wounds.clear(); [...this.trails, ...this.air].forEach((t) => { t.points = []; }); for (const a of this.giants.values()) a.dispose(); this.giants.clear(); }
 
   // What just happened, as things to see.
   react(e, game) {
@@ -132,11 +132,7 @@ export class View {
       for (let i = 0; i < 3 * hard * w.few; i++) w.chip(at, n.clone().multiplyScalar(1.5 + Math.random() * 3).addScaledVector(rand(), 4), 0.04 + Math.random() * 0.06, { color: WOOD[i % 3], life: 0.6 }); for (let i = 0; i < hard; i++) this.puffs.add(at, n.clone().multiplyScalar(1.2).addScaledVector(rand(), 2), { size: 0.03, grow: 0.09, life: 0.4, color: 0xffffff, alpha: 0.8, puff: true });
     }
     else if (e.type === 'treehit') this.timber.hit(e); else if (e.type === 'treegoes') this.timber.goes(e); else if (e.type === 'treelands') this.timber.lands(e); else if (e.type === 'treebreaks') this.timber.breaks(e);
-    else if (e.type === 'burst') { // a jet out the other way from each hip, and an open hoop left hanging where you were, wide enough to see you go through it
-      const few = this.still ? 0.5 : 1;
-      for (let i = 0; i < 16 * few; i++) this.jet(p, e.dir, 1.4);
-      const [x, y] = across(e.dir), at = p.pos.clone(); for (let i = 0, n = Math.round(30 * few); i < n; i++) { const a = (i + Math.random()) / n * Math.PI * 2, out = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)); this.puffs.add(at.clone().addScaledVector(out, 1.25), out.multiplyScalar(5 + Math.random() * 8).addScaledVector(e.dir, -1 - Math.random() * 4), { size: 0.05, grow: 0.1 + Math.random() * 0.24, life: 0.25 + Math.random() * 0.25, color: 0xffffff, alpha: 0.85, puff: true, drag: 6 }); }
-    }
+    else if (e.type === 'burst') this.kicks.burst(p, e.dir, this.still);
   }
 
   // Ymir, so far only in the gym. `y` is a YmirShow (art/ymirpose.js) or anything with the same fields.
@@ -159,12 +155,6 @@ export class View {
     for (; n < list.length; n++) list[n].visible = false;
   }
 
-  // One puff of gas, from beside a hip and already clear of the body, so it never covers you.
-  jet(p, d, force, back = V()) {
-    const [x] = across(d), k = Math.random() < 0.5 ? -1 : 1, r = () => Math.random() - 0.5, at = p.pos.clone().add(back).addScaledVector(d, -0.8 - Math.random() * 0.5).addScaledVector(x, k * 0.42).add(V(r() * 0.3, r() * 0.3 - (Math.abs(d.y) > 0.9 ? 0 : 0.35), r() * 0.3));
-    this.puffs.add(at, d.clone().multiplyScalar(-(4 + Math.random() * 9) * force).addScaledVector(x, k * (1 + Math.random() * 2)).add(V(r() * 3, r() * 3, r() * 3)), { size: 0.03 + Math.random() * 0.05, grow: 0.08 + Math.random() * 0.2, life: 0.16 + Math.random() * 0.16, color: Math.random() < 0.7 ? 0xffffff : 0xd3e2f4, alpha: 0.9, puff: true, drag: 4 });
-  }
-
   // Will the camera be at this body within the next few frames?
   reaches(t, eye, vel) { const soon = eye.clone().addScaledVector(vel, 0.07); return t.capsules().some((c) => { const d = c.b.clone().sub(c.a), k = clamp01(eye.clone().lerp(soon, 0.5).sub(c.a).dot(d) / Math.max(d.lengthSq(), 1e-6)), at = c.a.clone().addScaledVector(d, k); return Math.min(at.distanceTo(eye), at.distanceTo(soon)) < c.r + 2.4; }); }
 
@@ -184,7 +174,7 @@ export class View {
     for (const [t, a] of this.giants) if (!game.giants.includes(t)) { a.dispose(); this.giants.delete(t); }
     this.king(game.boss, alpha, dt);
     this.shades(game); this.timber.update(game, alpha, dt);
-    if (!dead && p.burst) { this.gasLeft += dt * (this.still ? 70 : 150); while (this.gasLeft > 1) { this.gasLeft--; this.jet(p, p.burst.d, 1, p.vel.clone().multiplyScalar(-dt * Math.random())); } }
+    this.kicks.update(p, dead, dt, this.camera.position);
     if (!dead) this.scuff(p, dt);
     this.tread(game, p, dead);
     const spot = this.player.group.position, carry = spot.clone().sub(this.spot || spot); this.spot = spot.clone(); if (carry.length() > 5) carry.set(0, 0, 0);

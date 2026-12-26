@@ -12,7 +12,7 @@ export const controls = () => {
     { keys: [keyName('stop')], does: 'Stop reeling and swing (hold)' },
     { keys: [keyName('jump')], does: 'Jump. Press it again in the air to burst up' },
     { keys: [keyName('slash'), keyName('slash2')], does: 'Hold to ready, release to slash' },
-    { keys: move, does: 'In the air, tap the same key twice, fast, to burst that way. Bursts use gas' },
+    { keys: move, does: 'In the air, tap the same key twice, fast, to burst that way. Each one uses a rune' },
     { keys: [keyName('burstDown')], does: 'In the air, burst down' },
     { keys: ['Esc'], does: 'Pause or resume' },
   ];

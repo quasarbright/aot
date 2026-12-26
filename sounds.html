@@ -6,7 +6,7 @@
 <h2>Pick an Ice Cut and a Growl</h2><p>The game uses 1, Mix, and 4, Beast, until I pick.</p><div id="pick"></div><h2>Everything</h2>
 <button class="wide" id="run">Play a Short Run</button><button class="wide" id="swing">Play One Swing: Fire, Bite, Reel, Release</button><div class="grid" id="all"></div>
 <label>Speed, for the wind <input type="range" id="speed" min="0" max="60" value="0"><output id="speedOut">0 m/s</output></label>
-<div class="grid"><button id="gas">Hold for Gas</button><button id="reel">Hold for Reel</button></div></main><mike-footer></mike-footer>
+<div class="grid"><button id="reel">Hold for Reel</button></div></main><mike-footer></mike-footer>
 <script type="module">
 import { Sound, BOARD, PICK } from './src/sound.js'; import { V } from './src/math.js';
 const s = new Sound(0.7), me = { pos: V(), speed: 0, gas: false, hooked: false }, $ = (id) => document.getElementById(id), play = async (e) => { s.start(); await s.ready; s.play(e, me); };
@@ -25,6 +25,6 @@ const swing = async () => { stopSwing(); s.start(); await s.ready; stopSwing(); 
   after(() => { clearInterval(k); me.gas = me.hooked = false; play(by('Hook Lets Go')); each(() => { me.speed = v = Math.max(0, v - 2); if (!v) stopSwing(); }, 60); }, 1500); };
 $('swing').onclick = swing;
 $('speed').oninput = () => { s.start(); me.speed = +$('speed').value; $('speedOut').textContent = `${me.speed} m/s`; };
-for (const id of ['gas', 'reel']) { const on = () => { s.start(); me.gas = true; me.hooked = id === 'reel'; }, off = () => { me.gas = me.hooked = false; }; $(id).onpointerdown = on; $(id).onpointerup = $(id).onpointerleave = off; $(id).onkeydown = (e) => { if (e.code === 'Space') on(); }; $(id).onkeyup = off; }
+for (const id of ['reel']) { const on = () => { s.start(); me.gas = true; me.hooked = id === 'reel'; }, off = () => { me.gas = me.hooked = false; }; $(id).onpointerdown = on; $(id).onpointerup = $(id).onpointerleave = off; $(id).onkeydown = (e) => { if (e.code === 'Space') on(); }; $(id).onkeyup = off; }
 setInterval(() => s.update(me), 50);
 </script></body></html>
