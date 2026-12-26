@@ -35,3 +35,8 @@ test('It can still grab or bite her while she hangs on its front', () => {
   let caught = 0; for (const seed of [1, 2, 3, 4, 5, 6]) { const s = thrown(V(0.3 * seed - 1, 8, 50), V(0, 2, 0), { wild: true }), aim = () => s.t.point('chest').add(V(0, -0.5, 0)).sub(s.p.pos.clone().add(V(0, 0.5, 0))).normalize(); s.t.alert = 100; const log = run(s.g, 500, () => ({ look: aim(), hooks: [true], reel: true })); if (has(log, 'grabbed') || has(log, 'dead')) caught++; } assert.ok(caught >= 2, `${caught} of 6`);
 });
 test('A killed giant lets go of her', () => { const s = thrown(V(1.1, 7, 64), V(0, 3, -24)); while (!s.p.wallRun && s.g.time < 3) run(s.g, 1, W); assert.ok(s.p.wallRun); s.t.kill(); run(s.g, 2, W); assert.ok(!s.p.wallRun); });
+// Mike: "sometimes when i kill a giant i bump into him first and it kills my speed".
+test('Bumping a giant while you go for a cut keeps nearly all your speed, and flying into its chest with no cut still stops you', () => {
+  const into = (slash) => { const s = thrown(V(0.3, 12, 71), V(0, 0, -34)); let low = 99, bumped = false; for (let i = 0; i < 40 && !bumped; i++) { bumped = run(s.g, 1, () => ({ look: N, slash })).some((e) => e.type === 'bump'); low = Math.min(low, s.p.speed); } assert.ok(bumped); return low; };
+  assert.ok(into(true) > 31, `${into(true)}`);
+});

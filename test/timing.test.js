@@ -29,9 +29,9 @@ test('Speed and spacing make a kill worth more, and set its rank', () => {
   const pay = (speed, off = 0.5, o = {}) => gradeKill({ speed, off, ...o }); assert.equal(pay(48).rank, 'shattered'); assert.equal(pay(32, 0.8).rank, 'iced'); assert.equal(pay(20, 1.9).rank, 'melted'); assert.ok(pay(48).great && !pay(30).great);
   for (let v = 9; v <= 60; v++) assert.ok(pay(v).points > pay(v - 1).points && (v < 9 || pay(v, 0.4).points > pay(v, 2).points), `${v}`); assert.ok(pay(0).points > 0 && pay(0).points <= 100);
 });
-test('Only a kneeling giant pays less: blinding it or cutting its hands costs nothing', () => {
+test('Only a kneeling giant pays less: cutting its hands costs nothing, and blinding it pays more', () => {
   const kill = (hurt) => { const { g, t, p } = stage(); hurt(t); const before = g.score; g.killGiant(t, 40, 0.5); void p; return g.score - before; }, full = kill(() => {});
-  assert.equal(kill((t) => t.hurtEyes()), full); assert.equal(kill((t) => { t.hurtHand('L'); t.hurtHand('R'); }), full); assert.ok(Math.abs(kill((t) => { t.down = true; }) - full / 2) <= 10);
+  assert.ok(kill((t) => t.hurtEyes()) > full + 250); assert.equal(kill((t) => { t.hurtHand('L'); t.hurtHand('R'); }), full); assert.ok(Math.abs(kill((t) => { t.down = true; }) - full / 2) <= 10);
 });
 const stage = () => { const g = fresh(V(0, 60, 200)), t = g.addGiant(V(0, 0, 85), 0); return { g, t, p: g.player }; };
 test('No hook on the giant for 5 seconds pays 400, no hook on anything pays 1,000 on top, and both need you in the air for all of it', () => {
@@ -59,3 +59,5 @@ test('Letting go on a red ring always cuts, even if the giant shifts aside or it
     assert.ok(go > 0 && log.some((e) => e.type === 'kill'), `moved ${shift}, knocked ${hit}: ${log.map((e) => e.type + (e.why || '')).join(' ')}`);
   }
 });
+// Mike: "frenzied kill should be a bonus. for anything below shattered it should show chilled out".
+test('Killing a giant while it thrashes about blind pays 300 more, and only then', () => { const kill = (blind) => { const { g, t } = stage(); g.time = 100; g.hookAt = t.hookAt = 100; t.blind = blind; g.killGiant(t, 30, 0.5); return g.events.find((e) => e.type === 'kill'); }, calm = kill(0), wild = kill(2); assert.ok(Math.abs(wild.points - calm.points - 330) <= 20, `${wild.points} ${calm.points}`); assert.ok(wild.frenzy && !calm.frenzy); assert.equal(wild.rank, calm.rank); assert.ok(bonusLines(wild.bonuses).some(([n]) => n === 'Frenzied')); });

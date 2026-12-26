@@ -2,7 +2,7 @@
 // The rules and their order follow the reference game step by step, because the order is part of
 // the feel. No drawing here.
 import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards } from './math.js';
-import { STRUGGLE, HANDS, TICK, GRAVITY, SPEED, PULL, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, STUN, CAMERA, REST, FLAT_HOOK, FEEL, EASE, AIR, KNEE, SNAP, CHOP } from './config.js';
+import { STRUGGLE, HANDS, TICK, GRAVITY, SPEED, PULL, SWING, LIMIT, REEL_CURVE, HOOK, BURST, JUMP, LAND, SLASH, STUN, CAMERA, REST, FLAT_HOOK, FEEL, EASE, AIR, KNEE, DRAG, SNAP, CHOP } from './config.js';
 import { SOLID, OBSTACLE, GIANT, HOOKABLE, nearestToRay } from './world.js';
 import { hanging, pushOff, nearly, skim, tickSlam, tickSlide, tickWallRun, wallToJump } from './wallrun.js';
 
@@ -42,6 +42,8 @@ function restAt(h, pos, ahead, world) {
   return at.distanceTo(pos) > REST.reach || footing(world, at, out, h.giant ? OBSTACLE | GIANT : SOLID).some((d) => d !== null) ? at : by(REST.free);
 }
 
+// Her as the drawing and the sounds should see her: reeled along the ground, she's on it.
+export const onFoot = (p) => (p.drag && !p.grabbed && !p.dead ? Object.create(p, { grounded: { value: true }, sliding: { value: p.drag.slide }, runSpeed: { value: p.speedXZ } }) : p);
 export class Player {
   constructor(world, pos = V(0, 1, 0), yaw = 0) {
     this.world = world;
@@ -62,7 +64,7 @@ export class Player {
     this.axisX = 0; this.lowPass = 0; this.gasTime = 0;
     this.tank = BURST.tank; this.tankWait = 0; this.heldVertical = 0;
     this.burst = this.dash = this.chop = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
-    this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
+    this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
     this.primed = this.charged = this.heavy = false; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false]; this.form = 'axe'; this.heldSlash = false; this.cutHands = [false, false];
     this.wedged = 0; this.hopped = -9; this.stoodAt = V(0, -99, 0); this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
@@ -109,7 +111,7 @@ export class Player {
     this.axisX = target === 0 ? Math.sign(this.axisX) * Math.max(0, Math.abs(this.axisX) - 3 * dt)
       : (this.axisX * target < 0 ? 0 : clamp(this.axisX + target * 3 * dt, -1, 1));
 
-    this.checkGround(); this.checkStill(); this.checkJump(); this.checkLanding();
+    this.checkGround(); this.checkDrag(); this.checkStill(); this.checkJump(); this.checkLanding();
     this.checkWall(); this.checkAir(); this.checkDoubleJump(); this.checkBurstKeys(); this.checkSlash();
     this.aimHooks(); this.controlHooks();
     this.turn();
@@ -162,17 +164,23 @@ export class Player {
     else { this.sliding = false; this.landDir = dir(flat(this.vel)).lengthSq() ? dir(flat(this.vel)) : this.landDir; this.landVy = this.vel.y + (this.burst && this.burst.key === 'down' ? this.surge : 0); }
   }
 
+  // Reeled along the ground or a roof she runs, or slides when fast. Nothing changes in how the cable pulls: only her legs, and Space jumps.
+  checkDrag() {
+    const was = this.drag, v = this.speedXZ; this.drag = null;
+    if (!this.hooked || !this.input.reel || this.grounded || this.perched || this.rest || this.burst || this.flip || this.wallRun || this.skim || this.time - this.launched < 0.2 || this.height > (was ? DRAG.lose : DRAG.near) || v < DRAG.slow || this.vel.y > Math.max(DRAG.up, v)) return;
+    this.drag = { t: was ? was.t + this.dt : 0, slide: v >= (was && was.slide ? KNEE.end : KNEE.start) }; if (this.drag.slide && !(was && was.slide)) this.emit('slide', { speed: v });
+  }
   checkStill() {
     if (Math.round(this.speed) <= 3) { if (this.stillTicks++ >= 8) this.stationary = true; } else { this.stationary = false; this.stillTicks = 0; }
   }
 
   checkJump() {
     const { input, dt } = this;
-    if (input.jumpPressed && this.grounded && !this.jump && !(this.hooked && input.reel) && !this.landing) {
+    if (input.jumpPressed && (this.drag || this.grounded && !(this.hooked && input.reel)) && !this.jump && !this.landing) {
       this.jumpUsed = true;
       // You're in the air at once, with no windup, and out of a knee slide or off a sloping roof as high as from a run.
-      const run = input.x !== 0 || input.y !== 0 || this.sliding || this.slideRise > 0;
-      this.jump = { t: 0, run, end: run ? JUMP.runTime : JUMP.idleTime, fired: false }; this.sliding = this.grounded = false; this.slideRise = 0; this.launched = this.time; this.vel.y = Math.max(0, this.vel.y);
+      const run = input.x !== 0 || input.y !== 0 || !!this.drag || this.sliding || this.slideRise > 0;
+      this.drag = null; this.jump = { t: 0, run, end: run ? JUMP.runTime : JUMP.idleTime, fired: false }; this.sliding = this.grounded = false; this.slideRise = 0; this.launched = this.time; this.vel.y = Math.max(0, this.vel.y);
     } else if (input.reel && this.grounded && this.hooked) { this.takeOff = true; this.grounded = false; }
     if (this.jump) {
       const j = this.jump; j.t += dt;
@@ -330,7 +338,7 @@ export class Player {
     if (input.jumpPressed && !this.jumpUsed && !this.grounded) this.input = { ...input, vertical: 1 };
   }
   // Whether the jump key would jump now, off the ground or a wall. If not, it bursts up. The on-screen button says which.
-  get wouldJump() { if (this.grounded) return true; return !!(this.slammed || this.perched || wallToJump(this) || nearly(this)); }
+  get wouldJump() { if (this.grounded || this.drag) return true; return !!(this.slammed || this.perched || wallToJump(this) || nearly(this)); }
   // A burst is one kick, all at once. Up and down take a single press, the movement keys a double tap.
   checkBurstKeys() {
     const { input, time } = this, press = input.vertical !== this.heldVertical ? input.vertical : 0; this.heldVertical = input.vertical;
@@ -563,7 +571,7 @@ export class Player {
   }
 
   // How the thing she's hooked to pulls: a giant harder than the town.
-  get pull() { const kind = FEEL.all || this.hooks[0].giant ? 'giant' : 'world', { pull, sink, keep } = PULL[kind], k = FEEL[kind]; return { pull: pull * k, sink: sink / k, keep: keep.map((v) => v ** k) }; }
+  get pull() { const kind = FEEL.all || this.hooks[0].giant ? 'giant' : 'world', { pull, sink, keep } = PULL[kind], k = FEEL[kind]; return { pull: pull * k, sink: sink / k, keep: keep.map((v) => v ** k), swing: kind === 'world' ? FEEL.swing : 0 }; }
   // While reeling, speed across the line you are being pulled along bleeds off.
   reelProjection() {
     if (this.burst || this.rest || this.wallRun || !this.hooked || !this.input.reel || !this.vel.lengthSq()) return;
@@ -574,8 +582,15 @@ export class Player {
     const { keep } = this.pull, xz = keep[0] + (1 - keep[0]) * away, y = keep[1];
     across.x *= xz; across.z *= xz; across.y *= y;
     if (across.lengthSq() > 1e-9 && along.lengthSq() > 1e-9) across = rotateTowards(across, along, 0.0019634955);
+    const swing = this.pull.swing * this.swingShare(steer), speed = this.vel.length(), was = this.vel.clone();
     this.vel.copy(across.add(along));
+    if (!swing) return;
+    // Round a corner the rope turns her instead of slowing her: all her speed, bent toward the hook, more the nearer it is.
+    const sin = Math.sqrt(Math.max(0, 1 - (was.dot(steer) / speed) ** 2)), near = Math.max(SWING.least, this.hooks[0].target.distanceTo(this.pos));
+    this.vel.lerp(rotateTowards(was, steer.multiplyScalar(speed), (speed / near + SWING.tighten) * sin * this.dt), swing);
   }
+  // Flying toward the hook or past it is all swing. Flying away the rope stretches and springs back as ever.
+  swingShare(steer) { return clamp01((SWING.away - angle(this.vel, steer)) / (SWING.away - 90)); }
   // The pull goes by your speed before this step, as in the reference.
   notePull() { this.pullSpeed = this.speed; this.pullAngle = angle(this.vel, this.hookDirection()); }
 

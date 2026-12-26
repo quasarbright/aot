@@ -1,4 +1,5 @@
 import { V } from './math.js';
+import { onFoot } from './player.js';
 // Sounds are made here from noise and simple tones, except the hooks, the ice and the growls, which layer short real recordings
 // (audio/CREDITS.md). If those don't load, the made parts still play.
 const CLIPS = ['anvil', 'air', 'blast', 'snap', 'thump', 'line', 'drag', 'clank', 'clonk', 'latch', 'icebite', 'icecrack', 'icesnap', 'icesmash', 'icesmash2', 'icefall', 'icecrunch', 'icedeep', 'bear', 'beast', 'camel', 'chop1', 'chop2', 'treecreak', 'treecrack', 'treecrash'];
@@ -159,7 +160,8 @@ export class Sound {
     }
   }
   // The steady sounds follow what the player is doing.
-  update(p, dead) {
+  update(her, dead) {
+    const p = onFoot(her);
     if (!this.ctx) return; const t = this.ctx.currentTime, set = (n, v, k = 0.06) => n.setTargetAtTime(v, t, k), s = dead ? 0 : clampv((p.speed - 9) / 42);
     const fast = clampv((p.speed - 20) / 40), reel = !dead && p.reeling;
     set(this.wind.g.gain, 0.5 * s ** 1.3, 0.12); set(this.wind.b.frequency, 170 + 620 * fast, 0.12);

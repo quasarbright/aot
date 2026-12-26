@@ -152,11 +152,13 @@ export function tickSlide(p) {
   const o = V(p.pos.x, p.pos.y - 0.4, p.pos.z), v = flat(p.vel), go = v.lengthSq() > 1 ? dir(v) : dir(flat(p.forward)), r = rightOf(go); let best = null;
   for (const d of had ? [had.n.clone().negate()] : [go, go.clone().negate(), r, r.clone().negate(), dir(go.clone().add(r)), dir(go.clone().sub(r)), dir(r.clone().sub(go)), dir(r.clone().add(go).negate())]) { const h = p.world.raycast(o, d, 1.4, WALLS); if (!steep(h) || h.giant && (p.primed || p.attacking || HEAD.test(h.bone))) continue; const n = dir(flat(h.normal)), dist = h.dist * -d.dot(n); if (dist < R.slide.touch + (had ? 0.25 : 0) && (!best || dist < best.dist)) best = { n, dist, hit: h }; }
   if (!best || v.dot(best.n) > 1.5 || want && want.dot(best.n) > R.away) return false;
-  const n = best.n, w = p.wallSlide = { n, t: had ? had.t + TICK : 0, speed: 0, along: 0, on: had ? had.on : null };
+  const n = best.n, w = p.wallSlide = { n, t: had ? had.t + TICK : 0, speed: 0, along: 0, kind: had ? had.kind : 'down', side: 1, on: had ? had.on : null };
   if (!had) { p.dash = null; p.emit('wallslide', { point: best.hit.point.clone(), n: n.clone() }); } else carry(p, w);
   const along = v.addScaledVector(n, -v.dot(n)).multiplyScalar(Math.exp(-(want ? 0 : R.slide.drag) * TICK)); if (want) along.addScaledVector(want.clone().addScaledVector(n, -want.dot(n)), R.slide.steer * TICK);
   const y = p.vel.y, down = -R.slide.down; p.vel.copy(along).setY(y > down ? Math.max(down, y - GRAVITY * R.slide.fall * TICK) : down + (y - down) * Math.exp(-R.slide.ease * TICK)); w.speed = Math.max(0, -p.vel.y); w.along = p.vel.dot(rightOf(n.clone().negate()));
-  p.pos.addScaledVector(n, (R.slam.gap - best.dist) * lerpPerFrame(0.25, TICK)); ride(p, w, best.hit); p.wallNormal = n; p.face(n.clone().negate(), 12); return true;
+  p.pos.addScaledVector(n, (R.slam.gap - best.dist) * lerpPerFrame(0.25, TICK)); ride(p, w, best.hit); p.wallNormal = n;
+  // Mostly along it she turns that way, the wall at her side as on a run. Mostly down it she faces it.
+  const a = Math.abs(w.along); w.kind = a > Math.max(3, w.speed * (w.kind === 'side' ? 0.7 : 1)) ? 'side' : 'down'; w.side = w.along > 0 ? -1 : 1; p.face(w.kind === 'side' ? rightOf(n.clone().negate()).multiplyScalar(Math.sign(w.along)) : n.clone().negate(), 12); return true;
 }
 // About to touch a wall you're flying at, so Space waits for it instead of bursting.
 export function nearly(p) {
@@ -197,7 +199,7 @@ function jumpOff(p, w) { p.jumpUsed = true;
     const rise = Math.max(p.vel.y, 0), s = Math.max(p.speedXZ, R.start), look = dir(flat(p.input.look)), out = clamp(look.dot(w.n), R.kick.out[0], R.kick.out[1]), most = Math.max(s, R.topJump);
     p.vel.copy(w.heading).multiplyScalar(s + R.kick.speed * Math.sqrt(1 - out * out)).addScaledVector(w.n, R.kick.speed * out); if (p.speedXZ > most) { const off = p.vel.dot(w.n); p.vel.copy(w.heading).multiplyScalar(Math.sqrt(most ** 2 - off ** 2)).addScaledVector(w.n, off); } p.vel.setY(rise + R.up);
     p.kick = { t: 0, time: 0.45, side: w.side }; } else if (flips) { p.vel.copy(w.n).multiplyScalar(away ? R.flipOut : R.flipNear).setY(away ? R.flipUp : Math.max(p.vel.y, Math.max(rising(p) * 0.5, 0) + R.hopUp)); p.flip = { t: 0, time: R.flipTime, n: w.n.clone() }; } else if (!w.still) { p.vel.copy(w.n).multiplyScalar(R.leapOut).setY(Math.max(p.vel.y + R.leapMore, R.leap)); if (p.wallUsed) p.wallUsed.up = false; p.kick = { t: 0, time: 0.45, side: 0 }; } else { p.vel.copy(w.n).multiplyScalar(R.hopOut).setY(Math.max(p.vel.y, Math.max(rising(p) * 0.5, 0) + R.hopUp)); p.kick = { t: 0, time: 0.45, side: 0 }; }
-  fling(p, w); p.emit('walljump', { kind: w.kind === 'side' ? 'side' : flips ? 'flip' : 'hop' });
+  fling(p, w); p.emit('walljump', { dir: dir(p.vel.clone()), kind: w.kind === 'side' ? 'side' : flips ? 'flip' : 'hop' });
 }
 // Hanging at the end of a cable: the way out from the wall (n), the hook you hang from, and where each foot can stand on the wall, or null where there's nothing in front of it. Null when you aren't hanging, and n is null under a beam or on a pole too thin for either foot.
 export function hanging(p) {

@@ -1,5 +1,5 @@
 // The chase camera: over the right shoulder, further back and wider the faster you go.
-import { V, UP, clamp, clamp01, lerp, lerpPerFrame, rightOf, dir, flat, THREE } from './math.js';
+import { V, UP, clamp, clamp01, lerp, lerpPerFrame, ratio, rightOf, dir, flat, THREE } from './math.js';
 import { TICK, CAMERA, SPEED, LIMIT } from './config.js';
 import { wallLean } from './wallrun.js';
 import { SOLID, HOOKABLE, OBSTACLE, GIANT, closestOnSegment, rayCapsule, rayConvex } from './world.js';
@@ -109,7 +109,10 @@ export class ChaseCamera {
       const off = right.clone().multiplyScalar(-0.45 * s.at.dot(right)).add(s.at).multiplyScalar(CAMERA.burst.back), l = off.length(), hit = l > 0.01 && this.world.raycast(this.position, dir(off), l + 0.3, this.mask ?? HOOKABLE, slim); if (hit) off.setLength(Math.max(0, hit.dist - 0.3)); const was = this.position.distanceTo(pos), to = this.position.clone().add(off), near = to.distanceTo(pos), least = Math.min(was, 2.7); this.position.copy(near < least ? to.sub(pos).setLength(least).add(pos) : to); // never pushed into you
     }
     this.shake = Math.max(0, this.shake - dt * 2.5);
-    if (this.shake > 0) { const t = performance.now() / 1000, a = this.shake * 0.12; this.position.addScaledVector(right, Math.sin(t * 71) * a).addScaledVector(UP, Math.sin(t * 83 + 1) * a); }
+    // Really fast, the picture rumbles a little. It only moves the picture, so your aim stays where it was, and a hit shakes over it.
+    this.rush = lerp(this.rush || 0, this.calm || player.grabbed ? 0 : ratio(player.speed, ...CAMERA.rumble.from), 1 - Math.exp(-6 * dt));
+    const shake = Math.max(this.shake, this.rush * CAMERA.rumble.most);
+    if (shake > 0.001) { const t = performance.now() / 1000, a = shake * 0.12; this.position.addScaledVector(right, Math.sin(t * 71) * a).addScaledVector(UP, Math.sin(t * 83 + 1) * a); }
   }
   // A window taller than it's wide sees more up and down, so you still see enough to the sides.
   widen(fov, aspect) { const half = Math.tan(THREE.MathUtils.degToRad(CAMERA.sideways / 2)) / aspect; return Math.max(fov, Math.min(CAMERA.tallest, THREE.MathUtils.radToDeg(2 * Math.atan(half)) + fov - CAMERA.fov)); }

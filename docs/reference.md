@@ -99,7 +99,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 
 | | Reference | Ours | Why |
 |---|---|---|---|
-| Score for a kill | damage from speed | 100, up to 750 for speed, 300 for passing close, 400 for no hook on that giant in 5 seconds, 1,000 more for no hook at all in 5 seconds. Half on a kneeling giant, times the streak | My ask |
+| Score for a kill | damage from speed | 100, up to 750 for speed, 300 for passing close, 400 for no hook on that giant in 5 seconds, 1,000 more for no hook at all in 5 seconds, 300 while it's blinded and thrashing. Half on a kneeling giant, times the streak | My ask |
 | Score for other cuts | none | 30 for eyes, a leg or a hand, once each per giant | They should be worth something |
 | Giants at the start | not compared | 2, far apart, and only one comes for you until your first kill or 75 seconds | New players died before they learned to fly |
 

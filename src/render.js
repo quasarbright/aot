@@ -6,6 +6,7 @@ import { GiantArt } from './art/giant.js';
 import { PlayerArt } from './art/player.js';
 import { YmirArt } from './art/ymir.js';
 import { Timber } from './art/timber.js';
+import { onFoot } from './player.js';
 import { Wounds, Snowfall } from './art/effects.js';
 import { Dizzy } from './art/dizzy.js';
 import { EAT } from './giant.js';
@@ -234,7 +235,8 @@ export class View {
     for (const s of ['L', 'R']) if (since(s, t.injured[s] > 0)) { const k = ease(wet[s], 2.2, 0.25), off = t.severed[s] && a.stubAt(s), at = off ? off.at : a.spotNow('hand' + s); run('hand' + s, at, off ? off.way : dir(at.clone().sub(t.point('chest')).setY(1.4 * k)), 7 * (0.25 + 0.75 * k), k, off ? 1.5 : 1); } // off at the wrist, it pours straight out of the stump
   }
   // Whatever touches the snow plows it aside: you, giants' feet, and bodies that have come down.
-  tread(game, p, dead) {
+  tread(game, her, dead) {
+    const p = onFoot(her);
     const s = this.snow, up = p.pos.y > 2.2, at = p.pos.clone(), from = this.trod && this.trod.distanceTo(at) < 3 ? this.trod : at;
     if (!dead && p.grounded) { s.stamp(from, at, p.sliding ? 1.25 : 0.56, 1, up); this.trod = at; if (p.runSpeed > 5 && !up !== p.sliding && Math.random() < p.runSpeed * 0.022 * this.wounds.few) this.wounds.shards.add(at.clone().add(V(Math.random() - 0.5, -0.6, Math.random() - 0.5)), p.vel.clone().multiplyScalar(0.35).add(V((Math.random() - 0.5) * 2, 1 + Math.random(), (Math.random() - 0.5) * 2)), { size: V(0.04, 0.05, 0.03), life: 0.5, color: BRIGHT[1], drop: 15, bounce: 0 }); } else this.trod = null;
     // An axe head hanging in the snow only scratches it (the blade reaches a bit below the tip): a thin, shallow line beside your own track.
@@ -257,7 +259,8 @@ export class View {
       } }
   }
   // What your feet, hands and knees throw up: chips and snow off a wall, and a wisp of snow from a knee slide.
-  scuff(p, dt) {
+  scuff(her, dt) {
+    const p = onFoot(her);
     const w = this.wounds, few = w.few, rand = (k) => V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(k), r = p.wallRun || p.skim, often = (rate) => Math.random() < rate * few * dt;
     if (r && r.kind === 'side') {
       const hand = this.player.hands[r.side > 0 ? 1 : 0].clone(); hand.addScaledVector(r.n, -hand.clone().sub(p.pos).dot(r.n) - 0.46);
