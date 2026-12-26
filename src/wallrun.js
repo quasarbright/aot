@@ -162,6 +162,7 @@ const across = (p, n) => p.pos.x * n.x + p.pos.z * n.z;
 function nextWall(p, w) {
   const N = R.next, s = p.speedXZ, o = V(p.pos.x, p.pos.y - 0.4, p.pos.z), back = w.n.clone().negate(), near = Math.max(1.5, s * N.ahead), wall = (d) => p.world.raycast(o.clone().addScaledVector(w.heading, d).addScaledVector(w.n, N.step), back, N.step * 2 + R.gap, OBSTACLE);
   const ahead = p.world.raycast(o, w.heading, near, OBSTACLE), here = p.world.raycast(o, back, R.reach + 0.5, OBSTACLE); if (!ahead && steep(here)) return null; // plain wall, or its end is still to come
+  if (steep(ahead) && steep(here) && dir(flat(ahead.normal)).dot(w.n) > 0.85) return null; // the same wall, bending gently toward her: she just follows it
   for (let d = ahead ? ahead.dist + 0.3 : 0.5; d < near + Math.min(N.gap, s * N.time); d += 0.5) {
     const h = wall(d); if (!steep(h) || dir(flat(h.normal)).dot(w.n) < 0.96) continue;
     const by = N.step - h.dist + R.gap; if (Math.abs(by) > N.step || h.dist < 0.05) continue;

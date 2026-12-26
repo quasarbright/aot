@@ -5,7 +5,7 @@ import { V, city, fresh, run } from './help.js';
 import { THREE } from '../src/math.js';
 import { RING, joint } from '../src/layout.js';
 import { buildTown } from '../src/art/town.js';
-import { LooseSnow } from '../src/art/snow.js';
+import { LooseSnow, Clods } from '../src/art/snow.js';
 
 const town = buildTown(city), bits = town.userData.loose;
 // Every triangle that stays put, in a grid.
@@ -48,4 +48,12 @@ test('A crack in the rocks on the wall never holds you: steering always gets you
 test('The great hall’s tower holds you up on its snow, and the posts on the jetties are solid', () => {
   const down = V(0, -1, 0); for (const c of city.extras.filter((c) => c.kind === 'stave')) { const snow = c.y1 + 0.22 + c.roof * (1.3 + 0.5) / (c.w / 2 + 1.3), hit = city.world.raycast(V(c.x + c.w / 2 - 0.5, c.y1 + c.roof, c.z), down, 60); assert.ok(Math.abs(c.y1 + c.roof - hit.dist - snow) < 0.1, `tier ${c.tier}: ${(c.y1 + c.roof - hit.dist - snow).toFixed(2)} m off`); }
   for (const c of city.extras.filter((c) => c.kind === 'jetty')) { const u = 1 - c.w / 2, v = c.d / 2 + 0.1, at = V(c.x + c.ax.x * u + c.az.x * v, 10, c.z + c.ax.z * u + c.az.z * v); assert.ok(Math.abs(10 - city.world.raycast(at, down, 20).dist - (c.y1 + 1.85)) < 0.05); }
+});
+// Mike: "make giant footprints look less artificial".
+test('A giant’s foot leaves one print each time it comes down, never a smear, and the lumps round it stay out of the hole and sink away', async () => {
+  const { View } = await import('../src/render.js'), prints = [], clods = new Clods(new THREE.Scene()), view = { dt: 0.02, wounds: { few: 1 }, clods, snow: { print: (h, t, right) => prints.push([h.clone(), right]), stamp() {} } }, mem = {}, foot = (z, y) => View.prototype.footfall.call(view, mem, 'R', V(0, y, z + 1), V(0, y, z - 1.15), V());
+  for (let step = 0; step < 4; step++) { for (let i = 0; i < 40; i++) foot(-step * 5, 0.33); for (let i = 0; i <= 20; i++) foot(-step * 5 - i / 20 * 5, 0.33 + Math.sin(i / 20 * Math.PI) * 1.1); }
+  assert.equal(prints.length, 5); assert.ok(prints.every((p) => p[1])); assert.ok(clods.list.length >= 60);
+  for (const c of clods.list) assert.ok(Math.abs(c.at.x) > 0.7 || !prints.some(([h]) => c.at.z < h.z + 0.4 && c.at.z > h.z - 2.15), 'a lump over the hole');
+  clods.update(0.2); clods.update(80); assert.ok(clods.list.every((c) => c.was === 0));
 });
