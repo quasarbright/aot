@@ -2,8 +2,8 @@
 // that lifts shapes off whatever is behind them. No outlines.
 import { THREE, V } from '../math.js';
 
-const LATE = typeof location !== 'undefined' && new URLSearchParams(location.search).get('light') === '3'; // mock: late in the day, the sun is low
-export const SUN = (LATE ? V(-0.78, 0.36, 0.42) : V(-0.72, 0.62, 0.3)).normalize();
+const HOUR = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('light') : ''; // mock: 3 is late in the day, 4 is dusk, with the sun on the rim of the hills
+export const SUN = (HOUR === '3' ? V(-0.78, 0.36, 0.42) : HOUR === '4' ? V(-0.84, 0.25, 0.44) : V(-0.72, 0.62, 0.3)).normalize();
 export const LIGHT = { sun: 0xffdcb4, sunPower: 2.7, sky: 0xb9caf2, bounce: 0x8193bd, fill: 1.7, haze: 0xd6dcee };
 
 export function addLights(scene) {
