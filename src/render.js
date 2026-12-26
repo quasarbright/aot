@@ -180,7 +180,7 @@ export class View {
     this.king(game.boss, alpha, dt);
     this.shades(game); this.timber.update(game, alpha, dt);
     this.kicks.update(p, dead, dt, this.camera.position);
-    if (!dead) this.scuff(p, dt);
+    if (!dead) this.scuff(p, dt); if (!dead && p.wallSlide) this.carve(p, dt);
     this.tread(game, p, dead);
     const spot = this.player.group.position, carry = spot.clone().sub(this.spot || spot); this.spot = spot.clone(); if (carry.length() > 5) carry.set(0, 0, 0);
     const chop = p.chop || p.grabbed && p.grabbed.chop; this.trails.forEach((t, i) => { const on = !dead && !this.player.ropes[i].out && (this.player.cutting && !(p.attacking && p.slash > 0.2) || p.evade || chop && i === (chop.arm > 0 ? 1 : 0) && chop.t > CHOP.hit - 0.1 && chop.t < CHOP.hit + 0.03); const hand = this.player.hands[i], tip = this.player.tips[i], heavy = on && p.heavy && !p.evade && !chop; t.update(dt, on ? hand.clone().lerp(tip, 0.25) : null, tip, carry);
@@ -195,6 +195,12 @@ export class View {
     this.wounds.update(dt, this.camera.position); this.sparks.update(dt); this.puffs.update(dt, this.camera.position); this.wisps.update(dt); this.snowfall.update(this.camera.position, dt);
     const f = this.camera.position, snap = 150 / 2048 * 8, x = Math.round((f.x + chase.look.x * 32) / snap) * snap, z = Math.round((f.z + chase.look.z * 32) / snap) * snap;
     this.sun.target.position.set(x, 0, z); this.sun.position.set(x, 0, z).addScaledVector(SUN, 170);
+  }
+  // Sliding down a wall: her blade peels splinters out of the wood, and her boots rub off a little dust and snow.
+  carve(p, dt) {
+    const { n, speed = 0, along = 0 } = p.wallSlide, w = this.wounds, art = this.player, fast = clamp01(Math.hypot(speed, along) / 10), tip = art.blades[HANDS.hook].localToWorld(V(0, -0.235, -0.8)), few = w.few ?? 1, side = V(n.z, 0, -n.x);
+    if (Math.random() < dt * few * (14 + 50 * fast)) w.chip(tip, n.clone().multiplyScalar(1.5 + 3 * Math.random()).addScaledVector(side, (Math.random() - 0.5) * 3).add(V(0, 1.5 + 2.5 * Math.random(), 0)), 0.04 + Math.random() * 0.09, { color: WOOD[Math.floor(Math.random() * 3)], life: 0.5 + Math.random() * 0.4 });
+    for (const s of ['L', 'R']) if (Math.random() < dt * few * (5 + 18 * fast)) this.puffs.add(art.group.localToWorld(art.joints['toe' + s].clone()), n.clone().multiplyScalar(0.5 + Math.random()).add(V(0, 0.8, 0)), { size: 0.03, grow: 0.12, life: 0.35 + Math.random() * 0.2, color: Math.random() < 0.6 ? 0xffffff : 0xe2d3c0, alpha: 0.6, puff: true });
   }
   // Knocked down, the picture looks down at you from behind, from wherever the giant isn't in the way. Your aim stays where it was.
   floor(game, chase, dt) {
