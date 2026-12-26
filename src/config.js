@@ -23,11 +23,13 @@ export const REEL_CURVE = { max: 45, quadratic: 3, linear: 0.25 };
 export const PULL = { world: { pull: 2.97, sink: 6, keep: [0.97, 0.97] }, giant: { pull: 3.15, sink: 4, keep: [0.92, 0.925] } };
 // Touching a giant's body: you keep this share of your speed as you glance off it. Straighter in than `straight` (45 degrees) you lose half, unless you're cutting it: from readying the slash to `after` seconds past it, or this `near` (m) the neck.
 export const BUMP = { keep: 0.97, straight: 0.7, after: 0.5, near: 6 };
-// Swinging past a hook in the town: how hard the rope bends her path toward it on top of what holds a circle (1/s), the nearest it counts as (m), and the angle off the hook where she's flying away and the rope only stretches.
-export const SWING = { tighten: 0.6, least: 4, away: 125 };
-// The gym's feel page changes these while you fly. `world` and `giant` are how strong each is: stronger also swings and sinks less.
-// `Before` is how it was until 2026-12-26: swinging past a hook wore her speed off. `all` makes everything pull as a giant does, which the tests of the old numbers use.
-export const FEELS = [{ name: 'Before', world: 1, giant: 1, all: false, swing: 0 }, { name: 'Now', world: 1, giant: 1, all: false, swing: 1 }];
+// Swinging past a hook in the town: the angles off the hook (degrees) between which the rope goes taut and starts to turn her, the time on the reel (s) over which that looseness winds in, so you still get to the hook, and how much it tightens then (1/s), the nearest it counts as (m), and the angle where she's flying away and it only stretches.
+export const SWING = { taut: [70, 110], winds: [0.5, 1], tighten: 1, least: 4, away: 125 };
+// The gym's feel page changes these while you fly. `world` and `giant` are how strong each reel is: stronger also swings and sinks less. For terrain only: `across` is how much of the reel is left where it would drag her
+// sideways off her line, `spring` how loose the rope hangs until she's passing the hook, and `tighten` a steady extra turn toward it (1/s).
+// `Before` is how it was until 2026-12-26 06:00, when Mike found it "too strong, hard to round corners". `Old` swung past a hook wearing her speed off, and `all` makes everything pull as a giant does. Only the tests of the old numbers use those two.
+export const OLD = { name: 'Old', world: 1, giant: 1, all: false, swing: 0, across: 1, spring: 0, tighten: 0.6 };
+export const FEELS = [{ ...OLD, name: 'Before', swing: 1 }, { name: 'Now', world: 0.85, giant: 1, all: false, swing: 1, across: 0.2, spring: 1, tighten: 0 }, { name: 'Softer', world: 0.65, giant: 1, all: false, swing: 1, across: 0, spring: 1, tighten: 0 }];
 export const FEEL = { reel: 0.75, control: 1, ...FEELS[1] };
 export const EASE = { time: 0.3, from: 0.45 };  // a softer reel also starts gently: this share of the pull at first, all of it after `time`
 export const AIR = { push: 11, brake: 0.3, steer: 1, free: 0.5, bend: 45, top: 16, after: 1 }; // keys while gassing on a hook: extra push, how much of the pull S takes off, how much wider A and D bend the path, the share of the push without a hook or while you hold the reel, and how many degrees a second the keys turn your path in free air. Keys alone only take you up to `top`, except for `after` seconds off a hook
