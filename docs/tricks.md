@@ -2,6 +2,10 @@
 
 Things the rules let you do that nothing in the game tells you. Add one the day it turns up.
 
+- **Chip it, then come round the side.** A light slash chips the neck for good, and a chipped giant can't turn its head, so it only bites straight ahead of its body.
+- **Run the line.** After a kill time slows for a moment, your runes are back and your axes stay charged for 1.5 seconds. Look at the next neck, burst forward (it sends you exactly there), and slash. Every kill within 5 seconds multiplies the next one's score.
+- **Two for one.** A swing cuts a target on every giant it reaches, so fly between two standing close together and one full charge takes both necks.
+- **Charge early, keep it.** A full charge kills on the hook or off it, and holding it costs nothing, so start it well before you arrive.
 - **Eyes or neck.** In front of its face, aim decides which one you cut.
 - **Slingshot.** Let go of a hook at the bottom of a swing. You keep all the speed.
 - **Burst out of a reach.** A giant's hand commits 0.55 seconds in. Burst when it draws back and it grabs air.
@@ -11,6 +15,7 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Let go and cut at once.** Drop the hook as you release the slash. There's a 0.15 second grace, so the order doesn't matter.
 - **Sneak up.** Giants hardly notice anything behind them until you hook one.
 - **Pass and return.** An alert giant can only make a big turn every 2 seconds. Fly past it, then come back.
+- **Both heels.** Slide between a giant's legs with a full charge and one swing takes both. It drops onto its hands.
 - **Heel first.** A cut heel drops a giant for 5 seconds and puts its neck in reach from the ground, but the kill is worth half.
 - **Blind it, then circle.** Cutting its eyes from the front gives you about 6 seconds to take its neck from any side. It swings wild without aiming, so stay out from in front of it. Only the fast arm can catch you, and it has to notice you again.
 - **Cut your way out of a bite.** The eyes are right above the mouth, and cutting them stops the bite.
@@ -20,11 +25,11 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Carry a readied slash.** Holding it costs nothing, so ready it early.
 - **Hang and pick your moment.** Holding C stops the reel, so you swing instead of being pulled in. Let go of it to be pulled again.
 - **Skip the lazy kill.** Reeling straight to a neck works, but a fast pass close to it scores far more.
-- **Let go early.** No hook on a giant for 5 seconds before you kill it is worth 400 more, and no hook on anything another 1,000. You have to stay in the air for all of it, and running on walls counts as air.
+- **Let go early.** No hook on a giant for 5 seconds before you kill it is worth 400 more, and no hook on anything another 1,000. Flying with no hook and no burst for 2 seconds or more pays Pure Airtime on top, and wall runs count as air.
 - **Hook reach grows with speed.** Half of your forward speed is added to the 70 meters.
 - **Run the wall.** Hold a key toward a wall as you skim it and you run along it, quick even if you came in slow. Look a little away and press Space for a kick nearly as strong as a burst, for no rune.
 - **Climb, then backflip.** Run or jump at a wall head-on with W held and you run up it. Pull back and press Space to flip away over whatever was behind you. A second climb of the same wall before you land or hook on only gets the speed you bring to it.
-- **Slam, then flip.** Fly straight into a wall and you stick to it for half a second. Space backflips you off it, or leaps up it with W held.
+- **Slam, then flip.** Fly straight into a wall and you stick to it. Space while the blue ghost is around you is the big flip, whatever you hold: it gives back the speed you came in with, up to 40, with a burst's kick on top. Look or steer along the wall and you run along it instead. Later it's a plain backflip, or a leap up the wall with W held.
 - **Slide, then run.** Come down into a wall and you slide. Hold A or D to build speed along it until you're running.
 - **Round the corner.** Look round the end of a wall as you run off it and you carry on along the next one.
 - **Wall to wall.** In a narrow street, kick from one side to the other. Space just before you touch counts too.

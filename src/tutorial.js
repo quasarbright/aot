@@ -5,7 +5,7 @@ import { OBSTACLE } from './world.js';
 import { walksTo } from './giant.js';
 import { BURST } from './config.js';
 
-const START = V(0, 1.03, 184), PLACES = [V(0, 0, 70), V(0, 0, 112), V(0, 0, 28)]; // the giant stands down the street with its back to you, and another takes a free place if you kill it early
+const START = V(0, 1.03, 188), PLACES = [V(0, 0, 70), V(0, 0, 112), V(0, 0, 28)]; // the giant stands down the street with its back to you, and another takes a free place if you kill it early
 export const DONE = 'Giants never stop coming, so score all you can. Fast, clean cuts score more, and so do kills with no hook. Cutting a leg first halves the score. Watch out for their hands and mouths, and burst away in time.';
 const HOLD = 1, HOOKS = 2, APART = 8, COAST = 0.4, RUN = 0.35, LOST = 55, READ = 1.5, CHEER = 2.8, LINGER = 1.1, REST = 1.6; // `REST` outlasts the wait between bursts, so the next lesson's first try always counts
 const k = (key, says) => ({ key, says }); // `says` is for a button that says something else in that lesson
@@ -26,7 +26,7 @@ const slash = (part, killed) => ({
     if (events.some((e) => e.type === part)) { t.done(CHEER); return; }
     if (events.some((e) => e.type === 'kill')) { t.swungAt = null; t.tell(killed, 4); }
     if (events.some((e) => e.type === 'slash')) t.swungAt = g.time;
-    if (t.swungAt !== null && g.time - t.swungAt > 0.6) { t.swungAt = null; t.tell(far(t, g, part) ? 'Too far away. Hook the giant and get close first.' : 'Missed. Let go when the ring turns red.'); }
+    if (t.swungAt !== null && g.time - t.swungAt > 0.6) { t.swungAt = null; t.tell(far(t, g, part) ? 'Too far away. Hook the giant and get close first.' : 'Let go when the ring turns red.'); }
   },
 });
 // Says what to do when it hasn't reached for you in a while: you're behind it, or behind a house.
@@ -111,7 +111,7 @@ export const STEPS = [
     } },
   { id: 'legs', giant: true, line: ['Now it has lost you. Get behind its legs and hold', k('slash'), 'until your axes glow. Let go when the ring on a leg turns red.'], fact: 'It’s down on one knee for a few seconds', ...slash('knee', 'That killed it. Cut the back of a leg this time') },
   { id: 'eyes', giant: true, line: ['Now its eyes. Hook its head from the front, let the hook pull you in, and cut the same way.'], fact: 'It’s blind. In a real run it goes wild, so get clear.', ...slash('eyes', 'That killed it. Cut its eyes this time') },
-  { id: 'neck', giant: true, held: { line: ['Cut its neck to kill it. In front of its mouth you get bitten. Hook it and hold', k('slash'), 'as you fly in. Let go of', k('hook'), 'near the neck, then', k('slash'), 'when the ring turns red.'] }, thumb: { line: ['Cut its neck to kill it. In front of its mouth you get bitten. Hook it, hold', k('slash'), 'as you fly in, and let go when the ring turns red.'] }, line: ['Cut its neck to kill it. In front of its mouth you get bitten. Hook it and hold', k('slash'), 'as you fly in. Let go of', k('hook'), 'near the neck, then', k('slash'), 'when the ring turns red.'], start() {}, tick(t, g, input, events) { for (const e of events) if (e.type === 'miss' && e.why) t.tell(`Missed. ${e.why}`, 4); if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
+  { id: 'neck', giant: true, line: ['Cut its neck to kill it. In front of its mouth you get bitten. Hook it, fly in holding', k('slash'), 'until your axes glow, and let go when the ring turns red.'], start() {}, tick(t, g, input, events) { for (const e of events) if (e.type === 'miss' && e.why) t.tell(e.why, 4); else if (e.type === 'chip') t.tell('That was a light slash, so it only chipped. Hold until your axes glow to cut all the way through', 5); if (events.some((e) => e.type === 'kill')) t.done(2.4); } },
 ];
 
 export class Tutorial {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { V, fresh, run, has, pass } from './help.js';
+import { V, fresh, run, charge, has, pass } from './help.js';
 import { GIANT, TICK, WATCH } from '../src/config.js';
 import { cutsNow } from '../src/game.js';
 import { trunk } from '../src/giant.js';
@@ -47,7 +47,7 @@ test('A blind giant’s hand moves fast only when the swing can catch you, and n
 // Flies at 34 m/s past a giant's `part`, `turn` degrees round from straight behind (180 is into its face), at several offsets and moments of letting go.
 const passes = (part, turn, ups = [-0.8, 0, 1.2], sides = [-1.8, -0.9, 0, 0.9, 1.8]) => { const got = []; for (const dx of sides) for (const dy of ups) for (const lead of [0.18, 0.08, 0, -0.1]) {
   const g = fresh(), t = g.addGiant(V(0, 0, 85), 0), p = g.player, a = turn * Math.PI / 180, d = V(-Math.sin(a), 0, -Math.cos(a)), at = t.point(part).clone().addScaledVector(V(-d.z, 0, d.x), dx), time = 14 / 34; let d2 = d; t.roam = () => {}; t.alert = 0; at.y += dy;
-  p.reset(at.clone().addScaledVector(d, -14)); p.vel.copy(d).multiplyScalar(34).setY(6.5 * time); g.events.length = 0; got.push((run(g, 60, (i) => ({ slash: (i + 1) * 0.02 < time - lead, look: p.pos.distanceTo(t.point(part, p.pos)) > 3 ? (d2 = t.point(part, p.pos).sub(p.pos).normalize()) : d2 })).find((e) => ['kill', 'eyes', 'miss'].includes(e.type)) || {}).type); } return got; };
+  p.reset(at.clone().addScaledVector(d, -14)); p.vel.copy(d).multiplyScalar(34).setY(6.5 * time); g.events.length = 0; charge(p); got.push((run(g, 60, (i) => ({ slash: (i + 1) * 0.02 < time - lead, look: p.pos.distanceTo(t.point(part, p.pos)) > 3 ? (d2 = t.point(part, p.pos).sub(p.pos).normalize()) : d2 })).find((e) => ['kill', 'eyes', 'miss'].includes(e.type)) || {}).type); } return got; };
 const share = (got, type) => got.filter((x) => x === type).length / got.length;
 test('Aimed at the eyes, a slice only ever takes the eyes', () => { for (const turn of [120, 150, 180]) { const got = passes('eyes', turn, [0, 0.4], [-0.3, 0, 0.3]); assert.equal(share(got, 'kill'), 0, `from ${turn}`); assert.ok(share(got, 'eyes') > 0.6, `${turn}: ${share(got, 'eyes')}`); } });
 test('Aimed at the neck, a slice kills from any side', () => { for (const turn of [0, 30, 60, 90, 120, 150, 180]) { const got = passes('neckSpot', turn, [-0.8, 0], [-0.4, 0, 0.4]); assert.ok(share(got, 'kill') > 0.95, `from ${turn}: ${got}`); } });

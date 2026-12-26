@@ -150,9 +150,11 @@ export class Sound {
   // Struck metal: a few tones that don't agree with each other, dying fast.
   clink({ pitch, time, gain, at = 0 }) { for (const [k, v, l] of [[1, 1, 1], [1.53, 0.7, 0.7], [2.41, 0.5, 0.45], [3.87, 0.3, 0.3]]) this.tone({ from: pitch * k, time: time * l, gain: gain * v, at }); }
   cutCable(side) { const g = this.cable[side || 0]; if (g) { g.setTargetAtTime(0, this.ctx.currentTime, 0.02); this.cable[side || 0] = null; } }
+  // The rune blast under a burst.
+  blast(r) { this.tone({ from: 150 * r, to: 48, time: 0.16, gain: 0.7 }); this.puff({ from: 900 * r, to: 240, time: 0.13, gain: 1.2, q: 0.7, attack: 0.002 }); this.puff({ from: 4200, to: 1500, time: 0.3, gain: 0.55, q: 0.5, attack: 0.005 }); this.puff({ from: 320, to: 90, time: 0.38, gain: 0.7, q: 0.4, type: 'lowpass', attack: 0.03 }); }
   play(e, player) {
     if (!this.ctx) return;
-    const far = (p, reach) => (p ? clampv(1 - p.distanceTo(player.pos) / reach) ** 2 : 1), r = 0.94 + Math.random() * 0.12;
+    const far = (p, reach) => (p ? clampv(1 - p.distanceTo(player.pos) / reach) ** 2 : 1), r = 0.94 + Math.random() * 0.12; if (e.punch > 0) this.shove(e, r, player); // every punchy jump, whatever its event
     if (e.type === 'kill' && e.streak > 1) this.chain(e.streak);
     switch (e.type) {
       // Hooks: a pop of air and a snap of metal, the cable running out until it bites, the bite, and the cable whipping back into its box.
@@ -168,16 +170,15 @@ export class Sound {
       case 'chip': { const at = this.place(e.point, player, 1); this.clip('icesnap', { gain: 1, rate: 0.92 * r, time: 0.2, into: at }); this.clip('icebite', { gain: 0.7, rate: 1.1 * r, time: 0.16, into: at }); this.clip('chop1', { gain: 0.4, rate: 1.3 * r, time: 0.08, into: at }); this.puff({ from: 2400, to: 900, time: 0.06, gain: 0.7, q: 0.8 }); break; } // one short hard crack
       case 'kill': if (e.rank === 'killed') { for (const v of this.voices) if (v.giant === e.giant) this.hushVoice(v); const at = this.place(e.point, player, 1); this.clip('icesnap', { gain: 0.8, rate: 0.68 * r, time: 0.35, low: 2400, into: at }); this.clip('thump', { gain: 0.9, rate: 0.62 * r, at: 1.12, low: 900, into: at }); this.tone({ from: 88, to: 40, time: 0.25, gain: 0.5, at: 1.12 }); break; } // it cracks off, and a moment later it thuds into the snow
         if (e.hooked) this.puff({ from: 7600, to: 2600, time: 0.1, gain: 1.4, q: 0.9, at: 0.045, attack: 0.012 }); /* the second axe, right behind the first */ for (const v of this.voices) if (v.giant === e.giant) this.hushVoice(v); this.cleave(r, 1.12); this.slice(e.ice || ICE, e.rank || 'iced', r, this.place(e.point, player, e.rank === 'melted' ? 1.25 : 1.05), clampv(((e.speed || 35) - 17) / 33)); break; // a dying giant makes no sound of its own
-      case 'knee': case 'eyes': case 'evade': case 'sever': if (e.type !== 'eyes') this.cleave(r); else if (e.ice !== null) this.slice(e.ice || ICE, 'cut', r, this.place(e.point, player, 0.8), clampv((player.speed - 15) / 35)); if (e.voice !== null) this.growl(e.voice || VOICE, e.type === 'sever' ? 'evade' : e.type, r, e.giant, e.point, player); break;
+      case 'knee': case 'eyes': case 'evade': case 'sever': if (e.again) break; /* the second heel of one swing is one sound */ if (e.type !== 'eyes') this.cleave(r); else if (e.ice !== null) this.slice(e.ice || ICE, 'cut', r, this.place(e.point, player, 0.8), clampv((player.speed - 15) / 35)); if (e.voice !== null) this.growl(e.voice || VOICE, e.type === 'sever' ? 'evade' : e.type, r, e.giant, e.point, player); break;
       case 'escape': this.puff({ from: 2300 * r, to: 480, time: 0.18, gain: 1.995, q: 0.8 }); this.clip('icecrack', { gain: 0.9, rate: 0.9 * r }); this.clip('icecrunch', { gain: 0.6, rate: r, time: 0.4 }); break;
       case 'miss': this.puff({ from: 800, to: 500, time: 0.12, gain: 2.6, q: 2 }); break;
-      case 'glance': this.clink({ pitch: 1500 * r, time: 0.22, gain: 0.35 }); this.clip('icesnap', { gain: 0.5, rate: 1.25 * r, time: 0.25 }); break;
       case 'nohook': this.tone({ from: 240, to: 170, time: 0.07, gain: 0.5, type: 'triangle' }); this.puff({ from: 700, to: 400, time: 0.05, gain: 1.6, q: 1.5 }); break;
       case 'noburst': this.puff({ from: 900, to: 500, time: 0.1, gain: 2.6, q: 1.5 }); break;
       case 'jump': this.puff({ from: 500, to: 900, time: 0.12, gain: 1.8 }); break;
       case 'land': if (e.hard) { const k = Math.min(1.3, e.fall / 26); this.tone({ from: 120, to: 36, time: 0.4, gain: 1.1 * k }); this.clip('thump', { gain: 0.9 * k, rate: 0.72 * r }); this.clip('icecrunch', { gain: 0.45 * k, rate: 0.62 * r, at: 0.02, time: 0.5, low: 2600 }); this.puff({ from: 900, to: 160, time: 0.45, gain: 1.1 * k, q: 0.5 }); }
         this.puff({ from: 420, to: 140, time: 0.13, gain: Math.min(3, 0.4 + e.fall * 0.08), q: 0.7 }); break;
-      case 'bump': this.puff({ from: 300, to: 120, time: 0.16, gain: 2, q: 0.8 }); break;
+      case 'bump': if (e.hard) { this.clip('thump', { gain: 1.1, rate: 0.8 * r, low: 1400 }); this.clip('icebite', { gain: 0.5, rate: 0.7 * r, time: 0.16 }); } this.puff({ from: 300, to: 120, time: 0.16, gain: 2, q: 0.8 }); break;
       // Boots on timber: a dull knock with a bit of wood in it. A jump off is a harder one with a push of air.
       case 'wallrun': this.puff({ from: 900, to: 300, time: 0.12, gain: 1.4, q: 0.7 }); this.boot(1, r); break;
       case 'wallstep': this.boot(0.8, r); break;
@@ -187,7 +188,6 @@ export class Sound {
       case 'menu': this.menu(e.step); break;
       case 'wallslam': { const k = 0.75 + 0.4 * Math.min(1, e.speed / 40); this.tone({ from: 125 * r, to: 38, time: 0.36, gain: 1.05 * k }); this.clip('thump', { gain: 1 * k, rate: 0.8 * r }); this.boot(2.2 * k, 0.72 * r); this.clip(e.giant ? 'icecrack' : 'icecrunch', { gain: 0.35 * k, rate: 0.7 * r, at: 0.015, time: 0.4, low: 2200 }); this.puff({ from: 800, to: 170, time: 0.38, gain: 1 * k, q: 0.5 }); break; } // the hard landing, into timber: a deep thud and a wooden knock
       case 'wallslide': this.puff({ from: 900, to: 300, time: 0.12, gain: 0.7, q: 0.7 }); break; // then the wall run's own scraping, with no boots in it
-      case 'recall': this.cutCable(e.side || 0); this.clip('snap', { gain: 0.7, rate: 1.15 * r }); this.puff({ from: 900, to: 5200, time: 0.11, gain: 1.5, q: 1.2, attack: 0.085 }); this.clip('line', { gain: 0.5, rate: 1.7 * r, time: 0.1, high: 500 }); this.clip('clank', { gain: 0.8, rate: 1.25 * r, at: 0.095, from: 0.012, time: 0.22 }); break; // the hook tears loose, whips back, and slams onto her arm as an axe
       case 'vault': { const k = 0.8 + 0.3 * Math.min(1, (e.speed || 20) / 35); this.clip('chop2', { gain: 0.8 * k, rate: 0.95 * r, from: 0.012, time: 0.1, low: 3200 }); this.clip('thump', { gain: 0.75 * k, rate: 1.35 * r, time: 0.2, low: 1600 }); this.tone({ from: 190 * r, to: 70, time: 0.12, gain: 0.55 * k }); this.puff({ from: 500, to: 1900, time: 0.34, gain: 1.1 * k, q: 0.6, at: 0.04, attack: 0.1 }); this.puff({ from: 5200, to: 2600, time: 0.16, gain: 0.28, q: 0.5, at: 0.02 }); break; } // a palm slapped on wood, snow brushed off, and the air as she swings through
       case 'vaultoff': this.tone({ from: 165, to: 46, time: 0.2, gain: 0.75 }); this.clip('thump', { gain: 0.8, rate: 0.9 * r, low: 1800 }); this.puff({ from: 700, to: 2600, time: 0.32, gain: 1.4, q: 0.6, attack: 0.03 }); this.puff({ from: 420, to: 110, time: 0.3, gain: 1, q: 0.5, type: 'lowpass' }); break; // the shove off her hand, over the edge
       case 'fireout': this.puff({ from: 900, to: 260, time: 0.35, gain: 0.45, q: 0.6, attack: 0.02 }); break; // her fire going out

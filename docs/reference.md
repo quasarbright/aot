@@ -12,7 +12,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 |---|---|---|---|
 | Physics step | 0.02 | 0.02 | |
 | Gravity | 13 | 13 | |
-| Top speed, level / vertical | 60 / 50 | 60 / 50 | |
+| Top speed, level / vertical | 60 / 50 | 90 / 90. The hook’s pull and the keys still run out as they did at 60 | Mike: "raise to 90" (2026-12-26). `LIMIT.reel` |
 | Run speed | 10 | 10 | |
 | Jump speed, standing / running | 7 / 8 | 7 / 8 | |
 | Jump windup, standing / running | 0.33 / 0.31 | 0.327 / 0.308 | |
@@ -30,7 +30,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Letting go of a hook | keeps your speed | keeps your speed | |
 | Free air push | 25, uses gas | 25, but only adds speed up to 16 m/s after 1 second off a hook. No gas | Air movement is free, and it shouldn't be faster than hooking |
 | Main gas tank | 1,000 units, no gauge, running out does nothing | none | It never mattered in play |
-| Burst | a push of 35 over 0.3 s, turned toward the way you fly, that slows your other speed | one kick: 16 (18 down), forward goes where you look, up and down too, on top of the speed you had that way, cancels speed the other way, leaves the rest alone. 16 more for 0.2 s | Mike's ask: instant and punchy |
+| Burst | a push of 35 over 0.3 s, turned toward the way you fly, that slows your other speed | one kick: 16 (18 down), forward goes where you look, up and down too, and turns the speed you have most of the way there (75%, 20 degrees off at the most) without losing any. The others go on top of the speed you had that way, cancels speed the other way, leaves the rest alone. 16 more for 0.2 s | Mike's ask: instant and punchy |
 | Burst up and down | rises for as long as you hold | one press, one kick | Mike's ask |
 | Burst tank, use, refill, wait | 100, 110 a second, 75, 1.5 | 100, a third at once, 75, 1.5, and only on the ground or a wall. A cut gives a third, a kill all of it | Refilling in free air let up bursts fly forever |
 | Time between bursts | 0.75 | 0.25, and as long after a jump before the first | One burst can cancel another, but not by accident (2026-12-26) |
@@ -38,7 +38,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Hard landing starts at | 20 | 20 | |
 | Field of view, slow to fast | 60 to 70 | 60 to 70 | |
 | Camera distance at 10, 20, 40 and 60 m/s | 3, 6, 8, 10 | same | Ours stopped at 8.5 until my note that gassing felt different |
-| Wall runs | speed only, no key needed, gas jumps off | a key held toward the wall, run along or up it, brought up to 25 or more sideways with a small boost (none from 34), losing about 4% of that a second, a slight pull toward a wall within 2.2 m, up to 50 degrees of looking away, a jump off that adds 13 (a burst adds 16), up speed kept (0.6 of gravity on the way up, then a slow sink), on along the next house over a step of 1.2 m or a gap of 7.6 m, on round corners, and a climb that keeps nine tenths of all your speed. Straight on at 16 or more you slam and hold for most of a second, and a jump in the first 0.35 s is the big flip. Any other touch in the air is a slide down it, which keys along it turn into a run | I wanted a parkour wall run (2026-12-25), faster, more forgiving and with a strong jump off (2026-12-26) |
+| Wall runs | speed only, no key needed, gas jumps off | a key held toward the wall, run along or up it, brought up to 25 or more sideways with a small boost (none from 34), losing about 4% of that a second, a slight pull toward a wall within 2.2 m, up to 50 degrees of looking away, a jump off that adds 13 (a burst adds 16), up speed kept (0.6 of gravity on the way up, then a slow sink), on along the next house over a step of 1.2 m or a gap of 7.6 m, on round corners, and a climb that keeps nine tenths of all your speed. Within 18 degrees of straight on at 16 or more, not steering along it, you slam and hold for most of a second, and a jump in the first 0.45 s is the big flip, with the speed you came in with (40 at most) and a burst's surge on top. Any other touch in the air is a slide down it, which keys along it turn into a run | I wanted a parkour wall run (2026-12-25), faster, more forgiving and with a strong jump off (2026-12-26) |
 | Reeling into a wall | stops you dead at the hook | W held carries your speed along or up it, and a hook you ran past lets go | Hitting a wall killed the flow. No key held still stops you |
 | Hooks near a giant | go exactly where you aim | snap to a neck within 4 degrees, or a body within 3, unless you turn it off | I asked for a little snap (2026-12-25). Lines in `SNAP` |
 | Climbing a wall | none | rising at 5 or more toward a wall runs you up it with that speed, a burst included. No key needed from 7 up | I wanted any upward speed into a wall to become a climb |
@@ -57,7 +57,9 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Hooks or bursts while readied | cancel it | keep it ready | Readying should never cost you movement |
 | Tapping | slashes | slashes | |
 | Hooks on release | let go if a titan is within 30 along the aim, or right beside you | stay on. Only touch lets go of them | Mike: swinging shouldn't cancel the grapple (2026-12-25) |
-| Hands | hooks come from the hips, both hands always free | one hook, which is the three-bladed axe on her wooden right arm. While it's out, her left hand still cuts eyes, legs and hands, and the neck takes both | Mike: one grapple looks better (2026-12-25) |
+| Hands | hooks come from the hips, both hands always free | one hook, which is the three-bladed axe on her wooden right arm. While it's out, her left axe cuts everything, necks too. Charging never lets go of the hook. A kill does, if it's in that giant | Mike: one grapple looks better (2026-12-25), and whether you're hooked makes no difference to a kill (2026-12-26) |
+| Cutting the neck | any slash kills | a full charge (0.5 s) kills. Anything less chips it, and a second light slash on a chipped neck kills for 100 points. A chip never heals, and that giant can't turn its head | Mike, 2026-12-26 |
+| One swing, several giants | one target | cuts one target on every giant it reaches | Mike, 2026-12-26 |
 | Hook button still held after a slash | fires again | same | |
 | Releasing during a burst | the burst cancels the slash | it cuts | A release should always cut |
 | Side the slash comes from | the side the target is on | the side it will be on as you pass, and it only flips when that's clear | My ask, without flicker |
@@ -84,7 +86,8 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Bite at someone going for the front of its neck | none | once it has noticed you, unless you come faster than about 40. One that hasn't noticed you only does it within 16, so a fast dive still wins | My ask: going for the front should be a gamble |
 | Bite | when you're within 3.9 of the mouth, once it has noticed you | within 3.4 even if it hasn't noticed you, with half a second of warning | My ask: going near its mouth should get you bitten |
 | Coming straight at its face | often grabs first | keeps its hands down and times the bite | Same. The grab always won, so nobody got bitten in flight |
-| Heel cut | falls to a knee for 30, still grabs in front | up again after 5, from the back of the knee down to the heel | Shorter keeps it exciting |
+| Heel cut | falls to a knee for 30, still grabs in front | up again after 5, from the back of the knee down to the heel. Any slash cuts one. A full charge that reaches both cuts both, and it drops onto its hands. The other heel while it's on a knee tips it over | Shorter keeps it exciting. Both heels need the charge (Mike, 2026-12-26) |
+| After a neck kill | nothing | 0.35 s of slow motion, axes charged for 1.5 s, the burst ready at once. A forward burst started then takes all her speed to where you look | Mike: lines of giants should be easy when you line them up right (2026-12-26). `CHAIN` |
 | Hand cut | release within 6 frames of the grab, 15 to heal | same, but not if you slashed in the last 0.5 | Mashing slash shouldn't work |
 | Eye cut | none | holds its face for 0.8, then swings wild for 5 | My ask |
 | Getting out of its hand | often impossible | tap F fast: 8 taps the first time, 22 the second, 40 the third, easing off over a minute each | My ask |
@@ -99,7 +102,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 
 | | Reference | Ours | Why |
 |---|---|---|---|
-| Score for a kill | damage from speed | 100, up to 750 for speed, 300 for passing close, 400 for no hook on that giant in 5 seconds, 1,000 more for no hook at all in 5 seconds, 300 while it's blinded and thrashing. Half on a kneeling giant, times the streak | My ask |
+| Score for a kill | damage from speed | 100, up to 750 for speed, 300 for passing close, 400 for no hook on that giant in 5 seconds, 1,000 more for no hook at all in 5 seconds, 300 while it's blinded and thrashing. Half on a kneeling giant, times how many you've killed within 5 seconds of each other. Up to 500 more for flying 2 to 5 seconds with no hook and no burst | My ask |
 | Score for other cuts | none | 30 for eyes, a leg or a hand, once each per giant | They should be worth something |
 | Giants at the start | not compared | 2, far apart, and only one comes for you until your first kill or 75 seconds | New players died before they learned to fly |
 

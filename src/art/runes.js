@@ -46,7 +46,7 @@ export class RuneBelt {
     });
   }
   update({ p, dt }) {
-    const left = (p.tank ?? BURST.tank) / BURST.cost; if (p.burst && p.burst !== this.of) { const s = this.stones[Math.min(2, Math.round(left))]; if (s) s.flash = 1; } this.of = p.burst; this.t = (this.t || 0) + dt; this.warm = lerp(this.warm || 0, p.lifting ? 1 : 0, 1 - Math.exp(-(p.lifting ? 18 : 8) * dt)); // `lifting` is 1 or -1 while she holds up or down in the air: every stone glows a little
+    const left = (p.tank ?? BURST.tank) / BURST.cost; if (p.burst && p.burst !== this.of && p.burst.key !== 'flip') { const s = this.stones[Math.min(2, Math.round(left))]; if (s) s.flash = 1; } this.of = p.burst; this.t = (this.t || 0) + dt; this.warm = lerp(this.warm || 0, p.lifting ? 1 : 0, 1 - Math.exp(-(p.lifting ? 18 : 8) * dt)); // `lifting` is 1 or -1 while she holds up or down in the air: every stone glows a little
     this.stones.forEach((s, i) => {
       s.flash = Math.max(0, s.flash - dt / 0.4); const full = clamp01(left - i + 0.01), to = full >= 0.995 ? 1 : 0.42 * full; s.on = lerp(s.on, to, 1 - Math.exp(-(to > s.on ? 14 : 9) * dt)); // it warms up dimly, and lights when it's ready
       const k = Math.max(s.on, s.flash ** 0.5), c = s.mark.material.color.copy(DARK).lerp(LIT, k); if (s.flash) c.lerp(HOT, s.flash);
@@ -70,13 +70,10 @@ export class Kicks {
     // The blast: a flash and a ring of the runes' blue at her belt, on the side she's kicked away from.
     const light = (g) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ userData: SHINE, color: 0x35cfff, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false })); m.visible = false; scene.add(m); return m; }; this.blast = { flash: light(glow()), ring: light(hoop()), t: 9, k: 1 };
     this.push = { flash: light(glow()), ring: light(hoop()), t: 9, k: 1 }; for (const m of [this.push.flash, this.push.ring]) m.material.color.set(0xe6f1fb);
-    this.streak = { t: 9, at: [], dots: [0, 1, 2, 3, 4].map(() => light(glow())) }; for (const m of this.streak.dots) m.material.color.set(0xffc35a);
     this.spark = { flash: light(glow()), ring: light(hoop()), t: 9 }; this.spark.flash.material.color.set(0xfff0b8); this.spark.ring.material.color.set(0xffd977); // the hook back on her arm: a small gold flash at that hand
   }
   // The hook slamming home onto her arm. `size` is 0 to 1.
   caught(calm, size = 1) { this.spark.t = 0; this.spark.k = (calm ? 0.5 : 1) * (0.45 + 0.55 * size); this.spark.r = 0.5 + 0.5 * size; }
-  // The hook on its way back into a cut: a hot streak that runs down the rope to her hand.
-  comet(at, u) { const s = this.streak; s.t = 0; s.at.unshift(at.clone()); s.at.length = Math.min(s.at.length, 5); }
   // Off a wall: a white blast where her boots were, flat on the wall. It stays behind while she shoots away.
   shove(at, n, k, calm) { Object.assign(this.push, { t: 0, k: k * (calm ? 0.5 : 1) }); this.push.flash.position.copy(at); this.push.ring.position.copy(at); for (const m of [this.push.flash, this.push.ring]) m.quaternion.setFromUnitVectors(V(0, 0, 1), n); }
   burst(p, d, calm, spent = true) {
@@ -87,7 +84,6 @@ export class Kicks {
     ring(26, (out) => this.puffs.add(p.pos.clone().addScaledVector(d, -0.8).addScaledVector(out, 0.8), out.multiplyScalar(8 + Math.random() * 6).addScaledVector(d, -3 - Math.random() * 5), { size: 0.06, grow: 0.14 + Math.random() * 0.22, life: 0.25 + Math.random() * 0.25, color: Math.random() < 0.5 ? 0xffffff : 0xbfeaff, alpha: 0.85, puff: true, drag: 6 }));
   }
   update(p, dead, dt, eye, hand) {
-    { const s = this.streak; s.t += dt; if (s.t > 0.09) s.at.length = 0; s.dots.forEach((m, i) => { const at = s.at[i]; m.visible = !!at && !dead; if (!at) return; m.position.copy(at); m.lookAt(eye); m.scale.setScalar(Math.max(0.55, at.distanceTo(eye) * 0.045) * (1 - i * 0.15)); m.material.opacity = clamp01(1 - s.t / 0.09) * (0.85 - i * 0.16); }); }
     { const s = this.push; s.t += dt; const u = s.t / 0.26, on = u < 1; s.flash.visible = s.ring.visible = on; if (on) { const out = 1 - (1 - u) ** 3; s.flash.scale.setScalar(lerp(0.5, 1, out) * s.k); s.flash.material.opacity = 0.8 * (1 - u) ** 1.5; s.ring.scale.setScalar(lerp(0.3, 1.5, out) * s.k); s.ring.material.opacity = 1 - u; } }
     { const s = this.spark; s.t += dt; const u = s.t / 0.32, on = u < 1 && !!hand && !dead; s.flash.visible = s.ring.visible = on; if (on) { const out = 1 - (1 - u) ** 3; for (const m of [s.flash, s.ring]) { m.position.copy(hand).addScaledVector(eye.clone().sub(hand).normalize(), 0.12); m.lookAt(eye); } s.flash.scale.setScalar(lerp(0.75, 0.35, out) * s.r); s.flash.material.opacity = s.k * (1 - u); s.ring.scale.setScalar(lerp(0.12, 0.62, out) * s.r); s.ring.material.opacity = 0.9 * s.k * (1 - u) ** 1.4; } }
     { const b = this.blast; b.t += dt; const u = b.t / BLAST.time, on = u < 1; b.flash.visible = b.ring.visible = on; if (on) { // it goes along with her, just behind, or the camera would fly through it
@@ -105,5 +101,5 @@ export class Kicks {
       const d = p.burst.d, [x, y] = across(d), a = Math.random() * 6.28, out = x.multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)), at = p.pos.clone().addScaledVector(p.vel, -dt * Math.random()).addScaledVector(d, -1.1).addScaledVector(out, 0.35); if (Math.random() < 0.5) this.wounds.chip(at, d.clone().multiplyScalar(-5).addScaledVector(out, 3), 0.04 + Math.random() * 0.05, { color: FROST[Math.floor(Math.random() * 3)], life: 0.4 }); else this.puffs.add(at, d.clone().multiplyScalar(-6).addScaledVector(out, 2), { size: 0.04, grow: 0.1 + Math.random() * 0.12, life: 0.2, color: 0xcdf1ff, alpha: 0.8, puff: true, drag: 4 });
     }
   }
-  clear() { this.blast.t = this.spark.t = this.push.t = 9; this.streak.at.length = 0; for (const m of this.streak.dots) m.visible = false; this.push.flash.visible = this.push.ring.visible = false; this.spark.flash.visible = this.spark.ring.visible = false; this.blast.flash.visible = this.blast.ring.visible = false; for (const m of this.marks) { m.t = 9; m.g.visible = false; } }
+  clear() { this.blast.t = this.spark.t = this.push.t = 9; this.push.flash.visible = this.push.ring.visible = false; this.spark.flash.visible = this.spark.ring.visible = false; this.blast.flash.visible = this.blast.ring.visible = false; for (const m of this.marks) { m.t = 9; m.g.visible = false; } }
 }

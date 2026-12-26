@@ -1,7 +1,7 @@
 // Ties it together: menus, the clock, and handing what happened to the picture, sound and HUD.
 import './saves.js';
 import { lerp } from './math.js';
-import { FEEL, FEELS, RANK, TICK, LAND } from './config.js';
+import { FEEL, FEELS, RANK, TICK, LAND, CHAIN } from './config.js';
 import { buildCity } from './city.js';
 import { Game } from './game.js';
 import { View } from './render.js';
@@ -153,8 +153,11 @@ function happened(e) {
   view.react(e, game); sound.play(e, p); hud.react(e, game);
   // A hit stops time for an instant and nudges the zoom. Your keys, speed and steering are left alone.
   const size = e.type === 'kill' ? e.rank : ['eyes', 'knee', 'evade', 'sever', 'chip'].includes(e.type) ? 'cut' : null;
-  if (size && !calm()) { steps.hold(RANK.hold[size] + (e.hooked ? RANK.hold.hooked : 0), e.type === 'kill'); chase.punch({ killed: 0.6, melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size] + (e.hooked ? 9 : 0)); }
-  if (e.type === 'burst') chase.burst(e.dir); else if (e.type === 'land' && e.hard && !calm()) { steps.hold(LAND.hold); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
+  if (size && !calm()) { steps.hold(RANK.hold[size], e.type === 'kill'); chase.punch({ killed: 0.6, melted: 2, iced: 4, shattered: 7, cut: 1.5 }[size]); }
+  if (e.type === 'drop') { const d = e.giant.pos.distanceTo(p.pos); if (d < 70) chase.jolt((1 - d / 70) * 1.5 * e.k); }
+  if (e.type === 'kill' && !e.more) steps.slow(CHAIN.slow, CHAIN.rate);
+  if (e.type === 'burst') { steps.hurry(); chase.burst(e.dir); } else if (e.type === 'land' && e.hard && !calm()) { steps.hold(LAND.hold); chase.slam(Math.min(1.5, e.fall / 22)); } else if (e.type === 'sever') chase.jolt(1);
+  if (e.type === 'bump' && e.hard && !calm()) chase.jolt(0.9);
   if (e.type === 'wallslam' && !calm()) { steps.hold(LAND.hold); chase.slam(0.8 + Math.min(0.5, e.speed / 80)); }
   if (e.type === 'vaultoff' && !calm()) { chase.punch(5); chase.jolt(0.6); } // the shove off her hand
   if (e.punch && !calm()) chase.leap(e.dir, e.punch);

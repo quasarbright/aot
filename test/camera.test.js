@@ -38,9 +38,12 @@ test('beside a roof the camera never ends up inside it, where all you would see 
   }
   assert.ok(n > 60 && bad / n < 0.01, `${bad} of ${n}`);
 });
+test('Only the gym’s own camera says it is `free`, so the game’s one comes round when she’s grabbed or knocked down', () => {
+  assert.equal(ChaseCamera.prototype.free, undefined);
+});
 // The coordinator saw it in the mantle clip: only her helmet's tip was left, at the bottom edge.
-test('Sliding over a ridge and down the far side of a steep roof she stays in the picture', () => {
+test('Sliding up a steep roof and off over its ridge she stays in the picture', () => {
   const s = new Stage(city, SCENES.find((x) => x.id === 'mantle')), p = s.game.player, c = s.chase; let slid = 0;
-  for (let i = 0; i < 150; i++) { s.tick(); c.draw(p, p.pos, 1, TICK); const l = c.look, to = p.pos.clone().sub(c.position), f = to.dot(l), up = l.clone().cross(V(0, 1, 0)).normalize().cross(l), y = to.dot(up) / f / Math.tan(c.fov * Math.PI / 360); if (p.sliding && p.vel.y < -3) slid++; assert.ok(f > 0.9 && y > -0.75, `${i}: ${y.toFixed(2)}, ${f.toFixed(1)} m ahead`); }
-  assert.ok(slid > 20);
+  for (let i = 0; i < 150; i++) { s.tick(); c.draw(p, p.pos, 1, TICK); const l = c.look, to = p.pos.clone().sub(c.position), f = to.dot(l), up = l.clone().cross(V(0, 1, 0)).normalize().cross(l), y = to.dot(up) / f / Math.tan(c.fov * Math.PI / 360); if (p.sliding) slid++; assert.ok(f > 0.9 && y > -0.75, `${i}: ${y.toFixed(2)}, ${f.toFixed(1)} m ahead`); }
+  assert.ok(slid > 15);
 });

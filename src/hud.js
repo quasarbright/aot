@@ -15,7 +15,7 @@ const HINTS = [
   { id: 'run', text: () => `Hold ${K('forward')} to run off the wall` },
   { id: 'hook', text: () => `When a green mark shows, hold ${K('hook')} to shoot your hook there` },
   { id: 'stop', text: () => `While hooked, hold ${K('stop')} to stop reeling and swing` },
-  { id: 'slash', text: () => `Reel in, holding ${K('slash')} as you go. Let go of the hook close to the neck, then let go of ${K('slash')} when the ring turns red` },
+  { id: 'slash', text: () => `Reel in, holding ${K('slash')} until your axes glow, and let go when the ring on the neck turns red` },
 ];
 // The same, by thumb.
 const thumbs = () => document.body.classList.contains('touch'), byFinger = () => document.body.classList.contains('hold-hook'); // whether the hook stays only while a finger is on it
@@ -25,40 +25,45 @@ const BY_THUMB = {
   stop: 'Tap Hook again to swing on, or tap Slice to let go',
   jump: 'Tap Jump to jump. In the air it says Up, and bursts you up',
   burst: 'Tap Up in the air to burst up',
-  slash: 'Fly at its neck. Hold Slice, then let go when the ring turns red',
+  slash: 'Fly at its neck. Hold Slice until your axes glow, then let go when the ring turns red',
 };
 // Where the hook stays only while your finger is on it.
 const HELD = {
   hook: 'Drag to look around. When a green mark shows, hold Hook to hang on to it',
   stop: 'Let go of Hook to fly on',
-  slash: 'Fly at its neck holding Slice. Let go of Hook, then of Slice when the ring turns red',
+  slash: 'Fly at its neck holding Slice until your axes glow, then let go when the ring turns red',
 };
 export { clock };
 
 // Each bonus worth naming, the no-hook ones first.
-const BONUS = { none: 'No hook', giant: 'No hook on giant', frenzy: 'Frenzied', speed: 'Speed', accuracy: 'Accuracy', super: 'Supercharged' };
+const BONUS = { none: 'No hook', giant: 'No hook on giant', air: 'Pure Airtime', frenzy: 'Frenzied', speed: 'Speed', accuracy: 'Accuracy', super: 'Supercharged' };
+const RANKS = ['killed', 'melted', 'iced', 'shattered']; // from the lamest up
 export const bonusLines = (b = {}) => Object.entries(b).map(([k, v]) => [BONUS[k], Math.round(v / 10) * 10]).filter(([, v]) => v >= SCORE.show);
 // Hanging still on a giant with its neck out of reach.
 export function stuckOn(p) { const h = p.hooks.find((k) => k.state === 'attached' && k.giant && !k.giant.dead); return !!h && !p.grounded && !p.grabbed && p.speed < 3 && h.giant.point('neckSpot', p.pos).distanceTo(p.pos) > REACH.neckSpot + 0.5 && h.giant.capsules().some((c) => closestOnSegment(p.pos, c.a, c.b).distanceTo(p.pos) < c.r + 3); }
 export class Hud {
-  constructor(remember = true) { this.effects = new Effects(); $('shout').onanimationend = () => { if (!$('shout').classList.contains('held')) $('shout').className = ''; }; this.remember = remember; try { this.killed = +localStorage.getItem('jotunheim.killed') || 0; } catch { /* private mode */ } this.quiet = !remember; this.last = {}; this.hint = 0; this.reeled = 0; try { this.hint = +localStorage.getItem('jotunheim.hint') || 0; this.jumped = +localStorage.getItem('jotunheim.jumped') || 0; } catch { /* private mode */ } try { this.freed = !!localStorage.getItem('jotunheim.freed'); } catch { /* private mode */ } if (this.quiet) this.hint = HINTS.length; try { $('burst').classList.toggle('known', !!localStorage.getItem('jotunheim.burst')); } catch { /* private mode */ } this.marks = [$('mark')]; this.v = V(); onKeys(() => { this.last.hint = this.shown = null; }); new MutationObserver(() => { if (this.byThumb !== thumbs()) { this.byThumb = thumbs(); this.last.hint = this.shown = null; } }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
+  constructor(remember = true) { this.effects = new Effects(); $('shout').onanimationend = () => { if (!$('shout').classList.contains('held')) $('shout').className = ''; }; this.remember = remember; try { this.killed = +localStorage.getItem('jotunheim.killed') || 0; } catch { /* private mode */ } this.quiet = !remember; this.last = {}; this.hint = 0; this.reeled = 0; try { this.hint = +localStorage.getItem('jotunheim.hint') || 0; this.jumped = +localStorage.getItem('jotunheim.jumped') || 0; } catch { /* private mode */ } if (this.quiet) this.hint = HINTS.length; try { $('burst').classList.toggle('known', !!localStorage.getItem('jotunheim.burst')); } catch { /* private mode */ } this.marks = [$('mark')]; this.v = V(); onKeys(() => { this.last.hint = this.shown = null; }); new MutationObserver(() => { if (this.byThumb !== thumbs()) { this.byThumb = thumbs(); this.last.hint = this.shown = null; } }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
   text(id, v) { if (this.last[id] !== v) { this.last[id] = v; $(id).textContent = v; } }
   cls(id, name, on) { const k = id + name; if (this.last[k] !== on) { this.last[k] = on; $(id).classList.toggle(name, on); } }
   reset() { this.effects.reset(); $('shout').className = ''; $('note').className = ''; $('tip').className = ''; this.reeled = 0; }
-  shout(big, small, kind) { this.effects.clear(); const e = $('shout'); e.innerHTML = ''; const b = document.createElement('b'); b.textContent = big; e.append(b); if (small) { const s = document.createElement('span'); s.textContent = small; e.append(s); } e.className = ''; void e.offsetWidth; e.className = 'on ' + kind; }
+  shout(big, small, kind) { this.effects.clear(); const e = $('shout'); e.innerHTML = ''; if (big) { const b = document.createElement('b'); b.textContent = big; e.append(b); } if (small) { const s = document.createElement('span'); s.textContent = small; e.append(s); } e.className = ''; void e.offsetWidth; e.className = 'on ' + kind; }
   tip(t) { const e = $('tip'); e.textContent = t; e.className = ''; void e.offsetWidth; e.className = 'on'; $('hint').classList.add('covered'); clearTimeout(this.tipTimer); this.tipTimer = setTimeout(() => $('hint').classList.remove('covered'), 1800); }
-  untie() { $('tip').className = ''; this.tied = null; }
   note(t) { const e = $('note'); e.textContent = t; e.className = ''; void e.offsetWidth; e.className = 'on'; }
   flash(id) { const e = $(id); e.classList.remove('flash'); void e.getBoundingClientRect(); e.classList.add('flash'); }
   react(e, game) {
-    const cut = { chip: 'One more light cut to the neck kills', knee: 'It can’t walk', eyes: 'It can’t see you', evade: 'It can’t use that hand', sever: 'It can’t use that hand' }[e.type]; if (cut || e.type === 'kill') { $('shout').className = ''; if (cut) this.effects.hit(e.type, 'cut', e.points ? `${cut}  +${e.points}` : cut); else this.effects.hit(e.frenzy && e.rank !== 'shattered' ? 'chilled' : e.rank, e.rank, e.points || e.rank !== 'killed' ? `+${e.points.toLocaleString('en-US')}` : '', e.streak, e.great, bonusLines(e.bonuses)); } else if (e.type === 'miss') this.shout('Missed', e.why, 'bad quiet'); else if (e.type === 'escape' && !e.dropped) this.shout('You Broke Free', '', 'fine'); else if (e.type === 'grabbed') this.shout('Grabbed', '', 'bad'); else if (e.type === 'stun') this.shout('You’re Stunned', '', 'bad held'); else if (e.type === 'up') { if ($('shout').classList.contains('held')) $('shout').className = ''; } else if (e.type === 'dead') this.shout('Eaten', '', 'bad');
-    else if (e.type === 'nohook') this.flash('mark'); else if (e.type === 'slash') { if (this.tied) this.untie(); } else if (e.type === 'glance') { if (!this.lesson || this.lesson.step.id === 'neck') this.shout('Scratched', 'You were still hooked. Let go first', 'bad quiet'); } else if (e.type === 'noburst') { if (e.ground) this.tip('You can only burst in the air'); else this.flash('burst'); }
+    const cut = e.again ? null : { chip: 'One more cut to the neck kills it', knee: e.both ? 'Both heels! It’s on its hands' : 'It can’t walk', eyes: 'It can’t see you', evade: 'It can’t use that hand', sever: 'It can’t use that hand' }[e.type]; if (cut && !e.more) this.report = null; if (cut && e.more && this.report) { /* the same swing killed another one: that stays up */ } else if (cut || e.type === 'kill') { $('shout').className = ''; if (cut) this.effects.hit(e.type, 'cut', e.points ? `${cut}  +${e.points}` : cut); else this.reportKill(e); } else if (e.type === 'miss') this.shout('', e.why, 'why'); else if (e.type === 'escape' && !e.dropped) this.shout('You Broke Free', '', 'fine'); else if (e.type === 'grabbed') this.shout('Grabbed', '', 'bad'); else if (e.type === 'stun') this.shout('You’re Stunned', '', 'bad held'); else if (e.type === 'up') { if ($('shout').classList.contains('held')) $('shout').className = ''; } else if (e.type === 'dead') this.shout('Eaten', '', 'bad');
+    else if (e.type === 'nohook') this.flash('mark'); else if (e.type === 'noburst') { if (e.ground) this.tip('You can only burst in the air'); else this.flash('burst'); }
     if (e.type === 'burst' && ['up', 'down'].includes(e.key) && !this.quiet) { $('burst').classList.add('known'); try { localStorage.setItem('jotunheim.burst', 1); } catch { /* private mode */ } } // its keys show until you've used it
-    if (e.type === 'kill' && !thumbs() && !this.quiet) { this.freed = true; if (this.remember) try { localStorage.setItem('jotunheim.freed', 1); } catch { /* private mode */ } } // killed one, so you know to let go of the hook
     if (this.lesson) return;
     if (e.type === 'release' && this.hint === 2 && thumbs()) this.nextHint();
     if (e.type === 'jump' && thumbs() && !this.jumped) { this.jumped = 1; if (this.remember) try { localStorage.setItem('jotunheim.jumped', 1); } catch { /* private mode */ } }
     if (e.type === 'attach' && this.hint === 1 && e.point.distanceTo(game.player.pos) > 3) this.nextHint(); if (e.type === 'slash' && this.hint === 3 && this.last.hint === 'slash') this.nextHint();
+  }
+  // Kills in one swing share a report: the best word, what each one paid, and their bonuses added up.
+  reportKill(e) {
+    const r = this.report = e.more && this.report || { gains: [], bonuses: {}, top: e, great: false }; r.gains.push(`+${e.points.toLocaleString('en-US')}`); r.great ||= e.great; for (const [k, v] of Object.entries(e.bonuses || {})) r.bonuses[k] = (r.bonuses[k] || 0) + v;
+    if (RANKS.indexOf(e.rank) > RANKS.indexOf(r.top.rank)) r.top = e; const { rank, frenzy } = r.top;
+    this.effects.hit(frenzy && rank !== 'shattered' ? 'chilled' : rank, rank, r.gains.join('\u2003'), e.streak, r.great, bonusLines(r.bonuses));
   }
   nextHint() { this.hint++; if (this.remember) try { localStorage.setItem('jotunheim.hint', this.hint); } catch { /* private mode */ } }
   learned() { this.hint = HINTS.length; if (this.remember) try { localStorage.setItem('jotunheim.hint', this.hint); } catch { /* private mode */ } } // the tutorial covers these
@@ -87,9 +92,7 @@ export class Hud {
     const left = p.tank / BURST.cost; for (const [i, r] of [...document.querySelectorAll('#burst .rune')].entries()) { const f = clamp01(left - i + 0.01); r.style.setProperty('--full', f); if (f < 0.99 && r.classList.contains('on')) { r.classList.remove('spent'); void r.offsetWidth; r.classList.add('spent'); } r.classList.toggle('on', f >= 0.99); } this.cls('burst', 'low', p.tank < BURST.cost - 0.01);
     this.effects.update(p.speed, dt, !game.over && !p.grabbed); this.cls('cutword', 'off', !!p.primed); // out of the way for the next cut
     cam.updateMatrixWorld();
-    const goal = game.over || p.grabbed ? null : p.nearestGiant(), neck = goal && goal.part === 'neckSpot' && p.primed && !(p.input && p.input.cutDrops) && goal.point.distanceTo(p.pos) < 14; // about to cut a neck, which takes both hands
-    if (this.tied && p.freeHands === 2) this.untie();
-    if (!neck) this.asked = false; else if (!this.asked && !this.freed && p.freeHands < 2) { this.asked = true; this.tied = true; this.tip('Let go of the hook to cut the neck'); }
+    const goal = game.over || p.grabbed ? null : p.nearestGiant(), neck = goal && goal.part === 'neckSpot' && p.primed && !(p.input && p.input.cutDrops) && goal.point.distanceTo(p.pos) < 14; // about to cut a neck
     // Where the hook would land: a pair of green brackets when it will reach (gold on a giant), small crosses when it won't.
     let under = false; const k = w >= 1800 && h >= 1100 ? 1.4 : 1; // the size step in style.css
     this.marks.forEach((m, i) => {
@@ -100,7 +103,7 @@ export class Hud {
     this.cls('cross', 'under', under);
     // The ring on the neck is red while letting go would cut. Heels and eyes only show while your axes are ready.
     let near = game.over || p.grabbed || p.attacking ? null : p.nearestGiant(); if (near && !p.primed && this.lesson && this.lesson.step.id === 'legs') { const [part, point] = ['calfL', 'calfR'].map((c) => [c, near.giant.point(c, p.pos)]).reduce((m, c) => (c[1].distanceTo(p.pos) < m[1].distanceTo(p.pos) ? c : m)); near = { ...near, part, point }; } else if (near && near.part !== 'neckSpot' && !p.primed) near = { ...near, part: 'neckSpot', point: near.giant.point('neckSpot', p.pos) }; const knee = near && near.part !== 'neckSpot';
-    const spot = near && near.point, show = near && !game.city.world.blocked(cam.position, spot) && this.place($('neckSpot'), spot, cam, w, h); this.cls('neckSpot', 'on', !!show); if (show) { this.cls('neckSpot', 'knee', !!knee); this.cls('neckSpot', 'no-r', !knee && p.primed && !p.free(1) && !(p.input && p.input.cutDrops)); } if (show) { this.cls('neckSpot', 'fast', true); this.cls('neckSpot', 'now', !p.attacking && cutsNow(near, p)); }
+    const spot = near && near.point, show = near && !game.city.world.blocked(cam.position, spot) && this.place($('neckSpot'), spot, cam, w, h); this.cls('neckSpot', 'on', !!show); if (show) { this.cls('neckSpot', 'knee', !!knee); this.cls('neckSpot', 'no-r', !knee && p.primed && !p.charged); } if (show) { this.cls('neckSpot', 'fast', true); this.cls('neckSpot', 'now', !p.attacking && cutsNow(near, p)); }
     this.finder(alive, p, cam, w, h, game); this.cls('grip', 'on', !!p.grabbed && !p.grabbed.chop); if (p.grabbed) $('grip').style.setProperty('--struggle', game.struggle.toFixed(3));
     if (this.lesson) { this.lessonLine(); this.lessonKeys(); return; }
     if (game.kills && !this.killed) { this.killed = 1; if (this.remember) try { localStorage.setItem('jotunheim.killed', 1); } catch { /* private mode */ } }
@@ -116,7 +119,7 @@ export class Hud {
   // Points to the closest giant: above its head from a distance, at the edge of the screen when it's out of view.
   finder(alive, p, cam, w, h, game) {
     const e = $('finder'); let best = null, bd = 1e9; for (const t of alive) { const d = t.pos.distanceTo(p.pos); if (d < bd) { bd = d; best = t; } }
-    this.text('nearest', best ? `${Math.round(best.point('neckSpot').distanceTo(p.pos))} m` : 'None'); if (!best || p.grabbed || game.over || this.lesson && !this.lesson.step.giant) { e.classList.remove('on'); return; }
+    this.text('nearest', best ? `${Math.round(best.point('neckSpot').distanceTo(p.pos))} m` : '–'); if (!best || p.grabbed || game.over || this.lesson && !this.lesson.step.giant) { e.classList.remove('on'); return; }
     const v = this.v.copy(best.pos).setY(17.5).applyMatrix4(cam.matrixWorldInverse), behind = v.z > 0; v.applyMatrix4(cam.projectionMatrix); let x = v.x, y = v.y; if (behind) { x = -x; y = -Math.abs(y) - 0.2; }
     const m = Math.max(Math.abs(x) / 0.93, Math.abs(y) / 0.86), off = behind || m > 1; e.classList.toggle('edge', off); if (off) { x /= m || 1; y /= m || 1; }
     const seen = bd < 32 && ['headTop', 'chest', 'pelvis', 'kneeL', 'kneeR', 'ankleL', 'ankleR'].some((k) => { const q = V().copy(best.joints[k]).applyMatrix4(cam.matrixWorldInverse); if (q.z > 0) return false; q.applyMatrix4(cam.projectionMatrix); return Math.abs(q.x) < 1 && Math.abs(q.y) < 1; });

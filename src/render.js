@@ -12,7 +12,7 @@ import { Dizzy } from './art/dizzy.js';
 import { EAT } from './giant.js';
 import { CHOP, TICK, HANDS, HOOK } from './config.js';
 import { closestOnSegment } from './world.js';
-import { Snow, LooseSnow, DEEP, ROOF_DEEP } from './art/snow.js';
+import { Snow, LooseSnow, Clods, DEEP, ROOF_DEEP } from './art/snow.js';
 import { setBeat, SUN, LIGHT, addLights, NEW } from './art/look.js';
 import { Storybook } from './art/storybook.js';
 import { Kicks } from './art/runes.js';
@@ -97,12 +97,12 @@ export class View {
     const c = this.sun.shadow.camera; c.left = c.bottom = -75; c.right = c.top = 75; c.near = 1; c.far = 330; 
     const town = this.town = buildTown(city); this.scene.add(sky(), town); this.snow = new Snow(this.renderer, this.scene, town.userData.snow); this.loose = new LooseSnow(town.userData.loose); this.player = new PlayerArt(this.scene); this.dizzy = new Dizzy(this.scene); this.giants = new Map(); this.puffs = new Puffs(this.scene); this.wisps = new Wisps(this.scene); this.wounds = new Wounds(this.scene, this.puffs, this.wisps); this.timber = new Timber(this.scene, town.getObjectByName('pines'), city.pines, this.wounds, this.puffs, this.snow); this.trails = TRAIL.axe[0].map((c) => new Ribbon(this.scene, 26, c, 0.15)); this.air = TRAIL.air[0].map((c) => new Ribbon(this.scene, 30, c, 0.24, true)); for (const a of this.air) a.mesh.material.opacity = 0.85;
     this.sparks = new Sparks(this.scene); this.cables = [0].map(() => { const g = new THREE.CylinderGeometry(1, 1, 1, 5, 14, true).translate(0, 0.5, 0); g.userData = { base: g.attributes.position.array.slice() }; const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xc8321e })); m.frustumCulled = false; this.scene.add(m); return { m, hook: new Hook(this.scene) }; });
-    this.kicks = new Kicks(this.scene, this.puffs, this.wounds); this.fire = new Fire(this.scene); this.scratch = [null, null]; this.snowfall = new Snowfall(this.scene); if (NEW !== null) { this.look = new Storybook(this); this.player.ghost.glow = this.fire.glow = true; }
+    this.kicks = new Kicks(this.scene, this.puffs, this.wounds); this.fire = new Fire(this.scene); this.clods = new Clods(this.scene); this.scratch = [null, null]; this.snowfall = new Snowfall(this.scene); if (NEW !== null) { this.look = new Storybook(this); this.player.ghost.glow = this.fire.glow = true; }
   }
   resize(w, h, ratio) { this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
   // Fewer pieces and no flash, for people who want it calmer.
   set calm(on) { this.still = this.player.still = on; this.wounds.few = on ? 0.3 : 1; }
-  reset() { this.sparks.clear(); this.timber.clear(); this.kicks.clear(); this.fire.clear(); this.snow.clear(); this.loose.clear(); this.puffs.clear(); this.wisps.clear(); this.wounds.clear(); [...this.trails, ...this.air].forEach((t) => { t.points = []; }); for (const a of this.giants.values()) a.dispose(); this.giants.clear(); }
+  reset() { this.sparks.clear(); this.timber.clear(); this.kicks.clear(); this.snow.clear(); this.clods.clear(); this.fire.clear(); this.loose.clear(); this.puffs.clear(); this.wisps.clear(); this.wounds.clear(); [...this.trails, ...this.air].forEach((t) => { t.points = []; }); for (const a of this.giants.values()) a.dispose(); this.giants.clear(); }
 
   // What just happened, as things to see.
   react(e, game) {
@@ -112,7 +112,7 @@ export class View {
     if (e.type === 'kill') { // the head comes off, water springs from the neck, a crack runs through the body and the light goes out
       const t = e.giant, rank = e.rank || 'iced', spurt = (time) => w.jet(() => (t.gone || !art || art.broken || art.melt > 0.6 ? null : art.cut), time); if (art) { art.die(rank, t, this.camera.position); w.behead(art.off, rank, way, p.vel); }
       if (rank === 'killed') w.cut(e.point, way, { k: 0.55, chips: 14, chunks: 3, drops: 8, up: 2, speed: 5 }); // the lamest one: no light, no burst, nothing flies along
-      else if (e.hooked) w.slice(e.point, streak(tilt + 0.45), { melted: 7, iced: 9, shattered: 11 }[rank], streak(tilt - 0.45)); /* two axes, two cuts: an X of light */ else w.slice(e.point, sweep, { melted: 2.5, iced: 6, shattered: 8 }[rank], cross);
+      else w.slice(e.point, sweep, { melted: 2.5, iced: 6, shattered: 8 }[rank], cross);
       if (rank === 'melted') { w.cut(e.point, way, { k: 0.9, chips: 4, drops: 46, up: 3, speed: 8 }); w.rush(e.point, p.vel, 34, { size: 0.2, spread: 5, wet: true, steam: 2 }); const at = t.pos.clone().addScaledVector(t.forward, 0.7); w.puddle(at, 5.4); this.snow.stamp(at, at, 8.4); spurt(0.9); }
       else if (rank === 'killed') spurt(0.35);
       else if (rank === 'iced') { w.cut(e.point, way, { k: 1.1, chips: 30, drops: 40, up: 4, speed: 20 }); w.rush(e.point, p.vel, 30, { size: 0.3, spread: 9, steam: 8 }); w.bloom(e.point, 9, 1.5); spurt(1.3); }
@@ -120,7 +120,6 @@ export class View {
     } else if (e.type === 'eyes') { w.cut(e.point, dir(way.clone().add(e.giant.forward)), { k: 0.7, chips: 12, chunks: 4, drops: 56, up: 4, speed: 17 }); w.slice(e.point, sweep, 3, cross); if (art) { art.crack(1, 'eyes', 1.9, 0.25); art.roar(); }
     } else if (e.type === 'chip') { w.cut(e.point, way, { k: 0.8, chips: 26, chunks: 5, drops: 10, up: 4, speed: 10 }); w.slice(e.point, sweep, 1.6, cross); if (art) art.roar(true);
     } else if (e.type === 'knee') { w.cut(e.point, way, { k: 1.25, chips: 30, chunks: 4, drops: 26, up: 6, speed: 9 }); w.slice(e.point, sweep, 3, cross); if (art) { art.crack(2, 'ankle' + (e.side || e.giant.kneeSide), 3.2, 0.3); for (const s of ['L', 'R']) if (e.giant.footless[s] && art.whole('foot', s)) w.cutOff(art.cutOff('foot', s), way.clone().setY(0).addScaledVector(e.giant.forward, -0.4), 7.5); art.roar(); }
-    } else if (e.type === 'glance') { w.cut(e.point, way, { k: 0.45, chips: 9, drops: 0, up: 3, speed: 9 }); w.slice(e.point, sweep, 1.2); // one axe only scratches a neck
     } else if (e.type === 'evade') { w.cut(e.point, way, { k: 0.9, chips: 22, chunks: 4, drops: 34, speed: 12 }); w.slice(e.point, sweep, 3, cross); if (art) { for (const [i, s] of [[3, 'L'], [4, 'R']]) if (e.giant.injured[s] > 0) { art.crack(i, 'wrist' + s, 2, 0.25); if (art.whole('hand', s)) w.cutOff(art.cutOff('hand', s), e.point.clone().sub(e.giant.point('chest'))); } art.roar(); }
     } else if (e.type === 'sever') { w.cut(e.point, way, { k: 1, chips: 26, chunks: 1, drops: 34, speed: 12 }); if (art) { w.cutOff(art.cutOff('hand', e.side), e.point.clone().sub(e.giant.point('chest'))); art.crack(e.side === 'L' ? 3 : 4, 'wrist' + e.side, 2, 0.2); art.roar(true); }
     } else if (e.type === 'escape') { w.cut(e.point, e.dir, { k: 0.8, chips: 18, drops: 20 }); if (art) art.letGo(e.side || (e.giant.hand('L').distanceTo(e.point) < e.giant.hand('R').distanceTo(e.point) ? 'L' : 'R')); }
@@ -163,7 +162,7 @@ export class View {
     if (y.bare) { for (const n in k.art.plates) if (n !== 'chest') k.art.plates[n].on = false; k.seen = y.broken.length; } // his armor was gone before you came
     while (k.seen < y.broken.length) k.art.crackOpen(y.broken[k.seen++], (parts, at) => { this.wounds.shatter(parts, at, { out: 7, lift: 6 }); this.wounds.snow(at, 24, 2.4); this.wounds.ring(at, 9, 0.5); });
     k.art.update(y, alpha, dt); const out = (v) => v.clone().applyAxisAngle(UP, y.yaw).add(y.pos);
-    for (const s of ['L', 'R']) { const heel = out(y.local['heel' + s]), toe = out(y.local['toe' + s]), on = Math.min(y.local['heel' + s].y, y.local['toe' + s].y) < 1; if (on) this.snow.stamp(heel, toe, 2.1); if (on && k.down[s] === false) { this.wounds.snow(toe, 14, 2.4); } k.down[s] = on; }
+    for (const s of ['L', 'R']) { const heel = out(y.local['heel' + s]), toe = out(y.local['toe' + s]), on = this.footfall(k.prints ||= {}, s, heel, toe, this.camera.position, 1); if (on && k.down[s] === false) { this.wounds.snow(toe, 14, 2.4); } k.down[s] = on; }
   }
 
   // The dark round shadow of a foot about to come down on you, closing in and getting darker until it lands.
@@ -218,7 +217,7 @@ export class View {
     this.cables.forEach((c, i) => this.cable(c, p.hooks[i], this.player.reelPoint[i], p, dead, dt));
     chase.apply(this.camera); if (!chase.free) { this.stage(game, chase, dt); this.floor(game, chase, dt); } /* the gym's own camera stays where you put it */ { const a = this.player; this.dizzy.update(game.player.grabbed || game.player.dead ? null : game.player.stun, a.joints && a.group.localToWorld(a.joints.headTop.clone()), this.camera, dt); } this.camera.position.y = Math.max(this.camera.position.y, DEEP + 0.3); // never under the snow
     this.camera.updateMatrixWorld();
-    if (this.ymir) this.ymir.art.halos.tall(this.renderer.domElement.height / 2); for (const [t, a] of this.giants) { a.halos.points.visible = a.group.visible = !a.broken && !(a.melt > 0.995); a.halos.tall(this.renderer.domElement.height / 2); a.material.userData.near.value = t.dead && !chase.free && a.rank !== 'shattered' ? 8.7 * clamp01(t.deadFor / 0.3) : 0; } // only a dying one, which the camera flies through, dissolves at the lens
+    if (this.ymir) this.ymir.art.halos.tall(this.renderer.domElement.height / 2); for (const [t, a] of this.giants) { a.halos.points.visible = a.group.visible = !a.broken && !(a.melt > 0.995); a.halos.tall(this.renderer.domElement.height / 2); a.material.userData.near.value = t.dead && !chase.free && a.rank !== 'shattered' ? 8.7 * clamp01(t.deadFor / 0.1) : 0; } // only a dying one, which the camera flies through, dissolves at the lens
     this.wounds.update(dt, this.camera.position); this.sparks.update(dt); this.puffs.update(dt, this.camera.position); this.wisps.update(dt); this.snowfall.update(this.camera.position, dt);
     const f = this.camera.position, snap = 150 / 2048 * 8, x = Math.round((f.x + chase.look.x * 32) / snap) * snap, z = Math.round((f.z + chase.look.z * 32) / snap) * snap;
     this.sun.target.position.set(x, 0, z); this.sun.position.set(x, 0, z).addScaledVector(SUN, 170);
@@ -277,10 +276,20 @@ export class View {
     this.player.tips.forEach((tip, i) => { const low = !dead && p.grounded && tip.y < p.pos.y - 1.025 + (up ? ROOF_DEEP : DEEP) + 0.1, was = this.scratch[i]; if (low) s.scratch(was && was.distanceTo(tip) < 3 ? was : tip, tip, up); this.scratch[i] = low ? tip.clone() : null; });
     if (!dead) this.shed(p); this.loose.update(this.dt, p.pos);
     for (const t of game.giants) { const a = this.giants.get(t); if (a && (a.broken || a.melt > 0)) continue;
-      for (const k of ['L', 'R']) { const h = t.point('heel' + k), o = t.point('toe' + k); if (Math.min(h.y, o.y) < 0.55) s.stamp(h, o, 1.6); if (t.down) { const n = t.point('knee' + k); if (n.y < 1.6) s.stamp(n, n, 1.7); } }
+      for (const k of ['L', 'R']) { this.footfall(a.prints ||= {}, k, t.point('heel' + k), t.point('toe' + k), p.pos); if (t.down) { const n = t.point('knee' + k); if (n.y < 1.6) s.stamp(n, n, 1.7, 1, false, 1.3); } }
       if (t.dead && t.pose.fall > 0.6) for (const c of t.capsules()) if (Math.min(c.a.y, c.b.y) < c.r + 0.8) s.stamp(c.a, c.b, c.r * 1.7);
     }
-    s.update(this.dt, p.pos);
+    s.update(this.dt, p.pos); this.clods.update(this.dt);
+  }
+  // One foot of something big. It leaves a print where it comes down, a new one only when it has moved, and its claws drag a little as it lifts. `low`: how low it is when it's down.
+  footfall(prints, k, heel, toe, eye, low = 0.42) {
+    const y = Math.min(heel.y, toe.y), was = prints[k] ||= { down: false, at: V(1e6, 0, 0), toe, age: 0 }, on = y < low, s = this.snow; was.age += this.dt;
+    if (on && (Math.hypot(heel.x - was.at.x, heel.z - was.at.z) > 1.5 || was.age > 25)) {
+      if (Math.abs(heel.y - toe.y) > 0.5) s.stamp(toe, toe, 1.1, 1, false, 1 + Math.random() * 0.99); // up on its claws
+      else { s.print(heel, toe, k === 'R'); if (!was.down && Math.hypot(heel.x - eye.x, heel.z - eye.z) < 80) this.clods.round(heel, toe, Math.round(16 * this.wounds.few)); }
+      was.at.copy(heel); was.age = 0;
+    } else if (!on && y < low + 0.14 && was.down && was.toe.distanceTo(toe) < 1) { s.stamp(was.toe, toe, 0.42, 0.42, false, 1 + Math.random() * 0.99); }
+    if (on) was.down = true; else if (y >= low + 0.4) was.down = false; was.toe = toe.clone(); return on;
   }
   // Snow on ledges, beams and eaves breaks off where you touch it, in chunks that fall past you.
   shed(p) {
@@ -312,11 +321,8 @@ export class View {
   // follows the hook's, which moves 5 m a step. It leaves once her arm is up, slowly at first so you see it open, then catches up. The blades open in 0.07 s on the way out, while you can still see them, and close in 0.16 s, the last bit on her arm.
   cable(c, h, from, p, dead, dt) {
     const { m, hook } = c, to = h.target.clone().sub(from), L = to.length() || 1, out = h.state === 'flying' || h.state === 'attached', step = HOOK.speed * dt;
-    if (p.recall && !dead) { // called back into the cut: it tears loose and is on her arm in a tenth of a second from any distance, faster and faster, so you see it come
-      if (!c.back) c.back = { from: Math.max(c.long || 0, 0.5), t: 0 }; c.back.t += dt; const u = clamp01(c.back.t / p.recall.time); c.long = Math.max(0.02, c.back.from * (1 - u ** 1.7)); this.kicks.comet(from.clone().addScaledVector(to, c.long / L), u);
-    } else if (c.back) { c.back = null; c.long = 0; if (!dead) { this.kicks.caught(this.still, 0.6); hook.spark = 14; } }
-    else if (dead || !out && this.player.cutting && p.cutHands && p.cutHands[HANDS.hook]) c.long = 0; else if (out) { c.t = c.was === 'out' ? c.t + (this.player.ropes[HANDS.hook].on > 0.6 ? dt : 0) : 0; c.long = !c.was && h.state === 'attached' ? L : Math.min(L, (c.was === 'out' ? c.long : 0) + (c.t ? step * (c.t < 0.045 ? 0.3 : 2) : 0)); } else if (c.long > 0) c.long = Math.max(0, Math.min(c.long, L) - step);
-    c.was = out ? 'out' : 'in'; const on = c.long > 0, stuck = h.state === 'attached' && c.long >= L - 1e-6; hook.u ??= p.form === 'hook' ? 1 : 0; const to1 = p.recall || p.form === 'hook' || h.size ? 1 : 0, busy = to1 !== hook.u; // it stays in the form she last used (`p.form`)
+    if (dead || !out && this.player.cutting && p.cutHands && p.cutHands[HANDS.hook]) c.long = 0; else if (out) { c.t = c.was === 'out' ? c.t + (this.player.ropes[HANDS.hook].on > 0.6 ? dt : 0) : 0; c.long = !c.was && h.state === 'attached' ? L : Math.min(L, (c.was === 'out' ? c.long : 0) + (c.t ? step * (c.t < 0.045 ? 0.3 : 2) : 0)); } else if (c.long > 0) c.long = Math.max(0, Math.min(c.long, L) - step);
+    c.was = out ? 'out' : 'in'; const on = c.long > 0, stuck = h.state === 'attached' && c.long >= L - 1e-6; hook.u ??= p.form === 'hook' ? 1 : 0; const to1 = p.form === 'hook' || h.size ? 1 : 0, busy = to1 !== hook.u; // it stays in the form she last used (`p.form`)
     hook.lead = busy && !to1 && !this.player.cutting ? (hook.lead || 0) + dt : 0; // winding up, her arm goes first and the blades snap shut near the top, where you see it
     if (h.size || busy && to1 && out && !dt) hook.u = 1; else if (busy && !(to1 && out && !on) && !(hook.lead && hook.lead < 0.09)) { if (hook.u === 1 - to1 && !dead) hook.spark = to1 ? 9 : 3; hook.u = clamp01(hook.u + (to1 ? dt / 0.07 : -dt / (this.player.cutting ? 0.06 : 0.12))); if (hook.u === 0 && !dead) hook.spark = 8; }
     this.player.fold(on, hook.u); m.visible = on; if (!on) { if (hook.spark) { this.sparks.burst(this.player.headPoint, p.vel, hook.spark); hook.spark = 0; } return hook.hide(); }

@@ -8,6 +8,7 @@
 // on the frame that shows it, and runs longer and lower. The sounds come from tools/film-sound.js.
 // --words films the whole page, with the words and counts on screen, in segments that use the game's camera. It takes about twice as long.
 // LOOK=late or LOOK=dusk films it in the new look; PORT is the server's, if it isn't 8123.
+// --words films the whole page, with the words and counts on screen, in segments that use the game's camera. It takes about twice as long.
 // --graph skips the pictures and only writes motion.json, which takes seconds instead of minutes.
 const { chromium } = require('playwright'), fs = require('fs'), { spawnSync } = require('child_process'); (async () => {
   const [scene, out, W, H, segs] = process.argv.slice(2).filter((a) => !a.startsWith('--')), only = process.argv.includes('--graph'), words = process.argv.includes('--words'); fs.mkdirSync(out, { recursive: true });

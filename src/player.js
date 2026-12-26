@@ -2,7 +2,7 @@
 // The rules and their order follow the reference game step by step, because the order is part of
 // the feel. No drawing here.
 import { THREE, V, UP, clamp, clamp01, lerp, ratio, flat, dir, angle, rightOf, project, perFrame, lerpPerFrame, lookRotation, rotateTowards } from './math.js';
-import { PUNCH, SLIDEJUMP, STRUGGLE, HANDS, TICK, GRAVITY, SPEED, PULL, SWING, LIMIT, REEL_CURVE, HOOK, BURST, CORNER, RUNWALL, JUMP, LAND, SLASH, STUN, CAMERA, REST, FLAT_HOOK, FEEL, EASE, AIR, KNEE, DRAG, SNAP, CHOP } from './config.js';
+import { CHAIN, PUNCH, SLIDEJUMP, STRUGGLE, HANDS, TICK, GRAVITY, SPEED, PULL, SWING, LIMIT, REEL_CURVE, HOOK, BURST, CORNER, RUNWALL, JUMP, LAND, SLASH, STUN, CAMERA, REST, FLAT_HOOK, FEEL, EASE, AIR, KNEE, DRAG, SNAP, CHOP } from './config.js';
 import { SOLID, OBSTACLE, GIANT, HOOKABLE, nearestToRay } from './world.js';
 import { hanging, pushOff, nearly, skim, tickSlam, tickSlide, tickWallRun, wallToJump } from './wallrun.js';
 
@@ -12,7 +12,7 @@ export const WALL = { none: 0, run: 1, stop: 2, slide: 3 };
 // How hard reeling pulls at a given speed: strong from a standstill, weak near top speed,
 // a little stronger when you are moving away from the hook.
 const reelCurve = (() => {
-  const { max: B, quadratic, linear: L1 } = REEL_CURVE, M = LIMIT.horizontal;
+  const { max: B, quadratic, linear: L1 } = REEL_CURVE, M = LIMIT.reel;
   const Q = quadratic * quadratic * B / (M * M), L2 = 1 / (L1 * B) - 1;
   const b = L1 * L2 * B / M, c = L1 * B - B;
   const cross = (-b + Math.sqrt(b * b - 4 * Q * c)) / (2 * Q);
@@ -65,7 +65,7 @@ export class Player {
     this.tank = BURST.tank; this.tankWait = 0; this.heldVertical = 0;
     this.burst = this.dash = this.chop = null; this.burstAt = -9; this.tap = { key: null, at: -9 };
     this.lip = this.leapt = this.drag = this.rest = this.hang = this.wallRun = this.skim = this.flip = this.kick = this.wallUsed = this.leftWall = this.early = null; this.slipped = [null]; this.snappedTo = null; this.wall = WALL.none; this.slammed = this.wallSlide = this.vault = null; this.wallTime = 0; this.perched = false; this.perchTicks = 0; this.wallNormal = null;
-    this.primed = this.charged = this.heavy = false; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
+    this.primed = this.charged = this.heavy = false; this.hot = 0; this.aimed = -9; this.spent = false; this.wound = this.waited = 0; this.base = this.rot.clone(); this.turned = null; this.slice = { side: 1, tilt: 0, pitch: 0, yaw: 0, cross: 0 }; this.sliceGoal = null; this.stun = null; this.stunSafe = -9; this.waitSlash = false; this.freedAt = this.hookedAt = -9; this.jumpUsed = this.releasedAt = -9; this.slashGap = 9; this.slash = -1; this.slashSide = 1; this.slashSpeed = 0; this.slashTarget = null;
     this.heldHooks = [false]; this.form = 'axe'; this.heldSlash = false; this.cutHands = [false, false];
     this.wedged = 0; this.hopped = -9; this.stoodAt = V(0, -99, 0); this.reeling = this.steering = false; this.input = null; this.grabbed = null; this.dead = false; this.evade = null;
     this.time = 0;
@@ -84,6 +84,8 @@ export class Player {
   get locked() { return !!this.landing || this.wall === WALL.stop; } // landing recovery
   // Hands are 0 left, 1 right. The right one is always free, the left one unless the hook is out and still held. On a touch screen the slice itself lets go.
   free(i) { const s = this.hooks[0].state, n = this.input; return i !== HANDS.hook || s !== 'flying' && s !== 'attached' || !!n && (n.cutDrops || !n.hooks[0]); }
+  // Whether the slash you're holding, or the one that's going, breaks a neck.
+  get deadly() { return this.primed ? this.charged : this.heavy && this.attacking || SLASH.taps && this.twoHanded; }
   get freeHands() { return this.free(0) + this.free(1); }
   get twoHanded() { return this.cutHands[0] && this.cutHands[1]; } // the swing that's going has both axes in it
   hookRange(look) { return LIMIT.hookRange + project(flat(this.vel), flat(look)).length() / 2; }
@@ -194,7 +196,7 @@ export class Player {
 
   // Out of a slide, ground or roof, the jump also throws her on the way she's going.
   slideJump() {
-    const v = flat(this.vel), s = v.length(), ready = ratio(this.time - this.slidOff, ...SLIDEJUMP.again); this.slidOff = this.time;
+    const v = flat(this.vel), s = v.length(), ready = ratio(this.time - this.slidOff, ...SLIDEJUMP.again); this.slidOff = this.time; this.vel.y += SLIDEJUMP.up;
     if (s > 1) this.vel.addScaledVector(v, SLIDEJUMP.speed * (1 - ratio(s, ...SLIDEJUMP.fades)) * ready / s);
     this.punchy('jump', 'slide', { n: UP.clone() });
   }
@@ -252,7 +254,7 @@ export class Player {
     let rate = target === 0 ? 0.2 : this.runSpeed >= SPEED.run ? 0.04 : 0.1;
     if (slideAnim) {
       const face = this.landDir.clone().applyAxisAngle(UP, this.slideTurn || 0);
-      rate = 0.0275 * grip;
+      rate = KNEE.drag * grip;
       this.rot.copy(lookRotation(rotateTowards(dir(flat(this.forward)), face, THREE.MathUtils.degToRad(120) * dt)));
     }
     if (slideAnim && !this.sliding) rate /= 4;
@@ -352,19 +354,21 @@ export class Player {
   checkBurstKeys() {
     const { input, time } = this, press = input.vertical !== this.heldVertical ? input.vertical : 0; this.heldVertical = input.vertical;
     if (this.grounded) { this.endBurst(); if (press) this.emit('noburst', { ground: true }); return; }
-    let key = press > 0 ? 'up' : press < 0 ? 'down' : null;
+    let first = time, key = press > 0 ? 'up' : press < 0 ? 'down' : null;
     for (const k of input.taps || []) { // a capital letter is that key coming back up
       if (k !== k.toLowerCase()) { if (this.tap.key === k.toLowerCase()) this.tap.up = time - this.tap.at; continue; }
-      if (this.tap.key === k && this.tap.up <= BURST.quickTap + 0.01 && time - this.tap.at <= BURST.doubleTap + 0.01) { this.tap = { key: null, at: -9 }; key ||= k; } else this.tap = { key: k, at: time, up: 9 };
+      if (this.tap.key === k && this.tap.up <= BURST.quickTap + 0.01 && time - this.tap.at <= BURST.doubleTap + 0.01) { first = this.tap.at; this.tap = { key: null, at: -9 }; key ||= k; } else this.tap = { key: k, at: time, up: 9 };
     }
     if (!key || time < this.burstAt + LIMIT.burstCooldown - 1e-6 || this.wall === WALL.stop && !this.slammed) return;
-    if (this.tank < BURST.cost - 0.01) this.emit('noburst', { ground: false }); else this.startBurst(key);
+    if (this.tank < BURST.cost - 0.01) this.emit('noburst', { ground: false }); else this.startBurst(key, first);
   }
   // It only changes your speed along its own line: what you had that way is added to, what you had against it is gone,
-  // and everything across it is left alone. On top comes a short surge that's over in a moment.
-  startBurst(key) {
+  // and everything across it is left alone, except that forward turns it along (see turnTo). On top comes a short surge that's over in a moment.
+  // Forward right after a kill, while time runs slow or just after, turns all of it: she goes exactly where you look. A double tap counts from its first tap.
+  startBurst(key, first = this.time) {
     this.endBurst();
     const look = dir(flat(this.input.look)), side = rightOf(look), d = { w: this.ahead(look), s: look.clone().negate(), d: side, a: side.clone().negate(), up: V(0, 1, 0), down: V(0, -1, 0) }[key].clone();
+    if (key === 'w' && first <= this.aimed + 1e-6) this.vel.copy(d.clone().multiplyScalar(this.speed)); else if (key === 'w') this.turnTo(d); this.aimed = -9;
     const along = this.vel.dot(d), out = BURST.out[key] ?? BURST.out.level;
     this.vel.addScaledVector(d, Math.max(0, along) + out - along); this.capSpeed();
     this.vel.addScaledVector(d, BURST.surge); this.burst = { key, d, t: 0, surge: BURST.surge };
@@ -372,6 +376,8 @@ export class Player {
     this.burstAt = this.time; this.tank -= BURST.cost; this.tankWait = 0;
     this.emit('burst', { key, dir: d.clone() });
   }
+  // Forward turns the speed she has toward where you look, without losing any: by `turn` of the way, and to `near` degrees at the most.
+  turnTo(d) { const v = this.speed, off = angle(this.vel, d), k = ratio(v, 4, 12); if (k && off > 0.1) this.vel.copy(rotateTowards(this.vel, d, THREE.MathUtils.degToRad(k * Math.max(off * BURST.turn, off - BURST.near)))); }
   // Forward is where you look, up and down too: at whatever the crosshair is on, as the camera is a little behind and beside her. Aimed into the ground or a wall she's right at, it goes along it.
   ahead(level) {
     const { look, eye } = this.input, hit = eye && this.world.raycast(eye, look, 500, HOOKABLE), to = hit ? hit.point.clone().sub(this.pos) : null, d = to && to.length() > BURST.aim && dir(to).dot(look) > 0.7 ? dir(to) : dir(look);
@@ -405,20 +411,24 @@ export class Player {
     const { input, dt } = this;
     if (!input.slash && this.time > this.freedAt + STRUGGLE.after) this.waitSlash = false; const can = this.wall !== WALL.stop && !this.stun && !this.waitSlash && !this.chop; // taps left over from breaking out of a giant's hand don't cut
     this.heldSlash = input.slash; if (!this.primed) { this.wound = 0; this.charged = false; } // every cut earns its charge again
+    this.hot = Math.max(0, this.hot - dt);
     if (this.slash >= 0) {
       this.slash += dt; if (this.slash > SLASH.releaseTime) { this.slash = -1; this.cutHands = [false, false]; this.heavy = false; } else { if (this.slash <= HANDS.late + 1e-6) for (const i of [0, 1]) if (this.free(i)) this.cutHands[i] = true; return; }
     }
-    // Every cut has a wind-up. Let go early, or press and let go between two ticks, and it still finishes, then swings.
-    if (can && (input.slash || input.slashTap && !this.primed && !this.attacking || this.primed && this.wound < SLASH.windup - 1e-6)) {
-      const fresh = !this.primed; if (fresh) { this.primed = true; this.emit('ready'); }
-      this.wound += dt; this.waited = input.slash ? 0 : this.wound; // a tap is judged from when you pressed
-      if (input.slash && !this.charged && this.wound >= SLASH.charge - 1e-6) { this.charged = true; this.emit('charged'); }
+    // Every cut has a wind-up, and one that's nearly charged gets there. Let go early, or press and let go between two ticks, and it still finishes, then swings.
+    if (can && (input.slash || input.slashTap && !this.primed && !this.attacking || this.primed && (this.wound < SLASH.windup - 1e-6 || this.wound >= SLASH.charge - SLASH.nearly - 1e-6 && !this.charged))) {
+      const fresh = !this.primed; if (fresh) { this.primed = true; this.emit('ready'); if (this.hot) { this.hot = 0; this.charged = true; this.wound = SLASH.charge; this.emit('charged'); } } // still charged from the last kill
+      this.wound += dt; this.waited = input.slash ? 0 : Math.min(this.wound, this.waited + dt); // a tap, and one let go a bit early, is judged from when you let go
+      if (!this.charged && this.wound >= SLASH.charge - 1e-6) { this.charged = true; this.emit('charged'); }
       this.slashTarget = this.nearestGiant(); this.pickSide(fresh);
     } else if (this.primed) {
       if (can) this.releaseSlash();
       this.primed = false;
     }
   }
+  // A kill: your axes are charged for the next one, you can burst straight away, and a hook in what you killed comes loose, until you press again.
+  // For the slow motion, a forward burst takes all her speed with it.
+  killed(t) { this.hot = CHAIN.hot; this.burstAt = -9; this.aimed = this.time + CHAIN.slow * CHAIN.rate + CHAIN.grace; if (this.hooks[0].giant === t) { this.releaseHook(0); this.spent = true; } }
   // How much further a charged cut reaches, from the moment it's charged until the swing is over.
   get reach() { return this.primed && this.charged || this.heavy && this.attacking ? SLASH.bigger : 1; }
   // Which side the blades wind up on: 1 is your right, -1 your left. It's the side the target will be on
@@ -548,6 +558,7 @@ export class Player {
     this.hooks.forEach((h, i) => {
       if (this.attacking && this.cutHands[HANDS.hook] && this.slash < HANDS.busy && input.hooks[i] && h.state === 'idle') return; // still swinging
       if (this.locked && !this.sliding && !['rise', 'fall', 'hard'].includes(this.landing?.kind)) return; // a hook pulls you up off the ground
+      if (!input.hooks[i]) this.spent = false; else if (this.spent) return;
       const aim = this.aim[i]; if (!input.hooks[i] || !this.heldHooks[i]) this.slipped[i] = null;
       if (this.slipped[i] && !(aim.ok && aim.dist > 6 && dir(aim.point.clone().sub(this.pos)).dot(this.slipped[i]) > 0.3)) return; // a wall run let this cable go for you, so it only fires again ahead of you
       if (input.hooks[i] && h.state === 'idle' && aim.ok && aim.inRange) {
@@ -638,7 +649,7 @@ export class Player {
   airKeys(share) {
     const { input } = this; if (!FEEL.control || (!input.x && !input.y)) return;
     const look = dir(flat(input.look)), want = dir(look.clone().multiplyScalar(input.y).addScaledVector(rightOf(look), input.x));
-    this.push(want, AIR.push * share * FEEL.control * clamp01(1.25 - this.vel.dot(want) / (0.8 * LIMIT.horizontal)));
+    this.push(want, AIR.push * share * FEEL.control * clamp01(1.25 - this.vel.dot(want) / (0.8 * LIMIT.reel)));
   }
 
   // Caught in a crack in the rock with nothing to stand on: a small hop the way you're steering, so nothing ever holds you there.
@@ -649,7 +660,7 @@ export class Player {
   // It only pushes up to `AIR.top`, so the hooks are what's fast. Just off a hook it still helps at speed.
   airPush() {
     if (this.burst) return;
-    const l = dir(flat(this.input.look)), want = dir(l.clone().multiplyScalar(this.input.y).addScaledVector(rightOf(l), this.input.x)), v = flat(this.vel), top = this.time - this.hookedAt < AIR.after ? 0.8 * LIMIT.horizontal : AIR.top;
+    const l = dir(flat(this.input.look)), want = dir(l.clone().multiplyScalar(this.input.y).addScaledVector(rightOf(l), this.input.x)), v = flat(this.vel), top = this.time - this.hookedAt < AIR.after ? 0.8 * LIMIT.reel : AIR.top;
     if (v.lengthSq() > 1 && v.dot(want) > -0.2 * v.length()) this.setXZ(rotateTowards(v, want, THREE.MathUtils.degToRad(AIR.bend) * this.dt));
     this.push(want, (LIMIT.freeGas + AIR.push * AIR.free * FEEL.control) * clamp01(1 - v.dot(want) / top));
   }
