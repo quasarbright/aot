@@ -63,7 +63,7 @@ export const KNEE = { start: 19, end: 11.5, steer: 85, brake: 3, coast: 0.8, ram
 // Every jump but the plain one off the ground is a punchy jump: all its speed on the first step, the camera left behind and opened up, a shake, a blast off whatever she jumped from. This is how hard each one is, with the wall jump as 1.
 export const PUNCH = { side: 1, flip: 1, slam: 1.3, leap: 0.85, hop: 0.85, slide: 0.75 };
 // A jump out of a knee slide, on the ground or a roof: `up` more than a plain jump (m/s), and this much more speed the way she's going, less of it from the first of `fades` and none past the second. It comes back `again` seconds after the last one, so sliding and jumping over and over doesn't beat the hooks.
-export const SLIDEJUMP = { speed: 10, up: 2.5, fades: [22, 40], again: [1, 3.5] };
+export const SLIDEJUMP = { speed: 10, up: 1.5, fades: [22, 40], again: [1, 3.5] };
 
 // Reeled along the ground: how low counts (m), to start and to stop, how slow is only hanging there, and how fast she can rise and still be on her feet.
 export const DRAG = { near: 1.15, lose: 1.35, slow: 3, up: 2 };

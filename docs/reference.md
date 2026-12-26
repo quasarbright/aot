@@ -57,7 +57,7 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Hooks or bursts while readied | cancel it | keep it ready | Readying should never cost you movement |
 | Tapping | slashes | slashes | |
 | Hooks on release | let go if a titan is within 30 along the aim, or right beside you | stay on. Only touch lets go of them | Mike: swinging shouldn't cancel the grapple (2026-12-25) |
-| Hands | hooks come from the hips, both hands always free | one hook, which is the three-bladed axe on her wooden right arm. While it's out, her left hand still cuts eyes, legs and hands. A full charge calls it home, and then both axes cut | Mike: one grapple looks better (2026-12-25), and a full charge is a double attack (2026-12-26) |
+| Hands | hooks come from the hips, both hands always free | one hook, which is the three-bladed axe on her wooden right arm. While it's out, her left axe cuts everything, necks too. Charging never lets go of the hook. A kill does, if it's in that giant | Mike: one grapple looks better (2026-12-25), and whether you're hooked makes no difference to a kill (2026-12-26) |
 | Cutting the neck | any slash kills | a full charge (0.5 s) kills. Anything less chips it, and a second light slash on a chipped neck kills for 100 points. A chip never heals, and that giant can't turn its head | Mike, 2026-12-26 |
 | Hook button still held after a slash | fires again | same | |
 | Releasing during a burst | the burst cancels the slash | it cuts | A release should always cut |
@@ -85,7 +85,8 @@ A changed value always has a reason. Units are meters, seconds and degrees.
 | Bite at someone going for the front of its neck | none | once it has noticed you, unless you come faster than about 40. One that hasn't noticed you only does it within 16, so a fast dive still wins | My ask: going for the front should be a gamble |
 | Bite | when you're within 3.9 of the mouth, once it has noticed you | within 3.4 even if it hasn't noticed you, with half a second of warning | My ask: going near its mouth should get you bitten |
 | Coming straight at its face | often grabs first | keeps its hands down and times the bite | Same. The grab always won, so nobody got bitten in flight |
-| Heel cut | falls to a knee for 30, still grabs in front | up again after 5, from the back of the knee down to the heel | Shorter keeps it exciting |
+| Heel cut | falls to a knee for 30, still grabs in front | up again after 5, from the back of the knee down to the heel. Any slash cuts one. A full charge that reaches both cuts both, and it drops onto its hands. The other heel while it's on a knee tips it over | Shorter keeps it exciting. Both heels need the charge (Mike, 2026-12-26) |
+| After a neck kill | nothing | 0.35 s of slow motion, axes charged for 1.5 s, the burst ready at once. A forward burst started then takes all her speed to where you look | Mike: lines of giants should be easy when you line them up right (2026-12-26). `CHAIN` |
 | Hand cut | release within 6 frames of the grab, 15 to heal | same, but not if you slashed in the last 0.5 | Mashing slash shouldn't work |
 | Eye cut | none | holds its face for 0.8, then swings wild for 5 | My ask |
 | Getting out of its hand | often impossible | tap F fast: 8 taps the first time, 22 the second, 40 the third, easing off over a minute each | My ask |

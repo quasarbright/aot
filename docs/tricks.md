@@ -3,7 +3,8 @@
 Things the rules let you do that nothing in the game tells you. Add one the day it turns up.
 
 - **Chip it, then come round the side.** A light slash chips the neck for good, and a chipped giant can't turn its head, so it only bites straight ahead of its body.
-- **Hook in, charge late.** A full charge brings the hook home, so start it about half a second before you arrive and let it fill as you get there. You steer half as well once it's full, so line up first.
+- **Run the line.** After a kill time slows for a moment, your runes are back and your axes stay charged for 1.5 seconds. Look at the next neck, burst forward (it sends you exactly there), and slash. Every kill within 5 seconds multiplies the next one's score.
+- **Charge early, keep it.** A full charge kills on the hook or off it, and holding it costs nothing, so start it well before you arrive.
 - **Eyes or neck.** In front of its face, aim decides which one you cut.
 - **Slingshot.** Let go of a hook at the bottom of a swing. You keep all the speed.
 - **Burst out of a reach.** A giant's hand commits 0.55 seconds in. Burst when it draws back and it grabs air.
@@ -13,6 +14,7 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Let go and cut at once.** Drop the hook as you release the slash. There's a 0.15 second grace, so the order doesn't matter.
 - **Sneak up.** Giants hardly notice anything behind them until you hook one.
 - **Pass and return.** An alert giant can only make a big turn every 2 seconds. Fly past it, then come back.
+- **Both heels.** Slide between a giant's legs with a full charge and one swing takes both. It drops onto its hands.
 - **Heel first.** A cut heel drops a giant for 5 seconds and puts its neck in reach from the ground, but the kill is worth half.
 - **Blind it, then circle.** Cutting its eyes from the front gives you about 6 seconds to take its neck from any side. It swings wild without aiming, so stay out from in front of it. Only the fast arm can catch you, and it has to notice you again.
 - **Cut your way out of a bite.** The eyes are right above the mouth, and cutting them stops the bite.
