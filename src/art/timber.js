@@ -1,7 +1,7 @@
 // A pine being chopped: the bite in its trunk, the shiver and the snow it drops, the fall, and the stump. What it does is in trees.js.
 import { THREE, V, UP, clamp01, lerp } from '../math.js';
 import { TREE } from '../config.js';
-import { lying, trunkRadius } from '../trees.js';
+import { lying } from '../trees.js';
 import { pineGeometry } from './pine.js';
 import { poly } from './look.js';
 
@@ -9,31 +9,30 @@ const FLAT = Math.PI / 2, WOOD = [0xf0cf98, 0xd9a56b, 0xb67c4a, 0x8a5a36], NEEDL
 const jit = (k = 1) => V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(k), any = (a) => a[Math.floor(Math.random() * a.length)], smooth = (x) => x * x * (3 - 2 * x);
 // How wide the boughs are at this share of the tree's height.
 const spread = (u) => 0.15 * clamp01((1 - u) / 0.86) * +(u > 0.13);
-// The bite of an axe: a wide, short wedge with a lit lower face and a shaded upper one. Its back is open, against the trunk.
-function bite() { const g = new THREE.BufferGeometry(), L = V(-1, 0, 0), R = V(1, 0, 0), T = V(0, 0.42, 0.1), B = V(0, -0.42, 0.1), C = V(0, 0.02, 0.12), pos = [], col = [], add = (a, b, c, hex) => { const k = new THREE.Color(hex); for (const p of [a, b, c]) { pos.push(p.x, p.y, p.z); col.push(k.r, k.g, k.b); } }; add(L, C, T, 0x7d4d2a); add(C, R, T, 0x8f5a33); add(L, B, C, 0xf0cf98); add(B, R, C, 0xe3b97c); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g; }
-
 export class Timber {
   constructor(scene, mesh, pines, wounds, puffs, snow) {
-    Object.assign(this, { scene, mesh, pines, wounds, puffs, snow }); this.material = poly({ rim: 0.25 }); this.bite = bite(); this.wood = poly({ rim: 0.1, side: THREE.DoubleSide }); this.shown = new Map(); this.home = pines.map((_, i) => { const m = new THREE.Matrix4(); mesh.getMatrixAt(i, m); return m; });
+    Object.assign(this, { scene, mesh, pines, wounds, puffs, snow }); this.material = poly({ rim: 0.25, through: 'tree' }); this.shown = new Map(); this.home = pines.map((_, i) => { const m = new THREE.Matrix4(); mesh.getMatrixAt(i, m); return m; });
   }
   put(i, m) { this.mesh.setMatrixAt(i, m); this.mesh.instanceMatrix.needsUpdate = true; }
-  drop(t, s) { for (const o of s.parts) { this.scene.remove(o); o.traverse((q) => { if (q.geometry && q.geometry !== this.bite) q.geometry.dispose(); }); } this.put(t.i, this.home[t.i]); this.shown.delete(t); }
+  drop(t, s) { for (const o of s.parts) { this.scene.remove(o); o.traverse((q) => { if (q.geometry) q.geometry.dispose(); }); } this.put(t.i, this.home[t.i]); this.shown.delete(t); }
   clear() { for (const [t, s] of [...this.shown]) this.drop(t, s); }
 
   update(game, alpha, dt) {
     const cut = game.trees.cut; for (const [t, s] of [...this.shown]) if (!cut.includes(t)) this.drop(t, s);
     for (const t of cut) {
-      let s = this.shown.get(t); if (!s) this.shown.set(t, s = { parts: [], bites: [], hidden: false, turn: t.c.tint * 6, due: 0 });
-      const { c } = t, r = trunkRadius(c.h), stands = t.state === 'standing', now = game.time - (1 - alpha) * 0.02, since = now - t.shaken, th = lerp(t.was, t.th, alpha);
+      let s = this.shown.get(t); if (!s) this.shown.set(t, s = { parts: [], notched: null, hidden: false, turn: t.c.tint * 6, due: 0 });
+      const { c } = t, stands = t.state === 'standing', now = game.time - (1 - alpha) * 0.02, since = now - t.shaken, th = lerp(t.was, t.th, alpha);
       // It shivers after a blow, away from the axe and back.
       const sway = stands && since < 0.9 ? 0.022 * Math.sin(since * 26) * (1 - since / 0.9) ** 2 : 0, lean = new THREE.Quaternion().setFromAxisAngle(UP.clone().cross(t.way).normalize(), sway);
-      if (stands && (sway || s.sway)) { s.sway = sway; this.put(t.i, new THREE.Matrix4().makeTranslation(c.x, 0, c.z).multiply(new THREE.Matrix4().makeRotationFromQuaternion(lean)).multiply(new THREE.Matrix4().makeTranslation(-c.x, 0, -c.z)).multiply(this.home[t.i])); }
-      if (stands) while (s.bites.length < t.notches.length) { const n = t.notches[s.bites.length], m = new THREE.Mesh(this.bite, this.wood); m.position.set(c.x, t.cut, c.z).addScaledVector(n, r * 0.84); m.quaternion.setFromUnitVectors(V(0, 0, 1), n); m.scale.set(r * 0.72, r * 0.8, r * 0.8); this.scene.add(m); s.parts.push(m); s.bites.push(m); }
+      if (stands && t.notches.length && !s.notched) { // the same pine, with a wedge out of its trunk
+        const turn = new THREE.Quaternion().setFromAxisAngle(UP, s.turn), m = s.notched = new THREE.Mesh(pineGeometry({ at: t.cut / c.h, notch: t.notches[0].clone().applyQuaternion(turn.invert()) }), this.material); m.castShadow = m.receiveShadow = true; m.position.set(c.x, 0, c.z); m.scale.setScalar(c.h); this.scene.add(m); s.parts.push(m); this.put(t.i, GONE);
+      }
+      if (stands && s.notched) s.notched.quaternion.copy(lean).multiply(new THREE.Quaternion().setFromAxisAngle(UP, s.turn));
       if (!stands && !s.hidden) this.split(t, s);
       if (!s.top) continue;
       s.top.visible = t.state !== 'gone'; if (t.state === 'gone') continue;
       const { foot, along } = lying(t, th), sunk = t.state === 'sinking' ? smooth(clamp01((t.t - (1 - alpha) * 0.02) / TREE.sinks)) * 0.17 * c.h : 0, down = t.stop < FLAT ? 0 : smooth(clamp01((th - 1.05) / (FLAT - 1.05)));
-      s.top.position.copy(foot).setY(foot.y - sunk); s.top.scale.y = 1 - 0.42 * down; s.tilt.quaternion.setFromUnitVectors(UP, along); // the boughs under it fold as it lands
+      s.top.position.copy(foot).setY(foot.y - sunk); s.top.scale.y = 1 - 0.5 * down; s.tilt.quaternion.setFromUnitVectors(UP, along); // the boughs under it fold as it lands
       if (t.state === 'falling' && !t.landed) for (s.due += dt * 60 * (th / FLAT) * this.wounds.few; s.due > 1; s.due--) { const u = 0.2 + Math.random() * 0.75, at = foot.clone().addScaledVector(along, u * c.h - t.cut).add(jit(spread(u) * c.h * 1.6)); this.puffs.add(at, t.way.clone().multiplyScalar(2 * u).add(jit(2)), { size: 0.1, grow: 0.3, life: 0.7, color: Math.random() < 0.6 ? 0xffffff : 0xd3e2f4, alpha: 0.5, puff: true, drag: 1 }); }
       if (t.state !== 'gone' && t.landed && t.stop >= FLAT) this.snow.stamp(foot, foot.clone().addScaledVector(along, c.h * 0.8), 0.1 * c.h, 0.8);
     }
@@ -41,7 +40,7 @@ export class Timber {
   // From one standing tree to a stump and everything above it.
   split(t, s) {
     const { c } = t, at = t.cut / c.h, turn = new THREE.Quaternion().setFromAxisAngle(UP, s.turn), local = t.way.clone().applyQuaternion(turn.clone().invert()), lean = [-local.x * 0.45, -local.z * 0.45]; // cut through a little higher on her side
-    for (const b of s.bites) this.scene.remove(b); s.parts = []; s.hidden = true; this.put(t.i, GONE);
+    if (s.notched) { this.scene.remove(s.notched); s.notched.geometry.dispose(); } s.parts = []; s.hidden = true; this.put(t.i, GONE);
     const make = (stump) => { const m = new THREE.Mesh(pineGeometry({ at, lean, stump }), this.material); m.castShadow = m.receiveShadow = true; m.scale.setScalar(c.h); m.quaternion.copy(turn); return m; };
     const stump = make(true), top = make(false); stump.position.set(c.x, 0, c.z); top.position.y = -t.cut; s.tilt = new THREE.Group(); s.tilt.add(top); s.top = new THREE.Group(); s.top.add(s.tilt); this.scene.add(stump, s.top); s.parts.push(stump, s.top);
   }

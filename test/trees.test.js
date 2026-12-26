@@ -52,3 +52,7 @@ test('A new run has every tree back', () => { const s = beside(), before = city.
 test('You can’t walk through a trunk, or through the stump it leaves', () => {
   const s = beside(), c = s.c, far = () => Math.hypot(s.g.player.pos.x - c.x, s.g.player.pos.z - c.z); let low = 9; run(s.g, 60, () => { low = Math.min(low, far()); return { y: 1, look: s.look }; }); assert.ok(low > trunkRadius(c.h) + 0.1, `${low}`);
 });
+test('You can stand on a stump, and on top of the fallen tree’s boughs', () => {
+  const s = beside(), { g, c } = s, p = g.player; swing(s); swing(s); run(g, 250, () => ({ look: s.look })); const t = s.of(), at = t.way.clone().multiplyScalar(0.25 * c.h).add(V(c.x, 9, c.z)); assert.equal(t.state, 'down');
+  p.reset(V(c.x, 5, c.z)); run(g, 80); assert.ok(p.grounded && Math.abs(p.pos.y - 1.03 - t.cut) < 0.1, `stump ${p.pos.y}`); p.reset(at); run(g, 80); assert.ok(p.grounded && p.pos.y - 1.03 > 0.075 * c.h, `boughs ${p.pos.y}`);
+});

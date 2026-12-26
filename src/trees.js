@@ -80,7 +80,7 @@ export class Trees {
   }
   tick(game) {
     for (const t of this.cut) {
-      t.was = t.th; if (t.state === 'standing' || t.state === 'gone') continue; t.t += TICK;
+      t.was = t.th; if (t.state !== 'standing' && !t.stump) this.stump(t, game.player); if (t.state === 'standing' || t.state === 'gone') continue; t.t += TICK;
       if (t.state !== 'sinking' && this.meets(t, game.giants)) { this.smash(game, t); continue; }
       if (t.state === 'falling') {
         t.w += t.pull * Math.sin(t.th + 0.02) * TICK; t.th += t.w * TICK;
@@ -93,6 +93,8 @@ export class Trees {
       } else if (t.t > TREE.sinks) t.state = 'gone';
     }
   }
+  // Something to stand on, once she's clear of it. Until then it only keeps her out sideways.
+  stump(t, p) { const r = trunkRadius(t.c.h), s = prism({ kind: 'pine', x: t.c.x, z: t.c.z, yaw: 0, w: r * 1.8, d: r * 1.8, y1: t.cut }); if (inside(s, p.pos, 1.1)) return; t.stump = s; this.world.convexes = [...this.world.convexes, s]; this.world.trunks[t.i].top = 0; }
   onStreet(t) { const at = spine(t); return [0, 0.2, 0.4, 0.6, 0.8, 1].some((s) => { const p = at(s); return offStreet(p.x, p.z) < 0; }); }
   meets(t, giants) { const at = spine(t), pts = [0.15, 0.3, 0.45, 0.6, 0.75, 0.9].map(at); return giants.some((g) => !g.dead && Math.hypot(g.pos.x - t.c.x, g.pos.z - t.c.z) < t.c.h + 8 && g.capsules().some((c) => pts.some((p, i) => p.distanceTo(closestOnSegment(p, c.a, c.b)) < c.r + (0.9 - i * 0.12)))); }
   smash(game, t) { const at = spine(t); this.unsolid(game, t); t.state = 'gone'; game.emit('treebreaks', { tree: t, point: at(0.5), from: at(0), to: at(1), dir: t.way.clone() }); }
@@ -105,7 +107,7 @@ export class Trees {
       const planes = c.planes.map(({ n, d }) => { const m = n.clone().applyQuaternion(turn); return { n: m, d: d - n.dot(at) + m.dot(at) }; }), corners = [V(c.x, c.max.y, c.z)]; for (const x of [c.min.x, c.max.x]) for (const z of [c.min.z, c.max.z]) for (const y of [c.y0, c.y1]) corners.push(V(x, y, z));
       return [solid(planes, corners.map(to))];
     }
-    const { foot, long } = lying(t), side = rightOf(t.way), wide = 0.1 * c.h, tall = 0.085 * c.h, start = flat(foot).addScaledVector(t.way, 0.1 * c.h), end = flat(foot).addScaledVector(t.way, long), tip = 0.15;
+    const { foot, long } = lying(t), side = rightOf(t.way), wide = 0.12 * c.h, tall = 0.072 * c.h + t.rest, start = flat(foot).addScaledVector(t.way, 0.1 * c.h), end = flat(foot).addScaledVector(t.way, long), tip = 0.15;
     const A = [start.clone().addScaledVector(side, wide), start.clone().addScaledVector(side, -wide), start.clone().setY(tall)], B = [end.clone().addScaledVector(side, wide * tip), end.clone().addScaledVector(side, -wide * tip), end.clone().setY(tall * tip)], mid = start.clone().lerp(end, 0.4).setY(tall * 0.2);
     const plane = (a, b, d) => { const n = dir(b.clone().sub(a).cross(d.clone().sub(a))); if (n.dot(mid) > n.dot(a)) n.negate(); return { n, d: n.dot(a) }; };
     const m = foot.clone().addScaledVector(t.way, 0.05 * c.h), r = trunkRadius(c.h);
