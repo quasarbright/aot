@@ -147,7 +147,7 @@ export class Sound {
     if (!this.ctx) return; const t = this.ctx.currentTime, set = (n, v, k = 0.06) => n.setTargetAtTime(v, t, k), s = dead ? 0 : clampv((p.speed - 9) / 42);
     const fast = clampv((p.speed - 20) / 40), reel = !dead && p.reeling;
     set(this.wind.g.gain, 0.5 * s ** 1.3, 0.12); set(this.wind.b.frequency, 170 + 620 * fast, 0.12);
-    const drag = !dead && p.wallRun && p.wallRun.kind === 'side', knees = !dead && p.grounded && p.sliding; set(this.scrape.g.gain, drag ? 0.1 + 0.08 * fast : knees ? 0.2 + 0.22 * fast : 0, 0.04); set(this.scrape.b.frequency, drag ? 1500 + 900 * fast : 520 + 900 * fast, 0.08);
+    const on = p.wallRun || p.skim, drag = !dead && on && on.kind === 'side', knees = !dead && p.grounded && p.sliding; set(this.scrape.g.gain, drag ? 0.1 + 0.08 * fast : knees ? 0.2 + 0.22 * fast : 0, 0.04); set(this.scrape.b.frequency, drag ? 1500 + 900 * fast : 520 + 900 * fast, 0.08);
     // It stops the moment you let go.
     set(this.reel.gain, reel ? 0.17 + 0.13 * fast : 0, 0.025); set(this.reelTone.frequency, 2600 + 2600 * fast); if (this.reelRun) set(this.reelRun.playbackRate, 0.62 + 0.6 * fast, 0.1);
     set(this.rush.g.gain, reel ? 0.07 + 0.07 * fast : 0, 0.03); set(this.rush.b.frequency, 1300 + 1300 * fast); set(this.drum.g.gain, reel ? 0.24 + 0.14 * fast : 0, 0.03); set(this.drum.b.frequency, 180 + 120 * fast);

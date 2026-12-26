@@ -14,7 +14,7 @@ const k = (key, says) => ({ key, says }); // `says` is for a button that says so
 export const SLIPS = {
   slow: 'Too slow. Tap twice, fast.',
   ground: 'You can only burst in the air. Jump or hook something first.',
-  empty: 'Out of runes. Land or hook something.',
+  empty: 'Out of runes. Land, run on a wall or cut a giant.',
 };
 
 const hold = () => ({ start(t) { t.held = 0; }, tick(t, g) { t.held = g.player.hooks.some((h) => h.state === 'attached') ? t.held + t.dt : 0; if (t.held > HOLD) t.done(); } });
@@ -34,7 +34,7 @@ const waiting = (t, g, time, words) => { t.quiet = t.giant.state === 'attack' ||
 // Between walls too close together to swing.
 const tight = (g) => { const at = g.player.pos.clone().setY(3), far = (a) => g.city.world.raycast(at, V(Math.cos(a), 0, Math.sin(a)), 20, OBSTACLE)?.dist ?? 20; return [0, 1, 2, 3].some((i) => far(i * Math.PI / 4) + far((i + 4) * Math.PI / 4) < 9); };
 // Stuck to a wall by a hook, instead of running on it.
-const hanging = (t, p) => { t.hung = p.hooked && !p.grounded && !p.wallRun && p.speed < 1 ? t.hung + t.dt : 0; if (t.hung > 1) t.tell(`${p.hooks.some((h) => h.state === 'attached' && h.target.y < 1.2) ? 'You hooked the ground' : 'You’re hanging, not running'}. Let go, then hook a wall well ahead of you and hold ${t.touch ? 'the up arrow' : 'the forward key'} as you fly in.`, 4); };
+const hanging = (t, p) => { t.hung = p.hooked && !p.grounded && !p.wallRun && !p.skim && p.speed < 1 ? t.hung + t.dt : 0; if (t.hung > 1) t.tell(`${p.hooks.some((h) => h.state === 'attached' && h.target.y < 1.2) ? 'You hooked the ground' : 'You’re hanging, not running'}. Let go, then hook a wall well ahead of you and hold ${t.touch ? 'the up arrow' : 'the forward key'} as you fly in.`, 4); };
 
 export const BUTTONS = { hook: 'Hook', jump: 'Up', burstDown: 'Down', slash: 'Slice' }; // what the on-screen buttons say
 // `thumb` is how a lesson goes on a touch screen, where it's different.
@@ -83,7 +83,7 @@ export const STEPS = [
       if (t.slip) t.slipAt ??= now; else t.slipAt = null;
       if (t.taps === 1 && now - t.tapAt > late) t.taps = 0;
     } },
-  { id: 'gas', thumb: { line: ['Tap', k('jump', 'Jump'), 'and then', k('jump'), 'to burst up in the air.', k('burstDown'), 'bursts down. Each burst uses a rune. They light up again on a hook, a wall or the ground.'] }, line: ['In the air, press', k('jump'), 'again to burst up, and', k('burstDown'), 'to burst down. Each burst uses a rune. They light up again on a hook, a wall or the ground.'], of: 2, count: 'bursts',
+  { id: 'gas', thumb: { line: ['Tap', k('jump', 'Jump'), 'and then', k('jump'), 'to burst up in the air.', k('burstDown'), 'bursts down. Each burst uses a rune. They light up again on the ground or a wall. A cut lights one, a kill all three.'] }, line: ['In the air, press', k('jump'), 'again to burst up, and', k('burstDown'), 'to burst down. Each burst uses a rune. They light up again on the ground or a wall. A cut lights one, a kill all three.'], of: 2, count: 'bursts',
     start(t) { t.count = 0; t.last = null; },
     tick(t, g, input, events) { for (const e of events) if (e.type === 'burst' && e.key === 's' && t.touch) t.tell('That arrow goes back. Use the Down button'); else if (e.type === 'burst' && ['up', 'down'].includes(e.key) && e.key !== t.last && t.count < 2) { t.last = e.key; if (++t.count === 2) t.done(REST); } } },
   { id: 'dodge', giant: true, awake: true, line: ['A giant has seen you. Fly up to it, and burst away when it reaches for you.'],

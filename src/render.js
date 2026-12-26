@@ -253,7 +253,7 @@ export class View {
   }
   // What your feet, hands and knees throw up: chips and snow off a wall, and a wisp of snow from a knee slide.
   scuff(p, dt) {
-    const w = this.wounds, few = w.few, rand = (k) => V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(k), r = p.wallRun, often = (rate) => Math.random() < rate * few * dt;
+    const w = this.wounds, few = w.few, rand = (k) => V(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(k), r = p.wallRun || p.skim, often = (rate) => Math.random() < rate * few * dt;
     if (r && r.kind === 'side') {
       const hand = this.player.hands[r.side > 0 ? 1 : 0].clone(); hand.addScaledVector(r.n, -hand.clone().sub(p.pos).dot(r.n) - 0.46);
       for (let n = 75 * few * dt + Math.random(); n > 1; n--) w.chip(hand, r.n.clone().multiplyScalar(1 + Math.random() * 3).addScaledVector(p.vel, 0.25 + Math.random() * 0.3).add(rand(3)).add(V(0, 1.5, 0)), 0.035 + Math.random() * 0.05, { color: WOOD[Math.floor(Math.random() * 3)], life: 0.4 + Math.random() * 0.4 });
