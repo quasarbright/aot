@@ -1,6 +1,5 @@
 // Everything drawn flat over the game: crosshair and hook marks, readouts, messages and hints.
-import { KIT, KITS } from './kit.js';
-import { V, clamp } from './math.js';
+import { V, clamp, clamp01 } from './math.js';
 import { BURST, SCORE } from './config.js';
 import { cutsNow, REACH } from './game.js';
 import { closestOnSegment } from './world.js';
@@ -42,7 +41,7 @@ export const bonusLines = (b = {}) => Object.entries(b).map(([k, v]) => [BONUS[k
 // Hanging still on a giant with its neck out of reach.
 export function stuckOn(p) { const h = p.hooks.find((k) => k.state === 'attached' && k.giant && !k.giant.dead); return !!h && !p.grounded && !p.grabbed && p.speed < 3 && h.giant.point('neckSpot', p.pos).distanceTo(p.pos) > REACH.neckSpot + 0.5 && h.giant.capsules().some((c) => closestOnSegment(p.pos, c.a, c.b).distanceTo(p.pos) < c.r + 3); }
 export class Hud {
-  constructor(remember = true) { if (KIT.name !== 'gas') $('burst').firstElementChild.textContent = KITS[KIT.name].bar; this.effects = new Effects(); $('shout').onanimationend = () => { if (!$('shout').classList.contains('held')) $('shout').className = ''; }; this.remember = remember; try { this.killed = +localStorage.getItem('jotunheim.killed') || 0; } catch { /* private mode */ } this.quiet = !remember; this.last = {}; this.hint = 0; this.reeled = 0; try { this.hint = +localStorage.getItem('jotunheim.hint') || 0; this.jumped = +localStorage.getItem('jotunheim.jumped') || 0; } catch { /* private mode */ } try { this.freed = !!localStorage.getItem('jotunheim.freed'); } catch { /* private mode */ } if (this.quiet) this.hint = HINTS.length; try { $('burst').classList.toggle('known', !!localStorage.getItem('jotunheim.burst')); } catch { /* private mode */ } this.marks = [$('mark')]; this.v = V(); onKeys(() => { this.last.hint = this.shown = null; }); new MutationObserver(() => { if (this.byThumb !== thumbs()) { this.byThumb = thumbs(); this.last.hint = this.shown = null; } }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
+  constructor(remember = true) { this.effects = new Effects(); $('shout').onanimationend = () => { if (!$('shout').classList.contains('held')) $('shout').className = ''; }; this.remember = remember; try { this.killed = +localStorage.getItem('jotunheim.killed') || 0; } catch { /* private mode */ } this.quiet = !remember; this.last = {}; this.hint = 0; this.reeled = 0; try { this.hint = +localStorage.getItem('jotunheim.hint') || 0; this.jumped = +localStorage.getItem('jotunheim.jumped') || 0; } catch { /* private mode */ } try { this.freed = !!localStorage.getItem('jotunheim.freed'); } catch { /* private mode */ } if (this.quiet) this.hint = HINTS.length; try { $('burst').classList.toggle('known', !!localStorage.getItem('jotunheim.burst')); } catch { /* private mode */ } this.marks = [$('mark')]; this.v = V(); onKeys(() => { this.last.hint = this.shown = null; }); new MutationObserver(() => { if (this.byThumb !== thumbs()) { this.byThumb = thumbs(); this.last.hint = this.shown = null; } }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); }
   text(id, v) { if (this.last[id] !== v) { this.last[id] = v; $(id).textContent = v; } }
   cls(id, name, on) { const k = id + name; if (this.last[k] !== on) { this.last[k] = on; $(id).classList.toggle(name, on); } }
   reset() { this.effects.reset(); $('shout').className = ''; $('note').className = ''; $('tip').className = ''; this.reeled = 0; }
@@ -86,7 +85,7 @@ export class Hud {
     const p = game.player, cam = view.camera, w = this.wide || innerWidth, h = innerHeight, alive = game.giants.filter((t) => !t.dead);
     this.text('time', clock(game.over ? game.over.time : game.time)); this.cls('hud', 'dead', !!game.over); this.cls('hud', 'ready', !!this.lesson && p.primed); this.text('giants', String(alive.length)); this.text('kills', String(game.kills)); this.text('score', game.score.toLocaleString('en-US')); this.text('streak', String(game.streak));
     this.cls('streakLine', 'on', game.streak > 0); $('streakBar').style.transform = `scaleX(${game.streak ? clamp(game.streakLeft / 30, 0, 1) : 0})`;
-    $('burstFill').style.transform = `scaleX(${p.tank / BURST.tank})`; this.cls('burst', 'low', p.tank < BURST.cost - 0.01);
+    const left = p.tank / BURST.cost; for (const [i, r] of [...document.querySelectorAll('#burst .rune')].entries()) { const f = clamp01(left - i + 0.01); r.style.setProperty('--full', f); if (f < 0.99 && r.classList.contains('on')) { r.classList.remove('spent'); void r.offsetWidth; r.classList.add('spent'); } r.classList.toggle('on', f >= 0.99); } this.cls('burst', 'low', p.tank < BURST.cost - 0.01);
     this.effects.update(p.speed, dt, !game.over && !p.grabbed); this.cls('cutword', 'off', !!p.primed); // out of the way for the next cut
     cam.updateMatrixWorld();
     const goal = game.over || p.grabbed ? null : p.nearestGiant(), neck = goal && goal.part === 'neckSpot' && p.primed && !(p.input && p.input.cutDrops) && goal.point.distanceTo(p.pos) < 14; // about to cut a neck, which takes both hands

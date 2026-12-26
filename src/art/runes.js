@@ -1,0 +1,82 @@
+// What drives her bursts: a belt of three carved runes, one for each burst she has left. The one she spends flares, and hangs in the
+// air where she was before it breaks up into frost. The belt is drawn in her own space: hips near 0, front is -Z.
+import { THREE, V, clamp, clamp01, dir, lerp, rng } from '../math.js';
+import { BURST } from '../config.js';
+import { Skin } from './body.js';
+import { poly } from './look.js';
+
+const smooth = (x) => { const c = clamp01(x); return c * c * (3 - 2 * c); }, color = (h) => new THREE.Color(h);
+const solid = (draw) => { const s = new Skin(['a']); draw(s, { a: 1 }); const m = new THREE.Mesh(s.geometry(), poly()); m.castShadow = m.receiveShadow = true; return m; };
+const ngon = (n, a, b = a, turn = 0.5) => Array.from({ length: n }, (_, i) => { const t = (i + turn) / n * Math.PI * 2; return [Math.cos(t) * a, Math.sin(t) * b]; });
+
+// A rune as flat bars in the XY plane, `w` wide and `deep` thick, 2 tall.
+function rune(strokes, w, deep) {
+  const s = new Skin(['a']), W = { a: 1 }, white = color(0xffffff);
+  for (const line of strokes) for (let i = 1; i < line.length; i++) {
+    const a = V(...line[i - 1], 0), b = V(...line[i], 0), d = dir(b.clone().sub(a)), n = V(-d.y, d.x, 0).multiplyScalar(w / 2), end = (p, k) => { const c = p.clone().addScaledVector(d, k * w * 0.3); return { w: W, pts: [c.clone().add(n), c.clone().sub(n), c.clone().sub(n).add(V(0, 0, deep)), c.clone().add(n).add(V(0, 0, deep))] }; };
+    s.loft([end(a, -1), end(b, 1)], () => white);
+  }
+  return s.geometry();
+}
+
+// --- the rune belt ------------------------------------------------------------------------------
+// The three runes on the belt, as strokes between points, in a box 2 tall: Ansuz (breath), Raidho (the ride) and Ehwaz (the horse).
+// None of the ones the far right has taken up: no Othala, Sowilo, Algiz, Tiwaz, Hagalaz or Eihwaz.
+export const RUNES = [
+  [[[-0.32, -1], [-0.32, 1], [0.38, 0.56]], [[-0.32, 0.42], [0.38, -0.02]]],
+  [[[-0.38, -1], [-0.38, 1], [0.38, 0.52], [-0.38, 0.06], [0.44, -1]]],
+  [[[-0.5, -1], [-0.5, 1], [0, 0.36], [0.5, 1], [0.5, -1]]],
+];
+const STONE = 0x4d5a70, BRONZE = 0xd99a45, LEATHER = 0x5d3c28, DARK = color(0x25324a), LIT = color(0x5fe6ff), HOT = color(0xffffff);
+const AROUND = [-0.98, 0, 0.98]; // where the stones sit, turned about the hips from the middle of the back
+export class RuneBelt {
+  constructor(art, at) {
+    const belt = solid((s, w) => {
+      const ring = (y, k) => ({ w, pts: ngon(12, 0.13 * k, 0.112 * k).map(([x, z]) => V(x, y, z)) });
+      s.loft([ring(-0.004, 1.36), ring(0.1, 1.24)], () => color(LEATHER)); s.loft([ring(-0.012, 1.4), ring(0.008, 1.39)], () => color(BRONZE)); s.loft([ring(0.092, 1.29), ring(0.11, 1.26)], () => color(BRONZE));
+      s.loft([-0.176, -0.156].map((z) => ({ w, pts: ngon(8, 0.046, 0.054).map(([x, y]) => V(x, y + 0.05, z)) })), () => color(BRONZE)); // the buckle
+    });
+    art.body.attach('pelvis', belt, at);
+    this.stones = AROUND.map((turn, i) => {
+      const g = new THREE.Group(), disc = solid((s, w) => { const ring = (z, r) => ({ w, pts: ngon(8, r).map(([x, y]) => V(x, y, z)) }); s.loft([ring(-0.012, 0.082), ring(0.018, 0.084), ring(0.026, 0.074)], () => color(BRONZE)); s.loft([ring(0.02, 0.07), ring(0.04, 0.064)], () => color(STONE)); });
+      const mark = new THREE.Mesh(rune(RUNES[i], 0.3, 0.2), new THREE.MeshBasicMaterial({ color: DARK })); mark.scale.set(0.043, 0.043, 0.03); mark.position.z = 0.038;
+      const halo = new THREE.Mesh(glow(), new THREE.MeshBasicMaterial({ color: 0x35cfff, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); halo.position.z = 0.05;
+      g.add(disc, mark, halo); g.position.set(Math.sin(turn) * 0.176, 0.048, Math.cos(turn) * 0.148); g.rotation.set(-0.1, turn, 0, 'YXZ'); belt.add(g); return { mark, halo, on: 1, flash: 0 };
+    });
+  }
+  update({ p, dt }) {
+    const left = (p.tank ?? BURST.tank) / BURST.cost; if (p.burst && p.burst !== this.of) { const s = this.stones[Math.min(2, Math.round(left))]; if (s) s.flash = 1; } this.of = p.burst; this.t = (this.t || 0) + dt;
+    this.stones.forEach((s, i) => {
+      s.flash = Math.max(0, s.flash - dt / 0.4); const full = clamp01(left - i + 0.01), to = full >= 0.995 ? 1 : 0.42 * full; s.on = lerp(s.on, to, 1 - Math.exp(-(to > s.on ? 14 : 9) * dt)); // it warms up dimly, and lights when it's ready
+      const k = Math.max(s.on, s.flash ** 0.5), c = s.mark.material.color.copy(DARK).lerp(LIT, k); if (s.flash) c.lerp(HOT, s.flash);
+      s.halo.material.opacity = 0.3 * s.on * (0.9 + 0.1 * Math.sin(this.t * 2.6 + i)) + 0.95 * s.flash; s.halo.scale.setScalar(0.13 + 0.3 * Math.sqrt(s.flash)); s.halo.visible = s.halo.material.opacity > 0.01;
+    });
+  }
+}
+let disc = null; // a soft round light: bright in the middle, nothing at the rim
+function glow() { if (disc) return disc; const g = new THREE.RingGeometry(0, 1, 20, 8), at = g.attributes.position, c = new Float32Array(at.count * 3); for (let i = 0; i < at.count; i++) c.fill((1 - Math.min(1, Math.hypot(at.getX(i), at.getY(i)))) ** 2.4, i * 3, i * 3 + 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return disc = g; }
+
+// --- what a burst leaves in the air --------------------------------------------------------------
+const FROST = [0x8fd0ea, 0xdff2fb, 0x5cc8ee], across = (d) => { const x = dir(Math.abs(d.y) > 0.9 ? V(1, 0, 0) : d.clone().cross(V(0, 1, 0))); return [x, x.clone().cross(d)]; };
+export class Kicks {
+  constructor(scene, puffs, wounds) {
+    this.puffs = puffs; this.wounds = wounds; this.left = 0; this.marks = [];
+    this.marks = RUNES.map((r) => { const g = new THREE.Group(), m = (w, deep, c) => new THREE.Mesh(rune(r, w, deep), new THREE.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })), edge = m(0.34, 0.02, 0x149fd6), core = m(0.17, 0.05, 0xf0fdff); core.renderOrder = 1; g.add(edge, core); g.visible = false; scene.add(g); return { g, parts: [edge, core], t: 9, r }; });
+  }
+  burst(p, d, calm) {
+    const [x, y] = across(d), few = calm ? 0.5 : 1, ring = (n, each) => { for (let i = 0; i < n * few; i++) { const a = (i + Math.random() * 0.8) / (n * few) * Math.PI * 2, out = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)); each(out, i); } };
+    const left = Math.min(2, Math.round(p.tank / BURST.cost)), m = this.marks[left]; if (m) { m.t = 0; m.d = d.clone(); m.g.position.copy(p.pos).addScaledVector(d, -0.9); const top = Math.abs(d.y) > 0.9 ? V(0, 0, -1).applyQuaternion(p.rot).setY(0).normalize() : V(0, 1, 0); m.g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(top.clone().cross(d.clone().negate()).normalize(), top, d.clone().negate())); }
+    ring(20, (out, i) => this.wounds.chip(p.pos.clone().addScaledVector(d, -0.7).addScaledVector(out, 0.9), out.clone().multiplyScalar(9 + Math.random() * 7).addScaledVector(d, -4 - Math.random() * 6), 0.07 + Math.random() * 0.12, { color: FROST[i % 3], life: 0.5 + Math.random() * 0.4 })); // splinters of frost, thrown wide
+    ring(26, (out) => this.puffs.add(p.pos.clone().addScaledVector(d, -0.8).addScaledVector(out, 0.8), out.multiplyScalar(8 + Math.random() * 6).addScaledVector(d, -3 - Math.random() * 5), { size: 0.06, grow: 0.14 + Math.random() * 0.22, life: 0.25 + Math.random() * 0.25, color: Math.random() < 0.5 ? 0xffffff : 0xbfeaff, alpha: 0.85, puff: true, drag: 6 }));
+  }
+  update(p, dead, dt, eye) {
+    for (const m of this.marks) { // the rune hangs where she was, then breaks up into frost
+      m.t += dt; const u = m.t / 0.5; m.g.visible = u < 1; if (u >= 1) continue; const at = m.g.position, to = p.pos.clone().sub(eye), along = clamp01(at.clone().sub(eye).dot(to) / to.lengthSq()), off = eye.clone().addScaledVector(to, along).distanceTo(at), hides = along < 0.98 ? 1 - clamp01((off - 0.3) / 0.7) : 0, near = clamp01((at.distanceTo(eye) - 2) / 1.2) * (1 - 0.8 * hides * smooth((m.t - 0.06) / 0.08)), front = V(0, 0, 1).applyQuaternion(m.g.quaternion).dot(eye.clone().sub(at)) < 0 ? -1 : 1; /* faint where it would hide her, and never mirrored */ m.g.scale.setScalar(0.45 * (0.55 + 0.45 * (1 - (1 - clamp01(m.t / 0.08)) ** 3)) * (1 + 0.25 * u)); m.g.scale.x *= front; m.parts.forEach((q, i) => { q.material.opacity = near * (i ? 1 - smooth((u - 0.25) / 0.4) : 1 - smooth((u - 0.45) / 0.55)); });
+      if (u > 0.3 && Math.random() < dt * 90) { const line = m.r[Math.floor(Math.random() * m.r.length)], i = 1 + Math.floor(Math.random() * (line.length - 1)), f = Math.random(); this.wounds.chip(m.g.localToWorld(V(lerp(line[i - 1][0], line[i][0], f), lerp(line[i - 1][1], line[i][1], f), 0)), V(Math.random() - 0.5, Math.random() - 0.2, Math.random() - 0.5).multiplyScalar(4), 0.05 + Math.random() * 0.07, { color: 0x8fe6ff, life: 0.5 }); }
+    }
+    if (p.burst && !dead) for (this.left += dt * 70; this.left > 1; this.left--) { // a short trail while the shove lasts, already behind her
+      const d = p.burst.d, [x, y] = across(d), a = Math.random() * 6.28, out = x.multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)), at = p.pos.clone().addScaledVector(p.vel, -dt * Math.random()).addScaledVector(d, -1.1).addScaledVector(out, 0.35); if (Math.random() < 0.5) this.wounds.chip(at, d.clone().multiplyScalar(-5).addScaledVector(out, 3), 0.04 + Math.random() * 0.05, { color: FROST[Math.floor(Math.random() * 3)], life: 0.4 }); else this.puffs.add(at, d.clone().multiplyScalar(-6).addScaledVector(out, 2), { size: 0.04, grow: 0.1 + Math.random() * 0.12, life: 0.2, color: 0xcdf1ff, alpha: 0.8, puff: true, drag: 4 });
+    }
+  }
+  clear() { for (const m of this.marks) { m.t = 9; m.g.visible = false; } }
+}

@@ -9,12 +9,12 @@ export function keysScreen() {
   const rows = ACTIONS.map((a, i) => { const b = document.createElement('button'), n = document.createElement('span'), k = document.createElement('kbd'); b.className = 'key'; if (i >= Math.ceil((ACTIONS.length + 1) / 2)) b.dataset.side = 'right'; n.textContent = a.name; if (HOW[a.id]) { const h = document.createElement('small'); h.textContent = HOW[a.id]; n.append(' ', h); } b.append(n, k); b.onclick = () => ask(a.id, k); list.append(b); return [a.id, k]; });
   const pause = document.createElement('div'); pause.className = 'key fixed'; pause.innerHTML = '<span>Pause</span><kbd>Esc</kbd>'; list.append(pause); const half = Math.ceil(list.children.length / 2);
   list.style.gridTemplateRows = `repeat(${half}, auto)`;
-  const touch = document.createElement('dl'); touch.className = 'touches'; touch.innerHTML = TOUCH.map(([what, does]) => `<div><dt>${what}</dt><dd>${does}</dd></div>`).join('') + '<div><dt>Gas</dt><dd>Only for bursts. It fills back up.</dd></div>'; list.after(touch);
+  const touch = document.createElement('dl'); touch.className = 'touches'; touch.innerHTML = TOUCH.map(([what, does]) => `<div><dt>${what}</dt><dd>${does}</dd></div>`).join('') + '<div><dt>Runes</dt><dd>One for each burst. They light up again.</dd></div>'; list.after(touch);
   const draw = () => {
     $('#resetKeys').disabled = isDefault(); document.querySelectorAll('#burst kbd').forEach((k, i) => { k.textContent = label(codeOf(['jump', 'burstDown'][i])); });
     $('#grip kbd').textContent = body.classList.contains('touch') ? 'Slice' : label(codeOf('slash'));
     for (const [id, k] of rows) k.textContent = label(codeOf(id)); const run = ['forward', 'left', 'back', 'right'].map((id) => cap(codeOf(id)));
-    bursts.innerHTML = `<b>Bursts</b><p>A burst throws you hard one way. Tap ${run[0]} twice, fast, while in the air to burst forward. ${run[1]} ${run[2]} ${run[3]} work the same way.</p><p>In the air, ${cap(codeOf('jump'))} bursts straight up and ${cap(codeOf('burstDown'))} bursts straight down. Only bursts use gas.</p>`;
+    bursts.innerHTML = `<b>Bursts</b><p>A burst throws you hard one way. Tap ${run[0]} twice, fast, while in the air to burst forward. ${run[1]} ${run[2]} ${run[3]} work the same way.</p><p>In the air, ${cap(codeOf('jump'))} bursts straight up and ${cap(codeOf('burstDown'))} bursts straight down. Each burst uses a rune.</p>`;
   };
   const refit = () => dispatchEvent(new Event('refit')); // ui/menus.js redraws the board round the new words
   const stop = () => { asking = null; delete body.dataset.asking; draw(); refit(); };
