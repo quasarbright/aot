@@ -5,7 +5,7 @@ const s=new THREE.Scene();s.background=new THREE.Color(0x8fa0c4);const{sun,fill}
 const cam=new THREE.OrthographicCamera(-1.8,1.8,1.1,-1.1,.1,20);cam.position.set(1.6,1.0,6);cam.lookAt(0,0,0);
 const put=(m,x,y,spin=0)=>{const g=new THREE.Group(),i=new THREE.Group();i.add(m);i.rotation.z=spin;g.add(i);i.position.z=0;g.rotation.set(Math.PI/2,0,0);const o=new THREE.Group();o.add(g);o.rotation.y=-Math.PI/2+.25;o.position.set(x,y,0);s.add(o)};
 const art=new PlayerArt(new THREE.Scene()),now=art.blades[1].clone(false);const q=new URLSearchParams(location.search).get('k');cam.position.set(1.2,.9,6);cam.lookAt(0,0,0);
-const F=q==='arm'||q==='fan'?(q==='fan'?[0,.45,1]:[0,.5,1]):[0];const zoom={arm:1.45}[q]||1.35;cam.zoom=zoom;cam.updateProjectionMatrix();
-if(q!=='arm')put(now,q==='fan'?-1.05:-.55,-.42);F.forEach((u,i)=>{const m=q==='now'?null:MAKE[q]();if(m.open)m.open(u);put(m,q==='arm'?-.75+i*.75:q==='fan'?-.35+i*.62:.35,q==='arm'?.02:-.42)});
+const F=q==='arm'||q==='fan'?(q==='fan'?[0,.45,1]:[0,.5,1]):[0];const zoom={arm:1.22}[q]||1.35;cam.zoom=zoom;cam.updateProjectionMatrix();
+put(now,q==='arm'?-1.0:q==='fan'?-1.05:-.55,-.42);F.forEach((u,i)=>{const m=q==='now'?null:MAKE[q]();if(m.open)m.open(u);put(m,q==='arm'?-.42+i*.68:q==='fan'?-.35+i*.62:.35,q==='arm'?-.05:-.42)});
 r.render(s,cam);document.title='ready';
 </script>

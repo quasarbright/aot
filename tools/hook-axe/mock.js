@@ -16,9 +16,9 @@ export function install(jotun, kind) {
       held.visible = true; held.position.copy(j.wristL).addScaledVector(way, -0.02); held.quaternion.copy(point(way, edge)); held.open(out ? 1 : 0); held.claw.visible = !out; if (out) cable.hook.mesh.visible = true; return draw();
     } else { held.position.copy(b.position); held.quaternion.copy(b.quaternion);
       if (!out) { const a = V(0, 0, 0.175).applyQuaternion(b.quaternion).add(b.position), c = art.reelPoint[0].clone().sub(art.group.position).applyQuaternion(art.group.quaternion.clone().invert()), m = a.clone().lerp(c, 0.5).add(V(0, -0.1, 0.02)); tie.geometry.dispose(); tie.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, m, c]), 10, 0.011, 5); } }
-    cable.m.visible = out && !p.dead; if (out) {
+    cable.m.visible = out && !p.dead; if (out) { if (stuck.open) stuck.open(h.state === 'attached' ? 1 : 0.5);
       const to = h.target.clone().sub(from), L = to.length(), k = h.state === 'attached' ? 1 : clamp(h.length / L, 0, 1), d = dir(to), end = from.clone().addScaledVector(to, k), n = (h.normal || d.clone().negate()).clone(), size = window.trueSize ? 1 : clamp(end.distanceTo(view.camera.position) * 0.075, 1, 2.3), s = stuck; s.scale.setScalar(size);
-      const flat = d.clone().negate().addScaledVector(n, d.dot(n)), side = window.mockEdge ? window.mockEdge.clone() : V(0, -1, 0).addScaledVector(d, d.y);
+      const flat = d.clone().negate().addScaledVector(n, d.dot(n)), side = kind === 'fan' ? V(0, 1, 0).addScaledVector(d, -d.y) : V(0, -1, 0).addScaledVector(d, d.y);
       if (s.how === 'pick' && h.state === 'attached') { // the pick is in the wall and the haft hangs along it, pulled toward her
         const along = dir(flat.multiplyScalar(0.8).add(V(0, -0.75, 0).addScaledVector(n, 0.75 * n.y))), butt = dir(along.clone().addScaledVector(n, 0.42 + 0.25 * Math.max(0, -d.dot(n)))); s.quaternion.copy(point(butt.clone().negate(), n.clone()));
         s.position.copy(end).sub(V(0, s.bite[0] - s.sink, s.bite[1]).multiplyScalar(size).applyQuaternion(s.quaternion));

@@ -11,11 +11,11 @@ const at = (z, pts) => ({ w: W, pts: pts.map(([x, y]) => V(x, y, z)) }), bar = (
 const ngon = (n, r) => Array.from({ length: n }, (_, i) => { const a = (i + 0.5) / n * Math.PI * 2; return [Math.cos(a) * r, Math.sin(a) * r]; });
 
 // A blade from three lines of [y, z]: where it leaves the head, where the grinding starts, and the cutting edge. `x` shifts it sideways.
-function blade(s, inner, mid, outer, { x = 0, thick = 0.022 } = {}) {
-  const n = inner.length, ring = (a, b, ta, tb) => a.map(([y, z], i) => ({ w: W, pts: [V(x - ta(i), y, z), V(x + ta(i), y, z), V(x + tb(i), b[i][0], b[i][1]), V(x - tb(i), b[i][0], b[i][1])] }));
+function blade(s, inner, mid, outer, { x = 0, thick = 0.022, edgeX = x } = {}) {
+  const n = inner.length, ring = (a, b, ta, tb, xb = x) => a.map(([y, z], i) => ({ w: W, pts: [V(x - ta(i), y, z), V(x + ta(i), y, z), V(xb + tb(i), b[i][0], b[i][1]), V(xb - tb(i), b[i][0], b[i][1])] }));
   const thin = (i) => thick * (0.45 + 0.1 * (1 - i / n)), full = (i) => thick * (1 - 0.45 * i / (n - 1));
   s.loft(ring(inner, mid, full, thin), (i, k) => C.steelDark.clone().multiplyScalar(k % 2 ? 0.95 : i % 2 ? 1.02 : 1.14));
-  s.loft(ring(mid, outer, thin, () => 0.0012), () => C.edge);
+  s.loft(ring(mid, outer, thin, () => 0.0012, edgeX), () => C.edge);
 }
 // A toothed ice pick down a spine of [y, z, depth], like the ones on today's hook, ending in an orange point.
 function pick(s, spine, tip, teeth = [], wide = 0.024) {
@@ -33,6 +33,8 @@ function haft(s, top = -0.9, ring = 0.175) {
 const spike = (s, z, tip, r = 0.03) => { bar(s, z - 0.03, z + 0.03, r, r * 1.15, C.iron); s.spike([V(-r * 0.75, -r * 0.9, z - 0.03), V(r * 0.75, -r * 0.9, z - 0.03), V(r * 0.75, r * 0.9, z - 0.03), V(-r * 0.75, r * 0.9, z - 0.03)], V(0, 0, tip), W, C.steel); };
 // The bearded blade: its lower corner runs back along the haft into a point, with a gap you could hook a shield rim in.
 const BEARD = { inner: [[-0.03, -0.9], [-0.03, -0.82], [-0.035, -0.74], [-0.125, -0.665], [-0.185, -0.585], [-0.215, -0.49]], mid: [[-0.12, -0.965], [-0.18, -0.875], [-0.215, -0.775], [-0.235, -0.67], [-0.24, -0.58], [-0.226, -0.47]], outer: [[-0.13, -1.025], [-0.222, -0.92], [-0.274, -0.8], [-0.292, -0.675], [-0.28, -0.56], [-0.232, -0.43]] };
+// A slimmer, more hooked one: a claw with an edge all along the outside. Three of these make a grapple.
+const CLAW = { inner: [[-0.03, -0.9], [-0.03, -0.81], [-0.1, -0.76], [-0.175, -0.69], [-0.225, -0.59], [-0.245, -0.47]], mid: [[-0.12, -0.945], [-0.2, -0.87], [-0.25, -0.775], [-0.278, -0.67], [-0.28, -0.56], [-0.258, -0.43]], outer: [[-0.14, -1.0], [-0.24, -0.915], [-0.303, -0.8], [-0.333, -0.675], [-0.326, -0.54], [-0.262, -0.375]] };
 const scaled = (b, k, z = -0.8) => Object.fromEntries(Object.entries(b).map(([n, pts]) => [n, pts.map(([y, q]) => [y * k, z + (q - z) * k])]));
 
 const group = (parts, more) => Object.assign(new THREE.Group().add(...parts), more);
@@ -41,23 +43,23 @@ export const MAKE = {
   anchor: () => group([solid((s) => {
     haft(s); bar(s, -0.9, -0.7, 0.03, 0.042, C.iron); blade(s, BEARD.inner, BEARD.mid, BEARD.outer);
     pick(s, [[0.03, -0.86, 0.1], [0.15, -0.885, 0.1], [0.245, -0.835, 0.085], [0.3, -0.74, 0.065], [0.318, -0.63, 0.045]], [0.31, -0.5], [1, 2, 3]); spike(s, -0.92, -1.15);
-  })], { how: 'nose', nose: -1.15, sink: 0.17, ring: 0.21 }),
+  })], { how: 'nose', nose: -1.15, sink: 0.3, ring: 0.21 }),
   ice: () => group([solid((s) => {
     haft(s); bar(s, -0.9, -0.71, 0.03, 0.042, C.iron); const b = scaled(BEARD, 0.94); blade(s, b.inner, b.mid, b.outer);
     pick(s, [[0.03, -0.87, 0.12], [0.17, -0.885, 0.1], [0.3, -0.85, 0.08], [0.41, -0.785, 0.06]], [0.53, -0.68], [1, 2, 3]);
   })], { how: 'pick', bite: [0.53, -0.68], sink: 0.09, ring: 0.21 }),
   fan: () => {
     const core = solid((s) => { haft(s); s.loft([-0.93, -0.9, -0.7, -0.67].map((z, i) => at(z, ngon(8, i % 3 ? 0.05 : 0.036))), (i) => (i === 1 ? C.iron : C.steelDark)); for (const z of [-0.875, -0.725]) s.loft([z - 0.012, z + 0.012].map((q) => at(q, ngon(8, 0.056))), () => C.ring); spike(s, -0.94, -1.13, 0.026); });
-    const leaves = [0, 1, 2].map((i) => { const k = i === 1 ? 1 : 0.93, b = scaled(BEARD, k), x = (i - 1) * 0.02, g = new THREE.Group(); g.add(solid((s) => blade(s, b.inner, b.mid, b.outer, { x, thick: 0.013 }))); return g; });
-    const g = group([core, ...leaves], { how: 'nose', nose: -1.13, sink: 0.16, ring: 0.21 }); g.open = (u) => leaves.forEach((l, i) => { l.rotation.z = (i - 1) * u * Math.PI * 2 / 3; }); g.open(0); return g;
+    const leaves = [0, 1, 2].map((i) => { const b = CLAW, x = (i - 1) * 0.0145, g = new THREE.Group(); g.add(solid((s) => { blade(s, b.inner, b.mid, b.outer, { x, thick: 0.0075, edgeX: (i - 1) * 0.002 }); for (const [y, z, dy, dz] of [[-0.15, -0.715, 0.035, 0.05], [-0.208, -0.625, 0.045, 0.035], [-0.238, -0.52, 0.045, 0.02]]) s.spike([V(x - 0.006, y - 0.012, z - 0.035), V(x + 0.006, y - 0.012, z - 0.035), V(x + 0.006, y - 0.012, z + 0.03), V(x - 0.006, y - 0.012, z + 0.03)], V(x, y + dy, z + dz), W, C.steel); })); return g; });
+    const g = group([core, ...leaves], { how: 'nose', nose: -1.13, sink: 0.27, ring: 0.21 }); g.open = (u) => leaves.forEach((l, i) => { l.rotation.z = (i - 1) * u * Math.PI * 2 / 3; }); g.open(0); return g;
   },
   // A hook for a hand, today's own, with a blade on a rail under the wrist: forward it's an axe, slid back it lies along her forearm.
   arm: () => {
-    const cup = socket(), claw = new THREE.Group(), hook = stowed(), blades = new THREE.Group(), z = 0.36, m = (p) => p.map(([y, q]) => [y * 1.06, -0.8 + z + (q + 0.8) * 1.06]);
+    const cup = socket(), claw = new THREE.Group(), hook = stowed(), blades = new THREE.Group(), z = 0.36, m = (p) => p.map(([y, q]) => [y * 0.76, -0.8 + z + (q + 0.8) * 0.76]);
     hook.scale.setScalar(0.42); hook.rotation.y = Math.PI; claw.add(hook); claw.position.z = -0.3;
-    blades.add(solid((s) => { bar(s, 0.24, -0.55, 0.019, 0.028, C.iron); bar(s, -0.54, -0.34, 0.03, 0.04, C.iron); blade(s, m(BEARD.inner), m(BEARD.mid), m(BEARD.outer)); s.spike([V(-0.018, -0.026, -0.55), V(0.018, -0.026, -0.55), V(0.018, 0.026, -0.55), V(-0.018, 0.026, -0.55)], V(0, -0.01, -0.68), W, C.steel);  }));
-    blades.position.set(0, -0.105, -0.09); const lug = solid((s) => { for (const q of [-0.1, 0.12]) { bar(s, q - 0.022, q + 0.022, 0.03, 0.045, C.steelDark, -0.09); bar(s, q - 0.01, q + 0.01, 0.033, 0.048, C.ring, -0.09); } });
-    const g = group([cup, lug, claw, blades], { claw, own: true }); g.open = (u) => { blades.position.z = -0.09 + 0.4 * u; }; g.open(0); return g;
+    blades.add(solid((s) => { bar(s, 0.17, -0.55, 0.019, 0.028, C.iron); bar(s, -0.54, -0.34, 0.03, 0.04, C.iron); blade(s, m(BEARD.inner), m(BEARD.mid), m(BEARD.outer)); s.spike([V(-0.018, -0.026, -0.55), V(0.018, -0.026, -0.55), V(0.018, 0.026, -0.55), V(-0.018, 0.026, -0.55)], V(0, -0.01, -0.68), W, C.steel);  }));
+    blades.position.set(0, -0.135, -0.09); const lug = solid((s) => { for (const q of [-0.1, 0.05]) { bar(s, q - 0.022, q + 0.022, 0.03, 0.049, C.steelDark, -0.105); bar(s, q - 0.01, q + 0.01, 0.033, 0.052, C.ring, -0.105); } });
+    const g = group([cup, lug, claw, blades], { claw, own: true }); g.open = (u) => { blades.position.z = -0.09 + 0.33 * u; }; g.open(0); return g;
   },
 };
 // Her new forearm: a carved wooden socket laced over what's left of her arm, bound in iron, with the rope wound round the end. -Z is toward the hand.
