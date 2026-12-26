@@ -15,6 +15,8 @@ Things the rules let you do that nothing in the game tells you. Add one the day 
 - **Blind it, then circle.** Cutting its eyes from the front gives you about 6 seconds to take its neck from any side. It swings wild without aiming, so stay out from in front of it. Only the fast arm can catch you, and it has to notice you again.
 - **Cut your way out of a bite.** The eyes are right above the mouth, and cutting them stops the bite.
 - **Hook the giant itself.** Hooks ride along with whatever they bit.
+- **Giants are walls.** Run up a leg and along the back, leap further up holding forward, or backflip off. It can still grab or bite you there, and going near the head means letting go of the climb.
+- **Trees in the way.** A blind giant's arms, or a giant falling dead, knock pines over the way they were hit.
 - **Carry a readied slash.** Holding it costs nothing, so ready it early.
 - **Hang and pick your moment.** Holding C stops the reel, so you swing instead of being pulled in. Let go of it to be pulled again.
 - **Skip the lazy kill.** Reeling straight to a neck works, but a fast pass close to it scores far more.
