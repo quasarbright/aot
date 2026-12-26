@@ -21,3 +21,4 @@
 
 ## Dropped
 - Losing when giants reach the gate. I only want the city and the killing.
+- Running up a giant, her boots leave the leg for a moment where the thigh slopes away.
