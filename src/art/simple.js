@@ -9,7 +9,7 @@ export const SIMPLE = NEW !== null;
 const C = (h) => new THREE.Color(h);
 
 // --- pine: three long skirts with their points kicked out, and a hood of snow on each -----------------------------
-const GREEN = C(0x2f7168), DEEP = C(0x23545c), HOOD = C(0xf4f7fc);
+const GREEN = C(0x2f7168), DEEP = C(0x4a8f93), HOOD = C(0xf4f7fc);
 export function simpleBoughs(tri, N = 6) {
   const ring = (rad, y, turn, dip) => Array.from({ length: N * 2 }, (_, i) => { const a = i / (N * 2) * 6.283 + turn, out = i % 2 ? 0.8 : 1; return V(Math.cos(a) * rad * out, y - (i % 2 ? 0 : dip), -Math.sin(a) * rad * out); });
   for (const [y0, y1, rad, turn, lean] of [[0.15, 0.6, 0.165, 0.2, 0.012], [0.39, 0.82, 0.122, 0.75, -0.012], [0.62, 1, 0.08, 0.1, 0.0]]) {
