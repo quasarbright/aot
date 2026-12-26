@@ -322,7 +322,14 @@ const BRACE = {
   d: [{ look: -0.3, head: 0, footL: [-0.5, -0.76, 0.16], footR: [-0.3, -0.9, -0.04] },
     { pitch: 0.26, roll: -0.14, twist: 0.24, look: -0.24, head: -0.06, handL: [-0.54, 0.08, 0.08], bladeL: [-0.8, -0.45, 0.4], handR: [0.22, 0.12, -0.46], bladeR: [-0.35, 0.45, -0.85], footL: [-0.34, -0.72, 0.1], footR: [-0.16, -0.94, 0.02] }],
 };
-function burstPose(q, key, t) {
+// A forward burst goes wherever you look. `steep` is how far off level, from -1 straight down to 1 straight up: the more it climbs or dives, the more it's drawn as the burst that way.
+const steepness = (dash) => (dash.key === 'w' && dash.d ? Math.asin(clamp(dash.d.y, -1, 1)) / (Math.PI / 2) : 0), blendTo = (steep) => smooth(Math.abs(steep));
+const tipFor = (dash) => { const s = steepness(dash), to = TIP[s > 0 ? 'up' : 'down'], k = blendTo(s); return TIP[dash.key].map((a, i) => lerp(a, to[i], k)); };
+function burstPose(q, dash, t) {
+  const s = steepness(dash); wayPose(q, dash.key, t); if (Math.abs(s) < 0.02) return; const b = copy(q), k = blendTo(s); wayPose(b, s > 0 ? 'up' : 'down', t);
+  for (const n of ['pitch', 'roll', 'twist', 'look', 'head']) q[n] = lerp(q[n], b[n], k); for (const n of ['handL', 'bladeL', 'footL', 'footR', 'handR', 'bladeR']) q[n].lerp(b[n], k);
+}
+function wayPose(q, key, t) {
   const [a, b] = BRACE[key === 'a' ? 'd' : key], hold = smooth((t - 0.07) / 0.2), mix = (n) => lerp(a[n] || 0, b[n] || 0, hold);
   q.toe = 1; q.hips = 0.3; q.y = 0; for (const n of ['pitch', 'roll', 'twist']) q[n] = b[n] || 0; for (const n of ['look', 'head']) q[n] = mix(n);
   for (const n of ['handL', 'bladeL', 'footL', 'footR', 'handR', 'bladeR']) { const of = (p) => (p[n] ? V(...p[n]) : V(...p[n.replace('R', 'L')]).multiply(V(-1, 1, 1))); q[n].copy(of(b)); if (/foot/.test(n)) q[n].copy(of(a)).lerp(of(b), hold); }
@@ -396,7 +403,7 @@ export class PlayerArt {
     } else this.fell = null;
     rot.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(lean.x + over + felled, 0, lean.z, 'XYZ')));
     const slicing = p.attacking || this.swing >= 0, winding = !slicing && (p.primed || p.heldSlash), dash = !p.grabbed && !p.grounded && !wall && !p.evade && p.dash ? p.dash : null, dashing = dash && dash.t + (alpha - 1) * TICK, chop = p.grabbed ? p.grabbed.chop : p.chop, chopping = chop ? chop.t + (alpha - 1) * TICK : -1;
-    const land = p.grounded || dash && dash.key === 'down' && p.height < 1.2 + p.speed * 0.14, tipTo = dash && dashing < BURST.hold && !slicing && !land ? TIP[dash.key].map((a) => a * (winding ? 0.55 : 1)) : [0, 0], tip = this.tip, snap = 1 - Math.exp(-(p.grounded ? 38 : tipTo[0] || tipTo[1] || land ? 26 : slicing ? 24 : 9) * dt); // feet under you before you hit the ground
+    const land = p.grounded || dash && dash.key === 'down' && p.height < 1.2 + p.speed * 0.14, tipTo = dash && dashing < BURST.hold && !slicing && !land ? tipFor(dash).map((a) => a * (winding ? 0.55 : 1)) : [0, 0], tip = this.tip, snap = 1 - Math.exp(-(p.grounded ? 38 : tipTo[0] || tipTo[1] || land ? 26 : slicing ? 24 : 9) * dt); // feet under you before you hit the ground
     tip.x = lerp(tip.x, tipTo[0], snap); tip.z = lerp(tip.z, tipTo[1], snap); if (Math.abs(tip.x) + Math.abs(tip.z) > 0.002) rot.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(tip.x, 0, tip.z, 'ZXY')));
     // Hanging from her rope: which hand is on it, which way it goes, and how the body turns to suit. By hand, 0 left and 1 right, though only the right one has a hook.
     const loose = p.grabbed || st || flipping >= 0 || chop || this.dropTo, roped = this.ropes.map((r, i) => { const h = !loose && i === HANDS.hook && p.hooks && p.hooks[0]; return !!h && !!h.target && (h.state === 'attached' || h.state === 'flying') && !(p.attacking && p.cutHands && p.cutHands[i]); }), hung = roped.some(Boolean);
@@ -528,7 +535,7 @@ export class PlayerArt {
         const k = roped[0] === roped[1] ? 0 : roped[1] ? 1 : -1, sway = Math.sin(t * 3.1) * 0.05; q.pitch = lerp(0.1, 0.3, s); q.twist = 0.32 * k; q.roll = 0.14 * k; q.head = -0.1 * s; arms([0.42, 0.02, -0.05], [0.55, -0.1, -0.8]);
         q.footL.set(-0.12, -0.94, 0.16 + 0.3 * s + sway); q.footR.set(0.13, -0.7, -0.1 + 0.28 * s - sway); if (k < 0) { const l = q.footL.clone(), r = q.footR; q.footL.set(-r.x, r.y, r.z); q.footR.set(-l.x, l.y, l.z); }
       }
-      if (dash && dashing < BURST.hold) { burstPose(q, dash.key, Math.max(0, dashing)); fast = 34; feet = 26; rate = 30; } else if (dash) { fast = 10; feet = 8; rate = 9; } // snaps into it, and floats out of it
+      if (dash && dashing < BURST.hold) { burstPose(q, dash, Math.max(0, dashing)); fast = 34; feet = 26; rate = 30; } else if (dash) { fast = 10; feet = 8; rate = 9; } // snaps into it, and floats out of it
     }
     // On the ground a slash can't cut, but the swords still move.
     const held = p.heldSlash && !p.primed && !p.attacking && !p.grabbed; if (this.ready && !held && !p.primed && !p.attacking && !p.grabbed) this.swing = 0; this.ready = held; if (this.swing > -1 && ((this.swing += dt) > SLASH.releaseTime || p.primed || p.attacking || held)) this.swing = -1;
@@ -547,7 +554,7 @@ export class PlayerArt {
         const down = Math.max(0, -up), rise = Math.max(0, up), after = cutting ? smooth((since - 0.02) / 0.2) : 0, mix = (n, a, b, k) => q[n].lerp(V(...a).lerp(V(...b), after), k); // they come through last, behind the arms
         mix('footL', [-0.14, -0.72, 0.42], [-0.15, -0.6, -0.3], down); mix('footR', [0.14, -0.86, 0.26], [0.15, -0.74, -0.06], down); mix('footL', [-0.15, -0.5, -0.26], [-0.13, -0.9, 0.22], rise); mix('footR', [0.15, -0.62, 0.02], [0.14, -0.8, 0.42], rise); q.head = lerp(q.head, lerp(0.2, 0.05, e), down); q.head = lerp(q.head, lerp(0.1, 0.35, e), rise);
       }
-      if (winding && dash && dashing < BURST.hold) { const b = copy(q); burstPose(b, dash.key, Math.max(0, dashing)); for (const n of ['footL', 'footR']) q[n].copy(b[n]); q.head = b.head * 0.6; q.toe = 1; } // a burst with a slash held: the axes stay wound up, the rest of you is yanked along
+      if (winding && dash && dashing < BURST.hold) { const b = copy(q); burstPose(b, dash, Math.max(0, dashing)); for (const n of ['footL', 'footR']) q[n].copy(b[n]); q.head = b.head * 0.6; q.toe = 1; } // a burst with a slash held: the axes stay wound up, the rest of you is yanked along
       if (cutting) { // the hands are done early, then the weight keeps going: hips catch up, chest sinks past them, legs swing round last
         const after = clamp01((since - 0.1) / 0.16), carry = after * after * (3 - 2 * after); q.hips = lerp(q.hips, q.hips + 0.27, slid ? 0 : carry); q.twist += 0.12 * carry; q.pitch += (0.08 + 0.14 * Math.max(0, -up) - 0.16 * Math.max(0, up)) * carry; for (const n of ['bladeL', 'bladeR']) q[n].applyAxisAngle(V(Math.sin(tilt), Math.cos(tilt), 0), 0.12 * carry * (1 - x)); if (!p.grounded) { q.footL.z += 0.25 * carry * (1 - x); q.footR.z -= 0.3 * carry * (1 - x); }
       } else {

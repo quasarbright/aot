@@ -353,13 +353,13 @@ export class Player {
   }
   // It only changes your speed along its own line: what you had that way is added to, what you had against it is gone,
   // and everything across it is left alone. On top comes a short surge that's over in a moment.
-  startBurst(key) {
+  startBurst(key, aim = null) {
     this.endBurst();
-    const look = dir(flat(this.input.look)), side = rightOf(look), d = { w: look, s: look.clone().negate(), d: side, a: side.clone().negate(), up: V(0, 1, 0), down: V(0, -1, 0) }[key].clone();
+    const look = dir(flat(this.input.look)), side = rightOf(look), d = { w: look, s: look.clone().negate(), d: side, a: side.clone().negate(), up: V(0, 1, 0), down: V(0, -1, 0) }[key].clone(); if (aim && key === 'w') d.copy(dir(aim.clone()));
     const along = this.vel.dot(d), out = BURST.out[key] ?? BURST.out.level;
     this.vel.addScaledVector(d, Math.max(0, along) + out - along); this.capSpeed();
     this.vel.addScaledVector(d, BURST.surge); this.burst = { key, d, t: 0, surge: BURST.surge };
-    this.dash = { key, t: 0, face: key === 'up' || key === 'down' ? dir(flat(this.forward)) : look }; this.chop = null;
+    this.dash = { key, t: 0, d: d.clone(), face: key === 'up' || key === 'down' ? dir(flat(this.forward)) : look }; this.chop = null;
     this.burstAt = this.time; this.tank -= BURST.cost; this.tankWait = 0;
     this.emit('burst', { key, dir: d.clone() });
   }
