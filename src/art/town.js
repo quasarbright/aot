@@ -3,7 +3,7 @@
 import { THREE, V, rng, dir } from '../math.js';
 import { WALL_HEIGHT, WALL_THICK, INWARD, RING, SHORE, RINGSTONES, CAVE, CRAGS, SEAGATE, offIce, joint, crags, mouth, arch } from '../layout.js';
 import { poly } from './look.js';
-import { SIMPLE, simpleHouse, simpleBeast, simplePillar } from './simple.js'; // mock
+import { SIMPLE, simpleHouse, simpleBeast, simplePillar, simpleTower } from './simple.js'; // mock
 import { pineTrees } from './pine.js';
 import { RoofSnow, ROOF_DEEP, DEEP } from './snow.js';
 
@@ -139,6 +139,7 @@ export function buildTown(city) {
   // Mock: the real house is still worked out, so everything after it stays where it was, then a simple one is drawn in its place.
   const plainHall = (c) => { const piles = [p, fine].map((q) => [q, ['pos', 'nrm', 'col', 'idx', 'far'].map((k) => [k, q[k].length])]), n = loose.length, sheet = deep.sheet; deep.sheet = () => {}; hall(c); deep.sheet = sheet; for (const [q, l] of piles) for (const [k, len] of l) q[k].length = len; loose.length = n; simpleHouse(c, { p, fine, frame, sides, at, beam, beast, LIT }); };
   const beacon = (c) => { // a log watchtower with a fire burning on top
+    if (SIMPLE.house) { simpleTower(c, { p, fine, frame, sides, at, beam, block, brazier, icicles, LIT }); return; }
     const col = LOG[Math.floor(c.tint * 6)], f = frame(c), y = c.y1, w = c.w / 2, near = Math.hypot(c.x, c.z) < 90;
     block(c, 0.3, 0, 2.2, STONE, 1, false, SNOW); logs(c, 2.2, y - 1.4, col, 1.2); for (const h of [11, 20]) block(c, 0.15, h, h + 0.5, TRIM, 0.85, true, SNOW);
     for (const q of sides(c)) { for (const h of [6.5, 15, 24]) hatch(q, q.w / 2, h, 0.8, 1.5); if (near) shield(at(q, 0.5, 19.3), q.n, 1.2); }
